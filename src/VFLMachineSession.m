@@ -385,6 +385,11 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 		}
 		VZEFIBootLoader *efiLoader = [(VZEFIBootLoader *)[efiLoaderClass alloc] init];
 		efiLoader.variableStore = store;
+		// 把这一轮 EFI 启动的关键参数一次打全：下次拿到日志就不用再回头猜
+		// 内存/CPU/变量存储是不是和设备树对不上。
+		NSLog(@"[VFL] EFI 启动参数：内存 %llu MB，CPU %lu，模式 %ld，变量存储 %@",
+			  configuration.memorySize / (1024ULL * 1024ULL),
+			  (unsigned long)configuration.CPUCount, (long)definition.bootMode, storePath);
 		// VMM 里 EFI 固件路径写死成 /System/.../Virtualization.framework/.../VZG21.fd，
 		// iPad 上没有这个文件（日志里的 FATAL: Failed to open EFI ROM）。
 		// VZEFIBootLoader 有私有 _ROMImageURL，塞进去后框架会把它当 fd 传给 VMM。

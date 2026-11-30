@@ -108,12 +108,11 @@ static void VFLPointLogAtMedia(const char *tmpPath, NSString *destination) {
 	}
 }
 
-/// 固件不是只有一种。VZ 每个大版本会换 ROM：
-///   VZG21.fd —— macOS 13 / iOS 16 这一代，4MB，配套的 VMM 也是 13.2 的；
-///   VZG11.fd —— 上一代，1MB 或 4MB 视来源而定。
-/// 早期 EFI 起不来时，换一版固件往往就能绕过某个设备树差异，所以按顺序都试一遍。
+/// arm64 客户机只能用 VZG21.fd：这是 13.2 那代 VMM 配套的 AArch64 ROM。
+/// VZG11.fd 虽在同一目录，但里面的 DXE 驱动是 x86_64（PE 机器码 0x8664，
+/// 还带 X86Cache.c），给 arm64 客户机用只会在固件阶段直接异常，所以不再列为候选。
 static NSArray<NSString *> *VFLFirmwareNames(void) {
-	return @[ @"VZG21.fd", @"VZG11.fd" ];
+	return @[ @"VZG21.fd" ];
 }
 
 NSURL *VFLVirtualizationEFIROMURL(void) {
@@ -126,7 +125,13 @@ NSURL *VFLVirtualizationEFIROMURLWithName(NSString *name) {
 	NSFileManager *manager = NSFileManager.defaultManager;
 	NSMutableArray<NSString *> *candidates = [NSMutableArray array];
 	if (name.length > 0) {
-		[candidates addObject:name];
+		// 手工写进 VM 定义里的 VZG11 是 x86 固件，别让它把 arm64 客户机带沟里。
+		if ([name isEqualToString:@"VZG11.fd"]) {
+			NSLog(@"[VFL] 指定的 %@ 是 x86_64 固件，arm64 客户机忽略，改用 VZG21.fd", name);
+			[candidates addObjectsFromArray:VFLFirmwareNames()];
+		} else {
+			[candidates addObject:name];
+		}
 	} else {
 		[candidates addObjectsFromArray:VFLFirmwareNames()];
 	}
