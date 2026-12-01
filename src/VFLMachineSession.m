@@ -372,8 +372,8 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 	}
 	configuration.memorySize = definition.memoryMB * 1024ULL * 1024ULL;
 
-	// Linux 客机必须显式给通用平台。不给的话 VZ 按默认（macOS 风格）设备布局配，
-	// 固件去 0x20000000（PCIe ECAM）会扑空，然后死在异常向量里。
+	// EFI Linux 需要通用平台配置；iPadOS 运行时不接受手动设置 Linux guestType，
+	// guest_type 会由 EFI bootloader 在序列化配置里自动生成。
 	Class platformClass = NSClassFromString(@"VZGenericPlatformConfiguration");
 	Class identifierClass = NSClassFromString(@"VZGenericMachineIdentifier");
 	if (platformClass == Nil) {
@@ -425,40 +425,11 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 								error:error];
 	}
 	[platform setValue:identifier forKey:@"machineIdentifier"];
-	// 属性名是 _guestType（带自定义 setter setGuestType:），KVC 的 guestType 键走不通，
-	// 公开属性元数据写的是 setGuestType:，但类里真正实现的是 _setGuestType:。
-	// 按 ObjC 运行时把 12 个方法名全部解析过：_guestType / _setGuestType: /
-	// _machineIdentifier / _setMachineIdentifier: 才是实际选择器。
-	// 不设的话 VZ 按 macOS 客户机铺设备树（ECAM 落在 0x40000000），
-	// 而 VZG21 固件按 Linux 平台去 0x20000000 找参数表 / ECAM，启动必然异常。
-	NSString *guestType = VFLVirtualMachineGuestTypeLinux();
-	NSArray<NSString *> *selectors = @[ @"_setGuestType:", @"setGuestType:" ];
-	BOOL guestTypeSet = NO;
-	for (NSString *selectorName in selectors) {
-		SEL selector = NSSelectorFromString(selectorName);
-		if (![platform respondsToSelector:selector]) {
-			continue;
-		}
-		typedef void (*VFLSetGuestTypeFunction)(id, SEL, NSString *);
-		VFLSetGuestTypeFunction setGuestType =
-			(VFLSetGuestTypeFunction)[platform methodForSelector:selector];
-		@try {
-			setGuestType(platform, selector, guestType);
-			NSLog(@"[VFL] 客户机类型已设为 %@（选择器 %@）", guestType, selectorName);
-			guestTypeSet = YES;
-			break;
-		} @catch (NSException *exception) {
-			NSLog(@"[VFL] 客户机类型 %@ 被 %@ 拒绝（%@），换下一个选择器", guestType, selectorName, exception.reason);
-		}
-	}
-	if (!guestTypeSet) {
-		[_startLock unlock];
-		return [self failStartWithCode:16
-							  message:@"无法把平台客户机类型设为 Linux，设备树会不正确"
-								error:error];
-	}
+	// iPadOS 的 VZ 运行时不接受 Linux guestType（会报 guesttype linux is not supported）。
+	// 实测不显式设置时，EFI bootloader 自己会让序列化平台字典得到 guest_type=1，
+	// 所以这里只配置 machineIdentifier，不碰 _guestType。
+	NSLog(@"[VFL] 通用平台已配置（客户机类型由 EFI bootloader 决定），机器标识：%@", identifierPath);
 	[configuration setValue:platform forKey:@"platform"];
-	NSLog(@"[VFL] 通用平台已配置，机器标识：%@", identifierPath);
 
 	// EFI 模式由固件自己找 ISO / 系统盘上的 EFI 引导器：安装阶段从 ISO 起，
 	// 装完删掉 ISO 后直接从系统盘起，不需要 host 上有内核文件。

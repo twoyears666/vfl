@@ -179,27 +179,6 @@ NSURL *VFLVirtualizationEFIROMURLWithName(NSString *name) {
 	return nil;
 }
 
-NSString *VFLVirtualMachineGuestTypeLinux(void) {
-	// 设备实测：dlsym("_VZVirtualMachineGuestTypeLinux") 确实能取到东西，但取出来
-	// 的 NSString 内容是符号名本身，不是 @"Linux"。把这个值塞给 _setGuestType:
-	// 会被框架当成未知类型。所以这里只把 dlsym 结果当诊断信息，真正下发的值
-	// 固定用字面量 @"Linux"——这是 VZ 唯一接受的 Linux 类型字符串。
-	static NSString *cached = @"Linux";
-	static dispatch_once_t once;
-	dispatch_once(&once, ^{
-		const char *names[] = { "_VZVirtualMachineGuestTypeLinux", "VZVirtualMachineGuestTypeLinux" };
-		for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
-			NSString *const *slot = (NSString *const *)dlsym(RTLD_DEFAULT, names[i]);
-			if (slot == NULL || *slot == nil) {
-				continue;
-			}
-			NSLog(@"[VFL] dlsym(%s) -> %@（仅诊断，不作为类型值）", names[i], *slot);
-		}
-		NSLog(@"[VFL] 客户机类型固定为 %@", cached);
-	});
-	return cached;
-}
-
 BOOL VFLVirtualizationPrepare(NSString **diagnostic) {
 	static dispatch_once_t once;
 	static BOOL ready = NO;
