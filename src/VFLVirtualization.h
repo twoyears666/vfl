@@ -128,8 +128,10 @@ NSURL *_Nullable VFLVirtualizationEFIROMURL(void);
 NSURL *_Nullable VFLVirtualizationEFIROMURLWithName(NSString *_Nullable name);
 
 /// VZ 用来区分客户机类型的常量（框架导出为 VZVirtualMachineGuestTypeLinux）。
-/// 不显式设成 Linux 时，VZ 会按 macOS 客户机铺设备树，固件去 0x20000000
-/// 读 PCIe ECAM 就会扑空、卡死在轮询里。取不到符号时退回字面量 @"Linux"。
+/// 不显式设成 Linux 时，VZ 会按 macOS 客户机铺设备树，VZG21 固件按 Linux
+/// 平台找参数表 / PCIe ECAM 就会扑空。设置时用私有选择器 _setGuestType:
+/// （属性元数据里写的 setGuestType: 并不存在）。
+/// 取不到符号时退回字面量 @"Linux"。
 NSString *VFLVirtualMachineGuestTypeLinux(void);
 
 NS_ASSUME_NONNULL_END

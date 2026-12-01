@@ -319,23 +319,34 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 		}
 		[platform setValue:identifier forKey:@"machineIdentifier"];
 		// 属性名是 _guestType（带自定义 setter setGuestType:），KVC 的 guestType 键走不通，
-		// 直接发消息。不设的话 VZ 按 macOS 客户机铺设备树（ECAM 落在 0x40000000），
-		// 而固件只会去 0x20000000 轮询，启动必然卡死。
-		SEL guestTypeSelector = NSSelectorFromString(@"setGuestType:");
-		if ([platform respondsToSelector:guestTypeSelector]) {
+		// 公开属性元数据写的是 setGuestType:，但类里真正实现的是 _setGuestType:。
+		// 按 ObjC 运行时把 12 个方法名全部解析过：_guestType / _setGuestType: /
+		// _machineIdentifier / _setMachineIdentifier: 才是实际选择器。
+		// 不设的话 VZ 按 macOS 客户机铺设备树（ECAM 落在 0x40000000），
+		// 而 VZG21 固件按 Linux 平台去 0x20000000 找参数表 / ECAM，启动必然异常。
+		NSString *guestType = VFLVirtualMachineGuestTypeLinux();
+		NSArray<NSString *> *selectors = @[ @"_setGuestType:", @"setGuestType:" ];
+		BOOL guestTypeSet = NO;
+		for (NSString *selectorName in selectors) {
+			SEL selector = NSSelectorFromString(selectorName);
+			if (![platform respondsToSelector:selector]) {
+				continue;
+			}
 			typedef void (*VFLSetGuestTypeFunction)(id, SEL, NSString *);
 			VFLSetGuestTypeFunction setGuestType =
-				(VFLSetGuestTypeFunction)[platform methodForSelector:guestTypeSelector];
-			NSString *guestType = VFLVirtualMachineGuestTypeLinux();
+				(VFLSetGuestTypeFunction)[platform methodForSelector:selector];
 			// 框架对非法值会抛异常（"The guest type is invalid"），别让启动整条挂掉。
 			@try {
-				setGuestType(platform, guestTypeSelector, guestType);
-				NSLog(@"[VFL] 客户机类型已设为 %@", guestType);
+				setGuestType(platform, selector, guestType);
+				NSLog(@"[VFL] 客户机类型已设为 %@（选择器 %@）", guestType, selectorName);
+				guestTypeSet = YES;
+				break;
 			} @catch (NSException *exception) {
-				NSLog(@"[VFL] 客户机类型 %@ 被拒（%@），按默认类型继续", guestType, exception.reason);
+				NSLog(@"[VFL] 客户机类型 %@ 被 %@ 拒绝（%@），换下一个选择器", guestType, selectorName, exception.reason);
 			}
-		} else {
-			NSLog(@"[VFL] 这个 VZGenericPlatformConfiguration 没有 setGuestType:，按默认客户机类型继续");
+		}
+		if (!guestTypeSet) {
+			NSLog(@"[VFL] 这个 VZGenericPlatformConfiguration 没有可用的 setGuestType:，按默认客户机类型继续");
 		}
 		[configuration setValue:platform forKey:@"platform"];
 		NSLog(@"[VFL] 通用平台已配置，机器标识：%@", identifierPath);
