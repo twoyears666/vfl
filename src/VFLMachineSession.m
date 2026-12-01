@@ -44,8 +44,9 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 	/// 控制台输出同时落盘，方便直接把文件发出来，不用截图。
 	NSFileHandle *_consoleLog;
 	unsigned long long _consoleLogBytes;
-	NSMutableArray<id<VFLSessionObserver>> *_observers;
+	NSHashTable<id<VFLSessionObserver>> *_observers;
 	NSRecursiveLock *_lock;
+	NSLock *_startLock;
 	dispatch_source_t _stateTimer;
 
 	VFLMachineState _state;
@@ -57,8 +58,9 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 	if (self) {
 		_definition = definition;
 		_consoleBuffer = [NSMutableData data];
-		_observers = [NSMutableArray array];
+		_observers = [NSHashTable weakObjectsHashTable];
 		_lock = [[NSRecursiveLock alloc] init];
+		_startLock = [[NSLock alloc] init];
 		_consoleQueue = dispatch_queue_create("com.vfl.console", DISPATCH_QUEUE_SERIAL);
 		_consoleWriteFD = -1;
 		_state = VFLMachineStateStopped;
@@ -93,9 +95,16 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 }
 
 - (BOOL)isActive {
-	VFLMachineState state = self.state;
-	return state == VFLMachineStateStarting || state == VFLMachineStateRunning
-		|| state == VFLMachineStateStopping;
+	[_lock lock];
+	BOOL active = NO;
+	if (_state == VFLMachineStateRunning || _state == VFLMachineStateStopping) {
+		active = YES;
+	} else if (_state == VFLMachineStateStarting) {
+		// Starting 但没有机器对象说明上一次初始化早退，允许重试而不是当作成功。
+		active = _machine != nil;
+	}
+	[_lock unlock];
+	return active;
 }
 
 - (id)virtualMachine {
@@ -123,7 +132,7 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 
 - (NSArray<id<VFLSessionObserver>> *)observerSnapshot {
 	[_lock lock];
-	NSArray *copy = [_observers copy];
+	NSArray *copy = [_observers allObjects];
 	[_lock unlock];
 	return copy;
 }
@@ -134,7 +143,7 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 	[_lock lock];
 	_state = state;
 	_lastMessage = [message copy];
-	NSArray *observers = [_observers copy];
+	NSArray *observers = [_observers allObjects];
 	[_lock unlock];
 	NSLog(@"[VFL] %@ 状态 %@：%@", self.definition.name, VFLMachineStateText(state), message);
 	for (id<VFLSessionObserver> observer in observers) {
@@ -170,7 +179,7 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 		NSUInteger excess = _consoleBuffer.length - VFLConsoleBufferLimit;
 		[_consoleBuffer replaceBytesInRange:NSMakeRange(0, excess) withBytes:NULL length:0];
 	}
-	observers = [_observers copy];
+	observers = [_observers allObjects];
 	[_lock unlock];
 
 	for (id<VFLSessionObserver> observer in observers) {
@@ -232,18 +241,62 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 	[_lock unlock];
 }
 
+#pragma mark - 启动失败收尾
+
+/// 所有早退路径统一走这里：清控制台/定时器、进入 Error、回填 NSError。
+/// NSRecursiveLock 允许 setState 等内部再次取锁，避免调用方自己处理锁状态。
+- (BOOL)failStartWithCode:(NSInteger)code
+				  message:(NSString *)message
+				   detail:(NSError *)detail
+					error:(NSError **)error {
+	[self closeConsolePipes];
+	if (_stateTimer != nil) {
+		dispatch_source_cancel(_stateTimer);
+		_stateTimer = nil;
+	}
+	// 异步 start 失败时 _machine 已经赋值；不清掉会让下次 start 在这个对象上
+	// 再建一台 VZVirtualMachine，旧 VMM/串口资源全泄漏。
+	[_lock lock];
+	_machine = nil;
+	[_lock unlock];
+	[self setState:VFLMachineStateError message:message];
+	if (error != NULL) {
+		*error = detail ?: [NSError errorWithDomain:@"vfl" code:code
+										userInfo:@{ NSLocalizedDescriptionKey: message ?: @"启动失败" }];
+	}
+	return NO;
+}
+
+- (BOOL)failStartWithCode:(NSInteger)code message:(NSString *)message error:(NSError **)error {
+	return [self failStartWithCode:code message:message detail:nil error:error];
+}
+
 #pragma mark - 启动
 
 /// 只读文件尾部，避免把几十 MB 的 VMM 日志全塞进 app.log。
 static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
-	NSData *data = [NSData dataWithContentsOfFile:path];
-	if (data.length == 0) {
+	NSFileHandle *handle = [NSFileHandle fileHandleForReadingAtPath:path];
+	if (handle == nil) {
 		return @"(没有内容)";
 	}
-	if (data.length > limit) {
-		data = [data subdataWithRange:NSMakeRange(data.length - limit, limit)];
+	@try {
+		unsigned long long length = [handle seekToEndOfFile];
+		if (length == 0) {
+			return @"(没有内容)";
+		}
+		if (length > (unsigned long long)limit) {
+			[handle seekToFileOffset:length - (unsigned long long)limit];
+		}
+		NSData *data = [handle readDataToEndOfFile];
+		if (data.length == 0) {
+			return @"(没有内容)";
+		}
+		return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"(无法解码)";
+	} @catch (NSException *exception) {
+		return [NSString stringWithFormat:@"(读取失败：%@)", exception.reason ?: @"未知错误"];
+	} @finally {
+		[handle closeFile];
 	}
-	return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"(无法解码)";
 }
 
 /// 启动卡住时把 VMM 侧日志带进 app.log，省得再去翻 /tmp。
@@ -260,20 +313,29 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 }
 
 - (BOOL)startWithError:(NSError **)error {
-	NSString *diagnostic = nil;
-	NSLog(@"[VFL] 启动 %@：准备 VZ 运行时", self.definition.name);
-	if (!VFLVirtualizationPrepare(&diagnostic)) {
-		NSLog(@"[VFL] VZ 运行时就绪失败：%@", diagnostic);
-		if (error != NULL) {
-			*error = [NSError errorWithDomain:@"vfl" code:10
-									userInfo:@{ NSLocalizedDescriptionKey: diagnostic ?: @"Virtualization 不可用" }];
-		}
-		return NO;
+	// 并发 start 必须串行：否则两个请求都能通过 isActive 检查并抢同一台机器。
+	[_startLock lock];
+	BOOL active = NO;
+	if (_state == VFLMachineStateRunning || _state == VFLMachineStateStopping) {
+		active = YES;
+	} else if (_state == VFLMachineStateStarting) {
+		// 只有真正创建出机器对象才算启动中；没有机器的 Starting 一律留给调用方重试。
+		active = _machine != nil;
 	}
-	if (self.isActive) {
+	if (active) {
+		[_startLock unlock];
 		return YES;
 	}
 
+	NSString *diagnostic = nil;
+	NSLog(@"[VFL] 启动 %@：准备 VZ 运行时", self.definition.name);
+	BOOL prepared = VFLVirtualizationPrepare(&diagnostic);
+	if (!prepared) {
+		[_startLock unlock];
+		NSLog(@"[VFL] VZ 运行时就绪失败：%@", diagnostic);
+		[self failStartWithCode:10 message:diagnostic ?: @"Virtualization 不可用" error:error];
+		return NO;
+	}
 	VFLVMDefinition *definition = self.definition;
 
 	[self setState:VFLMachineStateStarting message:@"创建虚拟硬件…"];
@@ -292,67 +354,111 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 	NSLog(@"[VFL] 控制台输出同时写入 %@", consoleLogPath);
 
 	VZVirtualMachineConfiguration *configuration = VFLNewInstance(VZVirtualMachineConfiguration);
-	configuration.CPUCount = MAX((NSUInteger)1, definition.cpuCount);
-	configuration.memorySize = MAX((unsigned long long)512, definition.memoryMB) * 1024ULL * 1024ULL;
+	configuration.CPUCount = definition.cpuCount;
+	if (configuration.CPUCount < 1 || configuration.CPUCount > 16) {
+		[_startLock unlock];
+		return [self failStartWithCode:15
+							  message:[NSString stringWithFormat:@"CPU 数量必须在 1–16 之间：%lu",
+									   (unsigned long)definition.cpuCount]
+								error:error];
+	}
+	// 先校验上限再做 MB→字节乘法，避免 unsigned long long 溢出。
+	if (definition.memoryMB < 512 || definition.memoryMB > 16384) {
+		[_startLock unlock];
+		return [self failStartWithCode:15
+							  message:[NSString stringWithFormat:@"内存必须在 512–16384 MB 之间：%llu",
+									   definition.memoryMB]
+								error:error];
+	}
+	configuration.memorySize = definition.memoryMB * 1024ULL * 1024ULL;
 
 	// Linux 客机必须显式给通用平台。不给的话 VZ 按默认（macOS 风格）设备布局配，
 	// 固件去 0x20000000（PCIe ECAM）会扑空，然后死在异常向量里。
 	Class platformClass = NSClassFromString(@"VZGenericPlatformConfiguration");
 	Class identifierClass = NSClassFromString(@"VZGenericMachineIdentifier");
-	if (platformClass != Nil && identifierClass != Nil) {
-		id platform = [[platformClass alloc] init];
-		NSString *identifierPath =
-			[definition.efiVariableStorePath stringByAppendingPathExtension:@"machineid"];
-		[NSFileManager.defaultManager createDirectoryAtPath:[identifierPath stringByDeletingLastPathComponent]
-							   withIntermediateDirectories:YES
-												attributes:nil
-													 error:NULL];
-		NSData *savedData = [NSData dataWithContentsOfFile:identifierPath];
-		id<VFLGenericMachineIdentifierProtocol> identifier = nil;
-		if (savedData.length > 0) {
-			id<VFLGenericMachineIdentifierProtocol> allocated = [identifierClass alloc];
-			identifier = [allocated initWithDataRepresentation:savedData];
-		}
-		if (identifier == nil) {
-			identifier = [[identifierClass alloc] init];
-			[[identifier dataRepresentation] writeToFile:identifierPath atomically:YES];
-		}
-		[platform setValue:identifier forKey:@"machineIdentifier"];
-		// 属性名是 _guestType（带自定义 setter setGuestType:），KVC 的 guestType 键走不通，
-		// 公开属性元数据写的是 setGuestType:，但类里真正实现的是 _setGuestType:。
-		// 按 ObjC 运行时把 12 个方法名全部解析过：_guestType / _setGuestType: /
-		// _machineIdentifier / _setMachineIdentifier: 才是实际选择器。
-		// 不设的话 VZ 按 macOS 客户机铺设备树（ECAM 落在 0x40000000），
-		// 而 VZG21 固件按 Linux 平台去 0x20000000 找参数表 / ECAM，启动必然异常。
-		NSString *guestType = VFLVirtualMachineGuestTypeLinux();
-		NSArray<NSString *> *selectors = @[ @"_setGuestType:", @"setGuestType:" ];
-		BOOL guestTypeSet = NO;
-		for (NSString *selectorName in selectors) {
-			SEL selector = NSSelectorFromString(selectorName);
-			if (![platform respondsToSelector:selector]) {
-				continue;
-			}
-			typedef void (*VFLSetGuestTypeFunction)(id, SEL, NSString *);
-			VFLSetGuestTypeFunction setGuestType =
-				(VFLSetGuestTypeFunction)[platform methodForSelector:selector];
-			// 框架对非法值会抛异常（"The guest type is invalid"），别让启动整条挂掉。
-			@try {
-				setGuestType(platform, selector, guestType);
-				NSLog(@"[VFL] 客户机类型已设为 %@（选择器 %@）", guestType, selectorName);
-				guestTypeSet = YES;
-				break;
-			} @catch (NSException *exception) {
-				NSLog(@"[VFL] 客户机类型 %@ 被 %@ 拒绝（%@），换下一个选择器", guestType, selectorName, exception.reason);
-			}
-		}
-		if (!guestTypeSet) {
-			NSLog(@"[VFL] 这个 VZGenericPlatformConfiguration 没有可用的 setGuestType:，按默认客户机类型继续");
-		}
-		[configuration setValue:platform forKey:@"platform"];
-		NSLog(@"[VFL] 通用平台已配置，机器标识：%@", identifierPath);
-	} else {
-		NSLog(@"[VFL] 找不到 VZGenericPlatformConfiguration，平台配置会被跳过");
+	if (platformClass == Nil) {
+		[_startLock unlock];
+		return [self failStartWithCode:16
+							  message:@"找不到 VZGenericPlatformConfiguration，无法配置 Linux 平台"
+								error:error];
 	}
+	id platform = [[platformClass alloc] init];
+	NSString *identifierPath =
+		[definition.efiVariableStorePath stringByAppendingPathExtension:@"machineid"];
+	[NSFileManager.defaultManager createDirectoryAtPath:[identifierPath stringByDeletingLastPathComponent]
+						   withIntermediateDirectories:YES
+											attributes:nil
+											   error:NULL];
+	NSData *savedData = [NSData dataWithContentsOfFile:identifierPath];
+	id<VFLGenericMachineIdentifierProtocol> identifier = nil;
+	if (identifierClass == Nil) {
+		[_startLock unlock];
+		return [self failStartWithCode:17
+							  message:@"找不到 VZGenericMachineIdentifier，无法生成机器标识"
+								error:error];
+	}
+	if (savedData.length > 0) {
+		id<VFLGenericMachineIdentifierProtocol> allocated = [identifierClass alloc];
+		identifier = [allocated initWithDataRepresentation:savedData];
+		if (identifier == nil) {
+			// 旧 machineid 损坏时不要静默生成新身份，否则快照/磁盘兼容性会变。
+			[_startLock unlock];
+			return [self failStartWithCode:17
+								  message:[NSString stringWithFormat:@"机器标识无法解析：%@", identifierPath]
+									error:error];
+		}
+	} else {
+		// 首次启动：生成新标识并保存；下次启动必须复用同一个。
+		identifier = [[identifierClass alloc] init];
+	}
+	if (identifier == nil) {
+		[_startLock unlock];
+		return [self failStartWithCode:17
+							  message:[NSString stringWithFormat:@"机器标识不可用：%@", identifierPath]
+								error:error];
+	}
+	NSData *identifierData = [identifier dataRepresentation];
+	if (identifierData.length == 0 || ![identifierData writeToFile:identifierPath atomically:YES]) {
+		[_startLock unlock];
+		return [self failStartWithCode:17
+							  message:[NSString stringWithFormat:@"机器标识无法写入：%@", identifierPath]
+								error:error];
+	}
+	[platform setValue:identifier forKey:@"machineIdentifier"];
+	// 属性名是 _guestType（带自定义 setter setGuestType:），KVC 的 guestType 键走不通，
+	// 公开属性元数据写的是 setGuestType:，但类里真正实现的是 _setGuestType:。
+	// 按 ObjC 运行时把 12 个方法名全部解析过：_guestType / _setGuestType: /
+	// _machineIdentifier / _setMachineIdentifier: 才是实际选择器。
+	// 不设的话 VZ 按 macOS 客户机铺设备树（ECAM 落在 0x40000000），
+	// 而 VZG21 固件按 Linux 平台去 0x20000000 找参数表 / ECAM，启动必然异常。
+	NSString *guestType = VFLVirtualMachineGuestTypeLinux();
+	NSArray<NSString *> *selectors = @[ @"_setGuestType:", @"setGuestType:" ];
+	BOOL guestTypeSet = NO;
+	for (NSString *selectorName in selectors) {
+		SEL selector = NSSelectorFromString(selectorName);
+		if (![platform respondsToSelector:selector]) {
+			continue;
+		}
+		typedef void (*VFLSetGuestTypeFunction)(id, SEL, NSString *);
+		VFLSetGuestTypeFunction setGuestType =
+			(VFLSetGuestTypeFunction)[platform methodForSelector:selector];
+		@try {
+			setGuestType(platform, selector, guestType);
+			NSLog(@"[VFL] 客户机类型已设为 %@（选择器 %@）", guestType, selectorName);
+			guestTypeSet = YES;
+			break;
+		} @catch (NSException *exception) {
+			NSLog(@"[VFL] 客户机类型 %@ 被 %@ 拒绝（%@），换下一个选择器", guestType, selectorName, exception.reason);
+		}
+	}
+	if (!guestTypeSet) {
+		[_startLock unlock];
+		return [self failStartWithCode:16
+							  message:@"无法把平台客户机类型设为 Linux，设备树会不正确"
+								error:error];
+	}
+	[configuration setValue:platform forKey:@"platform"];
+	NSLog(@"[VFL] 通用平台已配置，机器标识：%@", identifierPath);
 
 	// EFI 模式由固件自己找 ISO / 系统盘上的 EFI 引导器：安装阶段从 ISO 起，
 	// 装完删掉 ISO 后直接从系统盘起，不需要 host 上有内核文件。
@@ -361,13 +467,10 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 		Class storeClass = NSClassFromString(@"VZEFIVariableStore");
 		Class efiLoaderClass = NSClassFromString(@"VZEFIBootLoader");
 		if (storeClass == Nil || efiLoaderClass == Nil) {
-			[self setState:VFLMachineStateError message:@"这套 Virtualization 不支持 EFI"];
-			if (error != NULL) {
-				*error = [NSError errorWithDomain:@"vfl" code:13
-										userInfo:@{ NSLocalizedDescriptionKey:
-														@"这套 Virtualization 框架没有 EFI 引导类" }];
-			}
-			return NO;
+			[_startLock unlock];
+			return [self failStartWithCode:13
+								  message:@"这套 Virtualization 框架没有 EFI 引导类"
+									error:error];
 		}
 		[NSFileManager.defaultManager createDirectoryAtPath:VFLEFIDirectory()
 							   withIntermediateDirectories:YES
@@ -386,13 +489,11 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 											 error:&storeError];
 		}
 		if (store == nil) {
-			[self setState:VFLMachineStateError message:storeError.localizedDescription ?: @"EFI 变量存储创建失败"];
-			if (error != NULL) {
-				*error = storeError ?: [NSError errorWithDomain:@"vfl" code:14
-													 userInfo:@{ NSLocalizedDescriptionKey:
-																	 @"EFI 变量存储创建失败" }];
-			}
-			return NO;
+			[_startLock unlock];
+			return [self failStartWithCode:14
+								  message:storeError.localizedDescription ?: @"EFI 变量存储创建失败"
+									detail:storeError
+									 error:error];
 		}
 		VZEFIBootLoader *efiLoader = [(VZEFIBootLoader *)[efiLoaderClass alloc] init];
 		efiLoader.variableStore = store;
@@ -406,23 +507,38 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 		// VZEFIBootLoader 有私有 _ROMImageURL，塞进去后框架会把它当 fd 传给 VMM。
 		NSURL *romURL = VFLVirtualizationEFIROMURLWithName(definition.efiFirmwareName);
 		SEL romSelector = NSSelectorFromString(@"_setROMImageURL:");
-		if (romURL != nil && [efiLoader respondsToSelector:romSelector]) {
-			typedef void (*VFLSetROMFunction)(id, SEL, NSURL *);
-			VFLSetROMFunction setROM = (VFLSetROMFunction)[efiLoader methodForSelector:romSelector];
-			setROM(efiLoader, romSelector, romURL);
-			NSLog(@"[VFL] 使用自带 EFI 固件：%@", romURL.path);
-		} else {
-			NSLog(@"[VFL] 没有可用的自带 EFI 固件，固件大概率会启动失败");
+		if (romURL == nil) {
+			[_startLock unlock];
+			return [self failStartWithCode:18
+								  message:[NSString stringWithFormat:@"找不到 EFI 固件：%@",
+										   definition.efiFirmwareName ?: VFLVirtualizationEFIROMURL().lastPathComponent]
+									error:error];
 		}
+		if (![efiLoader respondsToSelector:romSelector]) {
+			[_startLock unlock];
+			return [self failStartWithCode:18
+								  message:@"VZEFIBootLoader 不支持 _setROMImageURL:"
+									error:error];
+		}
+		typedef void (*VFLSetROMFunction)(id, SEL, NSURL *);
+		VFLSetROMFunction setROM = (VFLSetROMFunction)[efiLoader methodForSelector:romSelector];
+		@try {
+			setROM(efiLoader, romSelector, romURL);
+		} @catch (NSException *exception) {
+			[_startLock unlock];
+			return [self failStartWithCode:18
+								  message:[NSString stringWithFormat:@"设置 EFI 固件失败：%@",
+										   exception.reason ?: @"未知异常"]
+									error:error];
+		}
+		NSLog(@"[VFL] 使用自带 EFI 固件：%@", romURL.path);
 		bootLoader = efiLoader;
 	} else {
 		if (![NSFileManager.defaultManager fileExistsAtPath:definition.kernelPath]) {
-			if (error != NULL) {
-				*error = [NSError errorWithDomain:@"vfl" code:11
-										userInfo:@{ NSLocalizedDescriptionKey:
-														[NSString stringWithFormat:@"内核不存在：%@", definition.kernelPath] }];
-			}
-			return NO;
+			[_startLock unlock];
+			return [self failStartWithCode:11
+								  message:[NSString stringWithFormat:@"内核不存在：%@", definition.kernelPath]
+									error:error];
 		}
 		VZLinuxBootLoader *loader = [(VZLinuxBootLoader *)VFLAlloc(@"VZLinuxBootLoader")
 									 initWithKernelURL:[NSURL fileURLWithPath:definition.kernelPath]];
@@ -438,12 +554,13 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 	int hostToGuest[2] = { -1, -1 };
 	int guestToHost[2] = { -1, -1 };
 	if (pipe(hostToGuest) != 0 || pipe(guestToHost) != 0) {
-		[self setState:VFLMachineStateError message:@"串口管道创建失败"];
-		if (error != NULL) {
-			*error = [NSError errorWithDomain:@"vfl" code:12
-									userInfo:@{ NSLocalizedDescriptionKey: @"串口管道创建失败" }];
+		// 第二条 pipe 失败时第一条的 fd 也要关掉，不能留给下一次启动。
+		for (int index = 0; index < 2; index++) {
+			if (hostToGuest[index] >= 0) close(hostToGuest[index]);
+			if (guestToHost[index] >= 0) close(guestToHost[index]);
 		}
-		return NO;
+		[_startLock unlock];
+		return [self failStartWithCode:12 message:@"串口管道创建失败" error:error];
 	}
 	fcntl(hostToGuest[1], F_SETFL, O_NONBLOCK);
 	[_lock lock];
@@ -497,9 +614,13 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 				readOnly:isReadOnly
 				   error:&diskError];
 		if (disk == nil) {
-			NSLog(@"[VFL] 磁盘打开失败 %@：%@", path, diskError.localizedDescription);
-			diskIndex++;
-			continue;
+			// guestToHost[1] 由 writing _handle 持有，这里只关尚未接管的读端。
+			close(guestToHost[0]);
+			[_startLock unlock];
+			return [self failStartWithCode:19
+								  message:[NSString stringWithFormat:@"磁盘打开失败：%@", path]
+									detail:diskError
+									 error:error];
 		}
 		VZVirtioBlockDeviceConfiguration *block =
 			[(VZVirtioBlockDeviceConfiguration *)VFLAlloc(@"VZVirtioBlockDeviceConfiguration")
@@ -542,13 +663,12 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 
 	NSError *validationError = nil;
 	if (![configuration validateWithError:&validationError]) {
-		NSLog(@"[VFL] 配置校验失败：%@", validationError);
-		[self closeConsolePipes];
-		[self setState:VFLMachineStateError message:validationError.localizedDescription ?: @"配置校验失败"];
-		if (error != NULL) {
-			*error = validationError;
-		}
-		return NO;
+		close(guestToHost[0]);
+		[_startLock unlock];
+		return [self failStartWithCode:20
+							  message:validationError.localizedDescription ?: @"配置校验失败"
+								detail:validationError
+								 error:error];
 	}
 
 	// 私有框架不能静态链接，必须运行时取类，否则 ld 找不到 _OBJC_CLASS_$_VZVirtualMachine。
@@ -558,36 +678,50 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 	// 之前在 dispatch 全局队列里调 start，Virtualization 内部的
 	// dispatch_assert_queue 直接抛 SIGTRAP——这就是“到 EFI 就没日志”的原因。
 	__weak typeof(self) weakSelf = self;
-	__block BOOL startFailed = NO;
+	__block NSString *__strong startFailure = nil;
+	NSError *__autoreleasing *errorOut = error;
 	void (^beginStart)(void) = ^{
 		typeof(self) strongSelf = weakSelf;
 		if (strongSelf == nil) {
 			return;
 		}
-		strongSelf->_machine = [(VZVirtualMachine *)VFLAlloc(@"VZVirtualMachine")
-					initWithConfiguration:configuration];
-		[strongSelf startStatePolling];
-		NSLog(@"[VFL] 开始启动（%@ 模式）",
-			  strongSelf.definition.bootMode == VFLBootModeEFI ? @"EFI" : @"内核");
 		@try {
-			[strongSelf->_machine startWithCompletionHandler:^(NSError *startError) {
-				typeof(self) insideSelf = weakSelf;
-				if (insideSelf == nil) {
-					return;
-				}
-				if (startError != nil) {
-					NSLog(@"[VFL] 启动失败：%@", startError);
-					[insideSelf setState:VFLMachineStateError
-								 message:startError.localizedDescription ?: @"启动失败"];
-					return;
-				}
-				[insideSelf setState:VFLMachineStateRunning message:@"客户机运行中"];
-			}];
+			VZVirtualMachine *machine = [(VZVirtualMachine *)VFLAlloc(@"VZVirtualMachine")
+					initWithConfiguration:configuration];
+			if (machine == nil) {
+				startFailure = @"创建虚拟机失败";
+				return;
+			}
+			strongSelf->_machine = machine;
+			[strongSelf startStatePolling];
+			NSLog(@"[VFL] 开始启动（%@ 模式）",
+				  strongSelf.definition.bootMode == VFLBootModeEFI ? @"EFI" : @"内核");
+			@try {
+				[strongSelf->_machine startWithCompletionHandler:^(NSError *startError) {
+					typeof(self) insideSelf = weakSelf;
+					if (insideSelf == nil) {
+						return;
+					}
+					if (startError != nil) {
+						NSLog(@"[VFL] 启动失败：%@", startError);
+						dispatch_async(dispatch_get_main_queue(), ^{
+							typeof(self) errorSelf = weakSelf;
+							[errorSelf failStartWithCode:21
+												 message:startError.localizedDescription ?: @"启动失败"
+												   detail:startError
+													error:NULL];
+						});
+						return;
+					}
+					[insideSelf setState:VFLMachineStateRunning message:@"客户机运行中"];
+				}];
+			} @catch (NSException *exception) {
+				NSLog(@"[VFL] 启动异常：%@", exception);
+				startFailure = exception.reason ?: @"启动异常";
+			}
 		} @catch (NSException *exception) {
-			NSLog(@"[VFL] 启动异常：%@", exception);
-			startFailed = YES;
-			[strongSelf closeConsolePipes];
-			[strongSelf setState:VFLMachineStateError message:exception.reason ?: @"启动异常"];
+			NSLog(@"[VFL] 创建虚拟机异常：%@", exception);
+			startFailure = exception.reason ?: @"创建虚拟机失败";
 		}
 	};
 	if (NSThread.isMainThread) {
@@ -595,12 +729,9 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 	} else {
 		dispatch_sync(dispatch_get_main_queue(), beginStart);
 	}
-	if (startFailed) {
-		if (error != NULL) {
-			*error = [NSError errorWithDomain:@"vfl" code:11
-									userInfo:@{ NSLocalizedDescriptionKey: @"启动异常" }];
-		}
-		return NO;
+	[_startLock unlock];
+	if (startFailure != nil) {
+		return [self failStartWithCode:21 message:startFailure error:errorOut];
 	}
 	__weak typeof(self) monitorSelf = self;
 	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(20 * NSEC_PER_SEC)),

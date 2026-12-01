@@ -7,6 +7,10 @@
 
 static const uint32_t VFLISOSectorSize = 2048;
 static const NSUInteger VFLISOChunkSize = 4 * 1024 * 1024;
+/// 目录记录、递归深度和候选数量都设上限：损坏或恶意 ISO 里的 size 不能变成一次巨型 readDataOfLength。
+static const uint64_t VFLISOMaxDirectorySize = 64ULL * 1024ULL * 1024ULL;
+static const NSUInteger VFLISOMaxDepth = 8;
+static const NSUInteger VFLISOMaxCandidates = 512;
 
 static NSError *VFLISOError(NSString *message) {
 	return [NSError errorWithDomain:@"vfl.iso"
@@ -76,12 +80,22 @@ static NSInteger VFLISOPathScore(NSString *path) {
 @interface VFLISOScanner : NSObject
 @property (nonatomic, strong) NSFileHandle *handle;
 @property (nonatomic, strong) NSMutableArray<VFLISOCandidate *> *candidates;
+/// ISO 文件实际大小，所有 extent/size 都先和它比对再读取。
+@property (nonatomic, assign) uint64_t fileSize;
+/// 达到上限后停止递归与收集，避免继续扫描。
+@property (nonatomic, assign) BOOL aborted;
 @end
 
 @implementation VFLISOScanner
 
 - (void)scanExtent:(uint32_t)extent size:(uint32_t)size prefix:(NSString *)prefix depth:(NSUInteger)depth {
-	if (size == 0 || extent == 0 || depth > 8) {
+	if (size == 0 || extent == 0 || depth > VFLISOMaxDepth || self.aborted) {
+		return;
+	}
+	// 读取前先按 ISO 实际大小校验 extent*2048+size；越界或超过目录上限就跳过，避免 OOM。
+	uint64_t start = (uint64_t)extent * VFLISOSectorSize;
+	if (size > VFLISOMaxDirectorySize || start > self.fileSize || size > self.fileSize - start) {
+		NSLog(@"[VFL ISO] 目录记录越界或过大（extent=%u size=%u），跳过：%@", extent, size, prefix);
 		return;
 	}
 	@try {
@@ -143,6 +157,21 @@ static NSInteger VFLISOPathScore(NSString *path) {
 			BOOL isKernel = VFLISOKernelName(lowercase);
 			BOOL isInitrd = VFLISOInitrdName(lowercase);
 			if ((isKernel || isInitrd) && recordSize > 0) {
+				if (self.candidates.count >= VFLISOMaxCandidates) {
+					// 候选太多就停止整棵目录树的扫描，限制内存与耗时。
+					self.aborted = YES;
+					NSLog(@"[VFL ISO] 候选文件超过 %lu 个，停止扫描",
+						  (unsigned long)VFLISOMaxCandidates);
+					break;
+				}
+				uint64_t candidateStart = (uint64_t)recordExtent * VFLISOSectorSize;
+				if (recordExtent == 0 || candidateStart > self.fileSize
+					|| recordSize > self.fileSize - candidateStart) {
+					NSLog(@"[VFL ISO] 候选文件越界（extent=%u size=%u），跳过：%@",
+						  recordExtent, recordSize, path);
+					offset += recordLength;
+					continue;
+				}
 				VFLISOCandidate *candidate = [[VFLISOCandidate alloc] init];
 				candidate.path = path;
 				candidate.fileName = name;
@@ -180,6 +209,15 @@ static NSInteger VFLISOPathScore(NSString *path) {
 		}
 		return NO;
 	}
+	// 所有 extent/size 校验都以文件真实大小为准，不能相信 ISO 头里的数字。
+	uint64_t fileSize = [[NSFileManager.defaultManager attributesOfItemAtPath:isoPath
+																   error:NULL][NSFileSize] unsignedLongLongValue];
+	if (fileSize < (uint64_t)17 * VFLISOSectorSize) {
+		if (error != NULL) {
+			*error = VFLISOError(@"镜像太短，不是有效的 ISO");
+		}
+		return NO;
+	}
 
 	@try {
 		[handle seekToOffset:16 * VFLISOSectorSize error:NULL];
@@ -199,9 +237,21 @@ static NSInteger VFLISOPathScore(NSString *path) {
 	const uint8_t *primaryBytes = primary.bytes;
 	uint32_t rootExtent = VFLISOLittleEndian32(primaryBytes + 156 + 2);
 	uint32_t rootSize = VFLISOLittleEndian32(primaryBytes + 156 + 10);
+	// PVD 的 rootSize 同样先校验 extent*2048+size 与 64MB 上限，再交给扫描器读取。
+	uint64_t rootStart = (uint64_t)rootExtent * VFLISOSectorSize;
+	if (rootExtent == 0 || rootSize == 0 || rootSize > VFLISOMaxDirectorySize
+		|| rootStart > fileSize || rootSize > fileSize - rootStart) {
+		NSLog(@"[VFL ISO] 根目录记录越界或过大（extent=%u size=%u，文件 %llu 字节）",
+			  rootExtent, rootSize, (unsigned long long)fileSize);
+		if (error != NULL) {
+			*error = VFLISOError(@"ISO 根目录记录越界或过大");
+		}
+		return NO;
+	}
 
 	VFLISOScanner *scanner = [[VFLISOScanner alloc] init];
 	scanner.handle = handle;
+	scanner.fileSize = fileSize;
 	scanner.candidates = [NSMutableArray array];
 	[scanner scanExtent:rootExtent size:rootSize prefix:@"/" depth:0];
 

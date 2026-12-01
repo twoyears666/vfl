@@ -3,6 +3,7 @@
 
 #import "VFLServer.h"
 
+#import <errno.h>
 #import <fcntl.h>
 #import <string.h>
 #import <sys/socket.h>
@@ -26,16 +27,22 @@
 - (void)close;
 @end
 
-@interface VFLServer ()
+@interface VFLServer () <VFLSessionObserver>
 @property (nonatomic, strong) NSMutableDictionary<NSString *, VFLMachineSession *> *sessionsByName;
 /// 客户端连接要由服务端持有，否则 accept 返回后连接对象立刻被释放。
 @property (nonatomic, strong) NSMutableArray<VFLServerConnection *> *connections;
 @property (nonatomic, strong) NSRecursiveLock *lock;
 @property (nonatomic, assign) int listenFD;
 @property (nonatomic, strong, nullable) dispatch_source_t listenSource;
+/// 已发起启动、但还没真正进入 running 的虚拟机；只有真正跑起来才落盘 firstBoot。
+@property (nonatomic, strong) NSMutableSet<NSString *> *firstBootPendingNames;
 - (void)handleRequest:(NSDictionary *)request connection:(VFLServerConnection *)connection;
 - (void)acceptPendingConnections;
 - (void)removeConnection:(VFLServerConnection *)connection;
+- (void)trackFirstBootForSession:(VFLMachineSession *)session;
+- (void)finishFirstBootForSession:(VFLMachineSession *)session;
+- (void)cancelFirstBootForSession:(VFLMachineSession *)session;
+- (void)detachFirstBootObservers;
 @end
 
 @implementation VFLServer
@@ -46,9 +53,14 @@
 		_sessionsByName = [NSMutableDictionary dictionary];
 		_connections = [NSMutableArray array];
 		_lock = [[NSRecursiveLock alloc] init];
+		_firstBootPendingNames = [NSMutableSet set];
 		_listenFD = -1;
 	}
 	return self;
+}
+
+- (void)dealloc {
+	[self detachFirstBootObservers];
 }
 
 - (void)removeConnection:(VFLServerConnection *)connection {
@@ -111,6 +123,92 @@
 	[_lock unlock];
 }
 
+#pragma mark - 首次启动落盘
+
+/// 启动已发起：登记观察者，等真正进入 running 才改磁盘上的 firstBoot。
+/// 重复 start 同一会话只会登记一次，VFLMachineSession 内部也会去重。
+- (void)trackFirstBootForSession:(VFLMachineSession *)session {
+	NSString *name = session.definition.name;
+	if (name.length == 0) {
+		return;
+	}
+	[_lock lock];
+	[self.firstBootPendingNames addObject:name];
+	[_lock unlock];
+	[session addObserver:self];
+	// 极小概率：VZ 的完成回调先于 addObserver 到达，补一次状态检查。
+	VFLMachineState state = session.state;
+	if (state == VFLMachineStateRunning) {
+		[self finishFirstBootForSession:session];
+	} else if (state == VFLMachineStateStopped || state == VFLMachineStateError) {
+		[self cancelFirstBootForSession:session];
+	}
+}
+
+/// 收到 running：只有仍在待落盘集合里的会话才写盘，写完立即摘观察者防止重复保存。
+- (void)finishFirstBootForSession:(VFLMachineSession *)session {
+	NSString *name = session.definition.name;
+	[_lock lock];
+	if (![self.firstBootPendingNames containsObject:name]) {
+		[_lock unlock];
+		return;
+	}
+	[self.firstBootPendingNames removeObject:name];
+	[_lock unlock];
+	[session removeObserver:self];
+
+	VFLVMStore *store = [[VFLVMStore alloc] init];
+	VFLVMDefinition *definition = [store definitionNamed:name];
+	if (definition == nil || !definition.firstBoot) {
+		return;
+	}
+	definition.firstBoot = NO;
+	NSError *saveError = nil;
+	if (![store saveDefinition:definition error:&saveError]) {
+		NSLog(@"[VFL] %@ 首次启动标记落盘失败：%@", name,
+			  saveError.localizedDescription ?: @"未知错误");
+	}
+}
+
+/// 启动失败或客户机已停：这次不再等 running，清掉待落盘标记与观察者。
+- (void)cancelFirstBootForSession:(VFLMachineSession *)session {
+	NSString *name = session.definition.name;
+	[_lock lock];
+	BOOL wasTracked = [self.firstBootPendingNames containsObject:name];
+	if (wasTracked) {
+		[self.firstBootPendingNames removeObject:name];
+	}
+	[_lock unlock];
+	if (wasTracked) {
+		[session removeObserver:self];
+	}
+}
+
+/// 服务端停止/释放时把观察者从所有会话上摘干净。
+- (void)detachFirstBootObservers {
+	[_lock lock];
+	NSArray<VFLMachineSession *> *sessions = self.sessionsByName.allValues;
+	[self.firstBootPendingNames removeAllObjects];
+	[_lock unlock];
+	for (VFLMachineSession *session in sessions) {
+		[session removeObserver:self];
+	}
+}
+
+#pragma mark - VFLSessionObserver（服务端只关心首次 running）
+
+- (void)session:(VFLMachineSession *)session didChangeState:(VFLMachineState)state message:(NSString *)message {
+	if (state == VFLMachineStateRunning) {
+		[self finishFirstBootForSession:session];
+	} else if (state == VFLMachineStateStopped || state == VFLMachineStateError) {
+		[self cancelFirstBootForSession:session];
+	}
+}
+
+- (void)session:(VFLMachineSession *)session didOutputConsoleData:(NSData *)data {
+	// 控制台输出由各个客户端连接自己订阅，服务端不消费。
+}
+
 #pragma mark - 监听
 
 - (BOOL)startWithError:(NSError **)error {
@@ -170,6 +268,7 @@
 }
 
 - (void)stop {
+	[self detachFirstBootObservers];
 	if (_listenSource != nil) {
 		dispatch_source_cancel(_listenSource);
 		_listenSource = nil;
@@ -216,6 +315,18 @@
 	NSString *command = request[@"cmd"];
 	NSString *name = request[@"vm"];
 
+	// 入口统一校验：cmd 必须是非空字符串；除 list 外 vm 也必须是非空字符串。
+	// 非法请求直接回错误帧，不让 nil/空名字流到后面的字典键操作里。
+	if (![command isKindOfClass:NSString.class] || command.length == 0) {
+		[connection sendJSON:@{ @"ok": @NO, @"error": @"缺少命令 cmd" }];
+		return;
+	}
+	if (![command isEqualToString:@"list"]
+		&& (![name isKindOfClass:NSString.class] || name.length == 0)) {
+		[connection sendJSON:@{ @"ok": @NO, @"error": @"虚拟机名不能为空" }];
+		return;
+	}
+
 	if ([command isEqualToString:@"list"]) {
 		NSMutableArray *items = [NSMutableArray array];
 		for (VFLVMDefinition *definition in [[[VFLVMStore alloc] init] definitions]) {
@@ -250,36 +361,51 @@
 				[connection sendJSON:@{ @"ok": @NO, @"error": error.localizedDescription ?: @"启动失败" }];
 				return;
 			}
-			// 首次成功启动后就不再是首次，GUI 从下一次启动起询问是否删镜像。
-			VFLVMStore *store = [[VFLVMStore alloc] init];
-			VFLVMDefinition *definition = [store definitionNamed:name];
-			if (definition != nil) {
-				definition.firstBoot = NO;
-				[store saveDefinition:definition error:NULL];
-			}
+			// startWithError 返回 YES 只表示启动已发起：等观察者收到 running 才落盘，
+			// 否则 EFI 固件失败也会把 firstBoot 清掉，GUI 会误以为该删安装 ISO。
+			[self trackFirstBootForSession:session];
 			[connection sendJSON:@{ @"ok": @YES, @"state": VFLMachineStateText(session.state) }];
 			return;
 		}
 
 		if ([command isEqualToString:@"shutdown"]) {
+			VFLMachineState state = session.state;
+			// 只有真正 running 才发关机请求；其它状态如实回报，不能让 CLI 以为关机成功。
+			if (state != VFLMachineStateRunning) {
+				[connection sendJSON:@{ @"ok": @NO,
+										@"state": VFLMachineStateText(state),
+										@"error": [NSString stringWithFormat:@"虚拟机未在运行（当前状态：%@）",
+												   VFLMachineStateText(state)] }];
+				return;
+			}
 			[session requestShutdown];
-			[connection sendJSON:@{ @"ok": @YES }];
+			[connection sendJSON:@{ @"ok": @YES, @"state": VFLMachineStateText(session.state) }];
 			return;
 		}
 
 		if ([command isEqualToString:@"kill"]) {
+			VFLMachineState state = session.state;
+			// forceStop 只有在底层 machine 已创建且仍处于活动周期时才有意义。
+			if (session.virtualMachine == nil || !session.isActive) {
+				[connection sendJSON:@{ @"ok": @NO,
+										@"state": VFLMachineStateText(state),
+										@"error": [NSString stringWithFormat:@"虚拟机未启动（当前状态：%@）",
+												   VFLMachineStateText(state)] }];
+				return;
+			}
 			[session forceStop];
-			[connection sendJSON:@{ @"ok": @YES }];
+			[connection sendJSON:@{ @"ok": @YES, @"state": VFLMachineStateText(session.state) }];
 			return;
 		}
 
-		// control：先回 ok，再把历史输出与后续输出都推给这条连接。
-		[session addObserver:connection];
-		connection.attachedSession = session;
+		// control：先把 ok 与历史快照按同一 writeQueue 入队，再挂观察者，
+		// 保证事件不会先于 ok 到达（否则 CLI 进不了控制台，快照也可能重复）。
 		[connection sendJSON:@{ @"ok": @YES,
 								@"state": VFLMachineStateText(session.state),
 								@"message": session.lastMessage ?: @"" }];
 		[connection sendConsoleData:[session consoleSnapshot]];
+		connection.attachedSession = session;
+		[session addObserver:connection];
 		return;
 	}
 
@@ -347,7 +473,26 @@
 }
 
 - (void)sendJSON:(NSDictionary *)object {
-	NSData *body = [NSJSONSerialization dataWithJSONObject:object options:0 error:NULL];
+	NSError *serializationError = nil;
+	NSData *body = [NSJSONSerialization dataWithJSONObject:object options:0 error:&serializationError];
+	if (body == nil) {
+		// 序列化失败也不能静默：尽力回一个最小的错误帧，让客户端知道服务端出问题了。
+		NSLog(@"[VFL] 响应 JSON 序列化失败：%@",
+			  serializationError.localizedDescription ?: @"未知错误");
+		[self sendErrorFrame:@"服务端响应序列化失败"];
+		return;
+	}
+	NSMutableData *line = [body mutableCopy];
+	[line appendBytes:"\n" length:1];
+	if (![self enqueueData:line]) {
+		[self sendErrorFrame:@"服务端写入响应失败"];
+	}
+}
+
+/// 发送一个最小的错误帧（不再走 sendJSON，避免序列化失败时递归）。
+- (void)sendErrorFrame:(NSString *)message {
+	NSData *body = [NSJSONSerialization dataWithJSONObject:@{ @"ok": @NO, @"error": message }
+												   options:0 error:NULL];
 	if (body == nil) {
 		return;
 	}
@@ -365,11 +510,12 @@
 	[self sendJSON:event];
 }
 
-- (void)enqueueData:(NSData *)data {
+/// 把数据排进写队列；返回 NO 表示连接已不可用，调用方可以尽力回错误帧。
+- (BOOL)enqueueData:(NSData *)data {
 	int fd = self.fd;
 	dispatch_queue_t queue = self.writeQueue;
 	if (fd < 0 || queue == nil) {
-		return;
+		return NO;
 	}
 	dispatch_async(queue, ^{
 		const uint8_t *bytes = data.bytes;
@@ -377,12 +523,16 @@
 		while (remaining > 0) {
 			ssize_t written = write(fd, bytes, remaining);
 			if (written <= 0) {
+				NSLog(@"[VFL] 写客户端响应失败，errno=%d；丢弃该连接剩余响应", errno);
+				// 不能在这里再入队错误帧：writeQueue 是串行队列，坏 fd 会让错误帧
+				// 再次写失败、再次入队，形成无限循环。连接断开由读事件负责清理。
 				return;
 			}
 			bytes += written;
 			remaining -= (NSUInteger)written;
 		}
 	});
+	return YES;
 }
 
 - (void)close {

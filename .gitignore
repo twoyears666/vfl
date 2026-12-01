@@ -5,4 +5,6 @@ obj/
 .DS_Store
 
 # 本机从 macOS IPSW 提取并重签的 VZ 框架，体积大且不可再分发
-vendor/
+# MANIFEST.txt 例外：保留 provenance（来源/版本/哈希），随源码入库。
+vendor/*
+!vendor/MANIFEST.txt

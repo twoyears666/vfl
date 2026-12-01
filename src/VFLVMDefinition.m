@@ -3,6 +3,69 @@
 
 #import "VFLVMDefinition.h"
 
+/// 虚拟机名只在这一个地方判定，GUI、store 与 NVRAM 路径共用同一套规则。
+BOOL VFLIsSafeVMName(NSString *name) {
+	if (name.length == 0 || name.length > 80) {
+		return NO;
+	}
+	// 点开头（含 "." / ".."）会变成隐藏文件或目录跳转，一律拒绝。
+	if ([name hasPrefix:@"."]) {
+		return NO;
+	}
+	for (NSUInteger index = 0; index < name.length; index++) {
+		unichar character = [name characterAtIndex:index];
+		// '/' 与 ':' 是路径 / 盘符分隔符；控制字符（含换行、NUL）会破坏文件名与日志。
+		if (character == '/' || character == ':' || character < 0x20 || character == 0x7F) {
+			return NO;
+		}
+	}
+	// 中文、空格等普通字符允许，已有名字如“虚拟机 1”继续可用。
+	return YES;
+}
+
+/// 老版本可能已经存过带冒号/点开头的定义。新建名字必须过 VFLIsSafeVMName，
+/// 但读写删已有定义只要求“拼路径安全”：拒绝路径分隔符、控制字符和 . / ..。
+/// 否则历史定义升级后既打不开也删不掉，用户没法自救。
+static BOOL VFLIsPathSafeVMName(NSString *name) {
+	if (name.length == 0 || name.length > 255) {
+		return NO;
+	}
+	if ([name isEqualToString:@"."] || [name isEqualToString:@".."]) {
+		return NO;
+	}
+	for (NSUInteger index = 0; index < name.length; index++) {
+		unichar character = [name characterAtIndex:index];
+		if (character == '/' || character < 0x20 || character == 0x7F) {
+			return NO;
+		}
+	}
+	return YES;
+}
+
+/// JSON 里的 NSNull 或类型不对的字段都当作缺失，避免向 NSString 发 unsignedLongLongValue 之类的消息。
+static id VFLJSONValue(id value, Class expectedClass) {
+	return [value isKindOfClass:expectedClass] ? value : nil;
+}
+
+/// 已知字段不参与未知字段往返；新增字段时记得同步这里。
+static NSArray<NSString *> *VFLKnownDefinitionKeys(void) {
+	static NSArray<NSString *> *keys = nil;
+	static dispatch_once_t onceToken;
+	dispatch_once(&onceToken, ^{
+		keys = @[
+			@"name", @"kernel", @"initrd", @"disks", @"readOnlyDisks", @"memoryMB",
+			@"cpuCount", @"commandLine", @"distro", @"network", @"mac", @"displays",
+			@"firstBoot", @"bootMode", @"efiFirmware",
+		];
+	});
+	return keys;
+}
+
+@interface VFLVMDefinition ()
+/// 用户手写进 JSON 的未知键：服务端更新 firstBoot、GUI 改设置时原样带回去。
+@property (nonatomic, strong) NSMutableDictionary<NSString *, id> *additionalEntries;
+@end
+
 /// 放在 Media 下：文件 App / Filza 能直接看到虚拟机、镜像和日志。
 NSString *VFLDataDirectory(void) {
 	return @"/var/mobile/Media/VFL";
@@ -54,35 +117,64 @@ NSString *VFLSocketPath(void) {
 		_cpuCount = 2;
 		_displayCount = 1;
 		_firstBoot = YES;
+		// 新对象默认 EFI：安装镜像自带引导器，装完删镜像后仍能从系统盘启动。
+		// 注意这只是「新建」的默认值；从旧 JSON 读出来的定义走下面的 kernel 迁移规则。
+		_bootMode = VFLBootModeEFI;
 	}
 	return self;
 }
 
 + (instancetype)definitionWithDictionary:(NSDictionary *)dictionary {
+	// 手写的 JSON 顶层可能不是字典：一律退回空字典，别让后面的下标访问崩掉。
+	NSDictionary *source = VFLJSONValue(dictionary, NSDictionary.class) ?: @{};
 	VFLVMDefinition *definition = [[VFLVMDefinition alloc] init];
-	definition.name = dictionary[@"name"] ?: @"linux";
-	definition.kernelPath = dictionary[@"kernel"] ?: @"";
-	definition.initrdPath = dictionary[@"initrd"] ?: @"";
-	definition.diskPaths = dictionary[@"disks"] ?: @[];
-	definition.readOnlyDisks = dictionary[@"readOnlyDisks"] ?: @[];
-	definition.memoryMB = [dictionary[@"memoryMB"] unsignedLongLongValue] ?: 2048;
-	definition.cpuCount = [dictionary[@"cpuCount"] unsignedIntegerValue] ?: 2;
-	definition.commandLine = dictionary[@"commandLine"] ?: @"";
-	definition.distroIdentifier = dictionary[@"distro"] ?: @"linux";
-	definition.networkEnabled = [dictionary[@"network"] boolValue];
-	definition.macAddress = dictionary[@"mac"] ?: @"";
-	definition.displayCount = [dictionary[@"displays"] unsignedIntegerValue] ?: 1;
-	definition.firstBoot = dictionary[@"firstBoot"] == nil
-		? YES : [dictionary[@"firstBoot"] boolValue];
-	// 旧定义没有 bootMode，按内核直启处理，避免升级后老虚拟机突然走 EFI。
-	definition.bootMode = [dictionary[@"bootMode"] isEqualToString:@"efi"]
+	definition.name = VFLJSONValue(source[@"name"], NSString.class) ?: @"linux";
+	definition.kernelPath = VFLJSONValue(source[@"kernel"], NSString.class) ?: @"";
+	definition.initrdPath = VFLJSONValue(source[@"initrd"], NSString.class) ?: @"";
+
+	// 数组元素也逐个校验类型，脏数据直接丢弃，不让守护进程按错误路径启动。
+	NSMutableArray<NSString *> *disks = [NSMutableArray array];
+	for (id path in VFLJSONValue(source[@"disks"], NSArray.class) ?: @[]) {
+		if ([path isKindOfClass:NSString.class]) {
+			[disks addObject:path];
+		}
+	}
+	definition.diskPaths = disks;
+	NSMutableArray<NSNumber *> *readOnly = [NSMutableArray array];
+	for (id index in VFLJSONValue(source[@"readOnlyDisks"], NSArray.class) ?: @[]) {
+		if ([index isKindOfClass:NSNumber.class]) {
+			[readOnly addObject:index];
+		}
+	}
+	definition.readOnlyDisks = readOnly;
+
+	definition.memoryMB = [VFLJSONValue(source[@"memoryMB"], NSNumber.class) unsignedLongLongValue] ?: 2048;
+	definition.cpuCount = [VFLJSONValue(source[@"cpuCount"], NSNumber.class) unsignedIntegerValue] ?: 2;
+	definition.commandLine = VFLJSONValue(source[@"commandLine"], NSString.class) ?: @"";
+	definition.distroIdentifier = VFLJSONValue(source[@"distro"], NSString.class) ?: @"linux";
+	definition.networkEnabled = [VFLJSONValue(source[@"network"], NSNumber.class) boolValue];
+	definition.macAddress = VFLJSONValue(source[@"mac"], NSString.class) ?: @"";
+	definition.displayCount = [VFLJSONValue(source[@"displays"], NSNumber.class) unsignedIntegerValue] ?: 1;
+	NSNumber *firstBoot = VFLJSONValue(source[@"firstBoot"], NSNumber.class);
+	definition.firstBoot = firstBoot != nil ? firstBoot.boolValue : YES;
+	// 迁移规则：旧定义没有 bootMode（或值不是 "efi"）一律按内核直启处理，
+	// 避免升级后老虚拟机突然改成 EFI；新建对象的 EFI 默认值只走 init，不走这里。
+	definition.bootMode = [VFLJSONValue(source[@"bootMode"], NSString.class) isEqualToString:@"efi"]
 		? VFLBootModeEFI : VFLBootModeKernel;
-	definition.efiFirmwareName = dictionary[@"efiFirmware"];
+	definition.efiFirmwareName = VFLJSONValue(source[@"efiFirmware"], NSString.class);
+
+	// 去掉已知键后剩下的原样保留，服务端更新 firstBoot、GUI 保存设置时都不丢。
+	NSMutableDictionary<NSString *, id> *additional = [source mutableCopy];
+	[additional removeObjectsForKeys:VFLKnownDefinitionKeys()];
+	definition.additionalEntries = additional;
 	return definition;
 }
 
 - (NSDictionary *)dictionaryRepresentation {
-	NSMutableDictionary *dictionary = [@{
+	// 先铺未知字段，再用已知字段覆盖，用户手写的内容不会被保存设置时抹掉。
+	NSMutableDictionary *dictionary = [self.additionalEntries mutableCopy]
+		?: [NSMutableDictionary dictionary];
+	[dictionary addEntriesFromDictionary:@{
 		@"name": self.name ?: @"linux",
 		@"kernel": self.kernelPath ?: @"",
 		@"initrd": self.initrdPath ?: @"",
@@ -97,15 +189,19 @@ NSString *VFLSocketPath(void) {
 		@"displays": @(self.displayCount),
 		@"firstBoot": @(self.firstBoot),
 		@"bootMode": self.bootMode == VFLBootModeKernel ? @"kernel" : @"efi",
-	} mutableCopy];
+	}];
 	if (self.efiFirmwareName.length > 0) {
 		dictionary[@"efiFirmware"] = self.efiFirmwareName;
+	} else {
+		// efiFirmware 是已知字段，空值不要残留成旧字符串。
+		[dictionary removeObjectForKey:@"efiFirmware"];
 	}
 	return dictionary;
 }
 
 - (NSString *)efiVariableStorePath {
-	NSString *base = self.name.length > 0 ? self.name : @"linux";
+	// 名字不合法时退回默认名，绝不让它拼进 NVRAM 路径。
+	NSString *base = VFLIsPathSafeVMName(self.name) ? self.name : @"linux";
 	return [VFLEFIDirectory() stringByAppendingPathComponent:
 			[base stringByAppendingPathExtension:@"nvram"]];
 }
@@ -165,7 +261,8 @@ NSString *VFLSocketPath(void) {
 }
 
 - (VFLVMDefinition *)definitionNamed:(NSString *)name {
-	if (name.length == 0) {
+	// 名字会拼进定义文件路径：路径不安全就拒绝；老名字里的冒号/点开头仍可读。
+	if (!VFLIsPathSafeVMName(name)) {
 		return nil;
 	}
 	NSString *path = [self.directory stringByAppendingPathComponent:
@@ -179,9 +276,11 @@ NSString *VFLSocketPath(void) {
 }
 
 - (BOOL)saveDefinition:(VFLVMDefinition *)definition error:(NSError **)error {
-	if (definition.name.length == 0) {
+	// 写盘前校验：新建名字已在 UI 严格校验，这里只挡路径穿越并兼容老名字。
+	if (!VFLIsPathSafeVMName(definition.name)) {
 		if (error != NULL) {
-			*error = [NSError errorWithDomain:@"vfl" code:1 userInfo:@{ NSLocalizedDescriptionKey: @"虚拟机名不能为空" }];
+			*error = [NSError errorWithDomain:@"vfl" code:1
+				userInfo:@{ NSLocalizedDescriptionKey: @"虚拟机名不能为空、以点开头或包含 / : 与控制字符，且不超过 80 字符" }];
 		}
 		return NO;
 	}
@@ -197,6 +296,14 @@ NSString *VFLSocketPath(void) {
 }
 
 - (BOOL)deleteDefinitionNamed:(NSString *)name error:(NSError **)error {
+	// 删除同样按名字拼路径；历史名字也必须能删掉，否则无法清理。
+	if (!VFLIsPathSafeVMName(name)) {
+		if (error != NULL) {
+			*error = [NSError errorWithDomain:@"vfl" code:1
+				userInfo:@{ NSLocalizedDescriptionKey: @"虚拟机名不合法" }];
+		}
+		return NO;
+	}
 	NSString *path = [self.directory stringByAppendingPathComponent:
 					  [name stringByAppendingPathExtension:@"json"]];
 	return [NSFileManager.defaultManager removeItemAtPath:path error:error];

@@ -70,7 +70,13 @@ find "$VENDOR/Frameworks" -maxdepth 1 -name '*.dylib' -type f -print0 |
 		codesign --force --sign - "$dylib"
 	done
 codesign --force --sign - "$VENDOR/VZHostCompat.dylib"
-codesign --verify --deep --strict "$VENDOR/VZHostCompat.dylib" || true
+# 签名校验失败必须暴露，不能用 || true 吞掉（本机没有 codesign 才跳过）。
+if command -v codesign >/dev/null 2>&1; then
+	codesign --verify --deep --strict "$VENDOR/VZHostCompat.dylib" ||
+		die "VZHostCompat.dylib 签名校验失败"
+else
+	echo "warning: 未找到 codesign，跳过 VZHostCompat.dylib 签名校验" >&2
+fi
 find "$VENDOR/VirtualMachine.xpc" -type f -perm -111 -print0 |
 	while IFS= read -r -d '' binary; do
 		codesign --force --sign - \

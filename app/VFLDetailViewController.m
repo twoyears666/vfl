@@ -67,32 +67,53 @@
 - (void)viewWillAppear:(BOOL)animated {
 	[super viewWillAppear:animated];
 	[self refreshState];
-	if (self.refreshTimer == nil && self.definition != nil) {
-		__weak typeof(self) weakSelf = self;
-		self.refreshTimer = [NSTimer scheduledTimerWithTimeInterval:2.0
-														   repeats:YES
-															 block:^(NSTimer *timer) {
-			[weakSelf refreshState];
-		}];
-	}
+	[self startRefreshTimer];
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
 	[super viewWillDisappear:animated];
+	[self stopRefreshTimer];
+}
+
+/// 定时器只跟当前 vmName 绑定：切换虚拟机时先停旧的后建新的。
+- (void)startRefreshTimer {
+	if (self.refreshTimer != nil || self.definition == nil) {
+		return;
+	}
+	__weak typeof(self) weakSelf = self;
+	self.refreshTimer = [NSTimer scheduledTimerWithTimeInterval:2.0
+													   repeats:YES
+														 block:^(NSTimer *timer) {
+		[weakSelf refreshState];
+	}];
+}
+
+- (void)stopRefreshTimer {
 	[self.refreshTimer invalidate];
 	self.refreshTimer = nil;
 }
 
 - (void)setVmName:(NSString *)vmName {
+	// 分栏切到另一台机器：旧定时器作废，下面按新定义重启。
+	[self stopRefreshTimer];
 	_vmName = [vmName copy];
 	self.definition = vmName.length > 0
 		? [[[VFLVMStore alloc] init] definitionNamed:vmName] : nil;
+	// clamp 后的内存要立刻落盘，否则下次启动仍会按超限值配置。
+	if (self.definition != nil && self.definition.memoryMB > [self maximumGuestMemoryMB]) {
+		self.definition.memoryMB = [self maximumGuestMemoryMB];
+		[self saveDefinition];
+	}
 	self.state = @"stopped";
 	self.statusMessage = @"";
 	self.title = vmName.length > 0 ? vmName : @"虚拟机";
 	if (self.isViewLoaded) {
 		[self rebuildContent];
 		[self refreshState];
+		// 已经显示在 window 上才启动定时器；否则交给 viewWillAppear。
+		if (self.view.window != nil) {
+			[self startRefreshTimer];
+		}
 	}
 }
 
@@ -216,6 +237,7 @@
 	// 硬件
 	NSUInteger maximumMemoryMB = [self maximumGuestMemoryMB];
 	if (definition.memoryMB > maximumMemoryMB) {
+		// setVmName 里已经把 clamp 结果落盘，这里只保证 UI 与 slider 不越界。
 		definition.memoryMB = maximumMemoryMB;
 	}
 	self.cpuValueLabel = [self valueLabelWithText:

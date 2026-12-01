@@ -74,16 +74,21 @@ jobs:
       - name: 校验 deb 架构与包内路径
         run: |
           set -euo pipefail
-          deb="$(ls packages/*.deb | head -1)"
+          deb="packages/com.twoyears666.vfl_0.2.0_iphoneos-arm64.deb"
+          test -f "$deb" || { echo "找不到 $deb"; ls -l packages; exit 1; }
           echo "产物：$deb"
           dpkg-deb -f "$deb" Architecture | grep -qx iphoneos-arm64
-          dpkg-deb -f "$deb" Version
+          version="$(dpkg-deb -f "$deb" Version)"
+          echo "版本：$version"
+          test "$version" = "0.2.0"
           listing="$(dpkg-deb -c "$deb")"
           echo "$listing"
           grep -q 'var/jb/Applications/VFL.app/VFL' <<<"$listing"
           grep -q 'var/jb/Applications/VFL.app/Info.plist' <<<"$listing"
           grep -q 'var/jb/Applications/VFL.app/logos/debian.png' <<<"$listing"
           grep -q 'var/jb/Applications/VFL.app/Frameworks/Virtualization.framework/Versions/A/Virtualization' <<<"$listing"
+          # arm64 客户机必须用 VZG21.fd；以前从未被任何校验覆盖。
+          grep -q 'var/jb/Applications/VFL.app/Frameworks/Virtualization.framework/Versions/A/Resources/VZG21.fd' <<<"$listing"
           grep -q 'var/jb/Applications/VFL.app/VZHostCompat.dylib' <<<"$listing"
           grep -q 'var/jb/Applications/VFL.app/VirtualMachine.xpc/Contents/MacOS/com.apple.Virtualization.VirtualMachine' <<<"$listing"
           grep -q 'var/jb/usr/bin/vfl' <<<"$listing"
@@ -92,11 +97,17 @@ jobs:
           dpkg-deb -e "$deb" /tmp/deb-control
           test -x /tmp/deb-control/postinst
           grep -q 'finish:restart' /tmp/deb-control/postinst
-          # 两个二进制都必须带虚拟化权限，否则 VZ 建配置时就抛错
+          # 两个二进制都必须带虚拟化权限，且值确为 true（只 grep key 不够）。
           rm -rf /tmp/vfl-check
           dpkg-deb -R "$deb" /tmp/vfl-check
-          ldid -e /tmp/vfl-check/var/jb/Applications/VFL.app/VFL | grep -q com.apple.security.virtualization
-          ldid -e /tmp/vfl-check/var/jb/usr/bin/vfl | grep -q com.apple.security.virtualization
+          check_virtualization_entitlement() {
+            local binary="$1" out="/tmp/vfl-entitlements-$$.plist"
+            ldid -e "$binary" > "$out"
+            /usr/libexec/PlistBuddy -c 'Print :com.apple.security.virtualization' "$out" | grep -qx true
+            rm -f "$out"
+          }
+          check_virtualization_entitlement /tmp/vfl-check/var/jb/Applications/VFL.app/VFL
+          check_virtualization_entitlement /tmp/vfl-check/var/jb/usr/bin/vfl
 
       - name: 上传 deb 产物
         uses: actions/upload-artifact@v4

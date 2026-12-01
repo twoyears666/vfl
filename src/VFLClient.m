@@ -3,18 +3,27 @@
 
 #import "VFLClient.h"
 
+#import <errno.h>
 #import <string.h>
 #import <sys/socket.h>
+#import <sys/time.h>
 #import <sys/un.h>
 #import <unistd.h>
 
 #import "VFLVMDefinition.h"
+
+/// 同步读的超时：服务端卡住时不要让调用方永久挂在 read 上。
+static NSTimeInterval const kVFLReadTimeoutSeconds = 10.0;
+/// 与 vfl 域里其它错误码（30～34）错开，方便事件循环识别超时。
+static NSInteger const kVFLReadTimeoutErrorCode = 36;
 
 @interface VFLClient ()
 @property (nonatomic, assign) int fd;
 @property (nonatomic, strong) NSMutableData *pending;
 @property (nonatomic, strong) NSRecursiveLock *writeLock;
 @property (nonatomic, assign) BOOL streaming;
+/// 进入控制台时的 VM 名：detach 需要把它带回服务端（服务端除 list 外都要求 vm）。
+@property (nonatomic, copy, nullable) NSString *controlVM;
 @property (nonatomic, copy, readwrite) NSString *lastState;
 @end
 
@@ -55,6 +64,16 @@
 		}
 		return nil;
 	}
+	// 阻塞读加超时：否则服务端不回包时同步命令会永久挂住。
+	struct timeval receiveTimeout = { .tv_sec = (time_t)kVFLReadTimeoutSeconds, .tv_usec = 0 };
+	if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &receiveTimeout, sizeof(receiveTimeout)) != 0) {
+		close(fd);
+		if (error != NULL) {
+			*error = [NSError errorWithDomain:@"vfl" code:35
+									userInfo:@{ NSLocalizedDescriptionKey: @"无法设置接收超时" }];
+		}
+		return nil;
+	}
 	VFLClient *client = [[VFLClient alloc] init];
 	client.fd = fd;
 	return client;
@@ -80,7 +99,7 @@
 	return ok;
 }
 
-/// 读一行 JSON。阻塞。
+/// 读一行 JSON。最长等 kVFLReadTimeoutSeconds，超时返回明确的 vfl/36 错误。
 - (nullable NSDictionary *)readLineWithError:(NSError **)error {
 	while (YES) {
 		const uint8_t *bytes = self.pending.bytes;
@@ -97,10 +116,16 @@
 		}
 		uint8_t buffer[4096];
 		ssize_t count = read(self.fd, buffer, sizeof(buffer));
+		int readErrno = errno;
+		if (count < 0 && readErrno == EINTR) {
+			continue;
+		}
 		if (count <= 0) {
+			BOOL timedOut = count < 0 && (readErrno == EAGAIN || readErrno == EWOULDBLOCK);
 			if (error != NULL) {
-				*error = [NSError errorWithDomain:@"vfl" code:32
-										userInfo:@{ NSLocalizedDescriptionKey: @"连接被关闭" }];
+				*error = [NSError errorWithDomain:@"vfl" code:(timedOut ? kVFLReadTimeoutErrorCode : 32)
+										userInfo:@{ NSLocalizedDescriptionKey:
+													timedOut ? @"读取回应超时" : @"连接被关闭" }];
 			}
 			return nil;
 		}
@@ -151,6 +176,7 @@
 		return NO;
 	}
 	self.streaming = YES;
+	self.controlVM = [name copy];
 	self.lastState = response[@"state"] ?: @"";
 	// 后台线程持续读事件（console/state），调用方继续处理自己的输入。
 	NSThread *thread = [[NSThread alloc] initWithBlock:^{
@@ -166,6 +192,10 @@
 		NSError *error = nil;
 		NSDictionary *event = [self readLineWithError:&error];
 		if (event == nil) {
+			// 控制台空闲时读超时不是断线，继续等事件；只有真正的连接错误才退出。
+			if ([error.domain isEqualToString:@"vfl"] && error.code == kVFLReadTimeoutErrorCode) {
+				continue;
+			}
 			break;
 		}
 		void (^handler)(NSDictionary *) = self.eventHandler;
@@ -185,7 +215,13 @@
 - (void)detach {
 	if (self.streaming) {
 		self.streaming = NO;
-		[self sendJSON:@{ @"cmd": @"detach" }];
+		// 服务端除 list 外都要求 vm，detach 也得把进入控制台时的 VM 名带上。
+		NSMutableDictionary *request = [@{ @"cmd": @"detach" } mutableCopy];
+		if (self.controlVM.length > 0) {
+			request[@"vm"] = self.controlVM;
+		}
+		[self sendJSON:request];
+		self.controlVM = nil;
 	}
 }
 

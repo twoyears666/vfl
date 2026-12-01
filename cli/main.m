@@ -340,6 +340,11 @@ int main(int argc, char *argv[]) {
 				return 2;
 			}
 			NSString *name = [NSString stringWithUTF8String:argv[2]];
+			// 空名字会让服务端拿 nil 当字典键（启动命令会崩），在 CLI 这边就拦住。
+			if (name.length == 0) {
+				fprintf(stderr, "vfl: 虚拟机名称不能为空\n");
+				return 2;
+			}
 			if ([command isEqualToString:@"control"]) {
 				return VFLRunControl(name);
 			}

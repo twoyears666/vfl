@@ -15,13 +15,19 @@ static NSString *const VFLSidebarCellIdentifier = @"VFLSidebarCellIdentifier";
 
 @property (nonatomic, strong) NSArray<VFLVMDefinition *> *machines;
 @property (nonatomic, copy) NSDictionary<NSString *, NSString *> *states;
+/// 列表还没 reload 时先记下要选的行，等 reloadMachines 后补选。
+@property (nonatomic, assign) NSUInteger pendingSelectionIndex;
 
 @end
 
 @implementation VFLSidebarViewController
 
 - (instancetype)init {
-	return [self initWithStyle:UITableViewStyleInsetGrouped];
+	self = [self initWithStyle:UITableViewStyleInsetGrouped];
+	if (self) {
+		_pendingSelectionIndex = NSNotFound;
+	}
+	return self;
 }
 
 - (void)viewDidLoad {
@@ -68,8 +74,11 @@ static NSString *const VFLSidebarCellIdentifier = @"VFLSidebarCellIdentifier";
 - (void)selectMachineAtIndex:(NSUInteger)index {
 	[self loadViewIfNeeded];
 	if (index >= self.machines.count) {
+		// 分栏初始化早于 viewWillAppear 的 reloadMachines：先排队，数据到了再选。
+		self.pendingSelectionIndex = index;
 		return;
 	}
+	self.pendingSelectionIndex = NSNotFound;
 	[self.tableView selectRowAtIndexPath:[NSIndexPath indexPathForRow:(NSInteger)index inSection:0]
 								animated:NO
 						  scrollPosition:UITableViewScrollPositionNone];
@@ -81,6 +90,15 @@ static NSString *const VFLSidebarCellIdentifier = @"VFLSidebarCellIdentifier";
 	VFLVMStore *store = [[VFLVMStore alloc] init];
 	self.machines = [store definitions];
 	[self.tableView reloadData];
+
+	// 数据到位后补选排队的初始行（例如分栏首次加载时的第 0 台）。
+	if (self.pendingSelectionIndex != NSNotFound && self.machines.count > 0) {
+		NSUInteger index = MIN(self.pendingSelectionIndex, self.machines.count - 1);
+		self.pendingSelectionIndex = NSNotFound;
+		[self.tableView selectRowAtIndexPath:[NSIndexPath indexPathForRow:(NSInteger)index inSection:0]
+									animated:NO
+							  scrollPosition:UITableViewScrollPositionNone];
+	}
 
 	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
 		NSError *error = nil;

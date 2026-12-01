@@ -36,6 +36,8 @@
 @property (nonatomic, copy) NSString *state;
 @property (nonatomic, assign) BOOL connected;
 @property (nonatomic, assign) BOOL restoredBars;
+/// 每次发起连接递增；页面退出后用来作废在途连接的回调，防止 socket 复活。
+@property (nonatomic, assign) NSUInteger connectionGeneration;
 
 @end
 
@@ -143,6 +145,8 @@
 - (void)viewWillDisappear:(BOOL)animated {
 	[super viewWillDisappear:animated];
 	[self restoreBarsIfNeeded];
+	// 先让在途 connect 的代次失效，下面的 detach/close 才不会被后台回调重新挂上。
+	self.connectionGeneration += 1;
 	[self tearDownDisplay];
 	[self.client detach];
 	[self.client close];
@@ -180,61 +184,86 @@
 	if (self.client != nil) {
 		return;
 	}
+	// 代次 +1：页面退出后，后台连接回调即使回来也不会写回 self。
+	self.connectionGeneration += 1;
+	NSUInteger generation = self.connectionGeneration;
 	NSString *name = self.vmName;
+	__weak typeof(self) weakSelf = self;
 	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
 		NSError *error = nil;
 		VFLClient *client = [VFLClient connectWithError:&error];
 		if (client == nil) {
 			dispatch_async(dispatch_get_main_queue(), ^{
-				[self updateHUD:@"连不上守护进程"];
+				typeof(self) strongSelf = weakSelf;
+				if (strongSelf == nil || strongSelf.connectionGeneration != generation
+					|| strongSelf.view.window == nil) {
+					return;
+				}
+				[strongSelf updateHUD:@"连不上守护进程"];
 			});
 			return;
 		}
-		__weak typeof(self) weakSelf = self;
 		client.eventHandler = ^(NSDictionary *event) {
 			[weakSelf handleEvent:event];
 		};
 		if (![client enterControlModeWithVM:name error:&error]) {
 			[client close];
 			dispatch_async(dispatch_get_main_queue(), ^{
-				[self updateHUD:error.localizedDescription ?: @"进入控制台失败"];
+				typeof(self) strongSelf = weakSelf;
+				if (strongSelf == nil || strongSelf.connectionGeneration != generation
+					|| strongSelf.view.window == nil) {
+					return;
+				}
+				[strongSelf updateHUD:error.localizedDescription ?: @"进入控制台失败"];
 			});
 			return;
 		}
 		dispatch_async(dispatch_get_main_queue(), ^{
-			self.client = client;
-			self.connected = YES;
-			[self updateHUD:nil];
-			[self.keyInputView focus];
+			typeof(self) strongSelf = weakSelf;
+			// 页面已退出、view 不在 window 上或已经连上别处：这条连接就地断开，不复活 client。
+			if (strongSelf == nil || strongSelf.connectionGeneration != generation
+				|| strongSelf.view.window == nil || strongSelf.client != nil) {
+				[client detach];
+				[client close];
+				return;
+			}
+			strongSelf.client = client;
+			strongSelf.connected = YES;
+			[strongSelf updateHUD:nil];
+			[strongSelf.keyInputView focus];
 		});
 	});
 }
 
 - (void)handleEvent:(NSDictionary *)event {
-	NSString *kind = event[@"event"];
-	if ([kind isEqualToString:@"console"]) {
-		NSString *base64 = event[@"data"];
-		NSData *data = [[NSData alloc] initWithBase64EncodedString:base64 ?: @""
-														   options:0];
-		if (data.length > 0) {
-			dispatch_async(dispatch_get_main_queue(), ^{
-				[self.emulator feed:data];
-				[self.terminalView setNeedsDisplay];
-			});
+	__weak typeof(self) weakSelf = self;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		typeof(self) strongSelf = weakSelf;
+		// 事件来自后台 socket，页面已经离开 window 就不再回写 UI。
+		if (strongSelf == nil || strongSelf.view.window == nil) {
+			return;
 		}
-		return;
-	}
-	if ([kind isEqualToString:@"state"]) {
-		NSString *state = event[@"state"] ?: @"unknown";
-		NSString *message = event[@"message"];
-		dispatch_async(dispatch_get_main_queue(), ^{
-			self.state = state;
-			if ([state isEqualToString:@"running"]) {
-				[self prepareDisplayIfPossible];
+		NSString *kind = event[@"event"];
+		if ([kind isEqualToString:@"console"]) {
+			NSString *base64 = event[@"data"];
+			NSData *data = [[NSData alloc] initWithBase64EncodedString:base64 ?: @""
+															   options:0];
+			if (data.length > 0) {
+				[strongSelf.emulator feed:data];
+				[strongSelf.terminalView setNeedsDisplay];
 			}
-			[self updateHUD:message];
-		});
-	}
+			return;
+		}
+		if ([kind isEqualToString:@"state"]) {
+			NSString *state = event[@"state"] ?: @"unknown";
+			NSString *message = event[@"message"];
+			strongSelf.state = state;
+			if ([state isEqualToString:@"running"]) {
+				[strongSelf prepareDisplayIfPossible];
+			}
+			[strongSelf updateHUD:message];
+		}
+	});
 }
 
 #pragma mark - 画面
@@ -305,8 +334,9 @@
 - (void)tearDownDisplay {
 	[self.displayView cancelAllTouches];
 	[self.displayView removeFromSuperview];
+	// setter 在 displayView 为 nil 时会提前返回，先直接改 ivar 再清视图，状态才不会残留 YES。
+	_displayActive = NO;
 	self.displayView = nil;
-	self.displayActive = NO;
 	self.displayAttempts = 0;
 	self.terminalView.hidden = NO;
 }

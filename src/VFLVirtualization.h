@@ -117,11 +117,16 @@ typedef NS_ENUM(NSInteger, VZVirtualMachineState) {
 #define VFLAlloc(classNameLiteral) \
 	((id)[(NSClassFromString(classNameLiteral)) alloc])
 
+/// 返回运行时资源所在的 App bundle 路径：GUI 用 mainBundle，独立 CLI/daemon 的
+/// mainBundle 是 /usr/bin，需要回退到常见的越狱/非越狱安装目录。
+/// 判据是 VZHostCompat.dylib 是否存在，避免在错误目录里找框架和固件。
+NSString *VFLRuntimeBundlePath(void);
+
 /// 运行时加载 Virtualization.framework 并确认必需类都在。返回 NO 时 diagnostic 说明缺了什么。
 BOOL VFLVirtualizationPrepare(NSString *_Nullable *_Nullable diagnostic);
 
-/// App 自带的 EFI 固件（VZG21.fd / VZG11.fd）。VMM 默认去 /System 下找，
-/// iPad 上没有，需要显式喂给它。按 VZG21 → VZG11 的顺序取第一个存在的。
+/// App 自带的 EFI 固件（仅 VZG21.fd；VZG11 是 x86_64 固件，不适用于 arm64 客户机）。
+/// VMM 默认去 /System 下找，iPad 上没有，需要显式喂给它。
 NSURL *_Nullable VFLVirtualizationEFIROMURL(void);
 
 /// 同上，但只认指定的文件名；传 nil 等价于 VFLVirtualizationEFIROMURL()。

@@ -18,6 +18,10 @@ FOUNDATION_EXPORT NSString *VFLEFIDirectory(void);
 FOUNDATION_EXPORT NSString *VFLRunDirectory(void);
 FOUNDATION_EXPORT NSString *VFLSocketPath(void);
 
+/// 虚拟机名会直接拼进定义 / 磁盘 / NVRAM 路径：拒绝空串、路径分隔符、控制字符、
+/// "." / ".."、以点开头以及超过 80 字符的名字；中文和空格正常使用。
+FOUNDATION_EXPORT BOOL VFLIsSafeVMName(NSString *name);
+
 /// 引导方式：EFI 固件可以装完系统后直接从磁盘引导；内核直启需要 host 上有内核文件。
 typedef NS_ENUM(NSInteger, VFLBootMode) {
 	VFLBootModeEFI = 0,
@@ -49,8 +53,8 @@ typedef NS_ENUM(NSInteger, VFLBootMode) {
 @property (nonatomic, assign) VFLBootMode bootMode;
 /// EFI NVRAM 文件路径（按虚拟机名派生，跨启动保留引导项）。
 @property (nonatomic, readonly, copy) NSString *efiVariableStorePath;
-/// 指定用哪个 EFI 固件（VZG21.fd / VZG11.fd）。留空表示按默认顺序挑第一个存在的。
-/// 固件换代常伴随设备树差异，能换一版试是排查 EFI 起不来的最省事手段。
+/// 指定用哪个 EFI 固件；留空表示用默认的 VZG21.fd。
+/// 注意 VZG11.fd 是 x86_64 固件，arm64 客户机指定它也会被忽略。
 @property (nonatomic, copy, nullable) NSString *efiFirmwareName;
 
 + (instancetype)definitionWithDictionary:(NSDictionary *)dictionary;

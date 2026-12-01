@@ -35,8 +35,37 @@ static NSString *const VFLBundledImages[] = {
 	@"Virtualization.framework/Virtualization",
 };
 
+/// 独立 CLI/daemon 的 mainBundle 是 /usr/bin，资源其实还在 App bundle 里。
+/// 先用 mainBundle，再按 VZHostCompat.dylib 是否存在回退到常见安装目录。
+NSString *VFLRuntimeBundlePath(void) {
+	static NSString *cached = nil;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		NSFileManager *manager = NSFileManager.defaultManager;
+		NSMutableArray<NSString *> *candidates = [NSMutableArray array];
+		NSString *mainPath = NSBundle.mainBundle.bundlePath;
+		if (mainPath.length > 0) {
+			[candidates addObject:mainPath];
+		}
+		[candidates addObject:@"/var/jb/Applications/VFL.app"];
+		[candidates addObject:@"/Applications/VFL.app"];
+		for (NSString *path in candidates) {
+			NSString *hook = [path stringByAppendingPathComponent:@"VZHostCompat.dylib"];
+			if ([manager fileExistsAtPath:hook]) {
+				cached = path;
+				NSLog(@"[VFL] 运行时资源目录：%@", path);
+				return;
+			}
+		}
+		// 没找到 hook 时仍保留 mainBundle，让后续 prepare 给出明确的缺少 hook 诊断。
+		cached = mainPath ?: @"";
+		NSLog(@"[VFL] 未找到 VZHostCompat.dylib，继续使用 mainBundle：%@", cached);
+	});
+	return cached;
+}
+
 static NSString *VFLBundleRelativePath(NSString *relative) {
-	NSString *frameworks = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks"];
+	NSString *frameworks = [VFLRuntimeBundlePath() stringByAppendingPathComponent:@"Frameworks"];
 	return [frameworks stringByAppendingPathComponent:relative];
 }
 
@@ -120,7 +149,7 @@ NSURL *VFLVirtualizationEFIROMURL(void) {
 }
 
 NSURL *VFLVirtualizationEFIROMURLWithName(NSString *name) {
-	NSString *resources = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:
+	NSString *resources = [VFLRuntimeBundlePath() stringByAppendingPathComponent:
 		@"Frameworks/Virtualization.framework/Versions/A/Resources"];
 	NSFileManager *manager = NSFileManager.defaultManager;
 	NSMutableArray<NSString *> *candidates = [NSMutableArray array];
@@ -191,7 +220,8 @@ BOOL VFLVirtualizationPrepare(NSString **diagnostic) {
 		}
 
 		// 1. 先加载 host hook：它给 VZ 提供 iOS 缺失的 API 与 XPC 桥。
-		NSString *bundlePath = NSBundle.mainBundle.bundlePath;
+		// 没有 hook 或重绑失败时 VZ 一启动就会崩，这里必须直接判失败。
+		NSString *bundlePath = VFLRuntimeBundlePath();
 		// hook 默认去找 /var/root/VirtualMac/payload；我们用 App 自带的副本。
 		NSString *vmmBinary = [bundlePath stringByAppendingPathComponent:
 			@"VirtualMachine.xpc/Contents/MacOS/com.apple.Virtualization.VirtualMachine"];
@@ -231,11 +261,16 @@ BOOL VFLVirtualizationPrepare(NSString **diagnostic) {
 
 		void *hook = NULL;
 		NSString *hookPath = [bundlePath stringByAppendingPathComponent:@"VZHostCompat.dylib"];
-		if ([NSFileManager.defaultManager fileExistsAtPath:hookPath]) {
-			hook = dlopen(hookPath.fileSystemRepresentation, RTLD_NOW | RTLD_GLOBAL);
-			if (hook == NULL) {
-				[failures addObject:[NSString stringWithFormat:@"VZHostCompat：%s", dlerror() ?: "加载失败"]];
-			}
+		if (![NSFileManager.defaultManager fileExistsAtPath:hookPath]) {
+			reason = [NSString stringWithFormat:@"缺少 VZHostCompat hook：%@", hookPath];
+			ready = NO;
+			return;
+		}
+		hook = dlopen(hookPath.fileSystemRepresentation, RTLD_NOW | RTLD_GLOBAL);
+		if (hook == NULL) {
+			reason = [NSString stringWithFormat:@"VZHostCompat 加载失败：%s", dlerror() ?: "未知错误"];
+			ready = NO;
+			return;
 		}
 
 		// 2. 按依赖顺序加载自带框架；系统里已有的镜像会直接命中缓存。
@@ -270,10 +305,16 @@ BOOL VFLVirtualizationPrepare(NSString **diagnostic) {
 			return;
 		}
 
-		if (hook != NULL) {
-			VFLRebindVirtualization(hook, failures);
+		// 重绑失败必须拦住启动；可选框架（vmnet 等）加载失败只是警告，
+		// 不能混进同一个 failures 数组，否则 hook 明明正常也会误报致命错误。
+		NSMutableArray<NSString *> *rebindFailures = [NSMutableArray array];
+		VFLRebindVirtualization(hook, rebindFailures);
+		if (rebindFailures.count > 0) {
+			reason = [NSString stringWithFormat:@"Virtualization 运行时准备失败：%@",
+					  [rebindFailures componentsJoinedByString:@"；"]];
+			ready = NO;
+			return;
 		}
-
 		if (failures.count > 0) {
 			NSLog(@"[VFL] Virtualization 加载警告：%@", [failures componentsJoinedByString:@"；"]);
 		}
@@ -282,6 +323,9 @@ BOOL VFLVirtualizationPrepare(NSString **diagnostic) {
 
 	if (diagnostic != NULL) {
 		*diagnostic = reason;
+	}
+	if (!ready && reason.length > 0) {
+		NSLog(@"[VFL] Virtualization 准备失败：%@", reason);
 	}
 	return ready;
 }

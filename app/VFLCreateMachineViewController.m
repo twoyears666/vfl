@@ -364,8 +364,10 @@
 	self.isoLabel.text = [NSString stringWithFormat:@"%@\n正在从镜像提取内核…", isoPath];
 	self.isoLabel.textColor = UIColor.secondaryLabelColor;
 
-	NSString *folder = [VFLBootDirectory() stringByAppendingPathComponent:
-						isoPath.lastPathComponent.stringByDeletingPathExtension];
+	// 用完整文件名（含扩展名）建目录：a.iso 与 a.img 不再抽到同一处互相覆盖。
+	NSString *fileName = isoPath.lastPathComponent.length > 0
+		? isoPath.lastPathComponent : @"install.iso";
+	NSString *folder = [VFLBootDirectory() stringByAppendingPathComponent:fileName];
 	__weak typeof(self) weakSelf = self;
 	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
 		NSString *kernel = nil;
@@ -387,8 +389,13 @@
 				strongSelf.isoLabel.textColor = UIColor.secondaryLabelColor;
 				return;
 			}
-			strongSelf.kernelField.text = kernel;
-			strongSelf.initrdField.text = initrd ?: @"";
+			// 提取期间用户可能已经手填了路径：只填空字段，不覆盖手动输入。
+			if (strongSelf.kernelField.text.length == 0) {
+				strongSelf.kernelField.text = kernel;
+			}
+			if (strongSelf.initrdField.text.length == 0) {
+				strongSelf.initrdField.text = initrd ?: @"";
+			}
 			strongSelf.isoLabel.text = [NSString stringWithFormat:@"%@\n已提取：%@", isoPath,
 										kernel.lastPathComponent];
 			strongSelf.isoLabel.textColor = UIColor.labelColor;
@@ -406,6 +413,12 @@
 - (void)createTapped {
 	NSString *name = [self.nameField.text stringByTrimmingCharactersInSet:
 					  NSCharacterSet.whitespaceAndNewlineCharacterSet];
+	// 名称会拼进定义 / 磁盘 / NVRAM 路径：先统一校验，非法时直接报错且不写任何文件。
+	if (!VFLIsSafeVMName(name)) {
+		[self presentMessage:@"名字不合法"
+					  detail:@"名称不能为空、以点开头、包含 / : 或控制字符，且不超过 80 个字符；中文和空格可以用。"];
+		return;
+	}
 	NSString *kernel = [self.kernelField.text stringByTrimmingCharactersInSet:
 						NSCharacterSet.whitespaceAndNewlineCharacterSet];
 	BOOL kernelMode = self.bootModeControl.selectedSegmentIndex == 1;

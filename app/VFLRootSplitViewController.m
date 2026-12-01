@@ -44,6 +44,8 @@
 	NSArray<VFLVMDefinition *> *machines = [[[VFLVMStore alloc] init] definitions];
 	if (machines.count > 0) {
 		self.detailViewController.vmName = machines.firstObject.name;
+		// 侧栏此时还没 reload 出数据，selectMachineAtIndex: 会记下待选行，
+		// 等它的 reloadMachines 完成后补选第 0 台，避免初始行空白。
 		[self.sidebarViewController selectMachineAtIndex:0];
 	}
 }
