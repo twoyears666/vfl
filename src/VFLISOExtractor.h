@@ -16,6 +16,13 @@ NS_ASSUME_NONNULL_BEGIN
 							   initrd:(NSString *_Nullable *_Nullable)initrdPath
 								error:(NSError **)error;
 
+/// 把 ISO 的默认 EFI 启动项（/EFI/BOOT/BOOTAA64.EFI）的目录项改指向
+/// GRUBAA64.EFI，生成一份新镜像。用于绕过 shim 的 MOK 变量处理。
+/// 原镜像不动；找不到两个启动文件、越界或写入失败时返回 NO。
++ (BOOL)patchGRUBBootEntryInISOAtPath:(NSString *)isoPath
+							   toPath:(NSString *)destinationPath
+								error:(NSError **)error;
+
 @end
 
 NS_ASSUME_NONNULL_END

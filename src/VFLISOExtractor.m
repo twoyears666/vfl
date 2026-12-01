@@ -31,6 +31,8 @@ static uint32_t VFLISOLittleEndian32(const uint8_t *bytes) {
 @property (nonatomic, assign) uint32_t extent;
 @property (nonatomic, assign) uint32_t length;
 @property (nonatomic, assign) NSInteger score;
+/// 目录项在 ISO 文件里的绝对偏移；patchGRUBBootEntry 要用它改 extent/length。
+@property (nonatomic, assign) uint64_t recordOffset;
 @end
 
 @implementation VFLISOCandidate
@@ -80,6 +82,8 @@ static NSInteger VFLISOPathScore(NSString *path) {
 @interface VFLISOScanner : NSObject
 @property (nonatomic, strong) NSFileHandle *handle;
 @property (nonatomic, strong) NSMutableArray<VFLISOCandidate *> *candidates;
+/// EFI 启动文件目录项（BOOTAA64.EFI / GRUBAA64.EFI），供 patchGRUBBootEntry 使用。
+@property (nonatomic, strong) NSMutableArray<VFLISOCandidate *> *bootEntries;
 /// ISO 文件实际大小，所有 extent/size 都先和它比对再读取。
 @property (nonatomic, assign) uint64_t fileSize;
 /// 达到上限后停止递归与收集，避免继续扫描。
@@ -149,11 +153,28 @@ static NSInteger VFLISOPathScore(NSString *path) {
 		uint32_t recordExtent = VFLISOLittleEndian32(bytes + offset + 2);
 		uint32_t recordSize = VFLISOLittleEndian32(bytes + offset + 10);
 		NSString *path = [prefix stringByAppendingPathComponent:name];
+		NSString *lowercase = name.lowercaseString;
+
+		// /EFI/BOOT 下的 arm64 启动文件：记录目录项位置，供 patchGRUBBootEntry 改写。
+		if (([lowercase isEqualToString:@"bootaa64.efi"] || [lowercase isEqualToString:@"grubaa64.efi"])
+			&& [path.lowercaseString containsString:@"/efi/boot/"]
+			&& self.bootEntries.count < 16) {
+			uint64_t candidateStart = (uint64_t)recordExtent * VFLISOSectorSize;
+			if (recordSize > 0 && candidateStart <= self.fileSize
+				&& recordSize <= self.fileSize - candidateStart) {
+				VFLISOCandidate *entry = [[VFLISOCandidate alloc] init];
+				entry.path = path;
+				entry.fileName = name;
+				entry.extent = recordExtent;
+				entry.length = recordSize;
+				entry.recordOffset = start + offset;
+				[self.bootEntries addObject:entry];
+			}
+		}
 
 		if ((flags & 0x02) != 0) {
 			[self scanExtent:recordExtent size:recordSize prefix:path depth:depth + 1];
 		} else {
-			NSString *lowercase = name.lowercaseString;
 			BOOL isKernel = VFLISOKernelName(lowercase);
 			BOOL isInitrd = VFLISOInitrdName(lowercase);
 			if ((isKernel || isInitrd) && recordSize > 0) {
@@ -253,6 +274,7 @@ static NSInteger VFLISOPathScore(NSString *path) {
 	scanner.handle = handle;
 	scanner.fileSize = fileSize;
 	scanner.candidates = [NSMutableArray array];
+	scanner.bootEntries = [NSMutableArray array];
 	[scanner scanExtent:rootExtent size:rootSize prefix:@"/" depth:0];
 
 	VFLISOCandidate *bestKernel = nil;
@@ -345,6 +367,149 @@ static NSInteger VFLISOPathScore(NSString *path) {
 		}
 		return NO;
 	}
+	return YES;
+}
+
+#pragma mark - 启动项修补
+
+static void VFLISOAppendBigEndian32(NSMutableData *data, uint32_t value) {
+	uint8_t bytes[4] = {
+		(uint8_t)(value >> 24), (uint8_t)(value >> 16),
+		(uint8_t)(value >> 8), (uint8_t)value,
+	};
+	[data appendBytes:bytes length:4];
+}
+
+/// 把 BOOTAA64.EFI 的目录项改指向 GRUBAA64.EFI 的数据区。
+/// 目录项里 extent 和长度各存两份（小端 + 大端），四段都要改。
++ (BOOL)patchGRUBBootEntryInISOAtPath:(NSString *)isoPath
+							   toPath:(NSString *)destinationPath
+								error:(NSError **)error {
+	if ([isoPath isEqualToString:destinationPath]) {
+		if (error != NULL) {
+			*error = VFLISOError(@"修补后的镜像不能覆盖原镜像");
+		}
+		return NO;
+	}
+	NSFileManager *manager = NSFileManager.defaultManager;
+	uint64_t fileSize = [[manager attributesOfItemAtPath:isoPath error:NULL][NSFileSize] unsignedLongLongValue];
+	if (fileSize < (uint64_t)17 * VFLISOSectorSize) {
+		if (error != NULL) {
+			*error = VFLISOError(@"镜像太短，不是有效的 ISO");
+		}
+		return NO;
+	}
+	NSFileHandle *handle = [NSFileHandle fileHandleForReadingAtPath:isoPath];
+	if (handle == nil) {
+		if (error != NULL) {
+			*error = VFLISOError(@"打不开安装镜像");
+		}
+		return NO;
+	}
+	NSData *primary = nil;
+	@try {
+		[handle seekToOffset:16 * VFLISOSectorSize error:NULL];
+		primary = [handle readDataOfLength:VFLISOSectorSize];
+	} @catch (NSException *exception) {
+		primary = nil;
+	}
+	if (primary.length < 190 || memcmp(primary.bytes + 1, "CD001", 5) != 0) {
+		[handle closeFile];
+		if (error != NULL) {
+			*error = VFLISOError(@"不是 ISO9660 镜像（可能用了 UDF 布局）");
+		}
+		return NO;
+	}
+	const uint8_t *pvd = primary.bytes;
+	uint32_t rootExtent = VFLISOLittleEndian32(pvd + 156 + 2);
+	uint32_t rootSize = VFLISOLittleEndian32(pvd + 156 + 10);
+	uint64_t rootStart = (uint64_t)rootExtent * VFLISOSectorSize;
+	if (rootExtent == 0 || rootSize == 0 || rootSize > VFLISOMaxDirectorySize
+		|| rootStart > fileSize || rootSize > fileSize - rootStart) {
+		[handle closeFile];
+		if (error != NULL) {
+			*error = VFLISOError(@"ISO 根目录记录越界或过大");
+		}
+		return NO;
+	}
+	VFLISOScanner *scanner = [[VFLISOScanner alloc] init];
+	scanner.handle = handle;
+	scanner.fileSize = fileSize;
+	scanner.candidates = [NSMutableArray array];
+	scanner.bootEntries = [NSMutableArray array];
+	[scanner scanExtent:rootExtent size:rootSize prefix:@"/" depth:0];
+	[handle closeFile];
+
+	VFLISOCandidate *boot = nil;
+	VFLISOCandidate *grub = nil;
+	for (VFLISOCandidate *entry in scanner.bootEntries) {
+		NSString *base = entry.fileName.lowercaseString;
+		if ([base hasPrefix:@"bootaa64.efi"]) {
+			boot = entry;
+		} else if ([base hasPrefix:@"grubaa64.efi"]) {
+			grub = entry;
+		}
+	}
+	if (boot == nil || grub == nil) {
+		if (error != NULL) {
+			*error = VFLISOError(boot == nil
+				? @"镜像 /EFI/BOOT 下找不到 BOOTAA64.EFI"
+				: @"镜像 /EFI/BOOT 下找不到 GRUBAA64.EFI");
+		}
+		return NO;
+	}
+	if (boot.recordOffset + 34 > fileSize || grub.recordOffset + 34 > fileSize) {
+		if (error != NULL) {
+			*error = VFLISOError(@"启动项目录项越界");
+		}
+		return NO;
+	}
+
+	if ([manager fileExistsAtPath:destinationPath] && ![manager removeItemAtPath:destinationPath error:error]) {
+		return NO;
+	}
+	if (![manager copyItemAtPath:isoPath toPath:destinationPath error:error]) {
+		return NO;
+	}
+	NSFileHandle *output = [NSFileHandle fileHandleForUpdatingAtPath:destinationPath];
+	if (output == nil) {
+		if (error != NULL) {
+			*error = VFLISOError(@"打不开修补后的镜像");
+		}
+		return NO;
+	}
+	NSMutableData *fields = [NSMutableData dataWithCapacity:16];
+	VFLISOAppendBigEndian32(fields, grub.extent);
+	VFLISOAppendBigEndian32(fields, grub.length);
+	// 上面先写大端两段，再在前面插小端两段，最终顺序是 LE(extent) BE(extent) LE(len) BE(len)。
+	NSMutableData *patch = [NSMutableData dataWithCapacity:16];
+	uint8_t le[4] = {
+		(uint8_t)grub.extent, (uint8_t)(grub.extent >> 8),
+		(uint8_t)(grub.extent >> 16), (uint8_t)(grub.extent >> 24),
+	};
+	[patch appendBytes:le length:4];
+	[patch appendData:[fields subdataWithRange:NSMakeRange(0, 4)]];
+	le[0] = (uint8_t)grub.length;
+	le[1] = (uint8_t)(grub.length >> 8);
+	le[2] = (uint8_t)(grub.length >> 16);
+	le[3] = (uint8_t)(grub.length >> 24);
+	[patch appendBytes:le length:4];
+	[patch appendData:[fields subdataWithRange:NSMakeRange(4, 4)]];
+	@try {
+		[output seekToOffset:boot.recordOffset + 2 error:NULL];
+		[output writeData:patch];
+		[output synchronizeFile];
+		[output closeFile];
+	} @catch (NSException *exception) {
+		[output closeFile];
+		if (error != NULL) {
+			*error = VFLISOError([NSString stringWithFormat:@"写入修补镜像失败：%@",
+								  exception.reason ?: @"未知错误"]);
+		}
+		return NO;
+	}
+	NSLog(@"[VFL ISO] 已把 %@ 的启动项指向 %@（extent=%u size=%u）",
+		  boot.path, grub.path, grub.extent, grub.length);
 	return YES;
 }
 

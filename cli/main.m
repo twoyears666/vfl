@@ -14,6 +14,7 @@
 #import "VFLClient.h"
 #import "VFLServer.h"
 #import "VFLVMDefinition.h"
+#import "VFLISOExtractor.h"
 
 /// 串口是「字节流」，终端是「字符设备」：所有输出都要排进同一条队，
 /// 否则后台事件线程与主线程的消息会互相插进半行。
@@ -64,6 +65,7 @@ static void VFLPrintUsage(FILE *stream) {
 		  "  vfl control <名称>    连接串口控制台（Ctrl-C 退出，重连仍是同一上下文）\n"
 		  "  vfl shut <名称>       正常关机\n"
 		  "  vfl kill <名称>       强制关机\n"
+		  "  vfl patch-iso <名称>  把该 VM 的 ISO 启动项改成直接 GRUB（绕过 shim）\n"
 		  "  vfl daemon            守护进程（由 LaunchDaemon 调起）\n", stream);
 }
 
@@ -105,6 +107,50 @@ static BOOL VFLEnterRawMode(void) {
 }
 
 #pragma mark - 简单命令
+
+/// 把 VM 的 ISO 启动项改指向 GRUB，绕过 shim 的 MOK 变量处理。
+static int VFLRunPatchISO(NSString *name) {
+	VFLVMStore *store = [[VFLVMStore alloc] init];
+	NSError *error = nil;
+	VFLVMDefinition *definition = [store definitionNamed:name];
+	if (definition == nil) {
+		VFLWriteError([NSString stringWithFormat:@"vfl: 找不到虚拟机 %@", name]);
+		return 1;
+	}
+	NSString *isoPath = nil;
+	NSUInteger isoIndex = NSNotFound;
+	NSUInteger index = 0;
+	for (NSString *path in definition.diskPaths) {
+		if ([path.lowercaseString hasSuffix:@".iso"]) {
+			isoPath = path;
+			isoIndex = index;
+		}
+		index++;
+	}
+	if (isoPath == nil) {
+		VFLWriteError(@"vfl: 这台虚拟机没有挂载 ISO 镜像");
+		return 1;
+	}
+	NSString *base = [isoPath.lastPathComponent stringByDeletingPathExtension];
+	NSString *destination = [[isoPath stringByDeletingLastPathComponent]
+							 stringByAppendingPathComponent:[base stringByAppendingString:@"-grub.iso"]];
+	if (![VFLISOExtractor patchGRUBBootEntryInISOAtPath:isoPath toPath:destination error:&error]) {
+		VFLWriteError([NSString stringWithFormat:@"vfl: 修补 ISO 失败：%@",
+					   error.localizedDescription ?: @"未知错误"]);
+		return 1;
+	}
+	NSMutableArray<NSString *> *disks = [definition.diskPaths mutableCopy];
+	disks[isoIndex] = destination;
+	definition.diskPaths = disks;
+	if (![store saveDefinition:definition error:&error]) {
+		VFLWriteError([NSString stringWithFormat:@"vfl: 已生成 %@，但保存 VM 定义失败：%@",
+					   destination, error.localizedDescription ?: @"未知错误"]);
+		return 1;
+	}
+	VFLWriteString([NSString stringWithFormat:@"已生成 %@，并更新虚拟机 %@ 使用这份镜像。\n",
+					destination, name]);
+	return 0;
+}
 
 static int VFLRunList(void) {
 	NSError *error = nil;
@@ -332,6 +378,18 @@ int main(int argc, char *argv[]) {
 		}
 		if ([command isEqualToString:@"list"]) {
 			return VFLRunList();
+		}
+		if ([command isEqualToString:@"patch-iso"]) {
+			if (argc < 3) {
+				fprintf(stderr, "vfl: patch-iso 需要虚拟机名称\n");
+				return 2;
+			}
+			NSString *name = [NSString stringWithUTF8String:argv[2]];
+			if (name.length == 0) {
+				fprintf(stderr, "vfl: 虚拟机名称不能为空\n");
+				return 2;
+			}
+			return VFLRunPatchISO(name);
 		}
 		if ([command isEqualToString:@"start"] || [command isEqualToString:@"control"]
 			|| [command isEqualToString:@"shut"] || [command isEqualToString:@"kill"]) {

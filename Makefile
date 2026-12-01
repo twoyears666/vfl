@@ -33,7 +33,8 @@ include $(THEOS_MAKE_PATH)/application.mk
 TOOL_NAME = vfl
 vfl_FILES = cli/main.m \
             $(VFL_SHARED_FILES) \
-            src/VFLServer.m
+            src/VFLServer.m \
+            src/VFLISOExtractor.m
 vfl_FRAMEWORKS = Foundation
 vfl_CFLAGS = -fobjc-arc -Wall -Isrc
 vfl_CODESIGN_FLAGS = -Sentitlements.plist
