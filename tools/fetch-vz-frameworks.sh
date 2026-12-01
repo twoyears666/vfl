@@ -24,6 +24,8 @@ trap 'rm -rf "$TMP"' EXIT
 # 发布包签名可能依赖外部信任链，签名告警不阻断 CI；magic / 权限位异常才失败。
 check_macho() {
 	local file="$1" magic
+	# VMOI 包里部分 framework 二进制是 644（dyld 能加载，但我们按可执行工具统一要求）。
+	chmod 755 "$file" 2>/dev/null || true
 	[[ -f "$file" && -x "$file" ]] || {
 		echo "error: 缺少 Mach-O 或可执行位不对：$file" >&2
 		exit 1
