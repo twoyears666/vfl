@@ -151,24 +151,22 @@ NSURL *VFLVirtualizationEFIROMURLWithName(NSString *name) {
 }
 
 NSString *VFLVirtualMachineGuestTypeLinux(void) {
-	// 框架把它导出成数据符号，符号表里写作 __VZVirtualMachineGuestTypeLinux。
-	// dlsym 要的名字比符号表少一个前导下划线（实测 nm 的 ___error 对应
-	// dlsym 的 __error），所以先试 _VZ… 再试 VZ…，两个都不中才退回字面量。
-	static NSString *cached = nil;
+	// 设备实测：dlsym("_VZVirtualMachineGuestTypeLinux") 确实能取到东西，但取出来
+	// 的 NSString 内容是符号名本身，不是 @"Linux"。把这个值塞给 _setGuestType:
+	// 会被框架当成未知类型。所以这里只把 dlsym 结果当诊断信息，真正下发的值
+	// 固定用字面量 @"Linux"——这是 VZ 唯一接受的 Linux 类型字符串。
+	static NSString *cached = @"Linux";
 	static dispatch_once_t once;
 	dispatch_once(&once, ^{
 		const char *names[] = { "_VZVirtualMachineGuestTypeLinux", "VZVirtualMachineGuestTypeLinux" };
-		for (size_t i = 0; i < sizeof(names) / sizeof(names[0]) && cached == nil; i++) {
+		for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
 			NSString *const *slot = (NSString *const *)dlsym(RTLD_DEFAULT, names[i]);
-			if (slot != NULL && *slot != nil) {
-				cached = *slot;
-				NSLog(@"[VFL] 客户机类型常量取自框架（%s）：%@", names[i], cached);
+			if (slot == NULL || *slot == nil) {
+				continue;
 			}
+			NSLog(@"[VFL] dlsym(%s) -> %@（仅诊断，不作为类型值）", names[i], *slot);
 		}
-		if (cached == nil) {
-			cached = @"Linux";
-			NSLog(@"[VFL] 框架没导出客户机类型常量，退回字面量 %@", cached);
-		}
+		NSLog(@"[VFL] 客户机类型固定为 %@", cached);
 	});
 	return cached;
 }
