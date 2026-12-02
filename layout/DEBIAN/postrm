@@ -4,6 +4,10 @@ set -e
 plist=/var/jb/Library/LaunchDaemons/com.twoyears666.vfl.daemon.plist
 launchctl unload "$plist" >/dev/null 2>&1 || true
 
+# 卸载时也要杀掉进程，否则旧二进制会一直留在内存里继续跑。
+killall -9 VFL >/dev/null 2>&1 || true
+killall -9 vfl >/dev/null 2>&1 || true
+
 # 用户数据（磁盘镜像）保留，只清运行时 socket。
 rm -rf /var/mobile/Media/VFL/run
 

@@ -41,6 +41,9 @@ jobs:
           test -x layout/DEBIAN/postinst
           test -x layout/DEBIAN/postrm
           grep -q 'finish:restart' layout/DEBIAN/postinst
+          # 装完必须杀掉旧进程并刷新主屏，否则 iOS 会继续用内存里的旧二进制
+          grep -q 'killall -9 VFL' layout/DEBIAN/postinst
+          grep -q 'sbreload' layout/DEBIAN/postinst
 
       # 终端仿真器是纯 Foundation，可以在 macOS runner 上直接编译并跑回归用例，
       # 不用等设备反馈。newt 安装界面的排版/按键都依赖它。
@@ -85,13 +88,13 @@ jobs:
       - name: 校验 deb 架构与包内路径
         run: |
           set -euo pipefail
-          deb="packages/com.twoyears666.vfl_0.2.2_iphoneos-arm64.deb"
+          deb="packages/com.twoyears666.vfl_0.2.3_iphoneos-arm64.deb"
           test -f "$deb" || { echo "找不到 $deb"; ls -l packages; exit 1; }
           echo "产物：$deb"
           dpkg-deb -f "$deb" Architecture | grep -qx iphoneos-arm64
           version="$(dpkg-deb -f "$deb" Version)"
           echo "版本：$version"
-          test "$version" = "0.2.2"
+          test "$version" = "0.2.3"
           listing="$(dpkg-deb -c "$deb")"
           echo "$listing"
           grep -q 'var/jb/Applications/VFL.app/VFL' <<<"$listing"

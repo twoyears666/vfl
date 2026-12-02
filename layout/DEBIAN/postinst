@@ -18,9 +18,53 @@ chmod 775 "$data/vms" "$data/disks" "$data/boot" "$data/efi"
 plist=/var/jb/Library/LaunchDaemons/com.twoyears666.vfl.daemon.plist
 launchctl unload "$plist" >/dev/null 2>&1 || true
 
-# 让主屏立刻出现图标
-if [ -x /usr/bin/sbreload ]; then
-	/usr/bin/sbreload >/dev/null 2>&1 || true
+# iOS 会把 App 二进制留在内存里：不杀掉正在跑的进程，用户点开的还是旧版本，
+# 表现出来就是"装了跟没装一样"。App 与 CLI/daemon 都要杀。
+killall -9 VFL >/dev/null 2>&1 || true
+killall -9 vfl >/dev/null 2>&1 || true
+
+# 把设备上实际存在哪些 VFL.app 记下来，方便排查"到底跑的是哪一份"。
+# 侧载/TrollStore 的副本会绕过 deb，是最常见的"装了没变化"原因。
+report="$data/install.log"
+{
+	echo "== $(date '+%Y-%m-%d %H:%M:%S') 安装 VFL =="
+	for app in /var/jb/Applications/VFL.app /Applications/VFL.app; do
+		if [ -d "$app" ]; then
+			binary="$app/VFL"
+			if [ -f "$binary" ]; then
+				echo "deb 副本: $binary ($(wc -c <"$binary" | tr -d ' ') 字节)"
+			else
+				echo "deb 副本缺二进制: $app"
+			fi
+		fi
+	done
+	# TrollStore / AltStore 之类会装到 /var/containers/Bundle/Application 下。
+	found_side=0
+	for app in $(find /var/containers/Bundle/Application -maxdepth 2 -name VFL.app 2>/dev/null); do
+		binary="$app/VFL"
+		if [ -f "$binary" ]; then
+			echo "侧载副本: $binary ($(wc -c <"$binary" | tr -d ' ') 字节)"
+			found_side=1
+		fi
+	done
+	if [ "$found_side" = "0" ]; then
+		echo "没有发现侧载副本"
+	fi
+} >>"$report" 2>/dev/null || true
+chown mobile:mobile "$report" 2>/dev/null || true
+
+# 刷新 SpringBoard / LaunchServices，让图标和 Info.plist 版本号立即更新。
+# rootless 的 sbreload 在 /var/jb/usr/bin，rootful 在 /usr/bin，两个都试。
+reloaded=0
+for candidate in /var/jb/usr/bin/sbreload /usr/bin/sbreload; do
+	if [ -x "$candidate" ]; then
+		"$candidate" >/dev/null 2>&1 && reloaded=1
+		break
+	fi
+done
+if [ "$reloaded" = "0" ]; then
+	killall -9 SpringBoard >/dev/null 2>&1 || true
 fi
 
+# Sileo/Zebra 看到这一行会提示用户重启主屏。
 echo "finish:restart"
