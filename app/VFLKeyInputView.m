@@ -6,7 +6,8 @@
 #pragma mark - 按键映射
 
 /// HID 用法号 → 终端要发送的字符序列。
-static NSString *VFLTextForHIDUsage(uint16_t usage) {
+/// applicationCursorKeys 为 YES 时方向键按 DECCKM 发 SS3。
+static NSString *VFLTextForHIDUsage(uint16_t usage, BOOL applicationCursorKeys) {
 	switch (usage) {
 		case 0x29: return @"\x1b";    // Esc
 		case 0x2B: return @"\t";      // Tab
@@ -14,10 +15,10 @@ static NSString *VFLTextForHIDUsage(uint16_t usage) {
 		case 0x58: return @"\r";      // 小键盘回车
 		case 0x2A: return @"\x7f";    // Backspace
 		case 0x4C: return @"\x1b[3~"; // Delete
-		case 0x4F: return @"\x1b[C";  // Right
-		case 0x50: return @"\x1b[D";  // Left
-		case 0x51: return @"\x1b[B";  // Down
-		case 0x52: return @"\x1b[A";  // Up
+		case 0x4F: return applicationCursorKeys ? @"\x1bOC" : @"\x1b[C"; // Right
+		case 0x50: return applicationCursorKeys ? @"\x1bOD" : @"\x1b[D"; // Left
+		case 0x51: return applicationCursorKeys ? @"\x1bOB" : @"\x1b[B"; // Down
+		case 0x52: return applicationCursorKeys ? @"\x1bOA" : @"\x1b[A"; // Up
 		case 0x4A: return @"\x1b[H";  // Home
 		case 0x4D: return @"\x1b[F";  // End
 		case 0x4B: return @"\x1b[5~"; // PageUp
@@ -48,19 +49,6 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 	return NO;
 }
 
-/// 把十六进制字符串还原成字节。
-static NSData *VFLDataFromHexString(NSString *hex) {
-	NSUInteger length = hex.length / 2;
-	NSMutableData *data = [NSMutableData dataWithLength:length];
-	uint8_t *bytes = data.mutableBytes;
-	for (NSUInteger index = 0; index < length; index++) {
-		unsigned int value = 0;
-		[[NSScanner scannerWithString:[hex substringWithRange:NSMakeRange(index * 2, 2)]] scanHexInt:&value];
-		bytes[index] = (uint8_t)value;
-	}
-	return data;
-}
-
 #pragma mark -
 
 @interface VFLKeyInputView () <UITextFieldDelegate>
@@ -68,8 +56,9 @@ static NSData *VFLDataFromHexString(NSString *hex) {
 /// 已按下、还没抬起的键（HID 用法号）。
 @property (nonatomic, strong) NSMutableSet<NSNumber *> *pressedUsages;
 @property (nonatomic, strong) UITextField *softKeyboardField;
-@property (nonatomic, strong) NSTimer *keyRepeatTimer;
-@property (nonatomic, assign) uint16_t repeatingUsage;
+/// 每个键独立维护“首次延迟”和“重复”两个 timer，互不取消。
+@property (nonatomic, strong) NSMutableDictionary<NSNumber *, NSTimer *> *keyRepeatDelayTimers;
+@property (nonatomic, strong) NSMutableDictionary<NSNumber *, NSTimer *> *keyRepeatTimers;
 
 @end
 
@@ -79,6 +68,8 @@ static NSData *VFLDataFromHexString(NSString *hex) {
 	self = [super initWithFrame:frame];
 	if (self) {
 		_pressedUsages = [NSMutableSet set];
+		_keyRepeatDelayTimers = [NSMutableDictionary dictionary];
+		_keyRepeatTimers = [NSMutableDictionary dictionary];
 		self.backgroundColor = [UIColor colorWithWhite:0.09 alpha:0.94];
 		[self buildKeys];
 		self.userInteractionEnabled = YES;
@@ -91,17 +82,19 @@ static NSData *VFLDataFromHexString(NSString *hex) {
 }
 
 - (BOOL)resignFirstResponder {
-	[self stopKeyRepeat];
+	[self stopAllKeyRepeat];
 	return [super resignFirstResponder];
 }
 
 - (void)dealloc {
-	[_keyRepeatTimer invalidate];
+	[self stopAllKeyRepeat];
 }
 
 - (void)focus {
+	// 软键盘输入框占着第一响应者时，外接键盘事件不会走 pressesBegan。
+	// 先收掉它（只有用户显式点键盘按钮才会再弹出），再把输入焦点交回本视图。
 	if (self.softKeyboardField.isFirstResponder) {
-		return;
+		[self.softKeyboardField resignFirstResponder];
 	}
 	[self becomeFirstResponder];
 }
@@ -166,6 +159,9 @@ static NSData *VFLDataFromHexString(NSString *hex) {
 		@[ @"Esc", @"1b" ], @[ @"Tab", @"09" ], @[ @"←", @"1b5b44" ], @[ @"↑", @"1b5b41" ],
 		@[ @"↓", @"1b5b42" ], @[ @"→", @"1b5b43" ], @[ @"⏎", @"0d" ], @[ @"⌫", @"7f" ],
 	];
+	// 与 specs 一一对应的 HID 用法号；按钮统一经 sendUsage 发送，方向键才会跟着 DECCKM 走。
+	NSArray<NSNumber *> *usages = @[ @(0x29), @(0x2B), @(0x50), @(0x52),
+									 @(0x51), @(0x4F), @(0x28), @(0x2A) ];
 	UIStackView *row = [[UIStackView alloc] init];
 	row.translatesAutoresizingMaskIntoConstraints = NO;
 	row.axis = UILayoutConstraintAxisHorizontal;
@@ -180,7 +176,8 @@ static NSData *VFLDataFromHexString(NSString *hex) {
 		[row.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-4.0],
 	]];
 
-	for (NSArray<NSString *> *spec in specs) {
+	for (NSUInteger index = 0; index < specs.count; index++) {
+		NSArray<NSString *> *spec = specs[index];
 		UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
 		[button setTitle:spec[0] forState:UIControlStateNormal];
 		button.titleLabel.font = [UIFont monospacedSystemFontOfSize:14.0 weight:UIFontWeightMedium];
@@ -188,6 +185,7 @@ static NSData *VFLDataFromHexString(NSString *hex) {
 		button.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.14];
 		button.layer.cornerRadius = 6.0;
 		button.accessibilityIdentifier = spec[1];
+		button.tag = usages[index].integerValue;
 		[button addTarget:self action:@selector(keyTapped:) forControlEvents:UIControlEventTouchUpInside];
 		[row addArrangedSubview:button];
 	}
@@ -196,7 +194,7 @@ static NSData *VFLDataFromHexString(NSString *hex) {
 - (void)keyTapped:(UIButton *)sender {
 	// 点完按钮把第一响应者抢回来，否则外接键盘的按键会断。
 	[self becomeFirstResponder];
-	[self sendData:VFLDataFromHexString(sender.accessibilityIdentifier)];
+	[self sendUsage:(uint16_t)sender.tag];
 }
 
 #pragma mark - 发送
@@ -215,7 +213,7 @@ static NSData *VFLDataFromHexString(NSString *hex) {
 }
 
 - (void)sendUsage:(uint16_t)usage {
-	NSString *text = VFLTextForHIDUsage(usage);
+	NSString *text = VFLTextForHIDUsage(usage, self.applicationCursorKeys);
 	if (text.length > 0) {
 		[self sendText:text];
 	}
@@ -223,40 +221,58 @@ static NSData *VFLDataFromHexString(NSString *hex) {
 
 #pragma mark - 长按重复
 
+/// 每个 usage 独立计时：别的键按下/抬起不会取消这个键的连发。
 - (void)startKeyRepeatForUsage:(uint16_t)usage {
-	[self stopKeyRepeat];
 	if (!VFLUsageRepeats(usage)) {
 		return;
 	}
-	self.repeatingUsage = usage;
+	NSNumber *key = @(usage);
+	if (self.keyRepeatDelayTimers[key] != nil || self.keyRepeatTimers[key] != nil) {
+		return;
+	}
 	__weak typeof(self) weakSelf = self;
 	NSTimer *timer = [NSTimer timerWithTimeInterval:0.45 repeats:NO block:^(NSTimer *fired) {
-		[weakSelf beginRepeatingUsage];
+		[weakSelf beginRepeatingUsage:usage];
 	}];
 	[NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
-	self.keyRepeatTimer = timer;
+	self.keyRepeatDelayTimers[key] = timer;
 }
 
-- (void)beginRepeatingUsage {
-	uint16_t usage = self.repeatingUsage;
-	if (usage == 0) {
+- (void)beginRepeatingUsage:(uint16_t)usage {
+	NSNumber *key = @(usage);
+	[self.keyRepeatDelayTimers removeObjectForKey:key];
+	// 延迟期内已经抬起的键不再进入连发。
+	if (![self.pressedUsages containsObject:key]) {
 		return;
 	}
 	__weak typeof(self) weakSelf = self;
 	NSTimer *timer = [NSTimer timerWithTimeInterval:0.09 repeats:YES block:^(NSTimer *fired) {
 		typeof(self) strongSelf = weakSelf;
-		if (strongSelf != nil) {
+		if (strongSelf != nil && [strongSelf.pressedUsages containsObject:@(usage)]) {
 			[strongSelf sendUsage:usage];
 		}
 	}];
 	[NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
-	self.keyRepeatTimer = timer;
+	self.keyRepeatTimers[key] = timer;
 }
 
-- (void)stopKeyRepeat {
-	[self.keyRepeatTimer invalidate];
-	self.keyRepeatTimer = nil;
-	self.repeatingUsage = 0;
+- (void)stopKeyRepeatForUsage:(uint16_t)usage {
+	NSNumber *key = @(usage);
+	[self.keyRepeatDelayTimers[key] invalidate];
+	[self.keyRepeatDelayTimers removeObjectForKey:key];
+	[self.keyRepeatTimers[key] invalidate];
+	[self.keyRepeatTimers removeObjectForKey:key];
+}
+
+- (void)stopAllKeyRepeat {
+	for (NSTimer *timer in self.keyRepeatDelayTimers.allValues) {
+		[timer invalidate];
+	}
+	[self.keyRepeatDelayTimers removeAllObjects];
+	for (NSTimer *timer in self.keyRepeatTimers.allValues) {
+		[timer invalidate];
+	}
+	[self.keyRepeatTimers removeAllObjects];
 }
 
 #pragma mark - 硬件键盘
@@ -268,9 +284,9 @@ static NSData *VFLDataFromHexString(NSString *hex) {
 		if (key == nil) {
 			continue;
 		}
-		consumed = YES;
 		uint16_t usage = (uint16_t)key.keyCode;
-		if (VFLTextForHIDUsage(usage) != nil) {
+		if (VFLTextForHIDUsage(usage, self.applicationCursorKeys) != nil) {
+			consumed = YES;
 			if ([self.pressedUsages containsObject:@(usage)]) {
 				continue;
 			}
@@ -279,15 +295,27 @@ static NSData *VFLDataFromHexString(NSString *hex) {
 			[self startKeyRepeatForUsage:usage];
 			continue;
 		}
-		[self stopKeyRepeat];
 		NSString *characters = key.characters;
 		if (characters.length == 0) {
+			// 纯修饰键（Shift/Ctrl/Option/Command 等）没有字符，不吞，交给系统。
+			continue;
+		}
+		consumed = YES;
+		// Ctrl-C：iPad 外接键盘不一定把字符直接给成 0x03，按修饰键 + c 合成。
+		if ((key.modifierFlags & UIKeyModifierControl) != 0
+			&& [[characters lowercaseString] isEqualToString:@"c"]) {
+			[self sendText:@"\x03"];
 			continue;
 		}
 		if (characters.length == 1) {
-			NSString *control = VFLTextForControlCharacter([characters characterAtIndex:0]);
+			unichar character = [characters characterAtIndex:0];
+			NSString *control = VFLTextForControlCharacter(character);
 			if (control.length > 0) {
 				[self sendText:control];
+				continue;
+			}
+			if (character == 0x03) {
+				[self sendText:@"\x03"];
 				continue;
 			}
 		}
@@ -316,9 +344,7 @@ static NSData *VFLDataFromHexString(NSString *hex) {
 		if ([self.pressedUsages containsObject:@(usage)]) {
 			consumed = YES;
 			[self.pressedUsages removeObject:@(usage)];
-			if (self.repeatingUsage == usage) {
-				[self stopKeyRepeat];
-			}
+			[self stopKeyRepeatForUsage:usage];
 		}
 	}
 	if (!consumed) {

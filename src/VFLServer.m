@@ -5,6 +5,7 @@
 
 #import <errno.h>
 #import <fcntl.h>
+#import <stdatomic.h>
 #import <string.h>
 #import <sys/socket.h>
 #import <sys/stat.h>
@@ -16,6 +17,8 @@
 /// 一条客户端连接。所有读都发生在 socket 队列上，写走自己的串行队列。
 @interface VFLServerConnection : NSObject <VFLSessionObserver>
 @property (nonatomic, assign) int fd;
+/// close 先原子置位，写队列里的任务据此放弃写入，避免 fd 被复用后误写到别的连接。
+@property (nonatomic, assign) atomic_bool writeClosed;
 @property (nonatomic, strong) NSMutableData *pending;
 @property (nonatomic, strong) dispatch_queue_t writeQueue;
 @property (nonatomic, strong) dispatch_source_t readSource;
@@ -398,14 +401,15 @@
 			return;
 		}
 
-		// control：先把 ok 与历史快照按同一 writeQueue 入队，再挂观察者，
-		// 保证事件不会先于 ok 到达（否则 CLI 进不了控制台，快照也可能重复）。
+		// control：先挂观察者，再回 ok + 历史快照，避免挂观察者之前产生的
+		// console/state 事件永久漏掉。事件与快照可能短暂重复（快照取于挂观察者之后），
+		// 但终端按乱序/重复帧幂等处理，漏数据比重复数据难排查得多。
+		connection.attachedSession = session;
+		[session addObserver:connection];
 		[connection sendJSON:@{ @"ok": @YES,
 								@"state": VFLMachineStateText(session.state),
 								@"message": session.lastMessage ?: @"" }];
 		[connection sendConsoleData:[session consoleSnapshot]];
-		connection.attachedSession = session;
-		[session addObserver:connection];
 		return;
 	}
 
@@ -514,10 +518,14 @@
 - (BOOL)enqueueData:(NSData *)data {
 	int fd = self.fd;
 	dispatch_queue_t queue = self.writeQueue;
-	if (fd < 0 || queue == nil) {
+	if (fd < 0 || queue == nil || atomic_load(&_writeClosed)) {
 		return NO;
 	}
 	dispatch_async(queue, ^{
+		// close 会先原子置位再关 fd；这里复查后放弃写入，避免 fd 复用后误写。
+		if (atomic_load(&_writeClosed)) {
+			return;
+		}
 		const uint8_t *bytes = data.bytes;
 		NSUInteger remaining = data.length;
 		while (remaining > 0) {
@@ -542,6 +550,11 @@
 	}
 	[self.attachedSession removeObserver:self];
 	self.attachedSession = nil;
+	// 先阻塞式排空写队列并置 closed，再关 fd：在途任务要么写完，要么看到 closed 放弃；
+	// 不在 writeQueue 上同步关 fd，避免 cancel handler 持读队列等写队列时潜在死锁。
+	dispatch_sync(self.writeQueue, ^{
+		atomic_store(&_writeClosed, true);
+	});
 	if (self.fd >= 0) {
 		close(self.fd);
 		self.fd = -1;

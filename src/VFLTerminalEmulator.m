@@ -66,6 +66,56 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 	VLTerminalParserStateStringIgnore,
 };
 
+/// G0/G1 当前字符集；只有活动集是 DEC 特殊图形时才翻译 0x5F–0x7E。
+typedef NS_ENUM(uint8_t, VLTerminalCharset) {
+	VLTerminalCharsetASCII = 0,
+	VLTerminalCharsetDecSpecialGraphics = 1,
+};
+
+/// 完整终端状态：用于 1049 进/出备用屏，以及 ESC 7/8 保存/恢复。
+typedef struct {
+	NSInteger cursorColumn;
+	NSInteger cursorRow;
+	uint8_t foreground;
+	uint8_t background;
+	uint8_t attributes;
+	NSInteger scrollTop;
+	NSInteger scrollBottom;
+	BOOL wrapPending;
+	VLTerminalCharset g0;
+	VLTerminalCharset g1;
+	BOOL shiftedOut;
+	BOOL insertMode;
+} VLTerminalState;
+
+static VLTerminalState VLTerminalMakeState(NSInteger cursorColumn,
+										   NSInteger cursorRow,
+										   uint8_t foreground,
+										   uint8_t background,
+										   uint8_t attributes,
+										   NSInteger scrollTop,
+										   NSInteger scrollBottom,
+										   BOOL wrapPending,
+										   VLTerminalCharset g0,
+										   VLTerminalCharset g1,
+										   BOOL shiftedOut,
+										   BOOL insertMode) {
+	VLTerminalState state;
+	state.cursorColumn = cursorColumn;
+	state.cursorRow = cursorRow;
+	state.foreground = foreground;
+	state.background = background;
+	state.attributes = attributes;
+	state.scrollTop = scrollTop;
+	state.scrollBottom = scrollBottom;
+	state.wrapPending = wrapPending;
+	state.g0 = g0;
+	state.g1 = g1;
+	state.shiftedOut = shiftedOut;
+	state.insertMode = insertMode;
+	return state;
+}
+
 @implementation VFLTerminalEmulator {
 	/// 当前屏：指向 _mainCells 或 _altCells。
 	VFLTerminalCell *_cells;
@@ -85,16 +135,20 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 	NSInteger _scrollTop;
 	NSInteger _scrollBottom;
 
-	/// ESC 7 / ESC 8 与 CSI s / CSI u 共用同一组保存位置。
-	NSInteger _savedCursorColumn;
-	NSInteger _savedCursorRow;
-	NSInteger _savedForeground;
-	NSInteger _savedBackground;
-	NSInteger _savedAttributes;
+	/// CSI s / CSI u：只保存/恢复光标位置，不碰 SGR。
+	NSInteger _csiSavedCursorColumn;
+	NSInteger _csiSavedCursorRow;
+	/// ESC 7 / ESC 8：位置 + SGR + 属性 + wrap + 字符集 + 插入模式。
+	VLTerminalState _escapeSavedState;
 
-	/// 进备用屏前的主屏光标，退出时恢复。
-	NSInteger _mainScreenCursorColumn;
-	NSInteger _mainScreenCursorRow;
+	/// 每块屏幕各自保存的滚动边距（47/1047 只切 buffer 时也要隔离）。
+	NSInteger _mainScrollTop;
+	NSInteger _mainScrollBottom;
+	NSInteger _altScrollTop;
+	NSInteger _altScrollBottom;
+	/// 1049 的完整状态栈；进备用屏保存，退出恢复。
+	VLTerminalState _alternateSavedState;
+	BOOL _alternateSavedStateValid;
 
 	VLTerminalParserState _parserState;
 	uint8_t _csiPrefix;
@@ -109,9 +163,11 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 	/// 写完最后一个字符后先挂起换行，等下一个字符真的来了再折行。
 	/// 安装器会把 80 列整行写满，立刻折行会多滚一屏、把对话框冲掉。
 	BOOL _wrapPending;
-	/// DEC 特殊图形字符集（ESC ( 0）：安装器的边框全靠它画。
-	BOOL _specialGraphics;
-	uint8_t _charsetDesignator;
+	/// G0/G1 字符集设计符；SO 让 G1 成为活动集，SI 切回 G0。
+	VLTerminalCharset _g0;
+	VLTerminalCharset _g1;
+	BOOL _shiftedOut;
+	uint8_t _charsetDesignator; // 暂存 '(' / ')' 等设计符，等下一个字节确定 G0/G1。
 	/// 插入模式（CSI 4h）。
 	BOOL _insertMode;
 	uint32_t _lastCharacter;
@@ -152,13 +208,25 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 	_attributes = 0;
 	_scrollTop = 0;
 	_scrollBottom = VLTerminalRowCount - 1;
-	_savedCursorColumn = 0;
-	_savedCursorRow = 0;
-	_savedForeground = VLTerminalDefaultForeground;
-	_savedBackground = VLTerminalDefaultBackground;
-	_savedAttributes = 0;
-	_mainScreenCursorColumn = 0;
-	_mainScreenCursorRow = 0;
+	_mainScrollTop = 0;
+	_mainScrollBottom = VLTerminalRowCount - 1;
+	_altScrollTop = 0;
+	_altScrollBottom = VLTerminalRowCount - 1;
+	_csiSavedCursorColumn = 0;
+	_csiSavedCursorRow = 0;
+	_escapeSavedState = VLTerminalMakeState(0, 0,
+										   VLTerminalDefaultForeground,
+										   VLTerminalDefaultBackground,
+										   0,
+										   0,
+										   VLTerminalRowCount - 1,
+										   NO,
+										   VLTerminalCharsetASCII,
+										   VLTerminalCharsetASCII,
+										   NO,
+										   NO);
+	_alternateSavedState = _escapeSavedState;
+	_alternateSavedStateValid = NO;
 	_parserState = VLTerminalParserStateGround;
 	_csiPrefix = 0;
 	_csiParameterCount = 0;
@@ -166,7 +234,9 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 	_utf8PendingCount = 0;
 	_utf8ExpectedCount = 0;
 	_wrapPending = NO;
-	_specialGraphics = NO;
+	_g0 = VLTerminalCharsetASCII;
+	_g1 = VLTerminalCharsetASCII;
+	_shiftedOut = NO;
 	_charsetDesignator = 0;
 	_insertMode = NO;
 	_lastCharacter = ' ';
@@ -244,6 +314,7 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 	switch (_parserState) {
 		case VLTerminalParserStateGround:
 			if (byte == 0x1B) {
+				_wrapPending = NO; // ESC 打断待折行。
 				_parserState = VLTerminalParserStateEscape;
 				return;
 			}
@@ -252,6 +323,7 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 				return;
 			}
 			if (byte == 0x7F) {
+				_wrapPending = NO;
 				return;
 			}
 			[self consumeUTF8Byte:byte];
@@ -261,14 +333,22 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 			[self handleEscape:byte];
 			return;
 
-		case VLTerminalParserStateCharset:
-			// ESC ( X / ESC ) X：X 为 '0' 时切到 DEC 特殊图形字符集，'B'/'A' 之类回到 ASCII。
-			if (_charsetDesignator == '(' || _charsetDesignator == ')') {
-				_specialGraphics = (byte == '0');
+		case VLTerminalParserStateCharset: {
+			// ESC ( X 设 G0，ESC ) X 设 G1；'0' 才是 DEC 特殊图形，'B'/'A' 等回到 ASCII。
+			VLTerminalCharset charset = (byte == '0')
+				? VLTerminalCharsetDecSpecialGraphics
+				: VLTerminalCharsetASCII;
+			if (_charsetDesignator == '(') {
+				_g0 = charset;
+			} else if (_charsetDesignator == ')') {
+				// G1 单独记录：ESC ) 0 不得影响当前 G0，更不得误开特殊图形。
+				_g1 = charset;
 			}
+			// 其余设计符（*、+、#、% 等）安全忽略。
 			_charsetDesignator = 0;
 			_parserState = VLTerminalParserStateGround;
 			return;
+		}
 
 		case VLTerminalParserStateCSI:
 			[self handleCSIByte:byte];
@@ -299,12 +379,14 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 
 	switch (byte) {
 		case 0x08: // \b
+			_wrapPending = NO;
 			if (_cursorColumn > 0) {
 				_cursorColumn--;
 				_generation++;
 			}
 			return;
 		case 0x09: { // \t
+			_wrapPending = NO;
 			NSInteger next = ((_cursorColumn / 8) + 1) * 8;
 			if (next > VLTerminalColumnCount - 1) {
 				next = VLTerminalColumnCount - 1;
@@ -318,19 +400,34 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 		case 0x0A: // \n
 		case 0x0B: // \v
 		case 0x0C: // \f
-			[self lineFeed];
+			[self lineFeed]; // lineFeed 内部清 _wrapPending
 			return;
 		case 0x0D: // \r
+			_wrapPending = NO;
 			if (_cursorColumn != 0) {
 				_cursorColumn = 0;
 				_generation++;
 			}
 			return;
 		case 0x07: // \a
-		case 0x0E: // SO
-		case 0x0F: // SI
+			return;
+		case 0x0E: // SO：切到 G1
+			_wrapPending = NO;
+			if (!_shiftedOut) {
+				_shiftedOut = YES;
+				_generation++;
+			}
+			return;
+		case 0x0F: // SI：切回 G0
+			_wrapPending = NO;
+			if (_shiftedOut) {
+				_shiftedOut = NO;
+				_generation++;
+			}
 			return;
 		default:
+			// 其他 C0 控制字符同样打断 pending wrap，避免下一次打印先折行。
+			_wrapPending = NO;
 			return;
 	}
 }
@@ -369,10 +466,10 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 			_parserState = VLTerminalParserStateCharset;
 			return;
 		case '7':
-			[self saveCursor];
+			[self saveCursorAndAttributes];
 			return;
 		case '8':
-			[self restoreCursor];
+			[self restoreCursorAndAttributes];
 			return;
 		case 'M':
 			[self reverseIndex];
@@ -454,8 +551,14 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 	return value < 0 ? fallback : value;
 }
 
+/// 对“0 等价于 1”的 CSI 参数取有效值；CSI 0m / ED / EL 不走这里，保持原语义。
+- (NSInteger)countParameterAtIndex:(NSInteger)index {
+	NSInteger value = [self parameterAtIndex:index defaultValue:1];
+	return value == 0 ? 1 : value;
+}
+
 - (void)dispatchCSI:(uint8_t)final {
-	NSInteger count = [self parameterAtIndex:0 defaultValue:1];
+	NSInteger count = [self countParameterAtIndex:0];
 
 	switch (final) {
 		case 'A':
@@ -497,6 +600,7 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 			[self applyModes:final == 'h'];
 			return;
 		case 'r': {
+			// DECSTBM 只设置滚动边距，不移动光标。
 			NSInteger top = [self parameterAtIndex:0 defaultValue:1] - 1;
 			NSInteger bottom = [self parameterAtIndex:1 defaultValue:VLTerminalRowCount] - 1;
 			if (top < 0) {
@@ -508,14 +612,13 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 			if (top < bottom) {
 				_scrollTop = top;
 				_scrollBottom = bottom;
-				_cursorColumn = 0;
-				_cursorRow = top;
-				_generation++;
 			} else {
 				_scrollTop = 0;
 				_scrollBottom = VLTerminalRowCount - 1;
-				_generation++;
 			}
+			[self saveScrollMarginsForCurrentScreen];
+			_wrapPending = NO;
+			_generation++;
 			return;
 		}
 		case 'S':
@@ -549,10 +652,10 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 			}
 			return;
 		case 's':
-			[self saveCursor];
+			[self saveCursorPositionOnly];
 			return;
 		case 'u':
-			[self restoreCursor];
+			[self restoreCursorPositionOnly];
 			return;
 		default:
 			// 'q' 'n' 'c' 't' 'p' 等一律安全忽略。
@@ -581,8 +684,6 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 	}
 	_cursorColumn = column;
 	_cursorRow = row;
-	_wrapPending = NO;
-	// 光标方块也是画面的一部分，移动同样要让 UI 重画。
 	_generation++;
 }
 
@@ -590,19 +691,49 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 	[self setCursorColumn:_cursorColumn + columnDelta row:_cursorRow + rowDelta];
 }
 
-- (void)saveCursor {
-	_savedCursorColumn = _cursorColumn;
-	_savedCursorRow = _cursorRow;
-	_savedForeground = _foreground;
-	_savedBackground = _background;
-	_savedAttributes = _attributes;
+/// CSI s：只存位置。
+- (void)saveCursorPositionOnly {
+	_csiSavedCursorColumn = _cursorColumn;
+	_csiSavedCursorRow = _cursorRow;
 }
 
-- (void)restoreCursor {
-	_foreground = (uint8_t)_savedForeground;
-	_background = (uint8_t)_savedBackground;
-	_attributes = (uint8_t)_savedAttributes;
-	[self setCursorColumn:_savedCursorColumn row:_savedCursorRow];
+/// CSI u：只恢复位置，不碰 SGR/属性。
+- (void)restoreCursorPositionOnly {
+	[self setCursorColumn:_csiSavedCursorColumn row:_csiSavedCursorRow];
+}
+
+/// ESC 7：位置 + SGR + 属性 + wrap + 字符集 + 插入模式。
+- (void)saveCursorAndAttributes {
+	_escapeSavedState = VLTerminalMakeState(_cursorColumn,
+										   _cursorRow,
+										   _foreground,
+										   _background,
+										   _attributes,
+										   _scrollTop,
+										   _scrollBottom,
+										   _wrapPending,
+										   _g0,
+										   _g1,
+										   _shiftedOut,
+										   _insertMode);
+}
+
+/// ESC 8：恢复 ESC 7 保存的完整状态。
+- (void)restoreCursorAndAttributes {
+	_foreground = _escapeSavedState.foreground;
+	_background = _escapeSavedState.background;
+	_attributes = _escapeSavedState.attributes;
+	_g0 = _escapeSavedState.g0;
+	_g1 = _escapeSavedState.g1;
+	_shiftedOut = _escapeSavedState.shiftedOut;
+	_insertMode = _escapeSavedState.insertMode;
+	_scrollTop = _escapeSavedState.scrollTop;
+	_scrollBottom = _escapeSavedState.scrollBottom;
+	[self saveScrollMarginsForCurrentScreen];
+	_wrapPending = _escapeSavedState.wrapPending;
+	[self setCursorColumn:_escapeSavedState.cursorColumn row:_escapeSavedState.cursorRow];
+	_wrapPending = _escapeSavedState.wrapPending;
+	_generation++;
 }
 
 #pragma mark - 写字符
@@ -614,7 +745,9 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 		_cursorColumn = 0;
 		[self lineFeed];
 	}
-	uint32_t mapped = (_specialGraphics && character >= 0x5F && character <= 0x7E)
+	VLTerminalCharset active = _shiftedOut ? _g1 : _g0;
+	uint32_t mapped = (active == VLTerminalCharsetDecSpecialGraphics
+					   && character >= 0x5F && character <= 0x7E)
 		? VLTerminalDecGraphic(character)
 		: character;
 	if (_insertMode) {
@@ -651,6 +784,7 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 
 /// ESC M：在滚动区顶部时整体下滚一行。
 - (void)reverseIndex {
+	_wrapPending = NO;
 	if (_cursorRow == _scrollTop) {
 		[self scrollDown:1];
 		return;
@@ -663,13 +797,37 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 
 #pragma mark - 滚屏与擦除
 
+/// 写入空白 cell 时的有效前景/背景/属性：反显下交换颜色并清掉 Reverse 位，
+/// 保证 SGR 7 下清行仍是高亮底色，而不是变成黑底。
+- (void)blankForeground:(uint8_t *)foreground
+			 background:(uint8_t *)background
+			 attributes:(uint8_t *)attributes {
+	uint8_t fg = _foreground;
+	uint8_t bg = _background;
+	if ((_attributes & VFLTerminalAttributeReverse) != 0) {
+		// 反显下空白格的有效底色是前景色：交换后清掉 Reverse，
+		// 避免 UI 再反显一次把清行画成黑底。
+		uint8_t swap = fg;
+		fg = bg;
+		bg = swap;
+	}
+	*foreground = fg;
+	*background = bg;
+	*attributes = 0; // 空白格不携带任何属性（粗体/反显都不保留）。
+}
+
+- (void)setBlankCell:(VFLTerminalCell *)cell {
+	cell->character = 0;
+	[self blankForeground:&cell->foreground background:&cell->background attributes:&cell->attributes];
+}
+
 - (void)fillRow:(NSInteger)row {
+	if (row < 0 || row >= VLTerminalRowCount) {
+		return;
+	}
 	VFLTerminalCell *line = &_cells[row * VLTerminalColumnCount];
 	for (NSInteger column = 0; column < VLTerminalColumnCount; column++) {
-		line[column].character = 0;
-		line[column].foreground = _foreground;
-		line[column].background = _background;
-		line[column].attributes = 0;
+		[self setBlankCell:&line[column]];
 	}
 }
 
@@ -723,11 +881,7 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 	}
 	if (mode == 0) {
 		for (NSInteger column = _cursorColumn; column < VLTerminalColumnCount; column++) {
-			VFLTerminalCell *cell = &_cells[_cursorRow * VLTerminalColumnCount + column];
-			cell->character = 0;
-			cell->foreground = _foreground;
-			cell->background = _background;
-			cell->attributes = 0;
+			[self setBlankCell:&_cells[_cursorRow * VLTerminalColumnCount + column]];
 		}
 		for (NSInteger row = _cursorRow + 1; row < VLTerminalRowCount; row++) {
 			[self fillRow:row];
@@ -740,11 +894,7 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 			[self fillRow:row];
 		}
 		for (NSInteger column = 0; column <= _cursorColumn && column < VLTerminalColumnCount; column++) {
-			VFLTerminalCell *cell = &_cells[_cursorRow * VLTerminalColumnCount + column];
-			cell->character = 0;
-			cell->foreground = _foreground;
-			cell->background = _background;
-			cell->attributes = 0;
+			[self setBlankCell:&_cells[_cursorRow * VLTerminalColumnCount + column]];
 		}
 		_generation++;
 	}
@@ -761,16 +911,12 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 		return;
 	}
 	for (NSInteger column = start; column <= end; column++) {
-		VFLTerminalCell *cell = &_cells[_cursorRow * VLTerminalColumnCount + column];
-		cell->character = 0;
-		cell->foreground = _foreground;
-		cell->background = _background;
-		cell->attributes = 0;
+		[self setBlankCell:&_cells[_cursorRow * VLTerminalColumnCount + column]];
 	}
 	_generation++;
 }
 
-/// 把某一行 [start, end) 的格子清成当前底色。
+/// 把某一行 [start, end) 的格子清成当前有效底色。
 - (void)blankCellsInRow:(NSInteger)row from:(NSInteger)start to:(NSInteger)end {
 	if (row < 0 || row >= VLTerminalRowCount) {
 		return;
@@ -782,11 +928,7 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 		end = VLTerminalColumnCount;
 	}
 	for (NSInteger column = start; column < end; column++) {
-		VFLTerminalCell *cell = &_cells[row * VLTerminalColumnCount + column];
-		cell->character = 0;
-		cell->foreground = _foreground;
-		cell->background = _background;
-		cell->attributes = 0;
+		[self setBlankCell:&_cells[row * VLTerminalColumnCount + column]];
 	}
 }
 
@@ -920,6 +1062,7 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 		for (NSInteger index = 0; index < _csiParameterCount; index++) {
 			if (_csiParameters[index] == 4) {
 				_insertMode = enable;
+				_wrapPending = NO;
 			}
 		}
 		return;
@@ -931,39 +1074,128 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 				_cursorVisible = enable;
 				_generation++;
 			}
-		} else if (mode == 1049 || mode == 47 || mode == 1047) {
+		} else if (mode == 1049) {
 			if (enable) {
-				[self enterAlternateScreen];
+				[self enterAlternateScreen1049];
 			} else {
-				[self leaveAlternateScreen];
+				[self leaveAlternateScreen1049];
+			}
+		} else if (mode == 47 || mode == 1047) {
+			if (enable) {
+				[self enterAlternateScreenBufferOnly];
+			} else {
+				[self leaveAlternateScreenBufferOnly];
 			}
 		}
 	}
+	_wrapPending = NO; // 所有私有模式切换都是非打印动作。
 }
 
-- (void)enterAlternateScreen {
+- (void)saveScrollMarginsForCurrentScreen {
+	if (_alternateScreen) {
+		_altScrollTop = _scrollTop;
+		_altScrollBottom = _scrollBottom;
+	} else {
+		_mainScrollTop = _scrollTop;
+		_mainScrollBottom = _scrollBottom;
+	}
+}
+
+- (void)loadScrollMarginsForCurrentScreen {
+	if (_alternateScreen) {
+		_scrollTop = _altScrollTop;
+		_scrollBottom = _altScrollBottom;
+	} else {
+		_scrollTop = _mainScrollTop;
+		_scrollBottom = _mainScrollBottom;
+	}
+}
+
+- (void)enterAlternateScreen1049 {
 	if (_alternateScreen) {
 		return;
 	}
+	// 完整保存主屏状态（含 SGR/属性/wrap/字符集/插入模式与边距）。
+	_alternateSavedState = VLTerminalMakeState(_cursorColumn,
+											   _cursorRow,
+											   _foreground,
+											   _background,
+											   _attributes,
+											   _scrollTop,
+											   _scrollBottom,
+											   _wrapPending,
+											   _g0,
+											   _g1,
+											   _shiftedOut,
+											   _insertMode);
+	_alternateSavedStateValid = YES;
+	[self saveScrollMarginsForCurrentScreen];
 	_alternateScreen = YES;
-	memcpy(_mainCells, _cells, (size_t)(VLTerminalColumnCount * VLTerminalRowCount) * sizeof(VFLTerminalCell));
-	_mainScreenCursorColumn = _cursorColumn;
-	_mainScreenCursorRow = _cursorRow;
 	_cells = _altCells;
 	memset(_altCells, 0, (size_t)(VLTerminalColumnCount * VLTerminalRowCount) * sizeof(VFLTerminalCell));
+	// 1049 语义：切换后光标 (0,0)、重置滚动边距、清 wrap。
 	_cursorColumn = 0;
 	_cursorRow = 0;
+	_scrollTop = 0;
+	_scrollBottom = VLTerminalRowCount - 1;
+	_altScrollTop = 0;
+	_altScrollBottom = VLTerminalRowCount - 1;
+	_wrapPending = NO;
 	_generation++;
 }
 
-- (void)leaveAlternateScreen {
+- (void)leaveAlternateScreen1049 {
 	if (!_alternateScreen) {
 		return;
 	}
+	[self saveScrollMarginsForCurrentScreen];
 	_alternateScreen = NO;
 	_cells = _mainCells;
-	_cursorColumn = _mainScreenCursorColumn;
-	_cursorRow = _mainScreenCursorRow;
+	if (_alternateSavedStateValid) {
+		_foreground = _alternateSavedState.foreground;
+		_background = _alternateSavedState.background;
+		_attributes = _alternateSavedState.attributes;
+		_scrollTop = _alternateSavedState.scrollTop;
+		_scrollBottom = _alternateSavedState.scrollBottom;
+		_g0 = _alternateSavedState.g0;
+		_g1 = _alternateSavedState.g1;
+		_shiftedOut = _alternateSavedState.shiftedOut;
+		_insertMode = _alternateSavedState.insertMode;
+		_wrapPending = _alternateSavedState.wrapPending;
+		[self setCursorColumn:_alternateSavedState.cursorColumn row:_alternateSavedState.cursorRow];
+		_wrapPending = _alternateSavedState.wrapPending;
+		_mainScrollTop = _scrollTop;
+		_mainScrollBottom = _scrollBottom;
+		_alternateSavedStateValid = NO;
+	} else {
+		[self loadScrollMarginsForCurrentScreen];
+		_wrapPending = NO;
+	}
+	_generation++;
+}
+
+/// 47/1047：只切 buffer，不恢复光标；但每块屏的滚动边距互相隔离。
+- (void)enterAlternateScreenBufferOnly {
+	if (_alternateScreen) {
+		return;
+	}
+	[self saveScrollMarginsForCurrentScreen];
+	_alternateScreen = YES;
+	_cells = _altCells;
+	[self loadScrollMarginsForCurrentScreen];
+	_wrapPending = NO;
+	_generation++;
+}
+
+- (void)leaveAlternateScreenBufferOnly {
+	if (!_alternateScreen) {
+		return;
+	}
+	[self saveScrollMarginsForCurrentScreen];
+	_alternateScreen = NO;
+	_cells = _mainCells;
+	[self loadScrollMarginsForCurrentScreen];
+	_wrapPending = NO;
 	_generation++;
 }
 
@@ -1004,6 +1236,29 @@ typedef NS_ENUM(uint8_t, VLTerminalParserState) {
 		[self writeCharacter:VLTerminalReplacementCharacter];
 		[self consumeUTF8Byte:byte];
 		return;
+	}
+
+	// RFC3629：限制第二字节，挡掉 overlong / surrogate / > U+10FFFF。
+	NSUInteger secondIndex = 1;
+	if (_utf8PendingCount == secondIndex) {
+		uint8_t lead = _utf8Pending[0];
+		BOOL validSecond = YES;
+		if (lead == 0xE0) {
+			validSecond = (byte >= 0xA0 && byte <= 0xBF);
+		} else if (lead == 0xED) {
+			validSecond = (byte >= 0x80 && byte <= 0x9F);
+		} else if (lead == 0xF0) {
+			validSecond = (byte >= 0x90 && byte <= 0xBF);
+		} else if (lead == 0xF4) {
+			validSecond = (byte >= 0x80 && byte <= 0x8F);
+		}
+		if (!validSecond) {
+			_utf8PendingCount = 0;
+			_utf8ExpectedCount = 0;
+			[self writeCharacter:VLTerminalReplacementCharacter];
+			[self consumeUTF8Byte:byte];
+			return;
+		}
 	}
 
 	_utf8Pending[_utf8PendingCount++] = byte;

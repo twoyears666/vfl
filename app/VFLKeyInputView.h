@@ -23,4 +23,8 @@
 /// 软键盘当前是否弹出。
 @property (nonatomic, readonly, getter=isSoftKeyboardVisible) BOOL softKeyboardVisible;
 
+/// 应用光标键模式（DECCKM）：YES 时方向键发 SS3（ESC O A/B/C/D），否则发 CSI。
+/// 由控制台输出里的 CSI ?1h / ESC = 与 CSI ?1l / ESC > 驱动。
+@property (nonatomic, assign) BOOL applicationCursorKeys;
+
 @end

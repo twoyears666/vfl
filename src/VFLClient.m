@@ -14,6 +14,8 @@
 
 /// 同步读的超时：服务端卡住时不要让调用方永久挂在 read 上。
 static NSTimeInterval const kVFLReadTimeoutSeconds = 10.0;
+/// 同步写的超时：服务端/管道暂时不收时按键线程不能永久挂在 write 上。
+static NSTimeInterval const kVFLWriteTimeoutSeconds = 5.0;
 /// 与 vfl 域里其它错误码（30～34）错开，方便事件循环识别超时。
 static NSInteger const kVFLReadTimeoutErrorCode = 36;
 
@@ -71,6 +73,17 @@ static NSInteger const kVFLReadTimeoutErrorCode = 36;
 		if (error != NULL) {
 			*error = [NSError errorWithDomain:@"vfl" code:35
 									userInfo:@{ NSLocalizedDescriptionKey: @"无法设置接收超时" }];
+		}
+		return nil;
+	}
+	// 同步写同样加超时：control 模式下 sendConsoleInput 走这里的 writeData，
+	// 服务端端口短暂背压时最多卡 5 秒，不能把 UI 渲染线程永久挂住。
+	struct timeval sendTimeout = { .tv_sec = (time_t)kVFLWriteTimeoutSeconds, .tv_usec = 0 };
+	if (setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &sendTimeout, sizeof(sendTimeout)) != 0) {
+		close(fd);
+		if (error != NULL) {
+			*error = [NSError errorWithDomain:@"vfl" code:37
+									userInfo:@{ NSLocalizedDescriptionKey: @"无法设置发送超时" }];
 		}
 		return nil;
 	}

@@ -31,6 +31,8 @@
 /// App 内托管时才有画面；daemon 模式下为 nil，界面保持串口控制台。
 @property (nonatomic, strong, nullable) VFLDisplayView *displayView;
 @property (nonatomic, assign) BOOL displayActive;
+/// 用户主动切到画面时为 YES：此时新 console 输出不会再自动抢回终端。
+@property (nonatomic, assign) BOOL displayPinnedByUser;
 @property (nonatomic, assign) NSUInteger displayAttempts;
 
 @property (nonatomic, copy) NSString *state;
@@ -131,15 +133,15 @@
 		split.preferredDisplayMode = UISplitViewControllerDisplayModeSecondaryOnly;
 	}
 	[self setNeedsStatusBarAppearanceUpdate];
-	[self connect];
 }
 
 - (void)viewDidAppear:(BOOL)animated {
 	[super viewDidAppear:animated];
+	// viewWillAppear 时 view 还没进 window，异步连接回调会误判并放弃首次连接。
+	[self connect];
 	[self prepareDisplayIfPossible];
 	[self scheduleDisplayPreparation];
 	[self.keyInputView focus];
-	[self.terminalView becomeFirstResponder];
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
@@ -249,6 +251,12 @@
 			NSData *data = [[NSData alloc] initWithBase64EncodedString:base64 ?: @""
 															   options:0];
 			if (data.length > 0) {
+				// DECCKM 模式跟随终端：方向键从 CSI 切到 SS3，反之切回。
+				[strongSelf scanApplicationCursorKeysInData:data];
+				// 用户没主动钉在画面上时，新的 console 输出自动切回终端。
+				if (strongSelf.displayActive && !strongSelf.displayPinnedByUser) {
+					[strongSelf setDisplayActive:NO];
+				}
 				[strongSelf.emulator feed:data];
 				[strongSelf.terminalView setNeedsDisplay];
 			}
@@ -259,16 +267,52 @@
 			NSString *message = event[@"message"];
 			strongSelf.state = state;
 			if ([state isEqualToString:@"running"]) {
+				// framebuffer 可能晚于页面出现才发布，重新给一轮重试窗口。
+				strongSelf.displayAttempts = 0;
 				[strongSelf prepareDisplayIfPossible];
+				[strongSelf scheduleDisplayPreparation];
 			}
 			[strongSelf updateHUD:message];
 		}
 	});
 }
 
+/// 扫描终端发来的 DECCKM 切换序列：CSI ?1h / ESC = 开启，CSI ?1l / ESC > 关闭。
+/// 同一批数据里出现多个时以最后一个为准。
+- (void)scanApplicationCursorKeysInData:(NSData *)data {
+	const uint8_t *bytes = data.bytes;
+	NSUInteger length = data.length;
+	if (bytes == NULL || length == 0) {
+		return;
+	}
+	NSInteger lastLocation = -1;
+	BOOL enabled = self.keyInputView.applicationCursorKeys;
+	// 按出现顺序扫描，同一批数据里以最后一个切换序列为准。
+	for (NSUInteger index = 0; index + 2 < length; index++) {
+		if (bytes[index] == '?' && bytes[index + 1] == '1'
+			&& (bytes[index + 2] == 'h' || bytes[index + 2] == 'l')) {
+			lastLocation = (NSInteger)index;
+			enabled = (bytes[index + 2] == 'h');
+		}
+		if (bytes[index] == 0x1B && (bytes[index + 1] == '=' || bytes[index + 1] == '>')) {
+			lastLocation = (NSInteger)index;
+			enabled = (bytes[index + 1] == '=');
+		}
+	}
+	// ESC = / ESC > 可能正好落在数据块末尾。
+	if (length >= 2 && bytes[length - 2] == 0x1B
+		&& (bytes[length - 1] == '=' || bytes[length - 1] == '>')) {
+		lastLocation = (NSInteger)(length - 2);
+		enabled = (bytes[length - 1] == '=');
+	}
+	if (lastLocation >= 0) {
+		self.keyInputView.applicationCursorKeys = enabled;
+	}
+}
+
 #pragma mark - 画面
 
-/// App 内托管时才有 VZVirtualMachine；拿到 framebuffer 就把终端让位给画面。
+/// App 内托管时才有 VZVirtualMachine；拿到 framebuffer 只挂载画面，默认仍显示终端。
 - (void)prepareDisplayIfPossible {
 	if (self.displayView != nil) {
 		return;
@@ -302,13 +346,14 @@
 	self.displayView = display;
 	self.displayCount = MAX(self.displayCount, display.displayCount);
 	NSLog(@"[VFL] 画面视图已挂载，framebuffer 数：%lu", (unsigned long)display.displayCount);
-	[self setDisplayActive:YES];
+	// 默认仍是终端可见、画面备用；只有用户手动切过去才隐藏终端。
+	[self setDisplayActive:NO];
 	[self rebuildControlMenu];
 }
 
-/// 客户机可能还在启动，framebuffer 晚一点才发布；短暂重试几次。
+/// 客户机可能还在启动，framebuffer 晚一点才发布；延长到约 30 秒的重试窗口。
 - (void)scheduleDisplayPreparation {
-	if (self.displayView != nil || self.displayAttempts >= 6) {
+	if (self.displayView != nil || self.displayAttempts >= 30) {
 		return;
 	}
 	self.displayAttempts += 1;
@@ -336,6 +381,7 @@
 	[self.displayView removeFromSuperview];
 	// setter 在 displayView 为 nil 时会提前返回，先直接改 ivar 再清视图，状态才不会残留 YES。
 	_displayActive = NO;
+	self.displayPinnedByUser = NO;
 	self.displayView = nil;
 	self.displayAttempts = 0;
 	self.terminalView.hidden = NO;
@@ -404,6 +450,7 @@
 											handler:^(__kindof UIAction *selected) {
 			weakSelf.currentDisplay = display;
 			weakSelf.displayView.displayIndex = display - 1;
+			weakSelf.displayPinnedByUser = YES;
 			[weakSelf setDisplayActive:YES];
 			[weakSelf updateHUD:nil];
 			[weakSelf rebuildControlMenu];
@@ -494,7 +541,9 @@
 													 self.displayActive ? @"terminal" : @"display"]
 										 identifier:nil
 											handler:^(__kindof UIAction *selected) {
-			[weakSelf setDisplayActive:!weakSelf.displayActive];
+			BOOL activate = !weakSelf.displayActive;
+			weakSelf.displayPinnedByUser = activate;
+			[weakSelf setDisplayActive:activate];
 		}];
 		[children addObject:toggle];
 	}

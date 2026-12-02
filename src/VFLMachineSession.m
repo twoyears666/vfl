@@ -6,6 +6,7 @@
 #import <errno.h>
 #import <fcntl.h>
 #import <limits.h>
+#import <mach/mach_time.h>
 #import <string.h>
 #import <unistd.h>
 
@@ -13,6 +14,12 @@
 #import "VFLVMDefinition.h"
 
 static const NSUInteger VFLConsoleBufferLimit = 256 * 1024;
+/// 串口输入在客户机暂时不读时排队，避免方向键整批丢失；上限防止异常输入无限堆积。
+static const NSUInteger VFLConsoleInputQueueLimit = 64 * 1024;
+/// EAGAIN 后重试间隔；只排队不阻塞调用方（渲染/按键线程）。
+static const int64_t VFLConsoleInputRetryDelayNanos = 50 * NSEC_PER_MSEC;
+/// 连续写失败时的日志节流间隔，避免刷屏。
+static const uint64_t VFLConsoleInputLogIntervalNanos = 1ULL * NSEC_PER_SEC;
 /// 控制台日志落盘上限，超出后不再追加，避免把 Media 写满。
 static const unsigned long long VFLConsoleLogLimit = 8ULL * 1024 * 1024;
 
@@ -39,6 +46,11 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 	int _consoleWriteFD;
 	dispatch_queue_t _consoleQueue;
 	dispatch_source_t _consoleSource;
+	/// 以下三个成员只在 _consoleQueue 上访问；retry 由 dispatch_after 投递。
+	NSMutableData *_pendingInput;
+	dispatch_block_t _pendingInputRetry;
+	uint64_t _lastInputWaitLogTime;
+	uint64_t _consoleWriteGeneration;  /// fd 每变化一次加一，用来让旧重试自动失效。
 
 	NSMutableData *_consoleBuffer;
 	/// 控制台输出同时落盘，方便直接把文件发出来，不用截图。
@@ -63,6 +75,8 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 		_startLock = [[NSLock alloc] init];
 		_consoleQueue = dispatch_queue_create("com.vfl.console", DISPATCH_QUEUE_SERIAL);
 		_consoleWriteFD = -1;
+		_pendingInput = [NSMutableData data];
+		_lastInputWaitLogTime = 0;
 		_state = VFLMachineStateStopped;
 		_lastMessage = @"已停止";
 	}
@@ -194,33 +208,128 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 	return snapshot;
 }
 
+/// 只在 consoleQueue 上调用：尽力把队首数据写进 fd，写不完/写不进就保留并安排重试。
+/// fd 是入口处锁内拷贝的局部值；closeConsolePipes 会令 generation 失效并清空重试。
+- (void)flushPendingInputToFD:(int)fd generation:(uint64_t)generation {
+	if (_pendingInput.length == 0 || fd < 0) {
+		return;
+	}
+	NSInteger consumed = 0;
+	NSInteger held = (NSInteger)_pendingInput.length;
+	BOOL shouldRetry = NO;
+	const uint8_t *bytes = _pendingInput.bytes;
+	while (consumed < held) {
+		ssize_t written = write(fd, bytes + consumed, (size_t)(held - consumed));
+		if (written > 0) {
+			consumed += (NSInteger)written;
+			continue;
+		}
+		if (written < 0 && errno == EINTR) {
+			continue;
+		}
+		if (written < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+			shouldRetry = YES;
+			uint64_t now = mach_absolute_time();
+			if (now - _lastInputWaitLogTime >= VFLConsoleInputLogIntervalNanos) {
+				NSLog(@"[VFL] 串口输入缓冲满，保留 %ld 字节并在 %lld ms 后重试",
+					  (long)(held - consumed),
+					  (long long)(VFLConsoleInputRetryDelayNanos / NSEC_PER_MSEC));
+				_lastInputWaitLogTime = now;
+			}
+		} else {
+			NSLog(@"[VFL] 串口写入失败：%s，保留 %ld 字节等待重试",
+				  strerror(errno), (long)(held - consumed));
+			shouldRetry = YES;
+		}
+		break;
+	}
+	if (consumed > 0) {
+		[_pendingInput replaceBytesInRange:NSMakeRange(0, (NSUInteger)consumed) withBytes:NULL length:0];
+	}
+	if (!shouldRetry || _pendingInput.length == 0) {
+		return;
+	}
+	if (_pendingInputRetry != nil) {
+		return;  // 已有重试在路上，避免重复投递。
+	}
+	__weak typeof(self) weakSelf = self;
+	_pendingInputRetry = ^{
+		typeof(self) strongSelf = weakSelf;
+		if (strongSelf == nil) {
+			return;
+		}
+		dispatch_async(strongSelf->_consoleQueue, ^{
+			typeof(self) queueSelf = weakSelf;
+			if (queueSelf == nil) {
+				return;
+			}
+			[queueSelf->_lock lock];
+			BOOL stale = (queueSelf->_pendingInputRetry == nil
+						  || queueSelf->_consoleWriteGeneration != generation);
+			[queueSelf->_lock unlock];
+			// closeConsolePipes 清掉重试，或 fd 已换（新管道），旧重试直接作废。
+			if (stale) {
+				return;
+			}
+			queueSelf->_pendingInputRetry = nil;
+			[queueSelf flushPendingInputToFD:fd generation:generation];
+		});
+	};
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, VFLConsoleInputRetryDelayNanos),
+				   _consoleQueue, _pendingInputRetry);
+}
+
 - (void)sendConsoleInput:(NSData *)data {
-	if (data.length == 0 || _consoleWriteFD < 0) {
+	if (data.length == 0) {
+		return;
+	}
+	// 锁内同时拷贝 fd、generation 与有效标志，block 只用局部值。
+	[_lock lock];
+	int fd = _consoleWriteFD;
+	uint64_t generation = _consoleWriteGeneration;
+	BOOL valid = fd >= 0;
+	[_lock unlock];
+	if (!valid) {
 		return;
 	}
 	NSData *payload = [data copy];
 	dispatch_async(_consoleQueue, ^{
-		const uint8_t *bytes = payload.bytes;
-		NSUInteger remaining = payload.length;
-		while (remaining > 0) {
-			ssize_t written = write(self->_consoleWriteFD, bytes, remaining);
-			if (written > 0) {
-				bytes += written;
-				remaining -= (NSUInteger)written;
-				continue;
-			}
-			if (errno == EAGAIN || errno == EWOULDBLOCK) {
-				// 客户机暂时没读，直接丢掉这一批，绝不阻塞调用方（渲染/按键）。
-				NSLog(@"[VFL] 串口输入缓冲满，丢弃 %lu 字节", (unsigned long)remaining);
-				return;
-			}
-			NSLog(@"[VFL] 串口写入失败：%s", strerror(errno));
+		// 再次在锁内核对：closeConsolePipes 可能已经换过 fd。
+		[_lock lock];
+		BOOL stale = (self->_consoleWriteFD != fd
+					  || self->_consoleWriteGeneration != generation || fd < 0);
+		[_lock unlock];
+		if (stale) {
 			return;
 		}
+		[self->_pendingInput appendData:payload];
+		NSUInteger backlog = self->_pendingInput.length;
+		if (backlog > VFLConsoleInputQueueLimit) {
+			NSUInteger dropped = backlog - VFLConsoleInputQueueLimit;
+			[self->_pendingInput replaceBytesInRange:NSMakeRange(0, dropped) withBytes:NULL length:0];
+			NSLog(@"[VFL] 串口输入队列超过 %lu 字节，丢弃最旧 %lu 字节",
+				  (unsigned long)VFLConsoleInputQueueLimit, (unsigned long)dropped);
+		}
+		[self flushPendingInputToFD:fd generation:generation];
 	});
 }
 
 - (void)closeConsolePipes {
+	// 先在锁内让 fd/generation 失效：在途 sendConsoleInput 的 block 会据此跳过，
+	// 不会在 close 之后还往已关（或被复用）的 fd 写。
+	[_lock lock];
+	_consoleWriteGeneration++;
+	if (_consoleWriteFD >= 0) {
+		close(_consoleWriteFD);
+		_consoleWriteFD = -1;
+	}
+	[_lock unlock];
+	// 清队列用异步：绝不持 _lock 跨队列同步，避免和 consoleQueue 上的
+	// appendConsoleData（也取 _lock）形成 ABBA 死锁。
+	dispatch_async(_consoleQueue, ^{
+		_pendingInput = [NSMutableData data];
+		_pendingInputRetry = nil;
+	});
 	[_lock lock];
 	if (_consoleSource != nil) {
 		dispatch_source_cancel(_consoleSource);
@@ -229,10 +338,6 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 	if (_consoleReader != nil) {
 		[_consoleReader closeFile];
 		_consoleReader = nil;
-	}
-	if (_consoleWriteFD >= 0) {
-		close(_consoleWriteFD);
-		_consoleWriteFD = -1;
 	}
 	if (_consoleLog != nil) {
 		[_consoleLog closeFile];
@@ -536,6 +641,7 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 	fcntl(hostToGuest[1], F_SETFL, O_NONBLOCK);
 	[_lock lock];
 	_consoleWriteFD = hostToGuest[1];
+	_consoleWriteGeneration++;
 	[_lock unlock];
 
 	NSFileHandle *reading = [[NSFileHandle alloc] initWithFileDescriptor:hostToGuest[0] closeOnDealloc:YES];
