@@ -326,8 +326,9 @@ def filter_cases(cases: list, needle: str | None) -> list:
 def dump_only(cases: list, path: str | None, columns: int, rows: int) -> int:
     """只跑 dumper，原样打印它的输出（含 ATTR），方便人工排查。"""
     if path is not None:
-        with open(path, "rb") as handle:
-            data = handle.read()
+        if not os.path.isfile(path):
+            sys.stderr.write(f"读不到文件：{path}\n")
+            return 2
         proc = subprocess.run([DUMPER_BINARY, path, f"{columns}x{rows}"], capture_output=True)
         sys.stdout.buffer.write(proc.stdout)
         sys.stdout.flush()

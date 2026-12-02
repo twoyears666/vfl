@@ -8,3 +8,7 @@ obj/
 # MANIFEST.txt 例外：保留 provenance（来源/版本/哈希），随源码入库。
 vendor/*
 !vendor/MANIFEST.txt
+
+# Python 缓存（差分测试脚本会生成）
+__pycache__/
+*.pyc
