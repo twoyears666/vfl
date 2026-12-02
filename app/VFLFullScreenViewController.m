@@ -262,13 +262,13 @@
 						  (unsigned long)strongSelf.consoleEventCount, (unsigned long)data.length,
 						  strongSelf.consoleByteCount);
 				}
-				// DECCKM 模式跟随终端：方向键从 CSI 切到 SS3，反之切回。
-				[strongSelf scanApplicationCursorKeysInData:data];
 				// 用户没主动钉在画面上时，新的 console 输出自动切回终端。
 				if (strongSelf.displayActive && !strongSelf.displayPinnedByUser) {
 					[strongSelf setDisplayActive:NO];
 				}
 				[strongSelf.emulator feed:data];
+				// DECCKM 由仿真器解析，比在原始字节里扫 ?1h 可靠（序列可能跨数据块）。
+				strongSelf.keyInputView.applicationCursorKeys = strongSelf.emulator.applicationCursorKeys;
 				[strongSelf.terminalView setNeedsDisplay];
 			}
 			return;
@@ -286,39 +286,6 @@
 			[strongSelf updateHUD:message];
 		}
 	});
-}
-
-/// 扫描终端发来的 DECCKM 切换序列：CSI ?1h / ESC = 开启，CSI ?1l / ESC > 关闭。
-/// 同一批数据里出现多个时以最后一个为准。
-- (void)scanApplicationCursorKeysInData:(NSData *)data {
-	const uint8_t *bytes = data.bytes;
-	NSUInteger length = data.length;
-	if (bytes == NULL || length == 0) {
-		return;
-	}
-	NSInteger lastLocation = -1;
-	BOOL enabled = self.keyInputView.applicationCursorKeys;
-	// 按出现顺序扫描，同一批数据里以最后一个切换序列为准。
-	for (NSUInteger index = 0; index + 2 < length; index++) {
-		if (bytes[index] == '?' && bytes[index + 1] == '1'
-			&& (bytes[index + 2] == 'h' || bytes[index + 2] == 'l')) {
-			lastLocation = (NSInteger)index;
-			enabled = (bytes[index + 2] == 'h');
-		}
-		if (bytes[index] == 0x1B && (bytes[index + 1] == '=' || bytes[index + 1] == '>')) {
-			lastLocation = (NSInteger)index;
-			enabled = (bytes[index + 1] == '=');
-		}
-	}
-	// ESC = / ESC > 可能正好落在数据块末尾。
-	if (length >= 2 && bytes[length - 2] == 0x1B
-		&& (bytes[length - 1] == '=' || bytes[length - 1] == '>')) {
-		lastLocation = (NSInteger)(length - 2);
-		enabled = (bytes[length - 1] == '=');
-	}
-	if (lastLocation >= 0) {
-		self.keyInputView.applicationCursorKeys = enabled;
-	}
 }
 
 #pragma mark - 画面

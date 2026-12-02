@@ -15,16 +15,26 @@ typedef struct {
 static const uint8_t VFLTerminalAttributeBold = 1 << 0;
 static const uint8_t VFLTerminalAttributeReverse = 1 << 1;
 
+/// VT100/xterm 子集终端仿真器，给串口上的 newt/d-i 文本界面用。
+/// 解析器按 ECMA-48 状态机实现：Ground / Escape / CSI / OSC / DCS 各态独立，
+/// 延迟换行、滚动区、备用屏、DEC 特殊图形、SGR 都按规范处理。
 @interface VFLTerminalEmulator : NSObject
 
-/// 固定 80x25：客户机串口控制台的默认尺寸就是这个，d-i 也按 80x25 排版。
+/// 默认 80x25：d-i 在串口上就按这个尺寸排版。
 - (instancetype)init;
 
-@property (nonatomic, readonly) NSInteger columns;   // 恒为 80
-@property (nonatomic, readonly) NSInteger rows;      // 恒为 25
+/// 指定尺寸；串口控制台一般用默认值。
+- (instancetype)initWithColumns:(NSInteger)columns rows:(NSInteger)rows;
+
+@property (nonatomic, readonly) NSInteger columns;
+@property (nonatomic, readonly) NSInteger rows;
 @property (nonatomic, readonly) NSInteger cursorColumn;
 @property (nonatomic, readonly) NSInteger cursorRow;
 @property (nonatomic, readonly) BOOL cursorVisible;
+
+/// 应用光标键模式（DECCKM，CSI ?1h / ?1l）。
+/// 置位时方向键要发 SS3（ESC O A），否则发 CSI（ESC [ A）。
+@property (nonatomic, readonly) BOOL applicationCursorKeys;
 
 /// 每次内容变化就 +1，UI 侧靠它判断要不要重画。
 @property (nonatomic, readonly) uint64_t generation;

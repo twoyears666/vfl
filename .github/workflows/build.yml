@@ -42,6 +42,17 @@ jobs:
           test -x layout/DEBIAN/postrm
           grep -q 'finish:restart' layout/DEBIAN/postinst
 
+      # 终端仿真器是纯 Foundation，可以在 macOS runner 上直接编译并跑回归用例，
+      # 不用等设备反馈。newt 安装界面的排版/按键都依赖它。
+      - name: 跑终端仿真器回归测试
+        run: |
+          set -euo pipefail
+          sdk="$(xcrun --sdk macosx --show-sdk-path)"
+          clang -fobjc-arc -isysroot "$sdk" -I src \
+            tools/terminal-test.m src/VFLTerminalEmulator.m \
+            -o "$RUNNER_TEMP/terminal-test" -framework Foundation
+          "$RUNNER_TEMP/terminal-test"
+
   # === 编译打包 —— 产出 iphoneos-arm64 rootless deb ===
   build:
     name: 编译打包
@@ -74,13 +85,13 @@ jobs:
       - name: 校验 deb 架构与包内路径
         run: |
           set -euo pipefail
-          deb="packages/com.twoyears666.vfl_0.2.1_iphoneos-arm64.deb"
+          deb="packages/com.twoyears666.vfl_0.2.2_iphoneos-arm64.deb"
           test -f "$deb" || { echo "找不到 $deb"; ls -l packages; exit 1; }
           echo "产物：$deb"
           dpkg-deb -f "$deb" Architecture | grep -qx iphoneos-arm64
           version="$(dpkg-deb -f "$deb" Version)"
           echo "版本：$version"
-          test "$version" = "0.2.1"
+          test "$version" = "0.2.2"
           listing="$(dpkg-deb -c "$deb")"
           echo "$listing"
           grep -q 'var/jb/Applications/VFL.app/VFL' <<<"$listing"
