@@ -40,6 +40,9 @@
 @property (nonatomic, assign) BOOL restoredBars;
 /// 每次发起连接递增；页面退出后用来作废在途连接的回调，防止 socket 复活。
 @property (nonatomic, assign) NSUInteger connectionGeneration;
+/// 控制台事件计数，用来判断终端到底有没有收到数据（只在头几条与每 200 条打一次日志）。
+@property (nonatomic, assign) NSUInteger consoleEventCount;
+@property (nonatomic, assign) unsigned long long consoleByteCount;
 
 @end
 
@@ -251,6 +254,14 @@
 			NSData *data = [[NSData alloc] initWithBase64EncodedString:base64 ?: @""
 															   options:0];
 			if (data.length > 0) {
+				strongSelf.consoleEventCount += 1;
+				strongSelf.consoleByteCount += data.length;
+				// 头 5 条和每 200 条打一次，确认串口数据真的进了终端。
+				if (strongSelf.consoleEventCount <= 5 || strongSelf.consoleEventCount % 200 == 0) {
+					NSLog(@"[VFL] 控制台收到第 %lu 条，%lu 字节，累计 %llu 字节",
+						  (unsigned long)strongSelf.consoleEventCount, (unsigned long)data.length,
+						  strongSelf.consoleByteCount);
+				}
 				// DECCKM 模式跟随终端：方向键从 CSI 切到 SS3，反之切回。
 				[strongSelf scanApplicationCursorKeysInData:data];
 				// 用户没主动钉在画面上时，新的 console 输出自动切回终端。
@@ -373,6 +384,8 @@
 	_displayActive = active;
 	self.displayView.hidden = !active;
 	self.terminalView.hidden = active;
+	NSLog(@"[VFL] 视图切换：%@（用户固定=%@）", active ? @"画面" : @"串口终端",
+		  self.displayPinnedByUser ? @"是" : @"否");
 	[self rebuildControlMenu];
 }
 

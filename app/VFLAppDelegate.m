@@ -69,6 +69,15 @@ static void VFLInstallCrashHandlers(void) {
 	freopen(path.fileSystemRepresentation, "a", stderr);
 	fprintf(stderr, "\n===== VFL 启动 %s =====\n",
 			NSProcessInfo.processInfo.operatingSystemVersionString.UTF8String ?: "");
+	// 构建指纹：判断设备上跑的到底是不是新包，看这三行就够了。
+	NSString *shortVersion = [NSBundle.mainBundle
+		objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"?";
+	NSString *buildNumber = [NSBundle.mainBundle
+		objectForInfoDictionaryKey:@"CFBundleVersion"] ?: @"?";
+	fprintf(stderr, "===== 构建版本 %s (%s) 编译于 %s %s =====\n",
+			shortVersion.UTF8String, buildNumber.UTF8String, __DATE__, __TIME__);
+	fprintf(stderr, "===== 可执行文件 %s =====\n",
+			NSBundle.mainBundle.executablePath.UTF8String ?: "?");
 }
 
 @end

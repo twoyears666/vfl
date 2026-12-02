@@ -74,13 +74,13 @@ jobs:
       - name: 校验 deb 架构与包内路径
         run: |
           set -euo pipefail
-          deb="packages/com.twoyears666.vfl_0.2.0_iphoneos-arm64.deb"
+          deb="packages/com.twoyears666.vfl_0.2.1_iphoneos-arm64.deb"
           test -f "$deb" || { echo "找不到 $deb"; ls -l packages; exit 1; }
           echo "产物：$deb"
           dpkg-deb -f "$deb" Architecture | grep -qx iphoneos-arm64
           version="$(dpkg-deb -f "$deb" Version)"
           echo "版本：$version"
-          test "$version" = "0.2.0"
+          test "$version" = "0.2.1"
           listing="$(dpkg-deb -c "$deb")"
           echo "$listing"
           grep -q 'var/jb/Applications/VFL.app/VFL' <<<"$listing"
