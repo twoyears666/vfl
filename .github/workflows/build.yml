@@ -41,9 +41,15 @@ jobs:
           test -x layout/DEBIAN/postinst
           test -x layout/DEBIAN/postrm
           grep -q 'finish:restart' layout/DEBIAN/postinst
-          # 装完必须杀掉旧进程并刷新主屏，否则 iOS 会继续用内存里的旧二进制
-          grep -q 'killall -9 VFL' layout/DEBIAN/postinst
-          grep -q 'sbreload' layout/DEBIAN/postinst
+
+      # 维护者脚本一旦非 0 退出，dpkg 会把包标成「半配置」，Sileo 和 dpkg 全部瘫痪。
+      # 真机已经因为 postinst 里的 set -e 与 killall SpringBoard 出过事故，
+      # 所以这里先静态查红线，再在假越狱根里真跑一遍。
+      - name: 校验维护者脚本红线
+        run: sh tools/verify-maintainer.sh
+
+      - name: 冒烟运行维护者脚本
+        run: sh tools/smoke-maintainer.sh
 
       # 终端仿真器是纯 Foundation，可以在 macOS runner 上直接编译并跑回归用例，
       # 不用等设备反馈。newt 安装界面的排版/按键都依赖它。
@@ -88,13 +94,13 @@ jobs:
       - name: 校验 deb 架构与包内路径
         run: |
           set -euo pipefail
-          deb="packages/com.twoyears666.vfl_0.2.3_iphoneos-arm64.deb"
+          deb="packages/com.twoyears666.vfl_0.2.4_iphoneos-arm64.deb"
           test -f "$deb" || { echo "找不到 $deb"; ls -l packages; exit 1; }
           echo "产物：$deb"
           dpkg-deb -f "$deb" Architecture | grep -qx iphoneos-arm64
           version="$(dpkg-deb -f "$deb" Version)"
           echo "版本：$version"
-          test "$version" = "0.2.3"
+          test "$version" = "0.2.4"
           listing="$(dpkg-deb -c "$deb")"
           echo "$listing"
           grep -q 'var/jb/Applications/VFL.app/VFL' <<<"$listing"

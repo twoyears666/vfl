@@ -1,14 +1,19 @@
 #!/bin/sh
-set -e
+#
+# 同样**不用 set -e / set -u**：卸载脚本失败一样会让 dpkg 半配置。
+# 任何一步失败都不许让脚本失败，结尾统一 exit 0。
+# 绝不杀 SpringBoard/backboardd/launchd。
 
 plist=/var/jb/Library/LaunchDaemons/com.twoyears666.vfl.daemon.plist
 launchctl unload "$plist" >/dev/null 2>&1 || true
 
-# 卸载时也要杀掉进程，否则旧二进制会一直留在内存里继续跑。
-killall -9 VFL >/dev/null 2>&1 || true
-killall -9 vfl >/dev/null 2>&1 || true
+# 只按命令行路径结束我们自己的进程，不用裸 PID。
+pkill -f "/Applications/VFL.app/VFL" >/dev/null 2>&1 || true
+pkill -f "/usr/bin/vfl daemon" >/dev/null 2>&1 || true
 
 # 用户数据（磁盘镜像）保留，只清运行时 socket。
-rm -rf /var/mobile/Media/VFL/run
+rm -rf /var/mobile/Media/VFL/run 2>/dev/null || true
 
 echo "finish:restart"
+
+exit 0

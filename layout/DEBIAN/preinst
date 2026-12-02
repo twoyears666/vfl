@@ -1,0 +1,61 @@
+#!/bin/sh
+#
+# 解包前的最后一道闸。
+#
+# dpkg 的执行顺序是：解包 control → 跑 preinst → 解包 data → 跑 postinst。
+# 所以 preinst 跑的时候，**新包的维护者脚本已经在 /var/lib/dpkg/tmp.ci/ 里**，
+# 可以在动任何文件之前先检查它们。
+#
+# 真机事故：postinst 里写 set -e / set -u，任何一步失败就以非 0 退出，
+# dpkg 把包标成「半配置」，Sileo 和 dpkg 本身全部瘫痪。
+# 在这里拦住，dpkg 会在解包前停下，旧版本保持原样，不会产生半配置状态。
+#
+# 本脚本自身也必须永远安全：
+#   - 不用 set -e / set -u
+#   - 读不到文件时 fail-open（宁可放行也不误拦）
+#   - 正常路径 exit 0
+
+CI_DIR=/var/lib/dpkg/tmp.ci
+STATUS=/var/lib/dpkg/status
+
+# 顺手备份一份 status：万一后面还是出事，恢复成本立刻降到最低。
+if [ -f "$STATUS" ]; then
+	cp "$STATUS" "$STATUS.before-vfl" 2>/dev/null || true
+fi
+
+# 检查一个脚本里有没有致命红线。命中返回 1，否则返回 0。
+# 先剥掉注释行，避免注释里提到 set -e 造成误报。
+check_script() {
+	script="$1"
+	[ -f "$script" ] || return 0
+
+	offenders=$(sed -e 's/#.*$//' "$script" 2>/dev/null | grep -nE '^[[:space:]]*set[[:space:]]+-[a-z]*e' 2>/dev/null)
+	if [ -n "$offenders" ]; then
+		echo "VFL preinst: $script 里出现 set -e，会让 dpkg 半配置" >&2
+		echo "$offenders" >&2
+		return 1
+	fi
+
+	offenders=$(sed -e 's/#.*$//' "$script" 2>/dev/null | grep -nE '^[[:space:]]*set[[:space:]]+-[a-z]*u' 2>/dev/null)
+	if [ -n "$offenders" ]; then
+		echo "VFL preinst: $script 里出现 set -u，未定义变量会让 dpkg 半配置" >&2
+		echo "$offenders" >&2
+		return 1
+	fi
+
+	return 0
+}
+
+blocked=0
+for name in postinst prerm postrm; do
+	if ! check_script "$CI_DIR/$name"; then
+		blocked=1
+	fi
+done
+
+if [ "$blocked" = "1" ]; then
+	echo "VFL preinst: 拒绝安装，未改动任何文件。请把上面信息反馈给打包者。" >&2
+	exit 1
+fi
+
+exit 0

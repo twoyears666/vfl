@@ -1,70 +1,69 @@
 #!/bin/sh
-set -e
+#
+# 这里**故意不用 set -e / set -u**。
+#
+# 真机事故：维护者脚本一旦以非 0 退出，dpkg 会把包标成「半配置」(iF)，
+# 之后任何 dpkg 操作都会先重试这个包 → 再次失败 → Sileo/Zebra/dpkg 全线阻塞，
+# 用户连修复工具都装不了。
+#
+# 规则：任何一步失败都不许让脚本失败；宁可不做，不许中途退出；结尾统一 exit 0。
+#
+# 另外**绝不杀 SpringBoard/backboardd/launchd**：以 root 身份杀系统进程
+# 会让设备直接重启。刷新主屏只交给 Sileo 的 finish:restart 提示。
 
-# 虚拟机定义、磁盘、安装镜像与 socket 都放在 Media 下：CLI 与 GUI 共用，文件 App 也能看到。
 data=/var/mobile/Media/VFL
 legacy=/var/jb/var/mobile/Library/VFL
+
+# 老版本把数据放在 /var/jb/var/mobile/Library/VFL，迁移到 Media 下。
 if [ -d "$legacy" ] && [ ! -d "$data" ]; then
-	mkdir -p /var/mobile/Media
-	mv "$legacy" "$data"
+	mkdir -p /var/mobile/Media 2>/dev/null || true
+	mv "$legacy" "$data" 2>/dev/null || true
 fi
-mkdir -p "$data/vms" "$data/run" "$data/disks" "$data/images" "$data/boot" "$data/efi"
-chown -R mobile:mobile "$data"
-chmod 755 "$data"
-chmod 775 "$data/vms" "$data/disks" "$data/boot" "$data/efi"
+
+mkdir -p "$data/vms" "$data/run" "$data/disks" "$data/images" "$data/boot" "$data/efi" 2>/dev/null || true
+chown -R mobile:mobile "$data" 2>/dev/null || true
+chmod 755 "$data" 2>/dev/null || true
+chmod 775 "$data/vms" "$data/disks" "$data/boot" "$data/efi" 2>/dev/null || true
 
 # App 内托管 VM（画面必须与 VZVirtualMachine 同进程），默认不启动独立 daemon，
 # 否则它会先占住 socket。需要无头模式时手动 launchctl load 即可。
 plist=/var/jb/Library/LaunchDaemons/com.twoyears666.vfl.daemon.plist
 launchctl unload "$plist" >/dev/null 2>&1 || true
 
-# iOS 会把 App 二进制留在内存里：不杀掉正在跑的进程，用户点开的还是旧版本，
-# 表现出来就是"装了跟没装一样"。App 与 CLI/daemon 都要杀。
-killall -9 VFL >/dev/null 2>&1 || true
-killall -9 vfl >/dev/null 2>&1 || true
+# 只结束我们自己的进程，按命令行路径匹配（不用裸 PID，避免 PID 复用误杀）。
+# 用 TERM 而不是 -9：App 会自己收尾；杀不掉也不影响安装结果。
+pkill -f "/Applications/VFL.app/VFL" >/dev/null 2>&1 || true
+pkill -f "/usr/bin/vfl daemon" >/dev/null 2>&1 || true
 
 # 把设备上实际存在哪些 VFL.app 记下来，方便排查"到底跑的是哪一份"。
-# 侧载/TrollStore 的副本会绕过 deb，是最常见的"装了没变化"原因。
-report="$data/install.log"
-{
-	echo "== $(date '+%Y-%m-%d %H:%M:%S') 安装 VFL =="
-	for app in /var/jb/Applications/VFL.app /Applications/VFL.app; do
-		if [ -d "$app" ]; then
-			binary="$app/VFL"
-			if [ -f "$binary" ]; then
-				echo "deb 副本: $binary ($(wc -c <"$binary" | tr -d ' ') 字节)"
-			else
-				echo "deb 副本缺二进制: $app"
+# 侧载/TrollStore 的副本会绕过 deb，是"装了没变化"的常见原因。
+# 整段包在子 shell 里并 return 0，任何命令失败都不影响脚本退出码。
+install_diag() {
+	report="$data/install.log"
+	{
+		echo "== $(date '+%Y-%m-%d %H:%M:%S') 安装 VFL =="
+		for app in /var/jb/Applications/VFL.app /Applications/VFL.app; do
+			if [ -f "$app/VFL" ]; then
+				echo "deb 副本: $app/VFL"
 			fi
+		done
+		side=$(find /var/containers/Bundle/Application -maxdepth 2 -name VFL.app 2>/dev/null)
+		if [ -n "$side" ]; then
+			echo "$side" | while read -r app; do
+				echo "侧载副本: $app/VFL"
+			done
+		else
+			echo "没有发现侧载副本"
 		fi
-	done
-	# TrollStore / AltStore 之类会装到 /var/containers/Bundle/Application 下。
-	found_side=0
-	for app in $(find /var/containers/Bundle/Application -maxdepth 2 -name VFL.app 2>/dev/null); do
-		binary="$app/VFL"
-		if [ -f "$binary" ]; then
-			echo "侧载副本: $binary ($(wc -c <"$binary" | tr -d ' ') 字节)"
-			found_side=1
-		fi
-	done
-	if [ "$found_side" = "0" ]; then
-		echo "没有发现侧载副本"
-	fi
-} >>"$report" 2>/dev/null || true
-chown mobile:mobile "$report" 2>/dev/null || true
+	} >>"$report" 2>/dev/null || true
+	chown mobile:mobile "$report" 2>/dev/null || true
+	return 0
+}
 
-# 刷新 SpringBoard / LaunchServices，让图标和 Info.plist 版本号立即更新。
-# rootless 的 sbreload 在 /var/jb/usr/bin，rootful 在 /usr/bin，两个都试。
-reloaded=0
-for candidate in /var/jb/usr/bin/sbreload /usr/bin/sbreload; do
-	if [ -x "$candidate" ]; then
-		"$candidate" >/dev/null 2>&1 && reloaded=1
-		break
-	fi
-done
-if [ "$reloaded" = "0" ]; then
-	killall -9 SpringBoard >/dev/null 2>&1 || true
-fi
+install_diag
 
-# Sileo/Zebra 看到这一行会提示用户重启主屏。
+# 刷新主屏交给 Sileo：看到 finish:restart 会提示用户点「重启主屏」。
+# 这里不主动 sbreload，避免在 dpkg 事务里触发 respring 造成负载/状态异常。
 echo "finish:restart"
+
+exit 0
