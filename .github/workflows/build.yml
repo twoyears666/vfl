@@ -25,9 +25,6 @@ jobs:
       - name: 检出仓库源码
         uses: actions/checkout@v4
 
-      - name: 安装 ldid 与 dpkg
-        run: brew install ldid dpkg
-
       - name: 校验打包元数据
         run: |
           set -euo pipefail
