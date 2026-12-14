@@ -48,7 +48,7 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 	dispatch_source_t _consoleSource;
 	/// 以下三个成员只在 _consoleQueue 上访问；retry 由 dispatch_after 投递。
 	NSMutableData *_pendingInput;
-	dispatch_block_t _pendingInputRetry;
+	BOOL _pendingInputRetryScheduled;
 	uint64_t _lastInputWaitLogTime;
 	uint64_t _consoleWriteGeneration;  /// fd 每变化一次加一，用来让旧重试自动失效。
 
@@ -249,34 +249,30 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 	if (!shouldRetry || _pendingInput.length == 0) {
 		return;
 	}
-	if (_pendingInputRetry != nil) {
+	if (_pendingInputRetryScheduled) {
 		return;  // 已有重试在路上，避免重复投递。
 	}
+	_pendingInputRetryScheduled = YES;
 	__weak typeof(self) weakSelf = self;
-	_pendingInputRetry = ^{
-		typeof(self) strongSelf = weakSelf;
-		if (strongSelf == nil) {
+	// dispatch_after 会 copy block；block 里绝不能再引用 self->_pendingInputRetry
+	// （那是 copy 后的另一个 block，自引用会在释放时 _Block_release 崩溃）。
+	// 只用一个 BOOL 标记，彻底避开 block 自引用。
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, VFLConsoleInputRetryDelayNanos),
+				   _consoleQueue, ^{
+		typeof(self) queueSelf = weakSelf;
+		if (queueSelf == nil) {
 			return;
 		}
-		dispatch_async(strongSelf->_consoleQueue, ^{
-			typeof(self) queueSelf = weakSelf;
-			if (queueSelf == nil) {
-				return;
-			}
-			[queueSelf->_lock lock];
-			BOOL stale = (queueSelf->_pendingInputRetry == nil
-						  || queueSelf->_consoleWriteGeneration != generation);
-			[queueSelf->_lock unlock];
-			// closeConsolePipes 清掉重试，或 fd 已换（新管道），旧重试直接作废。
-			if (stale) {
-				return;
-			}
-			queueSelf->_pendingInputRetry = nil;
-			[queueSelf flushPendingInputToFD:fd generation:generation];
-		});
-	};
-	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, VFLConsoleInputRetryDelayNanos),
-				   _consoleQueue, _pendingInputRetry);
+		[queueSelf->_lock lock];
+		BOOL stale = !queueSelf->_pendingInputRetryScheduled
+			|| queueSelf->_consoleWriteGeneration != generation;
+		[queueSelf->_lock unlock];
+		if (stale) {
+			return;
+		}
+		queueSelf->_pendingInputRetryScheduled = NO;
+		[queueSelf flushPendingInputToFD:fd generation:generation];
+	});
 }
 
 - (void)sendConsoleInput:(NSData *)data {
@@ -328,7 +324,7 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 	// appendConsoleData（也取 _lock）形成 ABBA 死锁。
 	dispatch_async(_consoleQueue, ^{
 		_pendingInput = [NSMutableData data];
-		_pendingInputRetry = nil;
+		_pendingInputRetryScheduled = NO;
 	});
 	[_lock lock];
 	if (_consoleSource != nil) {
