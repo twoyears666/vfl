@@ -15,6 +15,7 @@
 
 #import "VFLVirtualization.h"
 #import "VFLVMDefinition.h"
+#import "VFLMachineConfigurationBuilder.h"
 
 static const NSUInteger VFLConsoleBufferLimit = 256 * 1024;
 /// 串口输入在客户机暂时不读时排队，避免方向键整批丢失；上限防止异常输入无限堆积。
@@ -36,12 +37,6 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 	}
 	return @"unknown";
 }
-
-/// VZGenericMachineIdentifier 在 iOS SDK 里没有公开声明，这里显式声明用到的选择器。
-@protocol VFLGenericMachineIdentifierProtocol <NSObject>
-- (NSData *)dataRepresentation;
-- (instancetype)initWithDataRepresentation:(NSData *)data;
-@end
 
 @implementation VFLMachineSession {
 	VZVirtualMachine *_machine;
@@ -456,175 +451,8 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 	[_lock unlock];
 	NSLog(@"[VFL] 控制台输出同时写入 %@", consoleLogPath);
 
-	VZVirtualMachineConfiguration *configuration = VFLNewInstance(VZVirtualMachineConfiguration);
-	configuration.CPUCount = definition.cpuCount;
-	if (configuration.CPUCount < 1 || configuration.CPUCount > 16) {
-		[_startLock unlock];
-		return [self failStartWithCode:VFLErrorCodeInvalidResourceLimit
-							  message:[NSString stringWithFormat:@"CPU 数量必须在 1–16 之间：%lu",
-									   (unsigned long)definition.cpuCount]
-								error:error];
-	}
-	// 先校验上限再做 MB→字节乘法，避免 unsigned long long 溢出。
-	if (definition.memoryMB < 512 || definition.memoryMB > 16384) {
-		[_startLock unlock];
-		return [self failStartWithCode:VFLErrorCodeInvalidResourceLimit
-							  message:[NSString stringWithFormat:@"内存必须在 512–16384 MB 之间：%llu",
-									   definition.memoryMB]
-								error:error];
-	}
-	configuration.memorySize = definition.memoryMB * 1024ULL * 1024ULL;
-
-	// EFI Linux 需要通用平台配置；iPadOS 运行时不接受手动设置 Linux guestType，
-	// guest_type 会由 EFI bootloader 在序列化配置里自动生成。
-	Class platformClass = NSClassFromString(@"VZGenericPlatformConfiguration");
-	Class identifierClass = NSClassFromString(@"VZGenericMachineIdentifier");
-	if (platformClass == Nil) {
-		[_startLock unlock];
-		return [self failStartWithCode:VFLErrorCodePlatformConfigFailed
-							  message:@"找不到 VZGenericPlatformConfiguration，无法配置 Linux 平台"
-								error:error];
-	}
-	id platform = [[platformClass alloc] init];
-	NSString *identifierPath =
-		[definition.efiVariableStorePath stringByAppendingPathExtension:@"machineid"];
-	[NSFileManager.defaultManager createDirectoryAtPath:[identifierPath stringByDeletingLastPathComponent]
-						   withIntermediateDirectories:YES
-											attributes:nil
-											   error:NULL];
-	NSData *savedData = [NSData dataWithContentsOfFile:identifierPath];
-	id<VFLGenericMachineIdentifierProtocol> identifier = nil;
-	if (identifierClass == Nil) {
-		[_startLock unlock];
-		return [self failStartWithCode:VFLErrorCodeMachineIdentifierFailed
-							  message:@"找不到 VZGenericMachineIdentifier，无法生成机器标识"
-								error:error];
-	}
-	if (savedData.length > 0) {
-		id<VFLGenericMachineIdentifierProtocol> allocated = [identifierClass alloc];
-		identifier = [allocated initWithDataRepresentation:savedData];
-		if (identifier == nil) {
-			// 旧 machineid 损坏时不要静默生成新身份，否则快照/磁盘兼容性会变。
-			[_startLock unlock];
-			return [self failStartWithCode:VFLErrorCodeMachineIdentifierFailed
-								  message:[NSString stringWithFormat:@"机器标识无法解析：%@", identifierPath]
-									error:error];
-		}
-	} else {
-		// 首次启动：生成新标识并保存；下次启动必须复用同一个。
-		identifier = [[identifierClass alloc] init];
-	}
-	if (identifier == nil) {
-		[_startLock unlock];
-		return [self failStartWithCode:VFLErrorCodeMachineIdentifierFailed
-							  message:[NSString stringWithFormat:@"机器标识不可用：%@", identifierPath]
-								error:error];
-	}
-	NSData *identifierData = [identifier dataRepresentation];
-	if (identifierData.length == 0 || ![identifierData writeToFile:identifierPath atomically:YES]) {
-		[_startLock unlock];
-		return [self failStartWithCode:VFLErrorCodeMachineIdentifierFailed
-							  message:[NSString stringWithFormat:@"机器标识无法写入：%@", identifierPath]
-								error:error];
-	}
-	[platform setValue:identifier forKey:@"machineIdentifier"];
-	// iPadOS 的 VZ 运行时不接受 Linux guestType（会报 guesttype linux is not supported）。
-	// 实测不显式设置时，EFI bootloader 自己会让序列化平台字典得到 guest_type=1，
-	// 所以这里只配置 machineIdentifier，不碰 _guestType。
-	NSLog(@"[VFL] 通用平台已配置（客户机类型由 EFI bootloader 决定），机器标识：%@", identifierPath);
-	[configuration setValue:platform forKey:@"platform"];
-
-	// EFI 模式由固件自己找 ISO / 系统盘上的 EFI 引导器：安装阶段从 ISO 起，
-	// 装完删掉 ISO 后直接从系统盘起，不需要 host 上有内核文件。
-	id bootLoader = nil;
-	if (definition.bootMode == VFLBootModeEFI) {
-		Class storeClass = NSClassFromString(@"VZEFIVariableStore");
-		Class efiLoaderClass = NSClassFromString(@"VZEFIBootLoader");
-		if (storeClass == Nil || efiLoaderClass == Nil) {
-			[_startLock unlock];
-			return [self failStartWithCode:VFLErrorCodeEFIClassesMissing
-								  message:@"这套 Virtualization 框架没有 EFI 引导类"
-									error:error];
-		}
-		[NSFileManager.defaultManager createDirectoryAtPath:VFLEFIDirectory()
-							   withIntermediateDirectories:YES
-												attributes:nil
-													 error:NULL];
-		NSString *storePath = definition.efiVariableStorePath;
-		NSURL *storeURL = [NSURL fileURLWithPath:storePath];
-		NSError *storeError = nil;
-		VZEFIVariableStore *store = nil;
-		if ([NSFileManager.defaultManager fileExistsAtPath:storePath]) {
-			store = [(VZEFIVariableStore *)[storeClass alloc] initWithURL:storeURL];
-		} else {
-			store = [(VZEFIVariableStore *)[storeClass alloc]
-					 initCreatingVariableStoreAtURL:storeURL
-										   options:0
-											 error:&storeError];
-		}
-		if (store == nil) {
-			[_startLock unlock];
-			return [self failStartWithCode:VFLErrorCodeEFIVariableStoreFailed
-								  message:storeError.localizedDescription ?: @"EFI 变量存储创建失败"
-									detail:storeError
-									 error:error];
-		}
-		VZEFIBootLoader *efiLoader = [(VZEFIBootLoader *)[efiLoaderClass alloc] init];
-		efiLoader.variableStore = store;
-		// 把这一轮 EFI 启动的关键参数一次打全：下次拿到日志就不用再回头猜
-		// 内存/CPU/变量存储是不是和设备树对不上。
-		NSLog(@"[VFL] EFI 启动参数：内存 %llu MB，CPU %lu，模式 %ld，变量存储 %@",
-			  configuration.memorySize / (1024ULL * 1024ULL),
-			  (unsigned long)configuration.CPUCount, (long)definition.bootMode, storePath);
-		// VMM 里 EFI 固件路径写死成 /System/.../Virtualization.framework/.../VZG21.fd，
-		// iPad 上没有这个文件（日志里的 FATAL: Failed to open EFI ROM）。
-		// VZEFIBootLoader 有私有 _ROMImageURL，塞进去后框架会把它当 fd 传给 VMM。
-		NSURL *romURL = VFLVirtualizationEFIROMURLWithName(definition.efiFirmwareName);
-		SEL romSelector = NSSelectorFromString(@"_setROMImageURL:");
-		if (romURL == nil) {
-			[_startLock unlock];
-			return [self failStartWithCode:VFLErrorCodeROMFailed
-								  message:[NSString stringWithFormat:@"找不到 EFI 固件：%@",
-										   definition.efiFirmwareName ?: VFLVirtualizationEFIROMURL().lastPathComponent]
-									error:error];
-		}
-		if (![efiLoader respondsToSelector:romSelector]) {
-			[_startLock unlock];
-			return [self failStartWithCode:VFLErrorCodeROMFailed
-								  message:@"VZEFIBootLoader 不支持 _setROMImageURL:"
-									error:error];
-		}
-		typedef void (*VFLSetROMFunction)(id, SEL, NSURL *);
-		VFLSetROMFunction setROM = (VFLSetROMFunction)[efiLoader methodForSelector:romSelector];
-		@try {
-			setROM(efiLoader, romSelector, romURL);
-		} @catch (NSException *exception) {
-			[_startLock unlock];
-			return [self failStartWithCode:VFLErrorCodeROMFailed
-								  message:[NSString stringWithFormat:@"设置 EFI 固件失败：%@",
-										   exception.reason ?: @"未知异常"]
-									error:error];
-		}
-		NSLog(@"[VFL] 使用自带 EFI 固件：%@", romURL.path);
-		bootLoader = efiLoader;
-	} else {
-		if (![NSFileManager.defaultManager fileExistsAtPath:definition.kernelPath]) {
-			[_startLock unlock];
-			return [self failStartWithCode:VFLErrorCodeKernelMissing
-								  message:[NSString stringWithFormat:@"内核不存在：%@", definition.kernelPath]
-									error:error];
-		}
-		VZLinuxBootLoader *loader = [(VZLinuxBootLoader *)VFLAlloc(@"VZLinuxBootLoader")
-									 initWithKernelURL:[NSURL fileURLWithPath:definition.kernelPath]];
-		loader.commandLine = [definition effectiveCommandLine];
-		if (definition.initrdPath.length > 0) {
-			loader.initialRamdiskURL = [NSURL fileURLWithPath:definition.initrdPath];
-		}
-		bootLoader = loader;
-	}
-	configuration.bootLoader = bootLoader;
-
-	// 串口：hostToGuest 让客户机读，guestToHost 让客户机写。
+	// 串口：hostToGuest 让客户机读，guestToHost 让客户机写。pipe fd 归 session 所有，
+	// 串口 attachment 在这里建好，再交给 builder 塞进配置。
 	int hostToGuest[2] = { -1, -1 };
 	int guestToHost[2] = { -1, -1 };
 	if (pipe(hostToGuest) != 0 || pipe(guestToHost) != 0) {
@@ -671,69 +499,23 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 			NSLog(@"[VFL] 串口退化为 virtio-console，固件阶段可能没有控制台");
 		}
 	}
-	configuration.serialPorts = serialPort != nil ? @[ serialPort ] : @[];
+	NSArray *serialPorts = serialPort != nil ? @[ serialPort ] : @[];
 
-	NSMutableArray *storage = [NSMutableArray array];
-	NSArray<NSNumber *> *readOnly = definition.readOnlyDisks;
-	NSUInteger diskIndex = 0;
-	for (NSString *path in definition.diskPaths) {
-		if (path.length == 0) {
-			diskIndex++;
-			continue;
-		}
-		BOOL isReadOnly = [readOnly containsObject:@(diskIndex)];
-		NSError *diskError = nil;
-		VZDiskImageStorageDeviceAttachment *disk =
-			[(VZDiskImageStorageDeviceAttachment *)VFLAlloc(@"VZDiskImageStorageDeviceAttachment")
-			 initWithURL:[NSURL fileURLWithPath:path]
-				readOnly:isReadOnly
-				   error:&diskError];
-		if (disk == nil) {
-			// guestToHost[1] 由 writing _handle 持有，这里只关尚未接管的读端。
-			close(guestToHost[0]);
-			[_startLock unlock];
-			return [self failStartWithCode:VFLErrorCodeDiskOpenFailed
-								  message:[NSString stringWithFormat:@"磁盘打开失败：%@", path]
-									detail:diskError
-									 error:error];
-		}
-		VZVirtioBlockDeviceConfiguration *block =
-			[(VZVirtioBlockDeviceConfiguration *)VFLAlloc(@"VZVirtioBlockDeviceConfiguration")
-			 initWithAttachment:disk];
-		[storage addObject:block];
-		diskIndex++;
-	}
-	configuration.storageDevices = storage;
-
-	if (definition.networkEnabled) {
-		VZVirtioNetworkDeviceConfiguration *network = VFLNewInstance(VZVirtioNetworkDeviceConfiguration);
-		network.attachment = VFLNewInstance(VZNATNetworkDeviceAttachment);
-		// 用户填了 MAC 就固定下来，否则留给系统随机生成。
-		if (definition.macAddress.length > 0 && NSClassFromString(@"VZMACAddress") != nil) {
-			VZMACAddress *address = [(VZMACAddress *)VFLAlloc(@"VZMACAddress")
-									 initWithString:definition.macAddress];
-			if (address != nil) {
-				network.MACAddress = address;
-			}
-		}
-		configuration.networkDevices = @[ network ];
-	}
-
-	configuration.entropyDevices = @[ VFLNewInstance(VZVirtioEntropyDeviceConfiguration) ];
-
-	// 这台 VZ 只允许一个 scanout（多配会报 "More than one scanout is configured."）。
-	// 多显示设备先按单屏处理，等确认固件能把画面跑起来再谈切换。
-	if (definition.displayCount > 0
-		&& NSClassFromString(@"VZVirtioGraphicsDeviceConfiguration") != nil
-		&& NSClassFromString(@"VZVirtioGraphicsScanoutConfiguration") != nil) {
-		id scanout = [[NSClassFromString(@"VZVirtioGraphicsScanoutConfiguration") alloc]
-					  initWithWidthInPixels:1280 heightInPixels:800];
-		if (scanout != nil) {
-			VZVirtioGraphicsDeviceConfiguration *graphics =
-				VFLNewInstance(VZVirtioGraphicsDeviceConfiguration);
-			graphics.scanouts = @[ scanout ];
-			configuration.graphicsDevices = @[ graphics ];
-		}
+	// 纯配置构造交给 builder；失败文案与错误码由它原样回填。
+	NSError *configurationError = nil;
+	VZVirtualMachineConfiguration *configuration =
+		[VFLMachineConfigurationBuilder configurationWithDefinition:definition
+													serialPorts:serialPorts
+														  error:&configurationError];
+	if (configuration == nil) {
+		// guestToHost[0] 还没交给 startConsoleReaderWithDescriptor，这里自己关掉。
+		close(guestToHost[0]);
+		[_startLock unlock];
+		NSError *detail = configurationError.userInfo[VFLConfigurationBuilderUnderlyingErrorKey];
+		return [self failStartWithCode:(VFLErrorCode)configurationError.code
+							  message:configurationError.localizedDescription
+							   detail:detail
+								error:error];
 	}
 
 	NSError *validationError = nil;

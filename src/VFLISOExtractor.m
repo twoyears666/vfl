@@ -208,6 +208,49 @@ static NSInteger VFLISOPathScore(NSString *path) {
 
 @end
 
+#pragma mark - PVD 读取与扫描初始化（两个公开方法共用）
+
+/// 从当前位置（PVD 扇区已由调用方 seek 到位）读取主卷描述符，取出根目录 extent/size。
+/// 不捕获异常：seek/read 异常由各调用方按原有策略处理。
+static BOOL VFLISOReadPVD(NSFileHandle *handle, uint32_t *outExtent, uint32_t *outSize, NSError **error) {
+	NSData *primary = [handle readDataOfLength:VFLISOSectorSize];
+	if (primary.length < 190 || memcmp(primary.bytes + 1, "CD001", 5) != 0) {
+		if (error != NULL) {
+			*error = VFLISOError(@"不是 ISO9660 镜像（可能用了 UDF 布局）");
+		}
+		return NO;
+	}
+	const uint8_t *primaryBytes = primary.bytes;
+	*outExtent = VFLISOLittleEndian32(primaryBytes + 156 + 2);
+	*outSize = VFLISOLittleEndian32(primaryBytes + 156 + 10);
+	return YES;
+}
+
+/// 按 ISO 实际大小校验 PVD 根目录记录：extent*2048+size 不越界，且 size 不超过 64MB。
+static BOOL VFLISOValidatedRoot(uint32_t extent, uint32_t size, uint64_t fileSize, NSError **error) {
+	uint64_t rootStart = (uint64_t)extent * VFLISOSectorSize;
+	if (extent == 0 || size == 0 || size > VFLISOMaxDirectorySize
+		|| rootStart > fileSize || size > fileSize - rootStart) {
+		if (error != NULL) {
+			*error = VFLISOError(@"ISO 根目录记录越界或过大");
+		}
+		return NO;
+	}
+	return YES;
+}
+
+/// 创建并初始化扫描器（含根目录扫描），提取与 patch 两条路径共用。
+static VFLISOScanner *VFLISONewScanner(NSFileHandle *handle, uint64_t fileSize,
+										uint32_t rootExtent, uint32_t rootSize) {
+	VFLISOScanner *scanner = [[VFLISOScanner alloc] init];
+	scanner.handle = handle;
+	scanner.fileSize = fileSize;
+	scanner.candidates = [NSMutableArray array];
+	scanner.bootEntries = [NSMutableArray array];
+	[scanner scanExtent:rootExtent size:rootSize prefix:@"/" depth:0];
+	return scanner;
+}
+
 #pragma mark -
 
 @implementation VFLISOExtractor
@@ -248,34 +291,18 @@ static NSInteger VFLISOPathScore(NSString *path) {
 		}
 		return NO;
 	}
-	NSData *primary = [handle readDataOfLength:VFLISOSectorSize];
-	if (primary.length < 190 || memcmp(primary.bytes + 1, "CD001", 5) != 0) {
-		if (error != NULL) {
-			*error = VFLISOError(@"不是 ISO9660 镜像（可能用了 UDF 布局）");
-		}
+	uint32_t rootExtent = 0;
+	uint32_t rootSize = 0;
+	if (!VFLISOReadPVD(handle, &rootExtent, &rootSize, error)) {
 		return NO;
 	}
-	const uint8_t *primaryBytes = primary.bytes;
-	uint32_t rootExtent = VFLISOLittleEndian32(primaryBytes + 156 + 2);
-	uint32_t rootSize = VFLISOLittleEndian32(primaryBytes + 156 + 10);
 	// PVD 的 rootSize 同样先校验 extent*2048+size 与 64MB 上限，再交给扫描器读取。
-	uint64_t rootStart = (uint64_t)rootExtent * VFLISOSectorSize;
-	if (rootExtent == 0 || rootSize == 0 || rootSize > VFLISOMaxDirectorySize
-		|| rootStart > fileSize || rootSize > fileSize - rootStart) {
+	if (!VFLISOValidatedRoot(rootExtent, rootSize, fileSize, error)) {
 		NSLog(@"[VFL ISO] 根目录记录越界或过大（extent=%u size=%u，文件 %llu 字节）",
 			  rootExtent, rootSize, (unsigned long long)fileSize);
-		if (error != NULL) {
-			*error = VFLISOError(@"ISO 根目录记录越界或过大");
-		}
 		return NO;
 	}
-
-	VFLISOScanner *scanner = [[VFLISOScanner alloc] init];
-	scanner.handle = handle;
-	scanner.fileSize = fileSize;
-	scanner.candidates = [NSMutableArray array];
-	scanner.bootEntries = [NSMutableArray array];
-	[scanner scanExtent:rootExtent size:rootSize prefix:@"/" depth:0];
+	VFLISOScanner *scanner = VFLISONewScanner(handle, fileSize, rootExtent, rootSize);
 
 	VFLISOCandidate *bestKernel = nil;
 	VFLISOCandidate *bestInitrd = nil;
@@ -406,38 +433,26 @@ static void VFLISOAppendBigEndian32(NSMutableData *data, uint32_t value) {
 		}
 		return NO;
 	}
-	NSData *primary = nil;
+	uint32_t rootExtent = 0;
+	uint32_t rootSize = 0;
 	@try {
 		[handle seekToOffset:16 * VFLISOSectorSize error:NULL];
-		primary = [handle readDataOfLength:VFLISOSectorSize];
+		if (!VFLISOReadPVD(handle, &rootExtent, &rootSize, error)) {
+			[handle closeFile];
+			return NO;
+		}
 	} @catch (NSException *exception) {
-		primary = nil;
-	}
-	if (primary.length < 190 || memcmp(primary.bytes + 1, "CD001", 5) != 0) {
 		[handle closeFile];
 		if (error != NULL) {
 			*error = VFLISOError(@"不是 ISO9660 镜像（可能用了 UDF 布局）");
 		}
 		return NO;
 	}
-	const uint8_t *pvd = primary.bytes;
-	uint32_t rootExtent = VFLISOLittleEndian32(pvd + 156 + 2);
-	uint32_t rootSize = VFLISOLittleEndian32(pvd + 156 + 10);
-	uint64_t rootStart = (uint64_t)rootExtent * VFLISOSectorSize;
-	if (rootExtent == 0 || rootSize == 0 || rootSize > VFLISOMaxDirectorySize
-		|| rootStart > fileSize || rootSize > fileSize - rootStart) {
+	if (!VFLISOValidatedRoot(rootExtent, rootSize, fileSize, error)) {
 		[handle closeFile];
-		if (error != NULL) {
-			*error = VFLISOError(@"ISO 根目录记录越界或过大");
-		}
 		return NO;
 	}
-	VFLISOScanner *scanner = [[VFLISOScanner alloc] init];
-	scanner.handle = handle;
-	scanner.fileSize = fileSize;
-	scanner.candidates = [NSMutableArray array];
-	scanner.bootEntries = [NSMutableArray array];
-	[scanner scanExtent:rootExtent size:rootSize prefix:@"/" depth:0];
+	VFLISOScanner *scanner = VFLISONewScanner(handle, fileSize, rootExtent, rootSize);
 	[handle closeFile];
 
 	VFLISOCandidate *boot = nil;

@@ -8,6 +8,7 @@ include $(THEOS)/makefiles/common.mk
 # 守护进程与 GUI/CLI 共用的核心：VZ 绑定、定义、会话、客户端。
 VFL_SHARED_FILES = src/VFLVirtualization.m \
                    src/VFLVMDefinition.m \
+                   src/VFLMachineConfigurationBuilder.m \
                    src/VFLMachineSession.m \
                    src/VFLClient.m
 
@@ -18,6 +19,7 @@ APPLICATION_NAME = VFL
 VFL_FILES = $(wildcard app/*.m) \
             $(VFL_SHARED_FILES) \
             src/VFLServer.m \
+            src/VFLServerConnection.m \
             src/VFLISOExtractor.m \
             src/VFLTerminalEmulator.m \
             src/VFLTerminalView.m
@@ -34,6 +36,7 @@ TOOL_NAME = vfl
 vfl_FILES = cli/main.m \
             $(VFL_SHARED_FILES) \
             src/VFLServer.m \
+            src/VFLServerConnection.m \
             src/VFLISOExtractor.m
 vfl_FRAMEWORKS = Foundation
 vfl_CFLAGS = -fobjc-arc -Wall -Isrc
