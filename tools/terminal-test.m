@@ -269,6 +269,22 @@ int main(void) {
 		VFLTestExpect(emulator.cursorRow == 14 && emulator.cursorColumn == 34,
 					  "CSI 15;35H 把光标放在选项右侧");
 
+		printf("真实 Partition disks 抓包\n");
+		emulator = VFLTestNew();
+		VFLTestFeedFile(emulator, "tools/fixtures/debian-partition-tui.bin");
+		BOOL foundTitle = NO, foundMethod = NO, foundGuided = NO, foundManual = NO;
+		for (NSInteger row = 0; row < emulator.rows; row++) {
+			NSString *line = VFLTestRowText(emulator, row);
+			if ([line rangeOfString:@"Partition disks"].location != NSNotFound) foundTitle = YES;
+			if ([line rangeOfString:@"Partitioning method:"].location != NSNotFound) foundMethod = YES;
+			if ([line rangeOfString:@"Guided - use entire disk"].location != NSNotFound) foundGuided = YES;
+			if ([line rangeOfString:@"Manual"].location != NSNotFound) foundManual = YES;
+		}
+		VFLTestExpect(foundTitle, "分区页标题可见");
+		VFLTestExpect(foundMethod, "Partitioning method: 提示可见");
+		VFLTestExpect(foundGuided, "Guided 选项可见");
+		VFLTestExpect(foundManual, "Manual 选项可见");
+
 		printf("reset\n");
 		emulator = VFLTestNew();
 		VFLTestFeed(emulator, "TEXT\x1b[?1049hALT");
