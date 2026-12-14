@@ -8,6 +8,7 @@
 
 #import "VFLDistroIcon.h"
 #import "VFLISOExtractor.h"
+#import "VFLUIKitFactory.h"
 #import "VFLVMDefinition.h"
 
 @interface VFLCreateMachineViewController () <UIDocumentPickerDelegate>
@@ -133,7 +134,7 @@
 	column.axis = UILayoutConstraintAxisVertical;
 	column.spacing = 10.0;
 
-	return [self cardWithTitle:@"发行版图标" rows:@[ column ]];
+	return [VFLUIKitFactory cardWithTitle:@"发行版图标" rows:@[ column ]];
 }
 
 - (UIView *)basicInfoCard {
@@ -147,33 +148,36 @@
 	[self.nameField addTarget:self action:@selector(nameFieldChanged:)
 			 forControlEvents:UIControlEventEditingChanged];
 
-	return [self cardWithTitle:@"基本信息" rows:@[
-		[self rowWithTitle:@"名称" control:self.nameField],
+	return [VFLUIKitFactory cardWithTitle:@"基本信息" rows:@[
+		[VFLUIKitFactory rowWithTitle:@"名称" control:self.nameField],
 	]];
 }
 
 - (UIView *)hardwareCard {
-	self.cpuValueLabel = [self valueLabelWithText:@"4 核"];
-	self.cpuSlider = [self sliderWithMin:1.0 max:8.0 value:4.0 action:@selector(cpuSliderChanged:)];
+	self.cpuValueLabel = [VFLUIKitFactory valueLabelWithText:@"4 核"];
+	self.cpuSlider = [VFLUIKitFactory sliderWithMin:1.0 max:8.0 value:4.0
+											  target:self action:@selector(cpuSliderChanged:)];
 
-	NSUInteger maximumMemoryMB = [self maximumGuestMemoryMB];
+	NSUInteger maximumMemoryMB = [VFLUIKitFactory maximumGuestMemoryMB];
 	NSUInteger defaultMemoryMB = MIN((NSUInteger)2048, maximumMemoryMB);
-	self.memoryValueLabel = [self valueLabelWithText:
+	self.memoryValueLabel = [VFLUIKitFactory valueLabelWithText:
 		[NSString stringWithFormat:@"%lu MB", (unsigned long)defaultMemoryMB]];
-	self.memorySlider = [self sliderWithMin:512.0
-										max:(CGFloat)maximumMemoryMB
-									  value:(CGFloat)defaultMemoryMB
-									 action:@selector(memorySliderChanged:)];
+	self.memorySlider = [VFLUIKitFactory sliderWithMin:512.0
+												  max:(float)maximumMemoryMB
+												value:(float)defaultMemoryMB
+											   target:self
+											   action:@selector(memorySliderChanged:)];
 
-	return [self cardWithTitle:@"硬件" rows:@[
+	return [VFLUIKitFactory cardWithTitle:@"硬件" rows:@[
 		[self blockRowWithTitle:@"CPU 核心数" slider:self.cpuSlider valueLabel:self.cpuValueLabel],
 		[self blockRowWithTitle:@"内存" slider:self.memorySlider valueLabel:self.memoryValueLabel],
 	]];
 }
 
 - (UIView *)storageCard {
-	self.diskValueLabel = [self valueLabelWithText:@"16 GB"];
-	self.diskSlider = [self sliderWithMin:4.0 max:64.0 value:16.0 action:@selector(diskSliderChanged:)];
+	self.diskValueLabel = [VFLUIKitFactory valueLabelWithText:@"16 GB"];
+	self.diskSlider = [VFLUIKitFactory sliderWithMin:4.0 max:64.0 value:16.0
+										   target:self action:@selector(diskSliderChanged:)];
 
 	UILabel *note = [[UILabel alloc] init];
 	note.text = @"这是系统盘容量；磁盘是稀疏文件，创建后可在详情页添加更多磁盘";
@@ -181,7 +185,7 @@
 	note.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
 	note.textColor = UIColor.secondaryLabelColor;
 
-	return [self cardWithTitle:@"存储" rows:@[
+	return [VFLUIKitFactory cardWithTitle:@"存储" rows:@[
 		[self blockRowWithTitle:@"系统盘容量" slider:self.diskSlider valueLabel:self.diskValueLabel],
 		note,
 	]];
@@ -208,10 +212,10 @@
 	note.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
 	note.textColor = UIColor.secondaryLabelColor;
 
-	return [self cardWithTitle:@"系统" rows:@[
-		[self rowWithTitle:@"启动方式" control:self.bootModeControl],
-		[self rowWithTitle:@"内核" control:self.kernelField],
-		[self rowWithTitle:@"初始内存盘" control:self.initrdField],
+	return [VFLUIKitFactory cardWithTitle:@"系统" rows:@[
+		[VFLUIKitFactory rowWithTitle:@"启动方式" control:self.bootModeControl],
+		[VFLUIKitFactory rowWithTitle:@"内核" control:self.kernelField],
+		[VFLUIKitFactory rowWithTitle:@"初始内存盘" control:self.initrdField],
 		note,
 	]];
 }
@@ -235,7 +239,7 @@
 	note.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
 	note.textColor = UIColor.secondaryLabelColor;
 
-	return [self cardWithTitle:@"安装镜像" rows:@[ importButton, self.isoLabel, note ]];
+	return [VFLUIKitFactory cardWithTitle:@"安装镜像" rows:@[ importButton, self.isoLabel, note ]];
 }
 
 #pragma mark - 动作
@@ -347,7 +351,8 @@
 	if (![NSFileManager.defaultManager moveItemAtURL:sourceURL
 											  toURL:[NSURL fileURLWithPath:destinationPath]
 											  error:&error]) {
-		[self presentMessage:@"导入镜像失败" detail:error.localizedDescription ?: @"文件拷不进来"];
+		[VFLUIKitFactory presentAlertOn:self title:@"导入镜像失败"
+								 detail:error.localizedDescription ?: @"文件拷不进来"];
 		return;
 	}
 
@@ -415,8 +420,8 @@
 					  NSCharacterSet.whitespaceAndNewlineCharacterSet];
 	// 名称会拼进定义 / 磁盘 / NVRAM 路径：先统一校验，非法时直接报错且不写任何文件。
 	if (!VFLIsSafeVMName(name)) {
-		[self presentMessage:@"名字不合法"
-					  detail:@"名称不能为空、以点开头、包含 / : 或控制字符，且不超过 80 个字符；中文和空格可以用。"];
+		[VFLUIKitFactory presentAlertOn:self title:@"名字不合法"
+								 detail:@"名称不能为空、以点开头、包含 / : 或控制字符，且不超过 80 个字符；中文和空格可以用。"];
 		return;
 	}
 	NSString *kernel = [self.kernelField.text stringByTrimmingCharactersInSet:
@@ -428,7 +433,8 @@
 
 	VFLVMStore *store = [[VFLVMStore alloc] init];
 	if ([store definitionNamed:name] != nil) {
-		[self presentMessage:@"名字重复" detail:[NSString stringWithFormat:@"%@ 已经存在，换个名字。", name]];
+		[VFLUIKitFactory presentAlertOn:self title:@"名字重复"
+								 detail:[NSString stringWithFormat:@"%@ 已经存在，换个名字。", name]];
 		return;
 	}
 
@@ -442,7 +448,8 @@
 	if (![VFLVMStore createDiskImageAtPath:diskPath
 								 sizeInGB:(unsigned long long)self.diskSlider.value
 									error:&error]) {
-		[self presentMessage:@"创建磁盘失败" detail:error.localizedDescription ?: @"镜像写不出来"];
+		[VFLUIKitFactory presentAlertOn:self title:@"创建磁盘失败"
+								 detail:error.localizedDescription ?: @"镜像写不出来"];
 		return;
 	}
 
@@ -466,7 +473,8 @@
 	}
 
 	if (![store saveDefinition:definition error:&error]) {
-		[self presentMessage:@"保存定义失败" detail:error.localizedDescription ?: @"JSON 写不进去"];
+		[VFLUIKitFactory presentAlertOn:self title:@"保存定义失败"
+								 detail:error.localizedDescription ?: @"JSON 写不进去"];
 		return;
 	}
 
@@ -480,15 +488,6 @@
 
 #pragma mark - 控件构造
 
-- (NSUInteger)maximumGuestMemoryMB {
-	unsigned long long physical = NSProcessInfo.processInfo.physicalMemory;
-	unsigned long long bytes = physical * 3ULL / 4ULL;
-	if (physical > 1024ULL * 1024ULL * 1024ULL) {
-		bytes = MIN(bytes, physical - 1024ULL * 1024ULL * 1024ULL);
-	}
-	return (NSUInteger)MAX(512ULL, bytes / (1024ULL * 1024ULL));
-}
-
 - (UITextField *)textFieldWithPlaceholder:(NSString *)placeholder {
 	UITextField *field = [[UITextField alloc] init];
 	field.placeholder = placeholder;
@@ -499,39 +498,6 @@
 	field.autocorrectionType = UITextAutocorrectionTypeNo;
 	field.autocapitalizationType = UITextAutocapitalizationTypeNone;
 	return field;
-}
-
-- (UILabel *)valueLabelWithText:(NSString *)text {
-	UILabel *label = [[UILabel alloc] init];
-	label.text = text;
-	label.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
-	label.textColor = UIColor.secondaryLabelColor;
-	label.textAlignment = NSTextAlignmentRight;
-	return label;
-}
-
-- (UISlider *)sliderWithMin:(CGFloat)minimum max:(CGFloat)maximum value:(CGFloat)value action:(SEL)action {
-	UISlider *slider = [[UISlider alloc] init];
-	slider.minimumValue = minimum;
-	slider.maximumValue = maximum;
-	slider.value = value;
-	[slider addTarget:self action:action forControlEvents:UIControlEventValueChanged];
-	return slider;
-}
-
-- (UIView *)rowWithTitle:(NSString *)title control:(UIView *)control {
-	UILabel *label = [[UILabel alloc] init];
-	label.text = title;
-	label.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
-	label.textColor = UIColor.labelColor;
-	[label setContentHuggingPriority:UILayoutPriorityDefaultHigh forAxis:UILayoutConstraintAxisHorizontal];
-
-	UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[ label, control ]];
-	row.axis = UILayoutConstraintAxisHorizontal;
-	row.spacing = 12.0;
-	row.alignment = UIStackViewAlignmentCenter;
-	[control setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
-	return row;
 }
 
 - (UIView *)blockRowWithTitle:(NSString *)title slider:(UISlider *)slider valueLabel:(UILabel *)valueLabel {
@@ -552,44 +518,6 @@
 	block.axis = UILayoutConstraintAxisVertical;
 	block.spacing = 6.0;
 	return block;
-}
-
-- (UIView *)cardWithTitle:(NSString *)title rows:(NSArray<UIView *> *)rows {
-	UIView *card = [[UIView alloc] init];
-	card.translatesAutoresizingMaskIntoConstraints = NO;
-	card.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor;
-	card.layer.cornerRadius = 14.0;
-
-	UILabel *titleLabel = [[UILabel alloc] init];
-	titleLabel.text = title;
-	titleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
-	titleLabel.textColor = UIColor.labelColor;
-
-	UIStackView *inner = [[UIStackView alloc] init];
-	inner.translatesAutoresizingMaskIntoConstraints = NO;
-	inner.axis = UILayoutConstraintAxisVertical;
-	inner.spacing = 12.0;
-	[inner addArrangedSubview:titleLabel];
-	for (UIView *row in rows) {
-		[inner addArrangedSubview:row];
-	}
-	[card addSubview:inner];
-
-	[NSLayoutConstraint activateConstraints:@[
-		[inner.topAnchor constraintEqualToAnchor:card.topAnchor constant:16.0],
-		[inner.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:16.0],
-		[inner.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-16.0],
-		[inner.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-16.0],
-	]];
-	return card;
-}
-
-- (void)presentMessage:(NSString *)title detail:(NSString *)detail {
-	UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
-																  message:detail
-														   preferredStyle:UIAlertControllerStyleAlert];
-	[alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
-	[self presentViewController:alert animated:YES completion:nil];
 }
 
 @end

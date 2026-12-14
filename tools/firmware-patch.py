@@ -10,61 +10,42 @@ Faulting Instruction=08 00 40 39 (ldrb w8,[x0])，
 """
 import lzma, struct, sys
 
-LZMA_GUID = bytes.fromhex('98584eee143959429d6edc7bd79403cf')
-
-def guid_str(b):
-    a, c, e = struct.unpack_from('<IHH', b, 0)
-    return f'{a:08X}-{c:04X}-{e:04X}-{b[8:10].hex().upper()}-{b[10:16].hex().upper()}'
-
-def ffs_walk(d, base, end):
-    off = base
-    while off + 24 <= end:
-        size = int.from_bytes(d[off+20:off+23], 'little')
-        if size < 24 or off + size > end:
-            break
-        yield off, size, d[off:off+16], d[off+18]
-        off = (off + size + 7) & ~7
+from lib.vfl_firmware import (
+    decompress_inner_fv,
+    find_dxecore_pe,
+    find_lzma_section,
+    guid_str,
+    read_fv_header,
+)
 
 def main(path):
     d = open(path, 'rb').read()
     fv = 0x1000
-    hdrlen = struct.unpack_from('<H', d, fv+48)[0]
-    fvlen = struct.unpack_from('<Q', d, fv+32)[0]
+    fvlen, hdrlen = read_fv_header(d, fv)
     print(f'outer FV @0x{fv:x} len=0x{fvlen:x} hdrlen={hdrlen}')
 
     # 找 LZMA GUID-defined section
-    for off, size, guid, typ in ffs_walk(d, fv+hdrlen, fv+fvlen):
-        if guid == LZMA_GUID:
-            print(f'LZMA section @0x{off:x} size=0x{size:x}')
-            # section header: 24 bytes + DataOffset at +20 (2 bytes)
-            data_off = struct.unpack_from('<H', d, off+20)[0]
-            raw = d[off+data_off:off+size]
-            inner = lzma.decompress(raw, format=lzma.FORMAT_ALONE)
-            print(f'decompressed 0x{len(inner):x} bytes')
-            open('/tmp/vzg21-inner.bin','wb').write(inner)
-            # 内层 FV 在偏移 0x10
-            inner_fv = 0x10
-            ilen = struct.unpack_from('<Q', inner, inner_fv+32)[0]
-            ihdr = struct.unpack_from('<H', inner, inner_fv+48)[0]
-            print(f'inner FV @0x{inner_fv:x} len=0x{ilen:x} hdr={ihdr}')
-            for foff, fsz, fguid, ftyp in ffs_walk(inner, inner_fv+ihdr, inner_fv+ilen):
-                if ftyp == 0x05:  # DXE_CORE
-                    print(f'DXE_CORE @0x{foff:x} size=0x{fsz:x} guid={guid_str(fguid)}')
-                    # 找 PE32+ section (type 0x10)
-                    p = foff+24
-                    while p < foff+fsz:
-                        slen = struct.unpack_from('<H', inner, p)[0]
-                        styp = inner[p+2]
-                        if slen < 4: break
-                        if styp == 0x10:
-                            pe = inner[p+4:p+slen]
-                            open('/tmp/dsecore.pe','wb').write(pe)
-                            print(f'  PE section @0x{p:x} size=0x{slen:x} -> /tmp/dsecore.pe')
-                            # 检查 faulting byte
-                            if len(pe) > 0xFC9C:
-                                print(f'  bytes@0xFC98: {pe[0xFC98:0xFC9C].hex()} (expect 08 00 40 39)')
-                            return
-                        p = (p + slen + 3) & ~3
+    for off, size, guid, typ in find_lzma_section(d, fv+hdrlen, fv+fvlen):
+        print(f'LZMA section @0x{off:x} size=0x{size:x}')
+        # section header: 24 bytes + DataOffset at +20 (2 bytes)
+        data_off = struct.unpack_from('<H', d, off+20)[0]
+        inner = decompress_inner_fv(d, off+data_off, off+size)
+        print(f'decompressed 0x{len(inner):x} bytes')
+        open('/tmp/vzg21-inner.bin','wb').write(inner)
+        # 内层 FV 在偏移 0x10
+        inner_fv = 0x10
+        ilen, ihdr = read_fv_header(inner, inner_fv)
+        print(f'inner FV @0x{inner_fv:x} len=0x{ilen:x} hdr={ihdr}')
+        found = find_dxecore_pe(inner, inner_fv+ihdr, inner_fv+ilen)
+        if found is not None:
+            pe, foff, fsz, fguid, p, slen = found
+            print(f'DXE_CORE @0x{foff:x} size=0x{fsz:x} guid={guid_str(fguid)}')
+            open('/tmp/dsecore.pe','wb').write(pe)
+            print(f'  PE section @0x{p:x} size=0x{slen:x} -> /tmp/dsecore.pe')
+            # 检查 faulting byte
+            if len(pe) > 0xFC9C:
+                print(f'  bytes@0xFC98: {pe[0xFC98:0xFC9C].hex()} (expect 08 00 40 39)')
+            return
     print('LZMA section not found')
 
 if __name__ == '__main__':

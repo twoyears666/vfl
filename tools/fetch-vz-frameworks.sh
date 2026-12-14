@@ -12,39 +12,15 @@
 
 set -euo pipefail
 
+. "$(dirname "$0")/lib/common.sh"
+
 VERSION="${VZ_DEB_VERSION:-1.2.4}"
 SHA256="${VZ_DEB_SHA256:-d8765adda6257fa7712aeae126c7992c952f151519375b0224520ecfea50a078}"
-REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+REPO_ROOT="$(resolve_repo_root)"
 VENDOR="${VENDOR:-$REPO_ROOT/vendor/app}"
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-
-# 基本 Mach-O 校验：可执行位 + magic；有 codesign 时额外做签名校验。
-# 发布包签名可能依赖外部信任链，签名告警不阻断 CI；magic / 权限位异常才失败。
-check_macho() {
-	local file="$1" magic
-	# VMOI 包里部分 framework 二进制是 644（dyld 能加载，但我们按可执行工具统一要求）。
-	chmod 755 "$file" 2>/dev/null || true
-	[[ -f "$file" && -x "$file" ]] || {
-		echo "error: 缺少 Mach-O 或可执行位不对：$file" >&2
-		exit 1
-	}
-	magic="$(od -An -N4 -tx1 "$file" | tr -d ' \n')"
-	case "$magic" in
-		cefaedfe|cffaedfe|feedface|feedfacf|cafebabe|cafebabf) ;;
-		*)
-			echo "error: 不是 Mach-O（magic=$magic）：$file" >&2
-			exit 1
-			;;
-	esac
-	if command -v codesign >/dev/null 2>&1; then
-		codesign --verify --strict "$file" >/dev/null 2>&1 ||
-			echo "warning: codesign --verify --strict 未通过：$file" >&2
-	else
-		echo "warning: 未找到 codesign，仅校验 Mach-O magic 与可执行位：$file" >&2
-	fi
-}
 
 URL="https://github.com/nfzerox/VirtualMacOniPad/releases/download/${VERSION}/VirtualMac_${VERSION}.deb"
 

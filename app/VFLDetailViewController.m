@@ -8,6 +8,7 @@
 #import "VFLClient.h"
 #import "VFLDashedPlaceholderView.h"
 #import "VFLFullScreenViewController.h"
+#import "VFLUIKitFactory.h"
 #import "VFLVMDefinition.h"
 
 @interface VFLDetailViewController ()
@@ -100,8 +101,8 @@
 	self.definition = vmName.length > 0
 		? [[[VFLVMStore alloc] init] definitionNamed:vmName] : nil;
 	// clamp 后的内存要立刻落盘，否则下次启动仍会按超限值配置。
-	if (self.definition != nil && self.definition.memoryMB > [self maximumGuestMemoryMB]) {
-		self.definition.memoryMB = [self maximumGuestMemoryMB];
+	if (self.definition != nil && self.definition.memoryMB > [VFLUIKitFactory maximumGuestMemoryMB]) {
+		self.definition.memoryMB = [VFLUIKitFactory maximumGuestMemoryMB];
 		[self saveDefinition];
 	}
 	self.state = @"stopped";
@@ -207,9 +208,9 @@
 	}
 
 	// 基本信息
-	[self.stackView addArrangedSubview:[self cardWithTitle:@"基本信息" rows:@[
-		[self rowWithTitle:@"名称" control:[self valueLabelWithText:definition.name]],
-		[self rowWithTitle:@"状态" control:[self valueLabelWithText:[self stateText]]],
+	[self.stackView addArrangedSubview:[VFLUIKitFactory cardWithTitle:@"基本信息" rows:@[
+		[VFLUIKitFactory rowWithTitle:@"名称" control:[VFLUIKitFactory valueLabelWithText:definition.name]],
+		[VFLUIKitFactory rowWithTitle:@"状态" control:[VFLUIKitFactory valueLabelWithText:[self stateText]]],
 	]]];
 
 	UISegmentedControl *bootModeControl =
@@ -220,41 +221,43 @@
 			  forControlEvents:UIControlEventValueChanged];
 
 	// 系统
-	[self.stackView addArrangedSubview:[self cardWithTitle:@"系统" rows:@[
-		[self rowWithTitle:@"启动方式" control:bootModeControl],
-		[self rowWithTitle:@"内核" control:[self textFieldWithPlaceholder:@"vmlinuz 路径"
-																	text:definition.kernelPath
-																  action:@selector(kernelPathChanged:)]],
-		[self rowWithTitle:@"初始内存盘" control:[self textFieldWithPlaceholder:@"可选"
-																			text:definition.initrdPath
-																		  action:@selector(initrdPathChanged:)]],
-		[self rowWithTitle:@"客户机架构" control:[self valueLabelWithText:@"arm64"]],
-		[self rowWithTitle:@"内核参数" control:[self textFieldWithPlaceholder:@"留空用默认串口参数"
-																		text:definition.commandLine
-																	  action:@selector(commandLineChanged:)]],
+	[self.stackView addArrangedSubview:[VFLUIKitFactory cardWithTitle:@"系统" rows:@[
+		[VFLUIKitFactory rowWithTitle:@"启动方式" control:bootModeControl],
+		[VFLUIKitFactory rowWithTitle:@"内核" control:[self textFieldWithPlaceholder:@"vmlinuz 路径"
+																			  text:definition.kernelPath
+																			action:@selector(kernelPathChanged:)]],
+		[VFLUIKitFactory rowWithTitle:@"初始内存盘" control:[self textFieldWithPlaceholder:@"可选"
+																					text:definition.initrdPath
+																				  action:@selector(initrdPathChanged:)]],
+		[VFLUIKitFactory rowWithTitle:@"客户机架构" control:[VFLUIKitFactory valueLabelWithText:@"arm64"]],
+		[VFLUIKitFactory rowWithTitle:@"内核参数" control:[self textFieldWithPlaceholder:@"留空用默认串口参数"
+																					text:definition.commandLine
+																				  action:@selector(commandLineChanged:)]],
 	]]];
 
 	// 硬件
-	NSUInteger maximumMemoryMB = [self maximumGuestMemoryMB];
+	NSUInteger maximumMemoryMB = [VFLUIKitFactory maximumGuestMemoryMB];
 	if (definition.memoryMB > maximumMemoryMB) {
 		// setVmName 里已经把 clamp 结果落盘，这里只保证 UI 与 slider 不越界。
 		definition.memoryMB = maximumMemoryMB;
 	}
-	self.cpuValueLabel = [self valueLabelWithText:
+	self.cpuValueLabel = [VFLUIKitFactory valueLabelWithText:
 		[NSString stringWithFormat:@"%lu 核", (unsigned long)definition.cpuCount]];
-	UISlider *cpuSlider = [self sliderWithMin:1.0
-										  max:8.0
-										value:(CGFloat)definition.cpuCount
-									   action:@selector(cpuSliderChanged:)];
+	UISlider *cpuSlider = [VFLUIKitFactory sliderWithMin:1.0
+													max:8.0
+												  value:(float)definition.cpuCount
+												 target:self
+												 action:@selector(cpuSliderChanged:)];
 
-	self.memoryValueLabel = [self valueLabelWithText:
+	self.memoryValueLabel = [VFLUIKitFactory valueLabelWithText:
 		[NSString stringWithFormat:@"%llu MB", definition.memoryMB]];
-	UISlider *memorySlider = [self sliderWithMin:512.0
-											 max:(CGFloat)maximumMemoryMB
-										   value:(CGFloat)definition.memoryMB
-										  action:@selector(memorySliderChanged:)];
+	UISlider *memorySlider = [VFLUIKitFactory sliderWithMin:512.0
+													   max:(float)maximumMemoryMB
+													 value:(float)definition.memoryMB
+													target:self
+													action:@selector(memorySliderChanged:)];
 
-	[self.stackView addArrangedSubview:[self cardWithTitle:@"硬件" rows:@[
+	[self.stackView addArrangedSubview:[VFLUIKitFactory cardWithTitle:@"硬件" rows:@[
 		[self blockRowWithTitle:@"CPU 核心数" control:cpuSlider valueLabel:self.cpuValueLabel],
 		[self blockRowWithTitle:@"内存" control:memorySlider valueLabel:self.memoryValueLabel],
 	]]];
@@ -267,7 +270,8 @@
 		NSString *title = diskIndex == 0 ? @"系统盘" : (readOnly ? @"只读盘" : @"磁盘");
 		NSString *value = [NSString stringWithFormat:@"%@ · %@",
 						   path.lastPathComponent, [self sizeTextForPath:path]];
-		[storageRows addObject:[self rowWithTitle:title control:[self valueLabelWithText:value]]];
+		[storageRows addObject:[VFLUIKitFactory rowWithTitle:title
+													control:[VFLUIKitFactory valueLabelWithText:value]]];
 		diskIndex++;
 	}
 	UIButton *addDiskButton = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -283,7 +287,7 @@
 	diskNote.textColor = UIColor.secondaryLabelColor;
 	[storageRows addObject:diskNote];
 
-	[self.stackView addArrangedSubview:[self cardWithTitle:@"存储" rows:storageRows]];
+	[self.stackView addArrangedSubview:[VFLUIKitFactory cardWithTitle:@"存储" rows:storageRows]];
 
 	// 显示
 	UIButton *displayButton = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -300,8 +304,8 @@
 	displayNote.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
 	displayNote.textColor = UIColor.secondaryLabelColor;
 
-	[self.stackView addArrangedSubview:[self cardWithTitle:@"显示" rows:@[
-		[self rowWithTitle:@"显示设备" control:displayButton],
+	[self.stackView addArrangedSubview:[VFLUIKitFactory cardWithTitle:@"显示" rows:@[
+		[VFLUIKitFactory rowWithTitle:@"显示设备" control:displayButton],
 		displayNote,
 	]]];
 
@@ -310,11 +314,11 @@
 	network.on = definition.networkEnabled;
 	[network addTarget:self action:@selector(networkChanged:) forControlEvents:UIControlEventValueChanged];
 
-	[self.stackView addArrangedSubview:[self cardWithTitle:@"网络" rows:@[
-		[self rowWithTitle:@"NAT 网络" control:network],
-		[self rowWithTitle:@"MAC 地址" control:[self textFieldWithPlaceholder:@"52:54:00:12:34:56"
-																		text:definition.macAddress
-																	  action:@selector(macAddressChanged:)]],
+	[self.stackView addArrangedSubview:[VFLUIKitFactory cardWithTitle:@"网络" rows:@[
+		[VFLUIKitFactory rowWithTitle:@"NAT 网络" control:network],
+		[VFLUIKitFactory rowWithTitle:@"MAC 地址" control:[self textFieldWithPlaceholder:@"52:54:00:12:34:56"
+																				  text:definition.macAddress
+																				action:@selector(macAddressChanged:)]],
 	]]];
 
 	// 启停
@@ -531,7 +535,7 @@
 	row.alignment = UIStackViewAlignmentCenter;
 	row.spacing = 12.0;
 
-	return [self cardWithTitle:@"虚拟机运行中" rows:@[ row ]];
+	return [VFLUIKitFactory cardWithTitle:@"虚拟机运行中" rows:@[ row ]];
 }
 
 #pragma mark - 设置变更
@@ -539,7 +543,8 @@
 - (void)saveDefinition {
 	NSError *error = nil;
 	if (![[[VFLVMStore alloc] init] saveDefinition:self.definition error:&error]) {
-		[self presentMessage:@"保存失败" detail:error.localizedDescription ?: @"定义写不进去"];
+		[VFLUIKitFactory presentAlertOn:self title:@"保存失败"
+								 detail:error.localizedDescription ?: @"定义写不进去"];
 	}
 }
 
@@ -601,7 +606,8 @@
 											attributes:nil
 												 error:NULL];
 	if (![VFLVMStore createDiskImageAtPath:path sizeInGB:8 error:&error]) {
-		[self presentMessage:@"添加磁盘失败" detail:error.localizedDescription ?: @"镜像创建失败"];
+		[VFLUIKitFactory presentAlertOn:self title:@"添加磁盘失败"
+								 detail:error.localizedDescription ?: @"镜像创建失败"];
 		return;
 	}
 	self.definition.diskPaths = [self.definition.diskPaths arrayByAddingObject:path];
@@ -732,8 +738,8 @@
 		VFLClient *client = [VFLClient connectWithError:&error];
 		if (client == nil) {
 			dispatch_async(dispatch_get_main_queue(), ^{
-				[self presentMessage:@"连不上守护进程"
-							  detail:@"请确认 VFL 已正确安装并重启过设备。"];
+				[VFLUIKitFactory presentAlertOn:self title:@"连不上守护进程"
+										 detail:@"请确认 VFL 已正确安装并重启过设备。"];
 				if (completion != nil) {
 					completion(NO);
 				}
@@ -746,7 +752,7 @@
 		dispatch_async(dispatch_get_main_queue(), ^{
 			if (!ok) {
 				NSString *detail = response[@"error"] ?: error.localizedDescription ?: @"命令失败";
-				[self presentMessage:@"操作失败" detail:detail];
+				[VFLUIKitFactory presentAlertOn:self title:@"操作失败" detail:detail];
 				self.statusLabel.text = detail;
 			} else {
 				self.statusMessage = successMessage;

@@ -9,7 +9,7 @@ cave 里检查 x0 bit63，置位（EFI 错误码）则返回 0，否则执行原
 """
 import lzma, struct, sys
 
-LZMA_GUID = bytes.fromhex('98584eee143959429d6edc7bd79403cf')
+from lib.vfl_firmware import LZMA_GUID, decompress_inner_fv
 
 def encode_inst(word):
     return struct.pack('<I', word)
@@ -56,21 +56,29 @@ def main(src, dst):
         imm = ((dst - src) // 4) & 0x3FFF
         return 0x37000000 | ((bit & 0x1F) << 19) | (imm << 5) | (reg & 0x1F)
 
-    # 入口跳到 cave
-    pe[0xFC98:0xFC9C] = encode_inst(branch(0xFC98, cave))
+    # 函数入口 0xFC8C 是 `sub sp,sp,#0x10`。从入口就跳到 cave，
+    # 坏指针直接返回 0（不碰 sp），合法指针重放入口三条指令后跳回 0xFC98。
+    pe[0xFC8C:0xFC90] = encode_inst(branch(0xFC8C, cave))
 
-    # cave 代码：bit63 置位(EFI 错误码) -> 返回 0；否则执行原 ldrb
-    #   0x1400: tbz x0,#63,0x140C   (合法指针 -> ok)
-    #   0x1404: mov w8,#0           (坏指针 -> 0 字节)
-    #   0x1408: b   0xFC9C
-    #   0x140C: ldrb w8,[x0]        (原指令)
-    #   0x1410: b   0xFC9C
-    code = (encode_inst(tbz(0, 63, 0x1400, 0x140C))
-             + encode_inst(0x52800008)
-             + encode_inst(branch(0x1408, 0xFC9C))
-             + encode_inst(0x39400008)
-             + encode_inst(branch(0x1410, 0xFC9C)))
+    # cave 代码：
+    #   0x1400: tbz x0,#63,0x1410     (合法指针 -> ok)
+    #   0x1404: mov w0,#0             (EFI 错误码 -> 返回 0)
+    #   0x1408: ret
+    #   0x140C: nop                   (对齐)
+    #   0x1410: sub sp,sp,#0x10       (原 0xFC8C)
+    #   0x1414: strb wzr,[sp,#0xf]    (原 0xFC90)
+    #   0x1418: strb wzr,[sp,#0xe]    (原 0xFC94)
+    #   0x141C: b   0xFC98            (回到原 ldrb 序列)
+    code = (encode_inst(tbz(0, 63, 0x1400, 0x1410))
+             + encode_inst(0x52800000)          # mov w0,#0
+             + encode_inst(0xD65F03C0)          # ret
+             + encode_inst(0xD503201F)          # nop
+             + encode_inst(0xD10043FF)          # sub sp,sp,#0x10
+             + encode_inst(0x39003FFF)          # strb wzr,[sp,#0xf]
+             + encode_inst(0x39003BFF)          # strb wzr,[sp,#0xe]
+             + encode_inst(branch(0x141C, 0xFC98)))
     pe[cave:cave+len(code)] = code
+    # 验证故障指令仍在（不用改 0xFC98）
 
     # 6) 写回 PE 到内层 FV
     inner[pe_off:pe_off+len(pe)] = pe

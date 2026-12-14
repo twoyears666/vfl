@@ -11,19 +11,10 @@
 
 set -u
 
+. "$(dirname "$0")/lib/testlib.sh"
+
 REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DEBIAN_DIR="$REPO_ROOT/layout/DEBIAN"
-FAILURES=0
-CHECKS=0
-
-fail() {
-	echo "  FAIL $1"
-	FAILURES=$((FAILURES + 1))
-}
-
-pass() {
-	CHECKS=$((CHECKS + 1))
-}
 
 # 剥掉注释，避免注释里提到 set -e / kill 造成误报。
 strip_comments() {
@@ -192,10 +183,4 @@ check_exit_zero
 check_unguarded
 check_control
 
-echo
-if [ "$FAILURES" -eq 0 ]; then
-	echo "全部通过（$CHECKS 项检查）"
-	exit 0
-fi
-echo "失败 $FAILURES 项"
-exit 1
+summary

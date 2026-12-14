@@ -19,7 +19,9 @@
 
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+. "$(dirname "$0")/lib/common.sh"
+
+REPO_ROOT="$(resolve_repo_root)"
 VZ_REF="${VZ_REF:-/tmp/vmoi}"
 VZ_BUILD_ROOT="${VZ_BUILD_ROOT:-$VZ_REF/VirtualMac/build}"
 VENDOR="${VENDOR:-$REPO_ROOT/vendor/app}"

@@ -11,19 +11,10 @@
 # 用法：sh tools/smoke-maintainer.sh
 # 退出码 0 表示通过。
 
+. "$(dirname "$0")/lib/testlib.sh"
+
 REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DEBIAN_DIR="$REPO_ROOT/layout/DEBIAN"
-FAILURES=0
-CHECKS=0
-
-fail() {
-	echo "  FAIL $1"
-	FAILURES=$((FAILURES + 1))
-}
-
-pass() {
-	CHECKS=$((CHECKS + 1))
-}
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/vfl-smoke.XXXXXX") || exit 1
 trap 'rm -rf "$WORK"' EXIT
@@ -206,10 +197,4 @@ else
 	fail "缺少 preinst"
 fi
 
-echo
-if [ "$FAILURES" -eq 0 ]; then
-	echo "全部通过（$CHECKS 项检查）"
-	exit 0
-fi
-echo "失败 $FAILURES 项"
-exit 1
+summary
