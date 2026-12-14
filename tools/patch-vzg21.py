@@ -55,29 +55,33 @@ def main(src, dst):
         imm = ((dst - src) // 4) & 0x3FFF
         return 0x37000000 | ((bit & 0x1F) << 19) | (imm << 5) | (reg & 0x1F)
 
-    # 函数入口 0xFC8C 是 `sub sp,sp,#0x10`。从入口就跳到 cave，
-    # 坏指针直接返回 0（不碰 sp），合法指针重放入口三条指令后跳回 0xFC98。
-    pe[0xFC8C:0xFC90] = encode_inst(branch(0xFC8C, cave))
+    # v2 教训：patch ReadUnaligned32（全局函数）会让固件内部所有 GUID 读取
+    # 都受影响，导致 shim 的 InstallMultipleProtocolInterfaces 失败。
+    # 正确做法：只 patch CompareGuid 入口。CompareGuid @0x10058 只接收
+    # x0/x1 两个 GUID 指针，返回 w0（1=相等，0=不等）。
+    # 坏指针（bit63=EFI 错误码）直接返回 0；合法指针完全走原函数。
+    compare = 0x10058
+    pe[compare:compare+4] = encode_inst(branch(compare, cave))
 
     # cave 代码：
-    #   0x1400: tbz x0,#63,0x1410     (合法指针 -> ok)
-    #   0x1404: mov w0,#0             (EFI 错误码 -> 返回 0)
+    #   0x1400: tbz x0,#63,0x140C     (a 合法 -> 检查 b)
+    #   0x1404: mov w0,#0             (a 是 EFI 错误码 -> false)
     #   0x1408: ret
-    #   0x140C: nop                   (对齐)
-    #   0x1410: sub sp,sp,#0x10       (原 0xFC8C)
-    #   0x1414: strb wzr,[sp,#0xf]    (原 0xFC90)
-    #   0x1418: strb wzr,[sp,#0xe]    (原 0xFC94)
-    #   0x141C: b   0xFC98            (回到原 ldrb 序列)
-    code = (encode_inst(tbz(0, 63, 0x1400, 0x1410))
-             + encode_inst(0x52800000)          # mov w0,#0
-             + encode_inst(0xD65F03C0)          # ret
-             + encode_inst(0xD503201F)          # nop
-             + encode_inst(0xD10043FF)          # sub sp,sp,#0x10
-             + encode_inst(0x39003FFF)          # strb wzr,[sp,#0xf]
-             + encode_inst(0x39003BFF)          # strb wzr,[sp,#0xe]
-             + encode_inst(branch(0x141C, 0xFC98)))
+    #   0x140C: tbz x1,#63,0x1418     (b 合法 -> 原函数)
+    #   0x1410: mov w0,#0             (b 是 EFI 错误码 -> false)
+    #   0x1414: ret
+    #   0x1418: stp x29,x30,[sp,#-0x10]!  (原 0x10058)
+    #   0x141C: b   0x1005C           (回到原函数剩余部分)
+    code = (encode_inst(tbz(0, 63, 0x1400, 0x140C))
+             + encode_inst(0x52800000)
+             + encode_inst(0xD65F03C0)
+             + encode_inst(tbz(1, 63, 0x140C, 0x1418))
+             + encode_inst(0x52800000)
+             + encode_inst(0xD65F03C0)
+             + encode_inst(0xA9BC5FF8)
+             + encode_inst(branch(0x141C, 0x1005C)))
     pe[cave:cave+len(code)] = code
-    # 验证故障指令仍在（不用改 0xFC98）
+    # 原 ReadUnaligned32（0xFC8C）保持不动
 
     # 6) 写回 PE 到内层 FV
     inner[pe_off:pe_off+len(pe)] = pe
