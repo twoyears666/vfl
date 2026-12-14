@@ -71,7 +71,22 @@ jobs:
         uses: actions/checkout@v4
 
       - name: 安装 ldid 与 dpkg
-        run: brew install ldid dpkg
+        run: |
+          set -euo pipefail
+          # macos-15-intel 是 Tier 3 runner，偶发残留 homebrew 锁目录导致 EEXIST。
+          if [ -d /usr/local/var/homebrew/locks ]; then
+            sudo rm -rf /usr/local/var/homebrew/locks
+          fi
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          for attempt in 1 2 3; do
+            if brew install --quiet ldid dpkg; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            sleep 15
+          done
 
       - name: 克隆并配置 Theos
         run: |
