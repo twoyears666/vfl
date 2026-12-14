@@ -46,25 +46,30 @@ def main(src, dst):
 
     # 5) patch: 0xFC98 = b cave (0x1400)
     cave = 0x1400
-    off = cave - (0xFC98 + 4)
-    branch = 0x14000000 | (off & 0x03FFFFFF)   # b <imm26>
-    pe[0xFC98:0xFC9C] = encode_inst(branch)
 
-    # cave 代码:
-    #   tbnz x0,#63,bad   -> b.hi for bit63 test; 用 tbz 更简单:
-    #   tbz  x0,#63,ok    (bit63=0 -> ok)
-    #   mov  w8,#0
-    #   b    back
-    # ok:
-    #   ldrb w8,[x0]
-    # back:
-    #   b    0xFC9C
-    tbz    = 0x36000020 | ((63 & 0x1f) << 19) | (0x10 << 5)  # tbz x0,#63,+4(到ok)
-    movw8  = 0x52800008
-    bback  = 0x14000000 | (((0xFC9C - (cave+12)) & 0x03FFFFFF))
-    ldrb   = 0x39400008
-    bback2 = 0x14000000 | (((0xFC9C - (cave+16)) & 0x03FFFFFF))
-    code  = encode_inst(tbz) + encode_inst(movw8) + encode_inst(bback) + encode_inst(ldrb) + encode_inst(bback2)
+    def branch(src, dst):
+        # ARM64 B: imm26 是以指令为单位的**有符号**偏移。
+        return 0x14000000 | (((dst - src) // 4) & 0x03FFFFFF)
+
+    def tbz(reg, bit, src, dst):
+        # TBZ Rt,#imm5,label: imm14=(target-PC)/4，bit5=Rt
+        imm = ((dst - src) // 4) & 0x3FFF
+        return 0x37000000 | ((bit & 0x1F) << 19) | (imm << 5) | (reg & 0x1F)
+
+    # 入口跳到 cave
+    pe[0xFC98:0xFC9C] = encode_inst(branch(0xFC98, cave))
+
+    # cave 代码：bit63 置位(EFI 错误码) -> 返回 0；否则执行原 ldrb
+    #   0x1400: tbz x0,#63,0x140C   (合法指针 -> ok)
+    #   0x1404: mov w8,#0           (坏指针 -> 0 字节)
+    #   0x1408: b   0xFC9C
+    #   0x140C: ldrb w8,[x0]        (原指令)
+    #   0x1410: b   0xFC9C
+    code = (encode_inst(tbz(0, 63, 0x1400, 0x140C))
+             + encode_inst(0x52800008)
+             + encode_inst(branch(0x1408, 0xFC9C))
+             + encode_inst(0x39400008)
+             + encode_inst(branch(0x1410, 0xFC9C)))
     pe[cave:cave+len(code)] = code
 
     # 6) 写回 PE 到内层 FV
