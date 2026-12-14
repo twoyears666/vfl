@@ -347,7 +347,8 @@
 	}
 
 	if ([command isEqualToString:@"start"] || [command isEqualToString:@"control"]
-		|| [command isEqualToString:@"shutdown"] || [command isEqualToString:@"kill"]) {
+		|| [command isEqualToString:@"shutdown"] || [command isEqualToString:@"kill"]
+		|| [command isEqualToString:@"input"]) {
 		// 启动前丢掉已停止的旧会话，让磁盘 / 内存等定义改动真正生效。
 		if ([command isEqualToString:@"start"]) {
 			[self discardStoppedSessionNamed:name];
@@ -372,7 +373,7 @@
 		}
 
 		if ([command isEqualToString:@"input"]) {
-		NSString *base64 = request[@"data"];
+			NSString *base64 = request[@"data"];
 		NSData *data = [base64 isKindOfClass:NSString.class]
 			? [[NSData alloc] initWithBase64EncodedString:base64 options:0] : nil;
 		if (data.length == 0) {
