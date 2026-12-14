@@ -94,6 +94,13 @@ jobs:
       - name: 准备 VZ 私有运行时
         run: |
           ./tools/fetch-vz-frameworks.sh
+          # VZG21 固件的 DxeCore 在坏 GUID 指针上会直接解引用并 panic；
+          # 打一个 5 指令的小 patch：EFI 错误码当成 NULL GUID 返回，避免崩溃。
+          python3 tools/patch-vzg21.py \
+            vendor/app/Frameworks/Virtualization.framework/Versions/A/Resources/VZG21.fd \
+            /tmp/VZG21-patched.fd
+          cp /tmp/VZG21-patched.fd \
+            vendor/app/Frameworks/Virtualization.framework/Versions/A/Resources/VZG21.fd
           test -f vendor/app/Frameworks/Virtualization.framework/Virtualization
           test -f vendor/app/VZHostCompat.dylib
           test -f vendor/app/VirtualMachine.xpc/Contents/MacOS/com.apple.Virtualization.VirtualMachine
@@ -104,13 +111,13 @@ jobs:
       - name: 校验 deb 架构与包内路径
         run: |
           set -euo pipefail
-          deb="packages/com.twoyears666.vfl_0.2.8_iphoneos-arm64.deb"
+          deb="packages/com.twoyears666.vfl_0.2.9_iphoneos-arm64.deb"
           test -f "$deb" || { echo "找不到 $deb"; ls -l packages; exit 1; }
           echo "产物：$deb"
           dpkg-deb -f "$deb" Architecture | grep -qx iphoneos-arm64
           version="$(dpkg-deb -f "$deb" Version)"
           echo "版本：$version"
-          test "$version" = "0.2.8"
+          test "$version" = "0.2.9"
           listing="$(dpkg-deb -c "$deb")"
           echo "$listing"
           grep -q 'var/jb/Applications/VFL.app/VFL' <<<"$listing"
