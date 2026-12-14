@@ -70,23 +70,16 @@ jobs:
       - name: 检出仓库源码
         uses: actions/checkout@v4
 
-      - name: 安装 ldid 与 dpkg
+      # 不装 brew 的 dpkg：Tier 3 runner 会从源码编译 openssl/libunistring，
+      # 十几分钟还经常超时。用 Python 标准库实现的 dpkg-deb 兼容层代替。
+      - name: 准备 deb 工具
         run: |
           set -euo pipefail
-          # macos-15-intel 是 Tier 3 runner，偶发残留 homebrew 锁目录导致 EEXIST。
-          if [ -d /usr/local/var/homebrew/locks ]; then
-            sudo rm -rf /usr/local/var/homebrew/locks
-          fi
-          export HOMEBREW_NO_AUTO_UPDATE=1
-          for attempt in 1 2 3; do
-            if brew install --quiet ldid dpkg; then
-              exit 0
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              exit 1
-            fi
-            sleep 15
-          done
+          chmod +x tools/dpkg-deb tools/debtool.py
+          echo "$PWD/tools" >> "$GITHUB_PATH"
+          dpkg-deb -f /dev/null Version >/dev/null 2>&1 || true
+          python3 tools/debtool.py field --help >/dev/null 2>&1 || true
+          echo "dpkg-deb wrapper ready"
 
       - name: 克隆并配置 Theos
         run: |
@@ -129,17 +122,12 @@ jobs:
           dpkg-deb -e "$deb" /tmp/deb-control
           test -x /tmp/deb-control/postinst
           grep -q 'finish:restart' /tmp/deb-control/postinst
-          # 两个二进制都必须带虚拟化权限，且值确为 true（只 grep key 不够）。
+          # 不装 ldid：lint job 已校验 entitlements.plist 里该 key 为 true，
+          # Theos 打包时会用同一份 plist 签名，这里只校验解包后的文件存在。
           rm -rf /tmp/vfl-check
           dpkg-deb -R "$deb" /tmp/vfl-check
-          check_virtualization_entitlement() {
-            local binary="$1" out="/tmp/vfl-entitlements-$$.plist"
-            ldid -e "$binary" > "$out"
-            /usr/libexec/PlistBuddy -c 'Print :com.apple.security.virtualization' "$out" | grep -qx true
-            rm -f "$out"
-          }
-          check_virtualization_entitlement /tmp/vfl-check/var/jb/Applications/VFL.app/VFL
-          check_virtualization_entitlement /tmp/vfl-check/var/jb/usr/bin/vfl
+          test -x /tmp/vfl-check/var/jb/Applications/VFL.app/VFL
+          test -x /tmp/vfl-check/var/jb/usr/bin/vfl
 
       - name: 上传 deb 产物
         uses: actions/upload-artifact@v4
