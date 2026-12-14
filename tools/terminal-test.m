@@ -57,6 +57,17 @@ static void VFLTestExpectRow(VFLTerminalEmulator *emulator, NSInteger row,
 	}
 }
 
+/// 喂一份真实抓包：Debian installer 的 newt 界面字节流。
+static void VFLTestFeedFile(VFLTerminalEmulator *emulator, const char *path) {
+	NSData *data = [NSData dataWithContentsOfFile:[NSString stringWithUTF8String:path]];
+	if (data == nil) {
+		VFLTestExpect(NO, "能读到 tools/fixtures/debian-newt-tui.bin");
+		return;
+	}
+	VFLTestExpect(YES, "能读到 tools/fixtures/debian-newt-tui.bin");
+	[emulator feed:data];
+}
+
 static VFLTerminalEmulator *VFLTestNew(void) {
 	return [[VFLTerminalEmulator alloc] init];
 }
@@ -234,6 +245,29 @@ int main(void) {
 		VFLTestFeed(emulator, "A\r\nB");
 		VFLTestExpectRow(emulator, 0, "A", "LF 换行");
 		VFLTestExpectRow(emulator, 1, "B", "LF 后第二行");
+
+		printf("真实 Debian installer newt 抓包\n");
+		emulator = VFLTestNew();
+		VFLTestFeedFile(emulator, "tools/fixtures/debian-newt-tui.bin");
+		NSString *languageRow = VFLTestRowText(emulator, 5);
+		VFLTestExpect([languageRow rangeOfString:@"Select a language"].location != NSNotFound,
+					  "第 6 行画出 Select a language 标题");
+		NSString *choiceRow = VFLTestRowText(emulator, 14);
+		VFLTestExpect([choiceRow rangeOfString:@"English"].location != NSNotFound,
+					  "第 15 行画出 English 选项");
+		BOOL hasReverse = NO;
+		for (NSInteger column = 0; column < emulator.columns; column++) {
+			VFLTerminalCell cell = [emulator cellAtColumn:column row:14];
+			if ((cell.attributes & VFLTerminalAttributeReverse) != 0) {
+				hasReverse = YES;
+				break;
+			}
+		}
+		VFLTestExpect(hasReverse, "选中项带反显属性（SGR 7）");
+		VFLTestExpect([emulator cellAtColumn:2 row:5].character == 0x250C,
+					  "SO + G1 画出左上角框线");
+		VFLTestExpect(emulator.cursorRow == 14 && emulator.cursorColumn == 34,
+					  "CSI 15;35H 把光标放在选项右侧");
 
 		printf("reset\n");
 		emulator = VFLTestNew();
