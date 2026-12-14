@@ -10,10 +10,14 @@ NS_ASSUME_NONNULL_BEGIN
 @interface VFLISOExtractor : NSObject
 
 /// 成功时 kernelPath / initrdPath 至少返回内核路径；initrd 可能没有。
+/// commandLine 返回镜像启动配置里写的内核参数（已去掉 quiet 等静默项）；
+/// 传 NULL 表示不需要。优先按镜像自带的 grub.cfg / isolinux.cfg 解析，
+/// 解析不出再回退到按文件名扫描。
 + (BOOL)extractBootFilesFromISOAtPath:(NSString *)isoPath
 						intoDirectory:(NSString *)directory
 							   kernel:(NSString *_Nullable *_Nullable)kernelPath
 							   initrd:(NSString *_Nullable *_Nullable)initrdPath
+						  commandLine:(NSString *_Nullable *_Nullable)commandLine
 								error:(NSError **)error;
 
 /// 把 ISO 的默认 EFI 启动项（/EFI/BOOT/BOOTAA64.EFI）的目录项改指向

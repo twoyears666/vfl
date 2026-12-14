@@ -1,7 +1,7 @@
 export ARCHS = arm64
 export TARGET = iphone:clang:latest:16.0
 export THEOS_PACKAGE_SCHEME = rootless
-export PACKAGE_VERSION = 0.3.1
+export PACKAGE_VERSION = 0.3.2
 
 include $(THEOS)/makefiles/common.mk
 
@@ -21,6 +21,7 @@ VFL_FILES = $(wildcard app/*.m) \
             src/VFLServer.m \
             src/VFLServerConnection.m \
             src/VFLISOExtractor.m \
+            src/VFLISOBootConfig.m \
             src/VFLTerminalEmulator.m \
             src/VFLTerminalView.m
 VFL_FRAMEWORKS = UIKit Foundation UniformTypeIdentifiers
@@ -37,7 +38,8 @@ vfl_FILES = cli/main.m \
             $(VFL_SHARED_FILES) \
             src/VFLServer.m \
             src/VFLServerConnection.m \
-            src/VFLISOExtractor.m
+            src/VFLISOExtractor.m \
+            src/VFLISOBootConfig.m
 vfl_FRAMEWORKS = Foundation
 vfl_CFLAGS = -fobjc-arc -Wall -Isrc
 vfl_CODESIGN_FLAGS = -Sentitlements.plist

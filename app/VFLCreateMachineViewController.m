@@ -29,6 +29,8 @@
 @property (nonatomic, strong) UITextField *initrdField;
 @property (nonatomic, strong) UISegmentedControl *bootModeControl;
 @property (nonatomic, copy) NSString *isoPath;
+/// 从镜像启动配置解析出的内核参数；为空表示用默认值。
+@property (nonatomic, copy) NSString *parsedCommandLine;
 @property (nonatomic, strong) UILabel *isoLabel;
 
 @end
@@ -377,11 +379,13 @@
 	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
 		NSString *kernel = nil;
 		NSString *initrd = nil;
+		NSString *commandLine = nil;
 		NSError *error = nil;
 		BOOL ok = [VFLISOExtractor extractBootFilesFromISOAtPath:isoPath
 												   intoDirectory:folder
 														  kernel:&kernel
 														  initrd:&initrd
+													 commandLine:&commandLine
 														   error:&error];
 		dispatch_async(dispatch_get_main_queue(), ^{
 			typeof(self) strongSelf = weakSelf;
@@ -401,6 +405,8 @@
 			if (strongSelf.initrdField.text.length == 0) {
 				strongSelf.initrdField.text = initrd ?: @"";
 			}
+			// 镜像自带的内核参数（如 Ubuntu 的 boot=casper）要带上，否则挂不到根文件系统。
+			strongSelf.parsedCommandLine = commandLine;
 			strongSelf.isoLabel.text = [NSString stringWithFormat:@"%@\n已提取：%@", isoPath,
 										kernel.lastPathComponent];
 			strongSelf.isoLabel.textColor = UIColor.labelColor;
@@ -464,6 +470,9 @@
 	definition.networkEnabled = YES;
 	definition.displayCount = 1;
 	definition.bootMode = kernelMode ? VFLBootModeKernel : VFLBootModeEFI;
+	// 镜像启动配置里带的参数（boot=casper、install 之类）必须保留，
+	// 否则内核挂不到根文件系统；空串表示用 VFLVMDefinition 的默认值。
+	definition.commandLine = self.parsedCommandLine ?: @"";
 	if (self.isoPath.length > 0) {
 		definition.diskPaths = @[ diskPath, self.isoPath ];
 		definition.readOnlyDisks = @[ @1 ];

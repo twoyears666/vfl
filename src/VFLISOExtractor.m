@@ -3,6 +3,8 @@
 
 #import "VFLISOExtractor.h"
 
+#import "VFLISOBootConfig.h"
+
 #import "VFLError.h"
 
 #import <string.h>
@@ -84,6 +86,9 @@ static NSInteger VFLISOPathScore(NSString *path) {
 @property (nonatomic, strong) NSMutableArray<VFLISOCandidate *> *candidates;
 /// EFI 启动文件目录项（BOOTAA64.EFI / GRUBAA64.EFI），供 patchGRUBBootEntry 使用。
 @property (nonatomic, strong) NSMutableArray<VFLISOCandidate *> *bootEntries;
+/// 启动配置文件（grub.cfg / isolinux.cfg / syslinux.cfg）。按配置解析出的
+/// 内核/initrd 路径比按文件名猜可靠：同一镜像里常有文本版和图形版两套 initrd。
+@property (nonatomic, strong) NSMutableArray<VFLISOCandidate *> *configFiles;
 /// ISO 文件实际大小，所有 extent/size 都先和它比对再读取。
 @property (nonatomic, assign) uint64_t fileSize;
 /// 达到上限后停止递归与收集，避免继续扫描。
@@ -172,6 +177,20 @@ static NSInteger VFLISOPathScore(NSString *path) {
 			}
 		}
 
+		// 启动配置文件：留到扫描结束后解析出精确的内核/initrd 路径。
+		if ([lowercase hasSuffix:@".cfg"] && recordSize > 0 && recordSize <= 1024 * 1024
+			&& self.configFiles.count < 32) {
+			uint64_t cfgStart = (uint64_t)recordExtent * VFLISOSectorSize;
+			if (cfgStart <= self.fileSize && recordSize <= self.fileSize - cfgStart) {
+				VFLISOCandidate *config = [[VFLISOCandidate alloc] init];
+				config.path = path;
+				config.fileName = name;
+				config.extent = recordExtent;
+				config.length = recordSize;
+				[self.configFiles addObject:config];
+			}
+		}
+
 		if ((flags & 0x02) != 0) {
 			[self scanExtent:recordExtent size:recordSize prefix:path depth:depth + 1];
 		} else {
@@ -247,8 +266,66 @@ static VFLISOScanner *VFLISONewScanner(NSFileHandle *handle, uint64_t fileSize,
 	scanner.fileSize = fileSize;
 	scanner.candidates = [NSMutableArray array];
 	scanner.bootEntries = [NSMutableArray array];
+	scanner.configFiles = [NSMutableArray array];
 	[scanner scanExtent:rootExtent size:rootSize prefix:@"/" depth:0];
 	return scanner;
+}
+
+
+/// 在扫描结果里按 ISO 内路径查找文件（大小写不敏感）。
+static VFLISOCandidate *VFLISOFindCandidate(NSArray<VFLISOCandidate *> *candidates, NSString *path) {
+	NSString *normalized = path.lowercaseString;
+	if ([normalized hasPrefix:@"/"]) {
+		normalized = [normalized substringFromIndex:1];
+	}
+	for (VFLISOCandidate *candidate in candidates) {
+		NSString *candidatePath = candidate.path.lowercaseString;
+		if ([candidatePath hasPrefix:@"/"]) {
+			candidatePath = [candidatePath substringFromIndex:1];
+		}
+		if ([candidatePath isEqualToString:normalized]) {
+			return candidate;
+		}
+	}
+	return nil;
+}
+
+/// 优先按镜像自带的启动配置解析内核/initrd。同一镜像里常有文本版和图形版
+/// 两套 initrd，按文件名猜容易配错；配置里写的是配套关系。
+static BOOL VFLISOConfigCandidates(VFLISOScanner *scanner,
+								   VFLISOCandidate **outKernel,
+								   VFLISOCandidate **outInitrd,
+								   NSString **outCommandLine) {
+	for (VFLISOCandidate *config in scanner.configFiles) {
+		NSData *data = nil;
+		@try {
+			[scanner.handle seekToOffset:(unsigned long long)config.extent * VFLISOSectorSize error:NULL];
+			data = [scanner.handle readDataOfLength:config.length];
+		} @catch (NSException *exception) {
+			continue;
+		}
+		if (data.length == 0) {
+			continue;
+		}
+		NSString *prefix = [config.path stringByDeletingLastPathComponent];
+		VFLISOBootConfig *parsed = [VFLISOBootConfig configWithData:data basePrefix:prefix];
+		if (parsed == nil) {
+			continue;
+		}
+		VFLISOCandidate *kernel = VFLISOFindCandidate(scanner.candidates, parsed.kernelPath);
+		if (kernel == nil) {
+			continue;
+		}
+		VFLISOCandidate *initrd = parsed.initrdPath.length > 0
+			? VFLISOFindCandidate(scanner.candidates, parsed.initrdPath) : nil;
+		*outKernel = kernel;
+		*outInitrd = initrd;
+		*outCommandLine = parsed.commandLine;
+		NSLog(@"[VFL ISO] 按配置 %@ 解析：内核 %@，initrd %@", config.path,
+			  kernel.path, initrd.path ?: @"（无）");
+		return YES;
+	}
+	return NO;
 }
 
 #pragma mark -
@@ -259,12 +336,16 @@ static VFLISOScanner *VFLISONewScanner(NSFileHandle *handle, uint64_t fileSize,
 						intoDirectory:(NSString *)directory
 							   kernel:(NSString *_Nullable *_Nullable)kernelPath
 							   initrd:(NSString *_Nullable *_Nullable)initrdPath
+						  commandLine:(NSString *_Nullable *_Nullable)commandLine
 								error:(NSError **)error {
 	if (kernelPath != NULL) {
 		*kernelPath = nil;
 	}
 	if (initrdPath != NULL) {
 		*initrdPath = nil;
+	}
+	if (commandLine != NULL) {
+		*commandLine = nil;
 	}
 	NSFileHandle *handle = [NSFileHandle fileHandleForReadingAtPath:isoPath];
 	if (handle == nil) {
@@ -306,14 +387,20 @@ static VFLISOScanner *VFLISONewScanner(NSFileHandle *handle, uint64_t fileSize,
 
 	VFLISOCandidate *bestKernel = nil;
 	VFLISOCandidate *bestInitrd = nil;
-	for (VFLISOCandidate *candidate in scanner.candidates) {
-		BOOL isInitrd = VFLISOInitrdName(candidate.fileName.lowercaseString);
-		if (isInitrd) {
-			if (bestInitrd == nil || candidate.score > bestInitrd.score) {
-				bestInitrd = candidate;
+	NSString *parsedCommandLine = nil;
+	// 优先按镜像自带的启动配置解析；解析不出再回退按文件名打分。
+	BOOL resolvedFromConfig = VFLISOConfigCandidates(scanner, &bestKernel,
+													 &bestInitrd, &parsedCommandLine);
+	if (!resolvedFromConfig) {
+		for (VFLISOCandidate *candidate in scanner.candidates) {
+			BOOL isInitrd = VFLISOInitrdName(candidate.fileName.lowercaseString);
+			if (isInitrd) {
+				if (bestInitrd == nil || candidate.score > bestInitrd.score) {
+					bestInitrd = candidate;
+				}
+			} else if (bestKernel == nil || candidate.score > bestKernel.score) {
+				bestKernel = candidate;
 			}
-		} else if (bestKernel == nil || candidate.score > bestKernel.score) {
-			bestKernel = candidate;
 		}
 	}
 	if (bestKernel == nil) {
