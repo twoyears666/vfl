@@ -55,29 +55,23 @@ def main(src, dst):
         imm = ((dst - src) // 4) & 0x3FFF
         return 0x37000000 | ((bit & 0x1F) << 19) | (imm << 5) | (reg & 0x1F)
 
-    # 函数入口 0xFC8C 是 `sub sp,sp,#0x10`。从入口就跳到 cave，
-    # 坏指针直接返回 0（不碰 sp），合法指针重放入口三条指令后跳回 0xFC98。
-    pe[0xFC8C:0xFC90] = encode_inst(branch(0xFC8C, cave))
+    # v2 教训：patch ReadUnaligned32（全局函数）破坏协议数据库不变量。
+    # v3 教训：只 patch CompareGuid@0x10058 不够，坏指针调用者还有 @0xFF94。
+    # 正解：patch 两个 GUID 比较函数入口，x0/x1 任一 bit63 置位返回 false，
+    # 合法 GUID 完全走原函数；ReadUnaligned32 保持原样。
+    def patch_compare(entry, original_first, cave_addr, resume):
+        pe[entry:entry+4] = encode_inst(branch(entry, cave_addr))
+        c=cave_addr
+        code=(encode_inst(tbz(0,63,c,c+12))
+              +encode_inst(0x52800000)+encode_inst(0xD65F03C0)
+              +encode_inst(tbz(1,63,c+12,c+24))
+              +encode_inst(0x52800000)+encode_inst(0xD65F03C0)
+              +encode_inst(original_first)
+              +encode_inst(branch(c+28,resume)))
+        pe[c:c+len(code)]=code
 
-    # cave 代码：
-    #   0x1400: tbz x0,#63,0x1410     (合法指针 -> ok)
-    #   0x1404: mov w0,#0             (EFI 错误码 -> 返回 0)
-    #   0x1408: ret
-    #   0x140C: nop                   (对齐)
-    #   0x1410: sub sp,sp,#0x10       (原 0xFC8C)
-    #   0x1414: strb wzr,[sp,#0xf]    (原 0xFC90)
-    #   0x1418: strb wzr,[sp,#0xe]    (原 0xFC94)
-    #   0x141C: b   0xFC98            (回到原 ldrb 序列)
-    code = (encode_inst(tbz(0, 63, 0x1400, 0x1410))
-             + encode_inst(0x52800000)          # mov w0,#0
-             + encode_inst(0xD65F03C0)          # ret
-             + encode_inst(0xD503201F)          # nop
-             + encode_inst(0xD10043FF)          # sub sp,sp,#0x10
-             + encode_inst(0x39003FFF)          # strb wzr,[sp,#0xf]
-             + encode_inst(0x39003BFF)          # strb wzr,[sp,#0xe]
-             + encode_inst(branch(0x141C, 0xFC98)))
-    pe[cave:cave+len(code)] = code
-    # 验证故障指令仍在（不用改 0xFC98）
+    patch_compare(0x10058, 0xA9BC5FF8, 0x1400, 0x1005C)  # stp x29,x30
+    patch_compare(0xFF94, 0xA9BD57F6, 0x1440, 0xFF98)   # stp x22,x23
 
     # 6) 写回 PE 到内层 FV
     inner[pe_off:pe_off+len(pe)] = pe
