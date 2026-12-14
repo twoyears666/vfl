@@ -371,7 +371,20 @@
 			return;
 		}
 
-		if ([command isEqualToString:@"shutdown"]) {
+		if ([command isEqualToString:@"input"]) {
+		NSString *base64 = request[@"data"];
+		NSData *data = [base64 isKindOfClass:NSString.class]
+			? [[NSData alloc] initWithBase64EncodedString:base64 options:0] : nil;
+		if (data.length == 0) {
+			[connection sendJSON:@{ @"ok": @NO, @"error": @"缺少 data（base64）" }];
+			return;
+		}
+		[session sendConsoleInput:data];
+		[connection sendJSON:@{ @"ok": @YES, @"bytes": @(data.length) }];
+		return;
+	}
+
+	if ([command isEqualToString:@"shutdown"]) {
 			VFLMachineState state = session.state;
 			// 只有真正 running 才发关机请求；其它状态如实回报，不能让 CLI 以为关机成功。
 			if (state != VFLMachineStateRunning) {

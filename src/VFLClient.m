@@ -156,13 +156,7 @@ static NSInteger const kVFLReadTimeoutErrorCode = 36;
 	return [self writeData:line];
 }
 
-- (NSDictionary *)sendRequestWithCommand:(NSString *)command
-									  vm:(NSString *)vm
-								   error:(NSError **)error {
-	NSMutableDictionary *request = [@{ @"cmd": command } mutableCopy];
-	if (vm.length > 0) {
-		request[@"vm"] = vm;
-	}
+- (NSDictionary *)sendRequest:(NSDictionary *)request error:(NSError **)error {
 	if (![self sendJSON:request]) {
 		if (error != NULL) {
 			*error = [NSError errorWithDomain:@"vfl" code:33
@@ -171,6 +165,16 @@ static NSInteger const kVFLReadTimeoutErrorCode = 36;
 		return nil;
 	}
 	return [self readLineWithError:error];
+}
+
+- (NSDictionary *)sendRequestWithCommand:(NSString *)command
+									  vm:(NSString *)vm
+								   error:(NSError **)error {
+	NSMutableDictionary *request = [@{ @"cmd": command } mutableCopy];
+	if (vm.length > 0) {
+		request[@"vm"] = vm;
+	}
+	return [self sendRequest:request error:error];
 }
 
 #pragma mark - 控制台

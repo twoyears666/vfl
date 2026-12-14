@@ -65,6 +65,7 @@ static void VFLPrintUsage(FILE *stream) {
 		  "  vfl control <名称>    连接串口控制台（Ctrl-C 退出，重连仍是同一上下文）\n"
 		  "  vfl shut <名称>       正常关机\n"
 		  "  vfl kill <名称>       强制关机\n"
+		  "  vfl input <名称> <hex>  往串口注入字节（如 1b5b41=上）\n"
 		  "  vfl patch-iso <名称>  把该 VM 的 ISO 启动项改成直接 GRUB（绕过 shim）\n"
 		  "  vfl daemon            守护进程（由 LaunchDaemon 调起）\n", stream);
 }
@@ -149,6 +150,42 @@ static int VFLRunPatchISO(NSString *name) {
 	}
 	VFLWriteString([NSString stringWithFormat:@"已生成 %@，并更新虚拟机 %@ 使用这份镜像。\n",
 					destination, name]);
+	return 0;
+}
+
+/// 往串口注入原始字节，hex 是连续十六进制字符串。
+static int VFLRunInput(NSString *name, NSString *hex) {
+	NSMutableData *data = [NSMutableData data];
+	NSUInteger length = hex.length / 2;
+	for (NSUInteger index = 0; index < length; index++) {
+		unsigned int value = 0;
+		[[NSScanner scannerWithString:[hex substringWithRange:NSMakeRange(index * 2, 2)]]
+			scanHexInt:&value];
+		uint8_t byte = (uint8_t)value;
+		[data appendBytes:&byte length:1];
+	}
+	if (data.length == 0) {
+		VFLWriteError(@"vfl: 无效的 hex 字节串\n");
+		return 2;
+	}
+	NSError *error = nil;
+	VFLClient *client = [VFLClient connectWithError:&error];
+	if (client == nil) {
+		VFLWriteError(VFLConnectFailure(error));
+		return 1;
+	}
+	NSDictionary *response = [client sendRequest:@{
+		@"cmd": @"input",
+		@"vm": name,
+		@"data": [data base64EncodedStringWithOptions:0],
+	} error:&error];
+	[client close];
+	if (response == nil || ![response[@"ok"] boolValue]) {
+		VFLWriteError([NSString stringWithFormat:@"vfl: 注入失败：%@\n",
+					   response[@"error"] ?: error.localizedDescription ?: @"未知错误"]);
+		return 1;
+	}
+	VFLWriteString([NSString stringWithFormat:@"已注入 %lu 字节\n", (unsigned long)data.length]);
 	return 0;
 }
 
@@ -378,6 +415,15 @@ int main(int argc, char *argv[]) {
 		}
 		if ([command isEqualToString:@"list"]) {
 			return VFLRunList();
+		}
+		if ([command isEqualToString:@"input"]) {
+			if (argc < 4) {
+				fprintf(stderr, "vfl: input 需要虚拟机名称和 hex 字节串\n");
+				return 2;
+			}
+			NSString *name = [NSString stringWithUTF8String:argv[2]];
+			NSString *hex = [NSString stringWithUTF8String:argv[3]];
+			return VFLRunInput(name, hex);
 		}
 		if ([command isEqualToString:@"patch-iso"]) {
 			if (argc < 3) {

@@ -16,6 +16,10 @@ NS_ASSUME_NONNULL_BEGIN
 
 + (nullable instancetype)connectWithError:(NSError **)error;
 
+/// 发一条任意 JSON 请求并等回应（input 这类带额外字段的命令用）。
+- (nullable NSDictionary *)sendRequest:(NSDictionary *)request
+								 error:(NSError **)error;
+
 /// 同步发一条命令并等回应。vm 可以为 nil（list 之类）。
 - (nullable NSDictionary *)sendRequestWithCommand:(NSString *)command
 											   vm:(nullable NSString *)vm
