@@ -3,6 +3,8 @@
 
 #import "VFLVMDefinition.h"
 
+#import "VFLError.h"
+
 /// 虚拟机名只在这一个地方判定，GUI、store 与 NVRAM 路径共用同一套规则。
 BOOL VFLIsSafeVMName(NSString *name) {
 	if (name.length == 0 || name.length > 80) {
@@ -279,8 +281,8 @@ NSString *VFLSocketPath(void) {
 	// 写盘前校验：新建名字已在 UI 严格校验，这里只挡路径穿越并兼容老名字。
 	if (!VFLIsPathSafeVMName(definition.name)) {
 		if (error != NULL) {
-			*error = [NSError errorWithDomain:@"vfl" code:1
-				userInfo:@{ NSLocalizedDescriptionKey: @"虚拟机名不能为空、以点开头或包含 / : 与控制字符，且不超过 80 字符" }];
+			*error = VFLError(VFLErrorCodeInvalidVMName,
+				@"虚拟机名不能为空、以点开头或包含 / : 与控制字符，且不超过 80 字符");
 		}
 		return NO;
 	}
@@ -299,8 +301,7 @@ NSString *VFLSocketPath(void) {
 	// 删除同样按名字拼路径；历史名字也必须能删掉，否则无法清理。
 	if (!VFLIsPathSafeVMName(name)) {
 		if (error != NULL) {
-			*error = [NSError errorWithDomain:@"vfl" code:1
-				userInfo:@{ NSLocalizedDescriptionKey: @"虚拟机名不合法" }];
+			*error = VFLError(VFLErrorCodeInvalidVMName, @"虚拟机名不合法");
 		}
 		return NO;
 	}
@@ -318,8 +319,7 @@ NSString *VFLSocketPath(void) {
 	unsigned long long size = sizeInGB * 1024ULL * 1024ULL * 1024ULL;
 	if (![NSFileManager.defaultManager createFileAtPath:path contents:nil attributes:nil]) {
 		if (error != NULL) {
-			*error = [NSError errorWithDomain:@"vfl" code:2
-									userInfo:@{ NSLocalizedDescriptionKey: @"无法创建磁盘镜像" }];
+			*error = VFLError(VFLErrorCodeDefinitionNotFound, @"无法创建磁盘镜像");
 		}
 		return NO;
 	}
@@ -330,8 +330,7 @@ NSString *VFLSocketPath(void) {
 	NSDictionary *attributes = [NSFileManager.defaultManager attributesOfItemAtPath:path error:NULL];
 	BOOL ok = [attributes[NSFileSize] unsignedLongLongValue] == size;
 	if (!ok && error != NULL) {
-		*error = [NSError errorWithDomain:@"vfl" code:3
-								userInfo:@{ NSLocalizedDescriptionKey: @"无法调整磁盘镜像大小" }];
+		*error = VFLError(VFLErrorCodeSaveFailed, @"无法调整磁盘镜像大小");
 	}
 	return ok;
 }

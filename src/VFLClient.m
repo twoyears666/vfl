@@ -3,6 +3,9 @@
 
 #import "VFLClient.h"
 
+#import "VFLError.h"
+#import "VFLProtocol.h"
+
 #import <errno.h>
 #import <string.h>
 #import <sys/socket.h>
@@ -12,12 +15,14 @@
 
 #import "VFLVMDefinition.h"
 
+/// VFLErrorDomain 的实现放在这里（VFL_SHARED_FILES 同时进入 App 与 CLI），
+/// 头文件只做 FOUNDATION_EXPORT 声明，避免新增 .m 而改动 Makefile。
+NSString *const VFLErrorDomain = @"vfl";
+
 /// 同步读的超时：服务端卡住时不要让调用方永久挂在 read 上。
 static NSTimeInterval const kVFLReadTimeoutSeconds = 10.0;
 /// 同步写的超时：服务端/管道暂时不收时按键线程不能永久挂在 write 上。
 static NSTimeInterval const kVFLWriteTimeoutSeconds = 5.0;
-/// 与 vfl 域里其它错误码（30～34）错开，方便事件循环识别超时。
-static NSInteger const kVFLReadTimeoutErrorCode = 36;
 
 @interface VFLClient ()
 @property (nonatomic, assign) int fd;
@@ -50,8 +55,7 @@ static NSInteger const kVFLReadTimeoutErrorCode = 36;
 	int fd = socket(AF_UNIX, SOCK_STREAM, 0);
 	if (fd < 0) {
 		if (error != NULL) {
-			*error = [NSError errorWithDomain:@"vfl" code:30
-									userInfo:@{ NSLocalizedDescriptionKey: @"无法创建 socket" }];
+			*error = VFLError(VFLErrorCodeConnectFailed, @"无法创建 socket");
 		}
 		return nil;
 	}
@@ -61,8 +65,7 @@ static NSInteger const kVFLReadTimeoutErrorCode = 36;
 	if (connect(fd, (struct sockaddr *)&address, sizeof(address)) != 0) {
 		close(fd);
 		if (error != NULL) {
-			*error = [NSError errorWithDomain:@"vfl" code:31
-									userInfo:@{ NSLocalizedDescriptionKey: @"连不上 vfl 守护进程" }];
+			*error = VFLError(VFLErrorCodeConnectFailedAlt, @"连不上 vfl 守护进程");
 		}
 		return nil;
 	}
@@ -71,8 +74,7 @@ static NSInteger const kVFLReadTimeoutErrorCode = 36;
 	if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &receiveTimeout, sizeof(receiveTimeout)) != 0) {
 		close(fd);
 		if (error != NULL) {
-			*error = [NSError errorWithDomain:@"vfl" code:35
-									userInfo:@{ NSLocalizedDescriptionKey: @"无法设置接收超时" }];
+			*error = VFLError(VFLErrorCodeSocketOptionFailed, @"无法设置接收超时");
 		}
 		return nil;
 	}
@@ -82,8 +84,7 @@ static NSInteger const kVFLReadTimeoutErrorCode = 36;
 	if (setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &sendTimeout, sizeof(sendTimeout)) != 0) {
 		close(fd);
 		if (error != NULL) {
-			*error = [NSError errorWithDomain:@"vfl" code:37
-									userInfo:@{ NSLocalizedDescriptionKey: @"无法设置发送超时" }];
+			*error = VFLError(VFLErrorCodeWriteFailed, @"无法设置发送超时");
 		}
 		return nil;
 	}
@@ -136,9 +137,8 @@ static NSInteger const kVFLReadTimeoutErrorCode = 36;
 		if (count <= 0) {
 			BOOL timedOut = count < 0 && (readErrno == EAGAIN || readErrno == EWOULDBLOCK);
 			if (error != NULL) {
-				*error = [NSError errorWithDomain:@"vfl" code:(timedOut ? kVFLReadTimeoutErrorCode : 32)
-										userInfo:@{ NSLocalizedDescriptionKey:
-													timedOut ? @"读取回应超时" : @"连接被关闭" }];
+				*error = VFLError(timedOut ? VFLErrorCodeReadTimeout : VFLErrorCodeConnectionClosed,
+								  @"%@", timedOut ? @"读取回应超时" : @"连接被关闭");
 			}
 			return nil;
 		}
@@ -159,8 +159,7 @@ static NSInteger const kVFLReadTimeoutErrorCode = 36;
 - (NSDictionary *)sendRequest:(NSDictionary *)request error:(NSError **)error {
 	if (![self sendJSON:request]) {
 		if (error != NULL) {
-			*error = [NSError errorWithDomain:@"vfl" code:33
-									userInfo:@{ NSLocalizedDescriptionKey: @"发送命令失败" }];
+			*error = VFLError(VFLErrorCodeSendFailed, @"发送命令失败");
 		}
 		return nil;
 	}
@@ -170,9 +169,9 @@ static NSInteger const kVFLReadTimeoutErrorCode = 36;
 - (NSDictionary *)sendRequestWithCommand:(NSString *)command
 									  vm:(NSString *)vm
 								   error:(NSError **)error {
-	NSMutableDictionary *request = [@{ @"cmd": command } mutableCopy];
+	NSMutableDictionary *request = [@{ VFLKeyCmd: command } mutableCopy];
 	if (vm.length > 0) {
-		request[@"vm"] = vm;
+		request[VFLKeyVM] = vm;
 	}
 	return [self sendRequest:request error:error];
 }
@@ -180,21 +179,20 @@ static NSInteger const kVFLReadTimeoutErrorCode = 36;
 #pragma mark - 控制台
 
 - (BOOL)enterControlModeWithVM:(NSString *)name error:(NSError **)error {
-	NSDictionary *response = [self sendRequestWithCommand:@"control" vm:name error:error];
+	NSDictionary *response = [self sendRequestWithCommand:VFLCommandControl vm:name error:error];
 	if (response == nil) {
 		return NO;
 	}
-	if (![response[@"ok"] boolValue]) {
+	if (![response[VFLKeyOk] boolValue]) {
 		if (error != NULL) {
-			*error = [NSError errorWithDomain:@"vfl" code:34
-									userInfo:@{ NSLocalizedDescriptionKey:
-													response[@"error"] ?: @"无法进入控制台" }];
+			*error = VFLError(VFLErrorCodeControlFailed, @"%@",
+							  response[VFLKeyError] ?: @"无法进入控制台");
 		}
 		return NO;
 	}
 	self.streaming = YES;
 	self.controlVM = [name copy];
-	self.lastState = response[@"state"] ?: @"";
+	self.lastState = response[VFLKeyState] ?: @"";
 	// 后台线程持续读事件（console/state），调用方继续处理自己的输入。
 	NSThread *thread = [[NSThread alloc] initWithBlock:^{
 		[self runEventLoop];
@@ -210,7 +208,7 @@ static NSInteger const kVFLReadTimeoutErrorCode = 36;
 		NSDictionary *event = [self readLineWithError:&error];
 		if (event == nil) {
 			// 控制台空闲时读超时不是断线，继续等事件；只有真正的连接错误才退出。
-			if ([error.domain isEqualToString:@"vfl"] && error.code == kVFLReadTimeoutErrorCode) {
+			if ([error.domain isEqualToString:VFLErrorDomain] && error.code == VFLErrorCodeReadTimeout) {
 				continue;
 			}
 			break;
@@ -226,16 +224,16 @@ static NSInteger const kVFLReadTimeoutErrorCode = 36;
 	if (data.length == 0) {
 		return;
 	}
-	[self sendJSON:@{ @"event": @"stdin", @"data": [data base64EncodedStringWithOptions:0] }];
+	[self sendJSON:@{ @"event": VFLEventStdin, VFLKeyData: [data base64EncodedStringWithOptions:0] }];
 }
 
 - (void)detach {
 	if (self.streaming) {
 		self.streaming = NO;
 		// 服务端除 list 外都要求 vm，detach 也得把进入控制台时的 VM 名带上。
-		NSMutableDictionary *request = [@{ @"cmd": @"detach" } mutableCopy];
+		NSMutableDictionary *request = [@{ VFLKeyCmd: VFLCommandDetach } mutableCopy];
 		if (self.controlVM.length > 0) {
-			request[@"vm"] = self.controlVM;
+			request[VFLKeyVM] = self.controlVM;
 		}
 		[self sendJSON:request];
 		self.controlVM = nil;

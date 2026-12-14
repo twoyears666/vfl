@@ -3,6 +3,9 @@
 
 #import "VFLServer.h"
 
+#import "VFLError.h"
+#import "VFLProtocol.h"
+
 #import <errno.h>
 #import <fcntl.h>
 #import <stdatomic.h>
@@ -102,9 +105,8 @@
 	if (definition == nil) {
 		[_lock unlock];
 		if (error != NULL) {
-			*error = [NSError errorWithDomain:@"vfl" code:20
-									userInfo:@{ NSLocalizedDescriptionKey:
-													[NSString stringWithFormat:@"没有名为 %@ 的虚拟机", name] }];
+			*error = VFLError(VFLErrorCodeServerDefinitionNotFound,
+							  @"没有名为 %@ 的虚拟机", name);
 		}
 		return nil;
 	}
@@ -227,8 +229,7 @@
 	int fd = socket(AF_UNIX, SOCK_STREAM, 0);
 	if (fd < 0) {
 		if (error != NULL) {
-			*error = [NSError errorWithDomain:@"vfl" code:21
-									userInfo:@{ NSLocalizedDescriptionKey: @"无法创建 socket" }];
+			*error = VFLError(VFLErrorCodeServerSocketCreateFailed, @"无法创建 socket");
 		}
 		return NO;
 	}
@@ -239,9 +240,7 @@
 	if (bind(fd, (struct sockaddr *)&address, sizeof(address)) != 0) {
 		close(fd);
 		if (error != NULL) {
-			*error = [NSError errorWithDomain:@"vfl" code:22
-									userInfo:@{ NSLocalizedDescriptionKey:
-													[NSString stringWithFormat:@"无法绑定 %@", path] }];
+			*error = VFLError(VFLErrorCodeServerBindFailed, @"无法绑定 %@", path);
 		}
 		return NO;
 	}
@@ -250,8 +249,7 @@
 	if (listen(fd, 8) != 0) {
 		close(fd);
 		if (error != NULL) {
-			*error = [NSError errorWithDomain:@"vfl" code:23
-									userInfo:@{ NSLocalizedDescriptionKey: @"listen 失败" }];
+			*error = VFLError(VFLErrorCodeServerListenFailed, @"listen 失败");
 		}
 		return NO;
 	}
@@ -315,103 +313,103 @@
 #pragma mark - 命令分发
 
 - (void)handleRequest:(NSDictionary *)request connection:(VFLServerConnection *)connection {
-	NSString *command = request[@"cmd"];
-	NSString *name = request[@"vm"];
+	NSString *command = request[VFLKeyCmd];
+	NSString *name = request[VFLKeyVM];
 
 	// 入口统一校验：cmd 必须是非空字符串；除 list 外 vm 也必须是非空字符串。
 	// 非法请求直接回错误帧，不让 nil/空名字流到后面的字典键操作里。
 	if (![command isKindOfClass:NSString.class] || command.length == 0) {
-		[connection sendJSON:@{ @"ok": @NO, @"error": @"缺少命令 cmd" }];
+		[connection sendJSON:@{ VFLKeyOk: @NO, VFLKeyError: @"缺少命令 cmd" }];
 		return;
 	}
-	if (![command isEqualToString:@"list"]
+	if (![command isEqualToString:VFLCommandList]
 		&& (![name isKindOfClass:NSString.class] || name.length == 0)) {
-		[connection sendJSON:@{ @"ok": @NO, @"error": @"虚拟机名不能为空" }];
+		[connection sendJSON:@{ VFLKeyOk: @NO, VFLKeyError: @"虚拟机名不能为空" }];
 		return;
 	}
 
-	if ([command isEqualToString:@"list"]) {
+	if ([command isEqualToString:VFLCommandList]) {
 		NSMutableArray *items = [NSMutableArray array];
 		for (VFLVMDefinition *definition in [[[VFLVMStore alloc] init] definitions]) {
 			VFLMachineSession *session = [self sessionNamed:definition.name];
 			[items addObject:@{
 				@"name": definition.name,
-				@"state": session != nil ? VFLMachineStateText(session.state) : @"stopped",
+				VFLKeyState: session != nil ? VFLMachineStateText(session.state) : VFLStateStopped,
 				@"memoryMB": @(definition.memoryMB),
 				@"cpuCount": @(definition.cpuCount),
 				@"displays": @(definition.displayCount),
 			}];
 		}
-		[connection sendJSON:@{ @"ok": @YES, @"vms": items }];
+		[connection sendJSON:@{ VFLKeyOk: @YES, VFLKeyVms: items }];
 		return;
 	}
 
-	if ([command isEqualToString:@"start"] || [command isEqualToString:@"control"]
-		|| [command isEqualToString:@"shutdown"] || [command isEqualToString:@"kill"]
-		|| [command isEqualToString:@"input"]) {
+	if ([command isEqualToString:VFLCommandStart] || [command isEqualToString:VFLCommandControl]
+		|| [command isEqualToString:VFLCommandShutdown] || [command isEqualToString:VFLCommandKill]
+		|| [command isEqualToString:VFLCommandInput]) {
 		// 启动前丢掉已停止的旧会话，让磁盘 / 内存等定义改动真正生效。
-		if ([command isEqualToString:@"start"]) {
+		if ([command isEqualToString:VFLCommandStart]) {
 			[self discardStoppedSessionNamed:name];
 		}
 		NSError *error = nil;
 		VFLMachineSession *session = [self ensureSessionForDefinitionName:name error:&error];
 		if (session == nil) {
-			[connection sendJSON:@{ @"ok": @NO, @"error": error.localizedDescription ?: @"找不到虚拟机" }];
+			[connection sendJSON:@{ VFLKeyOk: @NO, VFLKeyError: error.localizedDescription ?: @"找不到虚拟机" }];
 			return;
 		}
 
-		if ([command isEqualToString:@"start"]) {
+		if ([command isEqualToString:VFLCommandStart]) {
 			if (![session startWithError:&error]) {
-				[connection sendJSON:@{ @"ok": @NO, @"error": error.localizedDescription ?: @"启动失败" }];
+				[connection sendJSON:@{ VFLKeyOk: @NO, VFLKeyError: error.localizedDescription ?: @"启动失败" }];
 				return;
 			}
 			// startWithError 返回 YES 只表示启动已发起：等观察者收到 running 才落盘，
 			// 否则 EFI 固件失败也会把 firstBoot 清掉，GUI 会误以为该删安装 ISO。
 			[self trackFirstBootForSession:session];
-			[connection sendJSON:@{ @"ok": @YES, @"state": VFLMachineStateText(session.state) }];
+			[connection sendJSON:@{ VFLKeyOk: @YES, VFLKeyState: VFLMachineStateText(session.state) }];
 			return;
 		}
 
-		if ([command isEqualToString:@"input"]) {
-			NSString *base64 = request[@"data"];
+		if ([command isEqualToString:VFLCommandInput]) {
+			NSString *base64 = request[VFLKeyData];
 		NSData *data = [base64 isKindOfClass:NSString.class]
 			? [[NSData alloc] initWithBase64EncodedString:base64 options:0] : nil;
 		if (data.length == 0) {
-			[connection sendJSON:@{ @"ok": @NO, @"error": @"缺少 data（base64）" }];
+			[connection sendJSON:@{ VFLKeyOk: @NO, VFLKeyError: @"缺少 data（base64）" }];
 			return;
 		}
 		[session sendConsoleInput:data];
-		[connection sendJSON:@{ @"ok": @YES, @"bytes": @(data.length) }];
+		[connection sendJSON:@{ VFLKeyOk: @YES, VFLKeyBytes: @(data.length) }];
 		return;
 	}
 
-	if ([command isEqualToString:@"shutdown"]) {
+	if ([command isEqualToString:VFLCommandShutdown]) {
 			VFLMachineState state = session.state;
 			// 只有真正 running 才发关机请求；其它状态如实回报，不能让 CLI 以为关机成功。
 			if (state != VFLMachineStateRunning) {
-				[connection sendJSON:@{ @"ok": @NO,
-										@"state": VFLMachineStateText(state),
-										@"error": [NSString stringWithFormat:@"虚拟机未在运行（当前状态：%@）",
+				[connection sendJSON:@{ VFLKeyOk: @NO,
+										VFLKeyState: VFLMachineStateText(state),
+										VFLKeyError: [NSString stringWithFormat:@"虚拟机未在运行（当前状态：%@）",
 												   VFLMachineStateText(state)] }];
 				return;
 			}
 			[session requestShutdown];
-			[connection sendJSON:@{ @"ok": @YES, @"state": VFLMachineStateText(session.state) }];
+			[connection sendJSON:@{ VFLKeyOk: @YES, VFLKeyState: VFLMachineStateText(session.state) }];
 			return;
 		}
 
-		if ([command isEqualToString:@"kill"]) {
+		if ([command isEqualToString:VFLCommandKill]) {
 			VFLMachineState state = session.state;
 			// forceStop 只有在底层 machine 已创建且仍处于活动周期时才有意义。
 			if (session.virtualMachine == nil || !session.isActive) {
-				[connection sendJSON:@{ @"ok": @NO,
-										@"state": VFLMachineStateText(state),
-										@"error": [NSString stringWithFormat:@"虚拟机未启动（当前状态：%@）",
+				[connection sendJSON:@{ VFLKeyOk: @NO,
+										VFLKeyState: VFLMachineStateText(state),
+										VFLKeyError: [NSString stringWithFormat:@"虚拟机未启动（当前状态：%@）",
 												   VFLMachineStateText(state)] }];
 				return;
 			}
 			[session forceStop];
-			[connection sendJSON:@{ @"ok": @YES, @"state": VFLMachineStateText(session.state) }];
+			[connection sendJSON:@{ VFLKeyOk: @YES, VFLKeyState: VFLMachineStateText(session.state) }];
 			return;
 		}
 
@@ -420,21 +418,21 @@
 		// 但终端按乱序/重复帧幂等处理，漏数据比重复数据难排查得多。
 		connection.attachedSession = session;
 		[session addObserver:connection];
-		[connection sendJSON:@{ @"ok": @YES,
-								@"state": VFLMachineStateText(session.state),
-								@"message": session.lastMessage ?: @"" }];
+		[connection sendJSON:@{ VFLKeyOk: @YES,
+								VFLKeyState: VFLMachineStateText(session.state),
+								VFLKeyMessage: session.lastMessage ?: @"" }];
 		[connection sendConsoleData:[session consoleSnapshot]];
 		return;
 	}
 
-	if ([command isEqualToString:@"detach"]) {
+	if ([command isEqualToString:VFLCommandDetach]) {
 		[connection.attachedSession removeObserver:connection];
 		connection.attachedSession = nil;
-		[connection sendJSON:@{ @"ok": @YES }];
+		[connection sendJSON:@{ VFLKeyOk: @YES }];
 		return;
 	}
 
-	[connection sendJSON:@{ @"ok": @NO, @"error": [NSString stringWithFormat:@"未知命令 %@", command ?: @""] }];
+	[connection sendJSON:@{ VFLKeyOk: @NO, VFLKeyError: [NSString stringWithFormat:@"未知命令 %@", command ?: @""] }];
 }
 
 @end
@@ -480,8 +478,8 @@
 		if (![request isKindOfClass:NSDictionary.class]) {
 			continue;
 		}
-		if ([request[@"event"] isEqualToString:@"stdin"] && self.attachedSession != nil) {
-			NSString *encoded = request[@"data"];
+		if ([request[@"event"] isEqualToString:VFLEventStdin] && self.attachedSession != nil) {
+			NSString *encoded = request[VFLKeyData];
 			NSData *payload = encoded != nil ? [[NSData alloc] initWithBase64EncodedString:encoded options:0] : nil;
 			[self.attachedSession sendConsoleInput:payload ?: [NSData data]];
 			continue;
@@ -509,7 +507,7 @@
 
 /// 发送一个最小的错误帧（不再走 sendJSON，避免序列化失败时递归）。
 - (void)sendErrorFrame:(NSString *)message {
-	NSData *body = [NSJSONSerialization dataWithJSONObject:@{ @"ok": @NO, @"error": message }
+	NSData *body = [NSJSONSerialization dataWithJSONObject:@{ VFLKeyOk: @NO, VFLKeyError: message }
 												   options:0 error:NULL];
 	if (body == nil) {
 		return;
@@ -523,8 +521,8 @@
 	if (data.length == 0) {
 		return;
 	}
-	NSDictionary *event = @{ @"event": @"console",
-							 @"data": [data base64EncodedStringWithOptions:0] };
+	NSDictionary *event = @{ @"event": VFLEventConsole,
+							 VFLKeyData: [data base64EncodedStringWithOptions:0] };
 	[self sendJSON:event];
 }
 
@@ -580,9 +578,9 @@
 #pragma mark - VFLSessionObserver
 
 - (void)session:(VFLMachineSession *)session didChangeState:(VFLMachineState)state message:(NSString *)message {
-	[self sendJSON:@{ @"event": @"state",
-					  @"state": VFLMachineStateText(state),
-					  @"message": message ?: @"" }];
+	[self sendJSON:@{ @"event": VFLEventState,
+					  VFLKeyState: VFLMachineStateText(state),
+					  VFLKeyMessage: message ?: @"" }];
 }
 
 - (void)session:(VFLMachineSession *)session didOutputConsoleData:(NSData *)data {

@@ -15,6 +15,7 @@
 #import "VFLServer.h"
 #import "VFLVMDefinition.h"
 #import "VFLISOExtractor.h"
+#import "VFLProtocol.h"
 
 /// 串口是「字节流」，终端是「字符设备」：所有输出都要排进同一条队，
 /// 否则后台事件线程与主线程的消息会互相插进半行。
@@ -175,14 +176,14 @@ static int VFLRunInput(NSString *name, NSString *hex) {
 		return 1;
 	}
 	NSDictionary *response = [client sendRequest:@{
-		@"cmd": @"input",
-		@"vm": name,
-		@"data": [data base64EncodedStringWithOptions:0],
+		VFLKeyCmd: VFLCommandInput,
+		VFLKeyVM: name,
+		VFLKeyData: [data base64EncodedStringWithOptions:0],
 	} error:&error];
 	[client close];
-	if (response == nil || ![response[@"ok"] boolValue]) {
+	if (response == nil || ![response[VFLKeyOk] boolValue]) {
 		VFLWriteError([NSString stringWithFormat:@"vfl: 注入失败：%@\n",
-					   response[@"error"] ?: error.localizedDescription ?: @"未知错误"]);
+					   response[VFLKeyError] ?: error.localizedDescription ?: @"未知错误"]);
 		return 1;
 	}
 	VFLWriteString([NSString stringWithFormat:@"已注入 %lu 字节\n", (unsigned long)data.length]);
@@ -196,16 +197,16 @@ static int VFLRunList(void) {
 		VFLWriteError(VFLConnectFailure(error));
 		return 1;
 	}
-	NSDictionary *response = [client sendRequestWithCommand:@"list" vm:nil error:&error];
+	NSDictionary *response = [client sendRequestWithCommand:VFLCommandList vm:nil error:&error];
 	if (response == nil) {
 		VFLWriteError(VFLConnectFailure(error));
 		return 1;
 	}
-	if (![response[@"ok"] boolValue]) {
-		VFLWriteError([NSString stringWithFormat:@"vfl: %@", response[@"error"] ?: @"查询失败"]);
+	if (![response[VFLKeyOk] boolValue]) {
+		VFLWriteError([NSString stringWithFormat:@"vfl: %@", response[VFLKeyError] ?: @"查询失败"]);
 		return 1;
 	}
-	NSArray *vms = [response[@"vms"] isKindOfClass:NSArray.class] ? response[@"vms"] : @[];
+	NSArray *vms = [response[VFLKeyVms] isKindOfClass:NSArray.class] ? response[VFLKeyVms] : @[];
 	if (vms.count == 0) {
 		VFLWriteString(@"还没有虚拟机。先在 VFL App 里新建一台。\n");
 		return 0;
@@ -217,7 +218,7 @@ static int VFLRunList(void) {
 		while (name.length < 18) {
 			[name appendString:@" "];
 		}
-		NSMutableString *state = [(item[@"state"] ?: @"") mutableCopy];
+		NSMutableString *state = [(item[VFLKeyState] ?: @"") mutableCopy];
 		while (state.length < 10) {
 			[state appendString:@" "];
 		}
@@ -243,11 +244,11 @@ static int VFLRunSimple(NSString *command, NSString *name) {
 		VFLWriteError(VFLConnectFailure(error));
 		return 1;
 	}
-	if (![response[@"ok"] boolValue]) {
-		VFLWriteError([NSString stringWithFormat:@"vfl: %@", response[@"error"] ?: @"命令失败"]);
+	if (![response[VFLKeyOk] boolValue]) {
+		VFLWriteError([NSString stringWithFormat:@"vfl: %@", response[VFLKeyError] ?: @"命令失败"]);
 		return 1;
 	}
-	NSString *state = response[@"state"];
+	NSString *state = response[VFLKeyState];
 	if (state.length > 0) {
 		VFLWriteString([NSString stringWithFormat:@"%@：%@\n", name, state]);
 	}
@@ -278,19 +279,19 @@ static int VFLRunControl(NSString *name) {
 
 	client.eventHandler = ^(NSDictionary *event) {
 		NSString *kind = event[@"event"];
-		if ([kind isEqualToString:@"console"]) {
-			NSString *encoded = event[@"data"];
+		if ([kind isEqualToString:VFLEventConsole]) {
+			NSString *encoded = event[VFLKeyData];
 			NSData *payload = encoded != nil
 				? [[NSData alloc] initWithBase64EncodedString:encoded options:0] : nil;
 			VFLWriteData(payload);
 			return;
 		}
-		if ([kind isEqualToString:@"state"]) {
-			NSString *state = event[@"state"] ?: @"";
-			NSString *message = event[@"message"] ?: @"";
+		if ([kind isEqualToString:VFLEventState]) {
+			NSString *state = event[VFLKeyState] ?: @"";
+			NSString *message = event[VFLKeyMessage] ?: @"";
 			VFLWriteString([NSString stringWithFormat:@"\r\n[vfl] %@%@%@\r\n",
 							state, message.length > 0 ? @"：" : @"", message]);
-			if ([state isEqualToString:@"stopped"] || [state isEqualToString:@"error"]) {
+			if ([state isEqualToString:VFLStateStopped] || [state isEqualToString:VFLStateError]) {
 				finished = YES;
 				char byte = 1;
 				(void)write(wakeWriteFD, &byte, 1);
@@ -305,7 +306,7 @@ static int VFLRunControl(NSString *name) {
 	}
 
 	NSString *initialState = client.lastState;
-	if (![initialState isEqualToString:@"running"] && ![initialState isEqualToString:@"starting"]) {
+	if (![initialState isEqualToString:VFLStateRunning] && ![initialState isEqualToString:VFLStateStarting]) {
 		[client detach];
 		[client close];
 		VFLWriteError([NSString stringWithFormat:
@@ -413,10 +414,10 @@ int main(int argc, char *argv[]) {
 		if ([command isEqualToString:@"daemon"]) {
 			return VFLRunDaemon();
 		}
-		if ([command isEqualToString:@"list"]) {
+		if ([command isEqualToString:VFLCommandList]) {
 			return VFLRunList();
 		}
-		if ([command isEqualToString:@"input"]) {
+		if ([command isEqualToString:VFLCommandInput]) {
 			if (argc < 4) {
 				fprintf(stderr, "vfl: input 需要虚拟机名称和 hex 字节串\n");
 				return 2;
@@ -437,8 +438,8 @@ int main(int argc, char *argv[]) {
 			}
 			return VFLRunPatchISO(name);
 		}
-		if ([command isEqualToString:@"start"] || [command isEqualToString:@"control"]
-			|| [command isEqualToString:@"shut"] || [command isEqualToString:@"kill"]) {
+		if ([command isEqualToString:VFLCommandStart] || [command isEqualToString:VFLCommandControl]
+			|| [command isEqualToString:@"shut"] || [command isEqualToString:VFLCommandKill]) {
 			if (argc < 3) {
 				fprintf(stderr, "vfl: %s 需要虚拟机名称\n", argv[1]);
 				return 2;
@@ -449,10 +450,10 @@ int main(int argc, char *argv[]) {
 				fprintf(stderr, "vfl: 虚拟机名称不能为空\n");
 				return 2;
 			}
-			if ([command isEqualToString:@"control"]) {
+			if ([command isEqualToString:VFLCommandControl]) {
 				return VFLRunControl(name);
 			}
-			NSString *serverCommand = [command isEqualToString:@"shut"] ? @"shutdown" : command;
+			NSString *serverCommand = [command isEqualToString:@"shut"] ? VFLCommandShutdown : command;
 			return VFLRunSimple(serverCommand, name);
 		}
 

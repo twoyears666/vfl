@@ -29,8 +29,7 @@ def main(src, dst):
     lzma_end = ffs + ffs_size
 
     # 2) 解压内层 FV
-    inner = bytearray(lzma.decompress(bytes(d[lzma_start:lzma_end]),
-                                      format=lzma.FORMAT_ALONE))
+    inner = bytearray(decompress_inner_fv(d, lzma_start, lzma_end))
     if len(inner) != 0x1a2010:
         raise SystemExit(f'unexpected inner size {len(inner):#x}')
 

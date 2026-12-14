@@ -3,6 +3,8 @@
 
 #import "VFLISOExtractor.h"
 
+#import "VFLError.h"
+
 #import <string.h>
 
 static const uint32_t VFLISOSectorSize = 2048;
@@ -13,9 +15,7 @@ static const NSUInteger VFLISOMaxDepth = 8;
 static const NSUInteger VFLISOMaxCandidates = 512;
 
 static NSError *VFLISOError(NSString *message) {
-	return [NSError errorWithDomain:@"vfl.iso"
-							   code:1
-						   userInfo:@{ NSLocalizedDescriptionKey: message ?: @"镜像解析失败" }];
+	return VFLError(VFLErrorCodeISOParseFailed, @"%@", message ?: @"镜像解析失败");
 }
 
 static uint32_t VFLISOLittleEndian32(const uint8_t *bytes) {
