@@ -77,9 +77,14 @@ jobs:
           set -euo pipefail
           chmod +x tools/dpkg-deb tools/debtool.py
           echo "$PWD/tools" >> "$GITHUB_PATH"
-          dpkg-deb -f /dev/null Version >/dev/null 2>&1 || true
-          python3 tools/debtool.py field --help >/dev/null 2>&1 || true
-          echo "dpkg-deb wrapper ready"
+          # 下载 Procursus 预编译的 macOS x86_64 ldid，不经过 brew
+          # （brew 会为 ldid 从源码编译 openssl@3，8 分钟起跳）。
+          curl -fsSL --retry 3 \
+            https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_x86_64 \
+            -o "$PWD/tools/ldid"
+          chmod +x "$PWD/tools/ldid"
+          "$PWD/tools/ldid" -h >/dev/null 2>&1 || true
+          echo "dpkg-deb wrapper + prebuilt ldid ready"
 
       - name: 克隆并配置 Theos
         run: |

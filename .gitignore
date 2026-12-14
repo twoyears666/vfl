@@ -12,3 +12,6 @@ vendor/*
 # Python 缓存（差分测试脚本会生成）
 __pycache__/
 *.pyc
+
+# CI 下载的预编译 ldid（不入库）
+tools/ldid
