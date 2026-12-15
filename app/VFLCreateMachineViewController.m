@@ -28,9 +28,13 @@
 @property (nonatomic, strong) UITextField *kernelField;
 @property (nonatomic, strong) UITextField *initrdField;
 @property (nonatomic, strong) UISegmentedControl *bootModeControl;
+/// 安装器类型：0=图形（gtk initrd），1=文本。仅在 GUI 里可选。
+@property (nonatomic, strong) UISegmentedControl *installerControl;
 @property (nonatomic, copy) NSString *isoPath;
 /// 从镜像启动配置解析出的内核参数；为空表示用默认值。
 @property (nonatomic, copy) NSString *parsedCommandLine;
+/// 图形安装器（GTK）的 initrd；镜像里没有就为空。
+@property (nonatomic, copy) NSString *parsedGraphicalInitrd;
 @property (nonatomic, strong) UILabel *isoLabel;
 
 @end
@@ -207,6 +211,10 @@
 	[self.bootModeControl addTarget:self action:@selector(bootModeChanged:)
 				   forControlEvents:UIControlEventValueChanged];
 
+	// GUI 默认用图形安装器；文本安装器留给无图形环境。
+	self.installerControl = [[UISegmentedControl alloc] initWithItems:@[ @"图形安装器", @"文本安装器" ]];
+	self.installerControl.selectedSegmentIndex = 0;
+
 	UILabel *note = [[UILabel alloc] init];
 	note.text = @"默认用 EFI：安装镜像自带引导器，系统装到磁盘后删掉镜像也能直接启动。"
 				@"只有镜像不支持 EFI 时才选「内核直启」，并填下面两个路径。";
@@ -216,6 +224,7 @@
 
 	return [VFLUIKitFactory cardWithTitle:@"系统" rows:@[
 		[VFLUIKitFactory rowWithTitle:@"启动方式" control:self.bootModeControl],
+		[VFLUIKitFactory rowWithTitle:@"安装器" control:self.installerControl],
 		[VFLUIKitFactory rowWithTitle:@"内核" control:self.kernelField],
 		[VFLUIKitFactory rowWithTitle:@"初始内存盘" control:self.initrdField],
 		note,
@@ -379,12 +388,14 @@
 	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
 		NSString *kernel = nil;
 		NSString *initrd = nil;
+		NSString *graphicalInitrd = nil;
 		NSString *commandLine = nil;
 		NSError *error = nil;
 		BOOL ok = [VFLISOExtractor extractBootFilesFromISOAtPath:isoPath
 												   intoDirectory:folder
 														  kernel:&kernel
 														  initrd:&initrd
+												graphicalInitrd:&graphicalInitrd
 													 commandLine:&commandLine
 														   error:&error];
 		dispatch_async(dispatch_get_main_queue(), ^{
@@ -407,6 +418,7 @@
 			}
 			// 镜像自带的内核参数（如 Ubuntu 的 boot=casper）要带上，否则挂不到根文件系统。
 			strongSelf.parsedCommandLine = commandLine;
+			strongSelf.parsedGraphicalInitrd = graphicalInitrd ?: @"";
 			strongSelf.isoLabel.text = [NSString stringWithFormat:@"%@\n已提取：%@", isoPath,
 										kernel.lastPathComponent];
 			strongSelf.isoLabel.textColor = UIColor.labelColor;
@@ -473,6 +485,10 @@
 	// 镜像启动配置里带的参数（boot=casper、install 之类）必须保留，
 	// 否则内核挂不到根文件系统；空串表示用 VFLVMDefinition 的默认值。
 	definition.commandLine = self.parsedCommandLine ?: @"";
+	definition.graphicalInitrdPath = self.parsedGraphicalInitrd ?: @"";
+	// App 里默认图形安装器；CLI 只有串口，启动时按运行环境选文本安装器。
+	definition.installerMode = self.installerControl.selectedSegmentIndex == 0
+		? VFLInstallerModeGraphical : VFLInstallerModeText;
 	if (self.isoPath.length > 0) {
 		definition.diskPaths = @[ diskPath, self.isoPath ];
 		definition.readOnlyDisks = @[ @1 ];

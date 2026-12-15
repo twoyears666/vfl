@@ -35,6 +35,39 @@ static NSString *VFLISOFilterArguments(NSString *arguments) {
 	return [kept componentsJoinedByString:@" "];
 }
 
+/// 把菜单标题里的引号去掉，并判断是不是图形安装器。
+static BOOL VFLISOTitleIsGraphical(NSString *title) {
+	return [title.lowercaseString containsString:@"graphical"];
+}
+
+static BOOL VFLISOInitrdIsGraphical(NSString *initrdPath) {
+	return [initrdPath.lowercaseString containsString:@"/gtk/"]
+		|| [initrdPath.lowercaseString containsString:@"gtk/initrd"];
+}
+
+/// 把相对路径按配置所在目录补齐。
+static NSString *VFLISOResolvePath(NSString *path, NSString *prefix) {
+	if (path.length == 0) {
+		return nil;
+	}
+	if ([path hasPrefix:@"/"]) {
+		return path;
+	}
+	return [prefix stringByAppendingPathComponent:path];
+}
+
+/// 解析器自己填值：头文件里对外只读，这里补一个可写的类扩展。
+@interface VFLISOBootEntry ()
+@property (nonatomic, copy, readwrite) NSString *title;
+@property (nonatomic, copy, readwrite) NSString *kernelPath;
+@property (nonatomic, copy, readwrite, nullable) NSString *initrdPath;
+@property (nonatomic, copy, readwrite) NSString *commandLine;
+@property (nonatomic, assign, readwrite) BOOL graphical;
+@end
+
+@implementation VFLISOBootEntry
+@end
+
 @implementation VFLISOBootConfig
 
 + (instancetype)configWithData:(NSData *)data {
@@ -50,18 +83,78 @@ static NSString *VFLISOFilterArguments(NSString *arguments) {
 		return nil;
 	}
 
-	NSString *kernel = nil;
-	NSString *initrd = nil;
-	NSString *arguments = @"";
+	NSString *prefix = basePrefix.length > 0 ? basePrefix : @"";
+	NSMutableArray<VFLISOBootEntry *> *entries = [NSMutableArray array];
+
+	// 当前正在收集的菜单项。
+	NSString *currentTitle = nil;
+	NSString *currentKernel = nil;
+	NSString *currentInitrd = nil;
+	NSString *currentArguments = @"";
+	BOOL inMenuEntry = NO;
+
+	// 先把每个 menuentry 块切开：`menuentry '标题' {` 到匹配的 `}`。
+	// 不支持嵌套，但 Debian/Ubuntu 的 grub.cfg 里 menuentry 都是平的。
+	void (^finishEntry)(void) = ^{
+		if (currentKernel.length == 0) {
+			return;
+		}
+		VFLISOBootEntry *entry = [[VFLISOBootEntry alloc] init];
+		entry.title = currentTitle ?: @"Install";
+		entry.kernelPath = VFLISOResolvePath(currentKernel, prefix);
+		entry.initrdPath = VFLISOResolvePath(currentInitrd, prefix);
+		entry.commandLine = VFLISOFilterArguments(
+			VFLISOStripInstallerSection(currentArguments));
+		entry.graphical = VFLISOTitleIsGraphical(currentTitle ?: @"")
+			|| VFLISOInitrdIsGraphical(currentInitrd ?: @"");
+		[entries addObject:entry];
+	};
 
 	for (NSString *rawLine in [text componentsSeparatedByCharactersInSet:
 							   [NSCharacterSet newlineCharacterSet]]) {
 		NSString *line = [rawLine stringByTrimmingCharactersInSet:
 						  [NSCharacterSet whitespaceCharacterSet]];
-		// 注释行与空行跳过。
 		if (line.length == 0 || [line hasPrefix:@"#"]) {
 			continue;
 		}
+
+		// menuentry '标题' { ... }
+		if ([line hasPrefix:@"menuentry "]) {
+			// 上一个块没收尾（有的配置省略结尾 }）先结算。
+			if (inMenuEntry) {
+				finishEntry();
+			}
+			NSRange open = [line rangeOfString:@"'"];
+			NSRange openDouble = [line rangeOfString:@"\""];
+			NSRange quote = open.location != NSNotFound ? open : openDouble;
+			if (quote.location != NSNotFound) {
+				NSString *rest = [line substringFromIndex:quote.location + 1];
+				NSRange close = [rest rangeOfString:[rest hasPrefix:@"'"] ? @"'" : @"\""];
+				currentTitle = close.location != NSNotFound
+					? [rest substringToIndex:close.location] : rest;
+			} else {
+				currentTitle = @"Install";
+			}
+			currentKernel = nil;
+			currentInitrd = nil;
+			currentArguments = @"";
+			inMenuEntry = YES;
+			continue;
+		}
+		if ([line isEqualToString:@"}"]) {
+			if (inMenuEntry) {
+				finishEntry();
+			}
+			inMenuEntry = NO;
+			currentTitle = nil;
+			currentKernel = nil;
+			currentInitrd = nil;
+			continue;
+		}
+		if (!inMenuEntry) {
+			continue;
+		}
+
 		NSArray<NSString *> *tokens = [line componentsSeparatedByString:@" "];
 		NSMutableArray<NSString *> *words = [NSMutableArray array];
 		for (NSString *token in tokens) {
@@ -73,41 +166,86 @@ static NSString *VFLISOFilterArguments(NSString *arguments) {
 			continue;
 		}
 		NSString *directive = words[0].lowercaseString;
-		BOOL isKernel = [directive isEqualToString:@"linux"]
+		if ([directive isEqualToString:@"linux"]
 			|| [directive isEqualToString:@"linuxefi"]
-			|| [directive isEqualToString:@"kernel"];
-		BOOL isInitrd = [directive isEqualToString:@"initrd"]
-			|| [directive isEqualToString:@"initrdefi"];
-		if (isKernel && kernel == nil) {
-			kernel = words[1];
-			NSMutableArray<NSString *> *rest = [words mutableCopy];
-			[rest removeObjectsInRange:NSMakeRange(0, 2)];
-			arguments = [rest componentsJoinedByString:@" "];
-		} else if (isInitrd && initrd == nil) {
-			initrd = words[1];
+			|| [directive isEqualToString:@"kernel"]) {
+			if (currentKernel == nil) {
+				currentKernel = words[1];
+				NSMutableArray<NSString *> *rest = [words mutableCopy];
+				[rest removeObjectsInRange:NSMakeRange(0, 2)];
+				currentArguments = [rest componentsJoinedByString:@" "];
+			}
+		} else if ([directive isEqualToString:@"initrd"]
+				   || [directive isEqualToString:@"initrdefi"]) {
+			if (currentInitrd == nil) {
+				currentInitrd = words[1];
+			}
+		}
+	}
+	// 文件结尾没有 } 的情况。
+	if (inMenuEntry) {
+		finishEntry();
+	}
+
+	// 有些镜像（isolinux.cfg）用 label + kernel + append 而不是 menuentry。
+	if (entries.count == 0) {
+		NSString *kernel = nil;
+		NSString *initrd = nil;
+		NSString *arguments = @"";
+		for (NSString *rawLine in [text componentsSeparatedByCharactersInSet:
+								   [NSCharacterSet newlineCharacterSet]]) {
+			NSString *line = [rawLine stringByTrimmingCharactersInSet:
+							  [NSCharacterSet whitespaceCharacterSet]];
+			if (line.length == 0 || [line hasPrefix:@"#"]) {
+				continue;
+			}
+			NSArray<NSString *> *words = [line componentsSeparatedByString:@" "];
+			if (words.count < 2) {
+				continue;
+			}
+			NSString *directive = words[0].lowercaseString;
+			if ([directive isEqualToString:@"kernel"] && kernel == nil) {
+				kernel = words[1];
+			} else if ([directive isEqualToString:@"initrd"] && initrd == nil) {
+				initrd = words[1];
+			} else if ([directive isEqualToString:@"append"]) {
+				NSArray<NSString *> *rest = [words subarrayWithRange:NSMakeRange(1, words.count - 1)];
+				arguments = [rest componentsJoinedByString:@" "];
+			}
+		}
+		if (kernel.length > 0) {
+			VFLISOBootEntry *entry = [[VFLISOBootEntry alloc] init];
+			entry.title = @"Install";
+			entry.kernelPath = VFLISOResolvePath(kernel, prefix);
+			entry.initrdPath = VFLISOResolvePath(initrd, prefix);
+			entry.commandLine = VFLISOFilterArguments(
+				VFLISOStripInstallerSection(arguments));
+			entry.graphical = VFLISOInitrdIsGraphical(initrd ?: @"");
+			[entries addObject:entry];
 		}
 	}
 
-	if (kernel.length == 0) {
+	if (entries.count == 0) {
 		return nil;
 	}
 
-	// 相对路径（isolinux 常见写法）按配置所在目录补齐。
-	NSString *prefix = basePrefix.length > 0 ? basePrefix : @"";
-	NSString *resolvedKernel = [kernel hasPrefix:@"/"]
-		? kernel : [prefix stringByAppendingPathComponent:kernel];
-	NSString *resolvedInitrd = nil;
-	if (initrd.length > 0) {
-		resolvedInitrd = [initrd hasPrefix:@"/"]
-			? initrd : [prefix stringByAppendingPathComponent:initrd];
-	}
-
 	VFLISOBootConfig *config = [[VFLISOBootConfig alloc] init];
-	config->_kernelPath = [resolvedKernel copy];
-	config->_initrdPath = [resolvedInitrd copy];
-	config->_commandLine = [VFLISOFilterArguments(
-		VFLISOStripInstallerSection(arguments)) copy];
+	config->_entries = [entries copy];
+	config->_primary = entries.firstObject;
 	return config;
+}
+
+- (VFLISOBootEntry *)entryForGraphical:(BOOL)graphical {
+	VFLISOBootEntry *fallback = nil;
+	for (VFLISOBootEntry *entry in self.entries) {
+		if (entry.graphical == graphical) {
+			return entry;
+		}
+		if (fallback == nil) {
+			fallback = entry;
+		}
+	}
+	return fallback ?: self.entries.firstObject;
 }
 
 @end

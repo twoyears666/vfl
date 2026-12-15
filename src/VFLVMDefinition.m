@@ -58,6 +58,7 @@ static NSArray<NSString *> *VFLKnownDefinitionKeys(void) {
 			@"name", @"kernel", @"initrd", @"disks", @"readOnlyDisks", @"memoryMB",
 			@"cpuCount", @"commandLine", @"distro", @"network", @"mac", @"displays",
 			@"firstBoot", @"bootMode", @"efiFirmware",
+			@"graphicalInitrd", @"installerMode",
 		];
 	});
 	return keys;
@@ -110,6 +111,7 @@ NSString *VFLSocketPath(void) {
 		_name = @"linux";
 		_kernelPath = @"";
 		_initrdPath = @"";
+		_graphicalInitrdPath = @"";
 		_commandLine = @"";
 		_distroIdentifier = @"linux";
 		_macAddress = @"";
@@ -122,6 +124,7 @@ NSString *VFLSocketPath(void) {
 		// 新对象默认 EFI：安装镜像自带引导器，装完删镜像后仍能从系统盘启动。
 		// 注意这只是「新建」的默认值；从旧 JSON 读出来的定义走下面的 kernel 迁移规则。
 		_bootMode = VFLBootModeEFI;
+		_installerMode = VFLInstallerModeGraphical;
 	}
 	return self;
 }
@@ -133,6 +136,9 @@ NSString *VFLSocketPath(void) {
 	definition.name = VFLJSONValue(source[@"name"], NSString.class) ?: @"linux";
 	definition.kernelPath = VFLJSONValue(source[@"kernel"], NSString.class) ?: @"";
 	definition.initrdPath = VFLJSONValue(source[@"initrd"], NSString.class) ?: @"";
+	definition.graphicalInitrdPath = VFLJSONValue(source[@"graphicalInitrd"], NSString.class) ?: @"";
+	definition.installerMode = [VFLJSONValue(source[@"installerMode"], NSString.class) isEqualToString:@"text"]
+		? VFLInstallerModeText : VFLInstallerModeGraphical;
 
 	// 数组元素也逐个校验类型，脏数据直接丢弃，不让守护进程按错误路径启动。
 	NSMutableArray<NSString *> *disks = [NSMutableArray array];
@@ -180,6 +186,8 @@ NSString *VFLSocketPath(void) {
 		@"name": self.name ?: @"linux",
 		@"kernel": self.kernelPath ?: @"",
 		@"initrd": self.initrdPath ?: @"",
+		@"graphicalInitrd": self.graphicalInitrdPath ?: @"",
+		@"installerMode": self.installerMode == VFLInstallerModeText ? @"text" : @"graphical",
 		@"disks": self.diskPaths ?: @[],
 		@"readOnlyDisks": self.readOnlyDisks ?: @[],
 		@"memoryMB": @(self.memoryMB),

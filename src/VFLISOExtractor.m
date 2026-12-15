@@ -292,9 +292,22 @@ static VFLISOCandidate *VFLISOFindCandidate(NSArray<VFLISOCandidate *> *candidat
 
 /// 优先按镜像自带的启动配置解析内核/initrd。同一镜像里常有文本版和图形版
 /// 两套 initrd，按文件名猜容易配错；配置里写的是配套关系。
+/// 在解析出的条目里找指定类型的第一条。
+static VFLISOBootEntry *VFLISOFirstEntry(NSArray<VFLISOBootEntry *> *entries, BOOL graphical) {
+	for (VFLISOBootEntry *entry in entries) {
+		if (entry.graphical == graphical) {
+			return entry;
+		}
+	}
+	return nil;
+}
+
+/// 优先按镜像自带的启动配置解析内核/initrd，同时拿到文本与图形两套 initrd。
+/// 同一镜像里常有文本版和图形版两套 initrd，按文件名猜容易配错；配置里写的是配套关系。
 static BOOL VFLISOConfigCandidates(VFLISOScanner *scanner,
 								   VFLISOCandidate **outKernel,
 								   VFLISOCandidate **outInitrd,
+								   VFLISOCandidate **outGraphicalInitrd,
 								   NSString **outCommandLine) {
 	for (VFLISOCandidate *config in scanner.configFiles) {
 		NSData *data = nil;
@@ -312,17 +325,26 @@ static BOOL VFLISOConfigCandidates(VFLISOScanner *scanner,
 		if (parsed == nil) {
 			continue;
 		}
-		VFLISOCandidate *kernel = VFLISOFindCandidate(scanner.candidates, parsed.kernelPath);
+		VFLISOBootEntry *text = VFLISOFirstEntry(parsed.entries, NO);
+		VFLISOBootEntry *graphical = VFLISOFirstEntry(parsed.entries, YES);
+		VFLISOBootEntry *primary = text ?: graphical;
+		if (primary == nil) {
+			continue;
+		}
+		VFLISOCandidate *kernel = VFLISOFindCandidate(scanner.candidates, primary.kernelPath);
 		if (kernel == nil) {
 			continue;
 		}
-		VFLISOCandidate *initrd = parsed.initrdPath.length > 0
-			? VFLISOFindCandidate(scanner.candidates, parsed.initrdPath) : nil;
+		VFLISOCandidate *initrd = (text.initrdPath.length > 0)
+			? VFLISOFindCandidate(scanner.candidates, text.initrdPath) : nil;
+		VFLISOCandidate *graphicalInitrd = (graphical.initrdPath.length > 0)
+			? VFLISOFindCandidate(scanner.candidates, graphical.initrdPath) : nil;
 		*outKernel = kernel;
 		*outInitrd = initrd;
-		*outCommandLine = parsed.commandLine;
-		NSLog(@"[VFL ISO] 按配置 %@ 解析：内核 %@，initrd %@", config.path,
-			  kernel.path, initrd.path ?: @"（无）");
+		*outGraphicalInitrd = graphicalInitrd;
+		*outCommandLine = primary.commandLine;
+		NSLog(@"[VFL ISO] 按配置 %@ 解析：内核 %@，文本 initrd %@，图形 initrd %@", config.path,
+			  kernel.path, initrd.path ?: @"（无）", graphicalInitrd.path ?: @"（无）");
 		return YES;
 	}
 	return NO;
@@ -336,6 +358,7 @@ static BOOL VFLISOConfigCandidates(VFLISOScanner *scanner,
 						intoDirectory:(NSString *)directory
 							   kernel:(NSString *_Nullable *_Nullable)kernelPath
 							   initrd:(NSString *_Nullable *_Nullable)initrdPath
+					graphicalInitrd:(NSString *_Nullable *_Nullable)graphicalInitrdPath
 						  commandLine:(NSString *_Nullable *_Nullable)commandLine
 								error:(NSError **)error {
 	if (kernelPath != NULL) {
@@ -343,6 +366,9 @@ static BOOL VFLISOConfigCandidates(VFLISOScanner *scanner,
 	}
 	if (initrdPath != NULL) {
 		*initrdPath = nil;
+	}
+	if (graphicalInitrdPath != NULL) {
+		*graphicalInitrdPath = nil;
 	}
 	if (commandLine != NULL) {
 		*commandLine = nil;
@@ -387,10 +413,12 @@ static BOOL VFLISOConfigCandidates(VFLISOScanner *scanner,
 
 	VFLISOCandidate *bestKernel = nil;
 	VFLISOCandidate *bestInitrd = nil;
+	VFLISOCandidate *bestGraphicalInitrd = nil;
 	NSString *parsedCommandLine = nil;
 	// 优先按镜像自带的启动配置解析；解析不出再回退按文件名打分。
 	BOOL resolvedFromConfig = VFLISOConfigCandidates(scanner, &bestKernel,
-													 &bestInitrd, &parsedCommandLine);
+													 &bestInitrd, &bestGraphicalInitrd,
+													 &parsedCommandLine);
 	if (!resolvedFromConfig) {
 		for (VFLISOCandidate *candidate in scanner.candidates) {
 			BOOL isInitrd = VFLISOInitrdName(candidate.fileName.lowercaseString);
@@ -429,6 +457,8 @@ static BOOL VFLISOConfigCandidates(VFLISOScanner *scanner,
 		*kernelPath = kernelDestination;
 	}
 
+	// 两套 initrd 在镜像里同名（INITRD.GZ），落到同一目录会互相覆盖，
+	// 图形安装器那份加 -GTK 后缀区分。
 	if (bestInitrd != nil) {
 		NSString *initrdDestination = [directory stringByAppendingPathComponent:bestInitrd.fileName];
 		if (![self copyCandidate:bestInitrd toPath:initrdDestination handle:handle error:error]) {
@@ -436,6 +466,23 @@ static BOOL VFLISOConfigCandidates(VFLISOScanner *scanner,
 		}
 		if (initrdPath != NULL) {
 			*initrdPath = initrdDestination;
+		}
+	}
+	if (bestGraphicalInitrd != nil) {
+		NSString *graphicalName = bestGraphicalInitrd.fileName;
+		if (bestInitrd != nil && [graphicalName isEqualToString:bestInitrd.fileName]) {
+			NSString *extension = graphicalName.pathExtension;
+			NSString *stem = graphicalName.stringByDeletingPathExtension;
+			graphicalName = [NSString stringWithFormat:@"%@-GTK%@%@", stem,
+							 extension.length > 0 ? @"." : @"", extension];
+		}
+		NSString *graphicalDestination = [directory stringByAppendingPathComponent:graphicalName];
+		if (![self copyCandidate:bestGraphicalInitrd toPath:graphicalDestination
+						   handle:handle error:error]) {
+			return NO;
+		}
+		if (graphicalInitrdPath != NULL) {
+			*graphicalInitrdPath = graphicalDestination;
 		}
 	}
 	return YES;

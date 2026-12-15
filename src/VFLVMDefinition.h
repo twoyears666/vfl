@@ -28,12 +28,24 @@ typedef NS_ENUM(NSInteger, VFLBootMode) {
 	VFLBootModeKernel = 1,
 };
 
+/// 安装器界面类型。图形安装器用 GTK initrd，必须由 App 的画面视图承载；
+/// 文本安装器走串口终端，CLI 里也能用。
+typedef NS_ENUM(NSInteger, VFLInstallerMode) {
+	VFLInstallerModeGraphical = 0,
+	VFLInstallerModeText = 1,
+};
+
 /// 一台虚拟机的定义。GUI 和 CLI 共用同一份 JSON，守护进程只读它。
 @interface VFLVMDefinition : NSObject
 
 @property (nonatomic, copy) NSString *name;
 @property (nonatomic, copy) NSString *kernelPath;
+/// 文本安装器的 initrd（走串口终端，CLI 也能用）。
 @property (nonatomic, copy) NSString *initrdPath;
+/// 图形安装器的 initrd（GTK，需要 App 的画面视图）。可能为空。
+@property (nonatomic, copy) NSString *graphicalInitrdPath;
+/// 用户选定的安装器类型；App 里默认图形，CLI 只能用文本。
+@property (nonatomic, assign) VFLInstallerMode installerMode;
 /// 第一块是系统盘；ISO 之类的附加盘按顺序排在后面。
 @property (nonatomic, copy) NSArray<NSString *> *diskPaths;
 /// 只读盘的下标集合（ISO 必须只读，否则安装器会试图往里写）。

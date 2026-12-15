@@ -324,8 +324,14 @@
 	self.displayView = display;
 	self.displayCount = MAX(self.displayCount, display.displayCount);
 	NSLog(@"[VFL] 画面视图已挂载，framebuffer 数：%lu", (unsigned long)display.displayCount);
-	// 默认仍是终端可见、画面备用；只有用户手动切过去才隐藏终端。
-	[self setDisplayActive:NO];
+	// 图形安装器要靠画面承载，默认直接切到画面并钉住，避免串口日志把它顶掉；
+	// 文本安装器留在串口终端。
+	BOOL graphicalInstaller = session.definition.installerMode == VFLInstallerModeGraphical
+		&& session.definition.graphicalInitrdPath.length > 0;
+	if (graphicalInstaller) {
+		self.displayPinnedByUser = YES;
+	}
+	[self setDisplayActive:graphicalInstaller];
 	[self rebuildControlMenu];
 }
 

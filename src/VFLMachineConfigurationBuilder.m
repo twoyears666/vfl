@@ -173,8 +173,16 @@ static VZVirtualMachineConfiguration *VFLConfigurationFail(NSError **error,
 		VZLinuxBootLoader *loader = [(VZLinuxBootLoader *)VFLAlloc(@"VZLinuxBootLoader")
 									 initWithKernelURL:[NSURL fileURLWithPath:definition.kernelPath]];
 		loader.commandLine = [definition effectiveCommandLine];
-		if (definition.initrdPath.length > 0) {
-			loader.initialRamdiskURL = [NSURL fileURLWithPath:definition.initrdPath];
+		// 图形安装器要靠 App 的画面视图承载；CLI（守护进程）只有串口，
+		// 那里只能用文本安装器。App 二进制里才有 VFLHostService 这个类。
+		BOOL graphicalHost = NSClassFromString(@"VFLHostService") != nil;
+		NSString *initrd = definition.initrdPath;
+		if (graphicalHost && definition.installerMode == VFLInstallerModeGraphical
+			&& definition.graphicalInitrdPath.length > 0) {
+			initrd = definition.graphicalInitrdPath;
+		}
+		if (initrd.length > 0) {
+			loader.initialRamdiskURL = [NSURL fileURLWithPath:initrd];
 		}
 		bootLoader = loader;
 	}
