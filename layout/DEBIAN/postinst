@@ -25,10 +25,11 @@ chown -R mobile:mobile "$data" 2>/dev/null || true
 chmod 755 "$data" 2>/dev/null || true
 chmod 775 "$data/vms" "$data/disks" "$data/boot" "$data/efi" 2>/dev/null || true
 
-# App 内托管 VM（画面必须与 VZVirtualMachine 同进程），默认不启动独立 daemon，
-# 否则它会先占住 socket。需要无头模式时手动 launchctl load 即可。
+# 默认启动独立 daemon：CLI 不需要先开 GUI 的 App 也能用。
+# App 打开时会把 socket 抢过去（画面必须与 VZVirtualMachine 同进程），
+# App 退出后 daemon 会把 socket 抢回来（VFLServer 有 socket 看门狗）。
 plist=/var/jb/Library/LaunchDaemons/com.twoyears666.vfl.daemon.plist
-launchctl unload "$plist" >/dev/null 2>&1 || true
+launchctl load "$plist" >/dev/null 2>&1 || true
 
 # 只结束我们自己的进程，按命令行路径匹配（不用裸 PID，避免 PID 复用误杀）。
 # 用 TERM 而不是 -9：App 会自己收尾；杀不掉也不影响安装结果。

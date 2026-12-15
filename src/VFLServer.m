@@ -25,6 +25,8 @@
 @property (nonatomic, strong) NSRecursiveLock *lock;
 @property (nonatomic, assign) int listenFD;
 @property (nonatomic, strong, nullable) dispatch_source_t listenSource;
+/// socket 看门狗：App 退出会 unlink 掉 socket，daemon 要把它抢回来。
+@property (nonatomic, strong, nullable) dispatch_source_t socketWatchdog;
 /// 已发起启动、但还没真正进入 running 的虚拟机；只有真正跑起来才落盘 firstBoot。
 @property (nonatomic, strong) NSMutableSet<NSString *> *firstBootPendingNames;
 - (void)handleRequest:(NSDictionary *)request connection:(VFLServerConnection *)connection;
@@ -204,13 +206,7 @@
 
 #pragma mark - 监听
 
-- (BOOL)startWithError:(NSError **)error {
-	NSString *directory = VFLRunDirectory();
-	[NSFileManager.defaultManager createDirectoryAtPath:directory
-						   withIntermediateDirectories:YES
-											attributes:nil
-												 error:NULL];
-
+- (BOOL)startListeningWithError:(NSError **)error {
 	NSString *path = VFLSocketPath();
 	unlink(path.UTF8String);
 
@@ -256,8 +252,58 @@
 	return YES;
 }
 
+/// 另一个 VFLServer（App 内托管的那个）退出时会把 socket 文件删掉，
+/// daemon 每几秒看一次：文件不见了就重新监听，CLI 不必开着 App。
+- (void)rebindSocketIfMissing {
+	NSString *path = VFLSocketPath();
+	if ([[NSFileManager defaultManager] fileExistsAtPath:path]) {
+		return;
+	}
+	NSLog(@"[VFL] socket 已被移走，重新监听 %@", path);
+	if (_listenSource != nil) {
+		dispatch_source_cancel(_listenSource);
+		_listenSource = nil;
+	}
+	if (_listenFD >= 0) {
+		close(_listenFD);
+		_listenFD = -1;
+	}
+	NSError *error = nil;
+	if (![self startListeningWithError:&error]) {
+		NSLog(@"[VFL] 重新监听失败：%@", error.localizedDescription ?: @"未知错误");
+	}
+}
+
+- (BOOL)startWithError:(NSError **)error {
+	NSString *directory = VFLRunDirectory();
+	[NSFileManager.defaultManager createDirectoryAtPath:directory
+						   withIntermediateDirectories:YES
+											attributes:nil
+												 error:NULL];
+	if (![self startListeningWithError:error]) {
+		return NO;
+	}
+	// 3 秒一次看 socket 是否还在；App 退出后自动把监听抢回来。
+	__weak typeof(self) weakSelf = self;
+	dispatch_source_t watchdog = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0,
+													   dispatch_get_global_queue(QOS_CLASS_UTILITY, 0));
+	dispatch_source_set_timer(watchdog,
+							  dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.0 * NSEC_PER_SEC)),
+							  (uint64_t)(3.0 * NSEC_PER_SEC), (uint64_t)(0.5 * NSEC_PER_SEC));
+	dispatch_source_set_event_handler(watchdog, ^{
+		[weakSelf rebindSocketIfMissing];
+	});
+	dispatch_resume(watchdog);
+	_socketWatchdog = watchdog;
+	return YES;
+}
+
 - (void)stop {
 	[self detachFirstBootObservers];
+	if (_socketWatchdog != nil) {
+		dispatch_source_cancel(_socketWatchdog);
+		_socketWatchdog = nil;
+	}
 	if (_listenSource != nil) {
 		dispatch_source_cancel(_listenSource);
 		_listenSource = nil;

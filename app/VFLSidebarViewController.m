@@ -15,6 +15,8 @@ static NSString *const VFLSidebarCellIdentifier = @"VFLSidebarCellIdentifier";
 
 @property (nonatomic, strong) NSArray<VFLVMDefinition *> *machines;
 @property (nonatomic, copy) NSDictionary<NSString *, NSString *> *states;
+/// 侧栏在屏幕上时定期刷新状态；否则只有手动下拉/进出页面才更新。
+@property (nonatomic, strong, nullable) NSTimer *refreshTimer;
 /// 列表还没 reload 时先记下要选的行，等 reloadMachines 后补选。
 @property (nonatomic, assign) NSUInteger pendingSelectionIndex;
 
@@ -61,6 +63,37 @@ static NSString *const VFLSidebarCellIdentifier = @"VFLSidebarCellIdentifier";
 - (void)viewWillAppear:(BOOL)animated {
 	[super viewWillAppear:animated];
 	[self reloadMachines];
+	// 从后台回来时立刻刷新一次：定时器在后台不走，回来会看到旧状态。
+	[[NSNotificationCenter defaultCenter] addObserver:self
+											 selector:@selector(reloadMachines)
+												 name:UIApplicationDidBecomeActiveNotification
+											   object:nil];
+	[self startRefreshTimer];
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+	[super viewWillDisappear:animated];
+	[[NSNotificationCenter defaultCenter] removeObserver:self
+													name:UIApplicationDidBecomeActiveNotification
+												  object:nil];
+	[self stopRefreshTimer];
+}
+
+- (void)startRefreshTimer {
+	if (self.refreshTimer != nil) {
+		return;
+	}
+	__weak typeof(self) weakSelf = self;
+	self.refreshTimer = [NSTimer scheduledTimerWithTimeInterval:2.0
+													   repeats:YES
+														 block:^(NSTimer *timer) {
+		[weakSelf reloadMachines];
+	}];
+}
+
+- (void)stopRefreshTimer {
+	[self.refreshTimer invalidate];
+	self.refreshTimer = nil;
 }
 
 - (void)settingsTapped {

@@ -69,11 +69,19 @@
 	[super viewWillAppear:animated];
 	[self refreshState];
 	[self startRefreshTimer];
+	// 后台回来时定时器不会补跑，手动刷新一次，避免右侧还是旧状态。
+	[[NSNotificationCenter defaultCenter] addObserver:self
+											 selector:@selector(refreshState)
+												 name:UIApplicationDidBecomeActiveNotification
+											   object:nil];
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
 	[super viewWillDisappear:animated];
 	[self stopRefreshTimer];
+	[[NSNotificationCenter defaultCenter] removeObserver:self
+													name:UIApplicationDidBecomeActiveNotification
+												  object:nil];
 }
 
 /// 定时器只跟当前 vmName 绑定：切换虚拟机时先停旧的后建新的。

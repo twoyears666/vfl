@@ -282,6 +282,15 @@
 				strongSelf.displayAttempts = 0;
 				[strongSelf prepareDisplayIfPossible];
 				[strongSelf scheduleDisplayPreparation];
+			} else if ([state isEqualToString:@"stopped"] || [state isEqualToString:@"error"]) {
+				// 客户机已经关机/出错：自动退回详情页，不用用户再点返回。
+				dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)),
+							   dispatch_get_main_queue(), ^{
+					VFLFullScreenViewController *controller = weakSelf;
+					if (controller != nil && [controller.state isEqualToString:state]) {
+						[controller exitConsole];
+					}
+				});
 			}
 			[strongSelf updateHUD:message];
 		}
