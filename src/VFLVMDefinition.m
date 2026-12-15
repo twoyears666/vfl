@@ -218,10 +218,17 @@ NSString *VFLSocketPath(void) {
 
 - (NSString *)effectiveCommandLine {
 	if (self.commandLine.length > 0) {
+		// 老定义没有 nokaslr：自动补上，避免升级后仍踩 KASLR 内存破坏。
+		if ([self.commandLine rangeOfString:@"nokaslr"].location == NSNotFound) {
+			return [@"nokaslr " stringByAppendingString:self.commandLine];
+		}
 		return self.commandLine;
 	}
 	// PL011（ttyAMA0）与 virtio-console（hvc0）都带上，串口硬件换哪种都能出日志。
-	return @"console=ttyAMA0,115200 console=hvc0 loglevel=7 panic=1";
+	// nokaslr：Apple VZ 的 arm64 客户机在 KASLR 下跑 Debian 6.12 安装会出现内核内存
+	// 破坏（jbd2 代码页被清零、pc=0x0 的 Oops，实测 t=1066s 与 t=1415s）；
+	// 关掉随机化后同一安装跑到 t=1366s 无异常。默认带上对所有新虚拟机生效。
+	return @"nokaslr console=ttyAMA0,115200 console=hvc0 loglevel=7 panic=1";
 }
 
 @end
