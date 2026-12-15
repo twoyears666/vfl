@@ -17,6 +17,8 @@
 #import "VFLVMDefinition.h"
 #import "VFLMachineConfigurationBuilder.h"
 
+NSString *const VFLMachineSessionDidCreateMachineNotification = @"VFLMachineSessionDidCreateMachine";
+
 static const NSUInteger VFLConsoleBufferLimit = 256 * 1024;
 /// 串口输入在客户机暂时不读时排队，避免方向键整批丢失；上限防止异常输入无限堆积。
 static const NSUInteger VFLConsoleInputQueueLimit = 64 * 1024;
@@ -550,6 +552,10 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 				return;
 			}
 			strongSelf->_machine = machine;
+			// 画面视图要在 start 之前建好并 setFramebuffer:，否则收不到帧。
+			[[NSNotificationCenter defaultCenter]
+				postNotificationName:VFLMachineSessionDidCreateMachineNotification
+							  object:strongSelf];
 			[strongSelf startStatePolling];
 			NSLog(@"[VFL] 开始启动（%@ 模式）",
 				  strongSelf.definition.bootMode == VFLBootModeEFI ? @"EFI" : @"内核");

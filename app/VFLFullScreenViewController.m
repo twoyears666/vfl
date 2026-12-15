@@ -309,13 +309,18 @@
 	if (machine == nil) {
 		return;
 	}
-	VFLDisplayView *display = nil;
-	@try {
-		display = [[VFLDisplayView alloc] initWithMachine:machine];
-	} @catch (NSException *exception) {
-		// 私有 _VZFramebufferView 在部分系统上会抛异常，退回串口控制台。
-		NSLog(@"[VFL] 创建画面失败，继续用串口：%@", exception);
-		return;
+	// 优先复用 start 之前就建好的那份（帧更新处理器要在 start 前安装）。
+	VFLDisplayView *display = (VFLDisplayView *)[[VFLHostService shared] displayViewForVMNamed:self.vmName];
+	if (display != nil) {
+		[display removeFromSuperview];
+	} else {
+		@try {
+			display = [[VFLDisplayView alloc] initWithMachine:machine];
+		} @catch (NSException *exception) {
+			// 私有 _VZFramebufferView 在部分系统上会抛异常，退回串口控制台。
+			NSLog(@"[VFL] 创建画面失败，继续用串口：%@", exception);
+			return;
+		}
 	}
 	if (!display.available) {
 		return;

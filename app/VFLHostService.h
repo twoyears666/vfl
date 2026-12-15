@@ -21,6 +21,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)start;
 - (nullable VFLMachineSession *)sessionNamed:(NSString *)name;
 
+/// 画面视图必须在 VZVirtualMachine start 之前建好并 setFramebuffer:
+/// （VMM 的帧更新处理器在那时安装），所以这里在机器创建时先建一份，
+/// 控制台页面打开时直接复用。
+- (nullable id)displayViewForVMNamed:(NSString *)name;
+
 @end
 
 NS_ASSUME_NONNULL_END

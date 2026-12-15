@@ -17,6 +17,10 @@ typedef NS_ENUM(NSInteger, VFLMachineState) {
 
 FOUNDATION_EXPORT NSString *VFLMachineStateText(VFLMachineState state);
 
+/// VZVirtualMachine 已创建、还没 start 时发出。画面视图必须在 start 之前
+/// setFramebuffer:（VMM 的帧更新处理器在那时安装），否则 start 之后挂视图收不到帧。
+FOUNDATION_EXPORT NSString *const VFLMachineSessionDidCreateMachineNotification;
+
 @class VFLMachineSession;
 
 @protocol VFLSessionObserver <NSObject>

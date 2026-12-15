@@ -4,12 +4,15 @@
 #import "VFLHostService.h"
 
 #import "VFLServer.h"
+#import "VFLDisplayView.h"
 
 @interface VFLHostService ()
 
 @property (nonatomic, strong) VFLServer *server;
 @property (nonatomic, assign) BOOL hosting;
 @property (nonatomic, copy, nullable) NSString *diagnostic;
+/// 虚拟机名 → 提前建好的画面视图（在 start 之前 setFramebuffer:）。
+@property (nonatomic, strong) NSMutableDictionary<NSString *, VFLDisplayView *> *displayViews;
 
 @end
 
@@ -38,7 +41,47 @@
 	self.server = server;
 	self.hosting = YES;
 	self.diagnostic = nil;
+	self.displayViews = [NSMutableDictionary dictionary];
+	// 画面视图要在 VZVirtualMachine start 之前 setFramebuffer:，否则收不到帧。
+	[[NSNotificationCenter defaultCenter] addObserver:self
+											 selector:@selector(sessionDidCreateMachine:)
+												 name:VFLMachineSessionDidCreateMachineNotification
+											   object:nil];
 	NSLog(@"[VFL] 内置虚拟机服务已启动，虚拟机将运行在 App 进程内");
+}
+
+- (void)sessionDidCreateMachine:(NSNotification *)notification {
+	VFLMachineSession *session = notification.object;
+	if (![session isKindOfClass:VFLMachineSession.class]) {
+		return;
+	}
+	NSString *name = session.definition.name;
+	if (name.length == 0) {
+		return;
+	}
+	__weak typeof(self) weakSelf = self;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		VFLHostService *strongSelf = weakSelf;
+		if (strongSelf == nil || strongSelf.displayViews[name] != nil) {
+			return;
+		}
+		id machine = session.virtualMachine;
+		if (machine == nil) {
+			return;
+		}
+		VFLDisplayView *display = [[VFLDisplayView alloc] initWithMachine:machine];
+		if (display != nil) {
+			strongSelf.displayViews[name] = display;
+			NSLog(@"[VFL] 已提前建画面视图（start 之前）");
+		}
+	});
+}
+
+- (id)displayViewForVMNamed:(NSString *)name {
+	if (name.length == 0) {
+		return nil;
+	}
+	return self.displayViews[name];
 }
 
 - (VFLMachineSession *)sessionNamed:(NSString *)name {
