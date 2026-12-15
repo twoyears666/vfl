@@ -8,6 +8,8 @@
 
 #import "VFLDisplayView.h"
 
+#import "VFLNSViewShim.h"
+
 #import <CoreFoundation/CoreFoundation.h>
 #import <dlfcn.h>
 #import <math.h>
@@ -137,9 +139,33 @@ static NSUInteger VFLFreeTouchIndex(NSUInteger occupied) {
 		return;
 	}
 	id framebuffer = self.framebuffers[MIN(self.displayIndex, self.framebuffers.count - 1)];
-	id view = [[viewClass alloc] initWithFrame:self.bounds];
+	if (![framebuffer respondsToSelector:NSSelectorFromString(@"setFramebuffer:")] && framebuffer == nil) {
+		return;
+	}
+
+	// 顺序照参考实现（VirtualMacOniPad）：先建视图、把它的层挂进容器，再
+	// setFramebuffer:，最后补 viewDidMoveToWindow / layout。先 setFramebuffer
+	// 再挂层时层拿不到内容，画面是空的。
+	VZSetNSViewFrameRequestsSuppressed(NO);
+	CGRect frame = self.bounds;
+	if (CGRectIsEmpty(frame)) {
+		frame = CGRectMake(0, 0, 1280, 800);
+	}
+	id view = [[viewClass alloc] initWithFrame:frame];
 	if (![view respondsToSelector:NSSelectorFromString(@"setFramebuffer:")]) {
 		return;
+	}
+	if ([view respondsToSelector:@selector(setBackgroundColor:)]) {
+		[view setValue:UIColor.blackColor forKey:@"backgroundColor"];
+	}
+	CALayer *layer = [view respondsToSelector:@selector(layer)] ? [view layer] : nil;
+	if (layer == nil) {
+		return;
+	}
+	layer.frame = self.bounds;
+	[self.layer insertSublayer:layer atIndex:0];
+	if ([view respondsToSelector:NSSelectorFromString(@"setShowsCursor:")]) {
+		((void (*)(id, SEL, BOOL))objc_msgSend)(view, NSSelectorFromString(@"setShowsCursor:"), NO);
 	}
 	@try {
 		[view setValue:framebuffer forKey:@"framebuffer"];
@@ -147,24 +173,13 @@ static NSUInteger VFLFreeTouchIndex(NSUInteger occupied) {
 		NSLog(@"[VFL] 设置 framebuffer 失败：%@", exception.reason);
 		return;
 	}
-	if ([view respondsToSelector:NSSelectorFromString(@"setShowsCursor:")]) {
-		((void (*)(id, SEL, BOOL))objc_msgSend)(view, NSSelectorFromString(@"setShowsCursor:"), NO);
-	}
-	// 参考实现（VirtualMacOniPad）在建好层之后会补一次 viewDidMoveToWindow 与
-	// layout，让 framebuffer 视图挂到 NSViewShim 的窗口上；少这一步画面不出来。
-	if ([view respondsToSelector:NSSelectorFromString(@"viewDidMoveToWindow")]) {
-		((void (*)(id, SEL))objc_msgSend)(view, NSSelectorFromString(@"viewDidMoveToWindow"));
-	}
 	if ([view respondsToSelector:@selector(layout)]) {
 		((void (*)(id, SEL))objc_msgSend)(view, NSSelectorFromString(@"layout"));
 	}
-
-	CALayer *layer = [view respondsToSelector:@selector(layer)] ? [view layer] : nil;
-	if (layer == nil) {
-		return;
+	if ([view respondsToSelector:NSSelectorFromString(@"viewDidMoveToWindow")]) {
+		((void (*)(id, SEL))objc_msgSend)(view, NSSelectorFromString(@"viewDidMoveToWindow"));
 	}
-	layer.frame = self.bounds;
-	[self.layer insertSublayer:layer atIndex:0];
+
 	self.framebufferView = view;
 	self.displayLayer = layer;
 }
