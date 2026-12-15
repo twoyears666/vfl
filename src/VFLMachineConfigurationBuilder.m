@@ -180,6 +180,13 @@ static VZVirtualMachineConfiguration *VFLConfigurationFail(NSError **error,
 		if (graphicalHost && definition.installerMode == VFLInstallerModeGraphical
 			&& definition.graphicalInitrdPath.length > 0) {
 			initrd = definition.graphicalInitrdPath;
+			// 图形安装器要在 framebuffer 上跑。installer 的 detect-console 只在
+			// stdin 是 /dev/tty* 时才启用图形前端；/dev/console 指向串口就会判成
+			// serial 并退回文本界面。把 console=tty0 放最后，/dev/console 就落在
+			// framebuffer 上（内核输出仍会同时送到前面那些串口 console）。
+			if ([loader.commandLine rangeOfString:@"console=tty0"].location == NSNotFound) {
+				loader.commandLine = [loader.commandLine stringByAppendingString:@" console=tty0"];
+			}
 		}
 		if (initrd.length > 0) {
 			loader.initialRamdiskURL = [NSURL fileURLWithPath:initrd];
