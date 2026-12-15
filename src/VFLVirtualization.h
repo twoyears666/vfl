@@ -125,6 +125,11 @@ NSString *VFLRuntimeBundlePath(void);
 /// 运行时加载 Virtualization.framework 并确认必需类都在。返回 NO 时 diagnostic 说明缺了什么。
 BOOL VFLVirtualizationPrepare(NSString *_Nullable *_Nullable diagnostic);
 
+/// 通知 VZHostCompat：虚拟机已经启动。
+/// hook 会把启动前扣住的帧更新消息（process_frame_update）放行；不调它，
+/// framebuffer 一帧都收不到，画面全黑。VMOI 在 start 完成回调里调用它。
+void VFLNotifyHostVMStarted(void);
+
 /// App 自带的 EFI 固件（仅 VZG21.fd；VZG11 是 x86_64 固件，不适用于 arm64 客户机）。
 /// VMM 默认去 /System 下找，iPad 上没有，需要显式喂给它。
 NSURL *_Nullable VFLVirtualizationEFIROMURL(void);

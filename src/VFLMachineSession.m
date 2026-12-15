@@ -576,6 +576,8 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 						});
 						return;
 					}
+					// 告诉 VZHostCompat 虚拟机已启动：它会把启动前扣住的帧更新放行。
+					VFLNotifyHostVMStarted();
 					[insideSelf setState:VFLMachineStateRunning message:@"客户机运行中"];
 				}];
 			} @catch (NSException *exception) {

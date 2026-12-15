@@ -179,6 +179,20 @@ NSURL *VFLVirtualizationEFIROMURLWithName(NSString *name) {
 	return nil;
 }
 
+void VFLNotifyHostVMStarted(void) {
+	static void (*started)(void) = NULL;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		started = (void (*)(void))dlsym(RTLD_DEFAULT, "vz_host_vm_started");
+		if (started == NULL) {
+			NSLog(@"[VFL] VZHostCompat 没有 vz_host_vm_started，画面可能收不到帧");
+		}
+	});
+	if (started != NULL) {
+		started();
+	}
+}
+
 BOOL VFLVirtualizationPrepare(NSString **diagnostic) {
 	static dispatch_once_t once;
 	static BOOL ready = NO;
