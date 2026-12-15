@@ -150,8 +150,13 @@ static NSUInteger VFLFreeTouchIndex(NSUInteger occupied) {
 	if ([view respondsToSelector:NSSelectorFromString(@"setShowsCursor:")]) {
 		((void (*)(id, SEL, BOOL))objc_msgSend)(view, NSSelectorFromString(@"setShowsCursor:"), NO);
 	}
+	// 参考实现（VirtualMacOniPad）在建好层之后会补一次 viewDidMoveToWindow 与
+	// layout，让 framebuffer 视图挂到 NSViewShim 的窗口上；少这一步画面不出来。
+	if ([view respondsToSelector:NSSelectorFromString(@"viewDidMoveToWindow")]) {
+		((void (*)(id, SEL))objc_msgSend)(view, NSSelectorFromString(@"viewDidMoveToWindow"));
+	}
 	if ([view respondsToSelector:@selector(layout)]) {
-		[view performSelector:@selector(layout)];
+		((void (*)(id, SEL))objc_msgSend)(view, NSSelectorFromString(@"layout"));
 	}
 
 	CALayer *layer = [view respondsToSelector:@selector(layer)] ? [view layer] : nil;
@@ -167,6 +172,18 @@ static NSUInteger VFLFreeTouchIndex(NSUInteger occupied) {
 - (void)layoutSubviews {
 	[super layoutSubviews];
 	self.displayLayer.frame = self.bounds;
+	// 建视图时 bounds 还是零，_VZFramebufferView 会按零尺寸建层、什么都不画。
+	// 布局后把真实尺寸同步过去，再让它重新 layout。
+	if (self.framebufferView != nil && !CGRectIsEmpty(self.bounds)) {
+		id view = self.framebufferView;
+		if ([view respondsToSelector:NSSelectorFromString(@"setFrame:")]) {
+			((void (*)(id, SEL, CGRect))objc_msgSend)(view,
+				NSSelectorFromString(@"setFrame:"), self.bounds);
+		}
+		if ([view respondsToSelector:NSSelectorFromString(@"layout")]) {
+			((void (*)(id, SEL))objc_msgSend)(view, NSSelectorFromString(@"layout"));
+		}
+	}
 }
 
 #pragma mark - 触摸
