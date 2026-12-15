@@ -62,6 +62,41 @@ static NSUInteger VFLFreeTouchIndex(NSUInteger occupied) {
 
 @end
 
+
+/// 诊断用：打印 framebuffer 的观察者数量与最近一帧指针，判断画面到底有没有来帧。
+static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
+	if (framebuffer == nil) {
+		return;
+	}
+	Class cls = object_getClass(framebuffer);
+	Ivar observersIvar = class_getInstanceVariable(cls, "_observers");
+	Ivar lastFrameIvar = class_getInstanceVariable(cls, "_lastFrameUpdate");
+	Ivar rateIvar = class_getInstanceVariable(cls, "_currentFrameRate");
+	const uint8_t *bytes = (const uint8_t *)(__bridge const void *)framebuffer;
+	NSUInteger observerCount = 0;
+	const void *first = NULL, *second = NULL;
+	if (observersIvar != NULL) {
+		const void *const *observers = (const void *const *)(bytes + ivar_getOffset(observersIvar));
+		first = observers[0];
+		second = observers[1];
+		if (first != NULL && second != NULL) {
+			observerCount = (NSUInteger)((const uint8_t *)second - (const uint8_t *)first) / 16;
+		}
+	}
+	uint64_t rate = 0;
+	if (rateIvar != NULL) {
+		rate = *(const uint64_t *)(bytes + ivar_getOffset(rateIvar));
+	}
+	const void *lastFrame = NULL;
+	if (lastFrameIvar != NULL) {
+		const void *const *frame = (const void *const *)(bytes + ivar_getOffset(lastFrameIvar));
+		lastFrame = frame[0];
+	}
+	NSLog(@"[VFL] framebuffer %@：observers=%lu rate=%llu lastFrame=%p window=%p",
+		  phase, (unsigned long)observerCount, (unsigned long long)rate, lastFrame,
+		  view != nil ? [view valueForKey:@"window"] : NULL);
+}
+
 @implementation VFLDisplayView
 
 - (instancetype)initWithMachine:(id)machine {
@@ -182,6 +217,11 @@ static NSUInteger VFLFreeTouchIndex(NSUInteger occupied) {
 
 	self.framebufferView = view;
 	self.displayLayer = layer;
+	VFLLogFramebufferState(framebuffer, view, @"挂载后");
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.0 * NSEC_PER_SEC)),
+				   dispatch_get_main_queue(), ^{
+		VFLLogFramebufferState(framebuffer, view, @"3 秒后");
+	});
 }
 
 - (void)layoutSubviews {
