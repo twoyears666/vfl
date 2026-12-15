@@ -88,7 +88,30 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 		dispatch_source_cancel(_stateTimer);
 		_stateTimer = nil;
 	}
-	[self closeConsolePipes];
+	// dealloc 里绝不能派发捕获 self 的 block 到 consoleQueue：
+	// block 会 retain 正在析构的 self，执行完 objc_release 时崩在 _Block_release。
+	// 这里同步关掉 fd；对象马上销毁，没有并发访问者，不需要往队列派发清理。
+	[_lock lock];
+	_consoleWriteGeneration++;
+	if (_consoleWriteFD >= 0) {
+		close(_consoleWriteFD);
+		_consoleWriteFD = -1;
+	}
+	if (_consoleSource != nil) {
+		dispatch_source_cancel(_consoleSource);
+		_consoleSource = nil;
+	}
+	if (_consoleReader != nil) {
+		[_consoleReader closeFile];
+		_consoleReader = nil;
+	}
+	if (_consoleLog != nil) {
+		[_consoleLog closeFile];
+		_consoleLog = nil;
+	}
+	_pendingInput = nil;
+	_pendingInputRetryScheduled = NO;
+	[_lock unlock];
 	// 不在这里碰 VZ：dealloc 可能发生在任意队列，而 VZ 只接受主队列调用。
 }
 
@@ -289,24 +312,29 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 		return;
 	}
 	NSData *payload = [data copy];
+	__weak typeof(self) weakSelf = self;
 	dispatch_async(_consoleQueue, ^{
+		typeof(self) queueSelf = weakSelf;
+		if (queueSelf == nil) {
+			return;
+		}
 		// 再次在锁内核对：closeConsolePipes 可能已经换过 fd。
-		[_lock lock];
-		BOOL stale = (self->_consoleWriteFD != fd
-					  || self->_consoleWriteGeneration != generation || fd < 0);
-		[_lock unlock];
+		[queueSelf->_lock lock];
+		BOOL stale = (queueSelf->_consoleWriteFD != fd
+					  || queueSelf->_consoleWriteGeneration != generation || fd < 0);
+		[queueSelf->_lock unlock];
 		if (stale) {
 			return;
 		}
-		[self->_pendingInput appendData:payload];
-		NSUInteger backlog = self->_pendingInput.length;
+		[queueSelf->_pendingInput appendData:payload];
+		NSUInteger backlog = queueSelf->_pendingInput.length;
 		if (backlog > VFLConsoleInputQueueLimit) {
 			NSUInteger dropped = backlog - VFLConsoleInputQueueLimit;
-			[self->_pendingInput replaceBytesInRange:NSMakeRange(0, dropped) withBytes:NULL length:0];
+			[queueSelf->_pendingInput replaceBytesInRange:NSMakeRange(0, dropped) withBytes:NULL length:0];
 			NSLog(@"[VFL] 串口输入队列超过 %lu 字节，丢弃最旧 %lu 字节",
 				  (unsigned long)VFLConsoleInputQueueLimit, (unsigned long)dropped);
 		}
-		[self flushPendingInputToFD:fd generation:generation];
+		[queueSelf flushPendingInputToFD:fd generation:generation];
 	});
 }
 
@@ -322,9 +350,14 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 	[_lock unlock];
 	// 清队列用异步：绝不持 _lock 跨队列同步，避免和 consoleQueue 上的
 	// appendConsoleData（也取 _lock）形成 ABBA 死锁。
+	__weak typeof(self) weakSelfForCleanup = self;
 	dispatch_async(_consoleQueue, ^{
-		_pendingInput = [NSMutableData data];
-		_pendingInputRetryScheduled = NO;
+		typeof(self) cleanupSelf = weakSelfForCleanup;
+		if (cleanupSelf == nil) {
+			return;
+		}
+		cleanupSelf->_pendingInput = [NSMutableData data];
+		cleanupSelf->_pendingInputRetryScheduled = NO;
 	});
 	[_lock lock];
 	if (_consoleSource != nil) {
