@@ -121,9 +121,9 @@ NSString *VFLSocketPath(void) {
 		_cpuCount = 2;
 		_displayCount = 1;
 		_firstBoot = YES;
-		// 新对象默认 EFI：安装镜像自带引导器，装完删镜像后仍能从系统盘启动。
-		// 注意这只是「新建」的默认值；从旧 JSON 读出来的定义走下面的 kernel 迁移规则。
-		_bootMode = VFLBootModeEFI;
+		// EFI 已移除；新对象与旧 JSON 一律按内核直启处理。
+		// 保留 bootMode 字段只为兼容已保存的 JSON，不再有 EFI 行为。
+		_bootMode = VFLBootModeKernel;
 		_installerMode = VFLInstallerModeGraphical;
 	}
 	return self;
@@ -165,10 +165,8 @@ NSString *VFLSocketPath(void) {
 	definition.displayCount = [VFLJSONValue(source[@"displays"], NSNumber.class) unsignedIntegerValue] ?: 1;
 	NSNumber *firstBoot = VFLJSONValue(source[@"firstBoot"], NSNumber.class);
 	definition.firstBoot = firstBoot != nil ? firstBoot.boolValue : YES;
-	// 迁移规则：旧定义没有 bootMode（或值不是 "efi"）一律按内核直启处理，
-	// 避免升级后老虚拟机突然改成 EFI；新建对象的 EFI 默认值只走 init，不走这里。
-	definition.bootMode = [VFLJSONValue(source[@"bootMode"], NSString.class) isEqualToString:@"efi"]
-		? VFLBootModeEFI : VFLBootModeKernel;
+	// EFI 已移除：无论旧 JSON 里 bootMode 是什么，一律按内核直启。
+	definition.bootMode = VFLBootModeKernel;
 	definition.efiFirmwareName = VFLJSONValue(source[@"efiFirmware"], NSString.class);
 
 	// 去掉已知键后剩下的原样保留，服务端更新 firstBoot、GUI 保存设置时都不丢。
@@ -198,7 +196,7 @@ NSString *VFLSocketPath(void) {
 		@"mac": self.macAddress ?: @"",
 		@"displays": @(self.displayCount),
 		@"firstBoot": @(self.firstBoot),
-		@"bootMode": self.bootMode == VFLBootModeKernel ? @"kernel" : @"efi",
+		@"bootMode": @"kernel",
 	}];
 	if (self.efiFirmwareName.length > 0) {
 		dictionary[@"efiFirmware"] = self.efiFirmwareName;
@@ -221,7 +219,9 @@ NSString *VFLSocketPath(void) {
 		return self.commandLine;
 	}
 	// PL011（ttyAMA0）与 virtio-console（hvc0）都带上，串口硬件换哪种都能出日志。
-	return @"console=ttyAMA0,115200 console=hvc0 loglevel=7 panic=1";
+	// panic_on_oops：若 host 侧仍偶发把模块 .text 读成 0 导致 Oops，
+	// 立即 panic 重启，避免带已损坏内存继续写盘造成文件系统二次损坏。
+	return @"console=ttyAMA0,115200 console=hvc0 loglevel=7 panic=1 panic_on_oops=1";
 }
 
 @end

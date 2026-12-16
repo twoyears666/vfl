@@ -27,7 +27,6 @@
 @property (nonatomic, strong) UILabel *diskValueLabel;
 @property (nonatomic, strong) UITextField *kernelField;
 @property (nonatomic, strong) UITextField *initrdField;
-@property (nonatomic, strong) UISegmentedControl *bootModeControl;
 /// 安装器类型：0=图形（gtk initrd），1=文本。仅在 GUI 里可选。
 @property (nonatomic, strong) UISegmentedControl *installerControl;
 @property (nonatomic, copy) NSString *isoPath;
@@ -206,24 +205,18 @@
 	self.initrdField = [self textFieldWithPlaceholder:@"可选"];
 	self.initrdField.keyboardType = UIKeyboardTypeURL;
 
-	self.bootModeControl = [[UISegmentedControl alloc] initWithItems:@[ @"EFI 固件", @"内核直启" ]];
-	self.bootModeControl.selectedSegmentIndex = 0;
-	[self.bootModeControl addTarget:self action:@selector(bootModeChanged:)
-				   forControlEvents:UIControlEventValueChanged];
-
 	// GUI 默认用图形安装器；文本安装器留给无图形环境。
 	self.installerControl = [[UISegmentedControl alloc] initWithItems:@[ @"图形安装器", @"文本安装器" ]];
 	self.installerControl.selectedSegmentIndex = 0;
 
 	UILabel *note = [[UILabel alloc] init];
-	note.text = @"默认用 EFI：安装镜像自带引导器，系统装到磁盘后删掉镜像也能直接启动。"
-				@"只有镜像不支持 EFI 时才选「内核直启」，并填下面两个路径。";
+	note.text = @"从安装镜像自动提取内核与 initrd（用镜像自带的启动配置解析），直接启动安装器。"
+				@"装完系统后删掉安装镜像即可从系统盘启动。路径一般不用手填。";
 	note.numberOfLines = 0;
 	note.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
 	note.textColor = UIColor.secondaryLabelColor;
 
 	return [VFLUIKitFactory cardWithTitle:@"系统" rows:@[
-		[VFLUIKitFactory rowWithTitle:@"启动方式" control:self.bootModeControl],
 		[VFLUIKitFactory rowWithTitle:@"安装器" control:self.installerControl],
 		[VFLUIKitFactory rowWithTitle:@"内核" control:self.kernelField],
 		[VFLUIKitFactory rowWithTitle:@"初始内存盘" control:self.initrdField],
@@ -301,14 +294,10 @@
 }
 
 - (void)updateDoneState {
-	BOOL needsKernel = self.bootModeControl.selectedSegmentIndex == 1;
+	BOOL needsKernel = YES;
 	BOOL hasKernel = self.kernelField.text.length > 0;
 	self.navigationItem.rightBarButtonItem.enabled =
 		self.nameField.text.length > 0 && (!needsKernel || hasKernel);
-}
-
-- (void)bootModeChanged:(UISegmentedControl *)sender {
-	[self updateDoneState];
 }
 
 - (void)importIsoTapped {
@@ -370,8 +359,6 @@
 	self.isoPath = destinationPath;
 	self.isoLabel.text = destinationPath;
 	self.isoLabel.textColor = UIColor.labelColor;
-	// 装了安装镜像就默认走 EFI：装完删掉镜像后仍能从系统盘启动。
-	self.bootModeControl.selectedSegmentIndex = 0;
 	[self extractBootFilesFromISOAtPath:destinationPath];
 }
 
@@ -444,8 +431,7 @@
 	}
 	NSString *kernel = [self.kernelField.text stringByTrimmingCharactersInSet:
 						NSCharacterSet.whitespaceAndNewlineCharacterSet];
-	BOOL kernelMode = self.bootModeControl.selectedSegmentIndex == 1;
-	if (name.length == 0 || (kernelMode && kernel.length == 0)) {
+	if (name.length == 0 || kernel.length == 0) {
 		return;
 	}
 
@@ -481,7 +467,7 @@
 	definition.distroIdentifier = self.selectedDistro;
 	definition.networkEnabled = YES;
 	definition.displayCount = 1;
-	definition.bootMode = kernelMode ? VFLBootModeKernel : VFLBootModeEFI;
+	definition.bootMode = VFLBootModeKernel;
 	// 镜像启动配置里带的参数（boot=casper、install 之类）必须保留，
 	// 否则内核挂不到根文件系统；空串表示用 VFLVMDefinition 的默认值。
 	definition.commandLine = self.parsedCommandLine ?: @"";

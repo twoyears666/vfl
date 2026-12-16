@@ -67,7 +67,7 @@ static void VFLPrintUsage(FILE *stream) {
 		  "  vfl shut <名称>       正常关机\n"
 		  "  vfl kill <名称>       强制关机\n"
 		  "  vfl input <名称> <hex>  往串口注入字节（如 1b5b41=上）\n"
-		  "  vfl patch-iso <名称>  把该 VM 的 ISO 启动项改成直接 GRUB（绕过 shim）\n"
+
 		  "  vfl daemon            守护进程（由 LaunchDaemon 调起）\n", stream);
 }
 

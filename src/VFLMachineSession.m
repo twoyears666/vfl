@@ -590,8 +590,7 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 				postNotificationName:VFLMachineSessionDidCreateMachineNotification
 							  object:strongSelf];
 			[strongSelf startStatePolling];
-			NSLog(@"[VFL] 开始启动（%@ 模式）",
-				  strongSelf.definition.bootMode == VFLBootModeEFI ? @"EFI" : @"内核");
+			NSLog(@"[VFL] 开始启动（内核直启模式）");
 			@try {
 				[strongSelf->_machine startWithCompletionHandler:^(NSError *startError) {
 					typeof(self) insideSelf = weakSelf;

@@ -61,8 +61,26 @@ typedef NS_ENUM(NSInteger, VZVirtualMachineState) {
 - (BOOL)requestStopWithError:(NSError **)error;
 @end
 
+/// iPadOS 16 的私有 VZ 里这个初始化器存在（strings 可见），但公开头没有。
+/// 磁盘用 Cached + Fsync 可规避 Apple VZ 在 host 内存压力下把 guest 页读成全 0
+/// 的缺陷（社区 A/B：4 次 panic → 0 次）。
+typedef NS_ENUM(NSInteger, VZDiskImageCachingMode) {
+	VZDiskImageCachingModeAutomatic = 0,
+	VZDiskImageCachingModeCached = 1,
+	VZDiskImageCachingModeUncached = 2,
+};
+typedef NS_ENUM(NSInteger, VZDiskImageSynchronizationMode) {
+	VZDiskImageSynchronizationModeFsync = 0,
+	VZDiskImageSynchronizationModeFullFsync = 1,
+};
+
 @interface VZDiskImageStorageDeviceAttachment : NSObject
 - (instancetype)initWithURL:(NSURL *)URL readOnly:(BOOL)readOnly error:(NSError **)error;
+- (instancetype)initWithURL:(NSURL *)URL
+				   readOnly:(BOOL)readOnly
+				cachingMode:(VZDiskImageCachingMode)cachingMode
+		 synchronizationMode:(VZDiskImageSynchronizationMode)synchronizationMode
+					  error:(NSError **)error;
 @end
 
 @interface VZVirtioBlockDeviceConfiguration : NSObject

@@ -101,71 +101,9 @@ static VZVirtualMachineConfiguration *VFLConfigurationFail(NSError **error,
 	NSLog(@"[VFL] 通用平台已配置（客户机类型由 EFI bootloader 决定），机器标识：%@", identifierPath);
 	[configuration setValue:platform forKey:@"platform"];
 
-	// EFI 模式由固件自己找 ISO / 系统盘上的 EFI 引导器：安装阶段从 ISO 起，
-	// 装完删掉 ISO 后直接从系统盘起，不需要 host 上有内核文件。
+	// 内核直启：host 侧从 ISO 提取的内核/initrd，按镜像启动配置里的参数直接启动。
+	// EFI 固件路径已移除：VZ 的 EFI 只提供 ACPI 无 device tree，initrd 传不到内核。
 	id bootLoader = nil;
-	if (definition.bootMode == VFLBootModeEFI) {
-		Class storeClass = NSClassFromString(@"VZEFIVariableStore");
-		Class efiLoaderClass = NSClassFromString(@"VZEFIBootLoader");
-		if (storeClass == Nil || efiLoaderClass == Nil) {
-			return VFLConfigurationFail(error, VFLErrorCodeEFIClassesMissing,
-				@"这套 Virtualization 框架没有 EFI 引导类", nil);
-		}
-		[NSFileManager.defaultManager createDirectoryAtPath:VFLEFIDirectory()
-							   withIntermediateDirectories:YES
-												attributes:nil
-												   error:NULL];
-		NSString *storePath = definition.efiVariableStorePath;
-		NSURL *storeURL = [NSURL fileURLWithPath:storePath];
-		NSError *storeError = nil;
-		VZEFIVariableStore *store = nil;
-		if ([NSFileManager.defaultManager fileExistsAtPath:storePath]) {
-			store = [(VZEFIVariableStore *)[storeClass alloc] initWithURL:storeURL];
-		} else {
-			store = [(VZEFIVariableStore *)[storeClass alloc]
-					 initCreatingVariableStoreAtURL:storeURL
-										   options:0
-											 error:&storeError];
-		}
-		if (store == nil) {
-			return VFLConfigurationFail(error, VFLErrorCodeEFIVariableStoreFailed,
-				storeError.localizedDescription ?: @"EFI 变量存储创建失败", storeError);
-		}
-		VZEFIBootLoader *efiLoader = [(VZEFIBootLoader *)[efiLoaderClass alloc] init];
-		efiLoader.variableStore = store;
-		// 把这一轮 EFI 启动的关键参数一次打全：下次拿到日志就不用再回头猜
-		// 内存/CPU/变量存储是不是和设备树对不上。
-		NSLog(@"[VFL] EFI 启动参数：内存 %llu MB，CPU %lu，模式 %ld，变量存储 %@",
-			  configuration.memorySize / (1024ULL * 1024ULL),
-			  (unsigned long)configuration.CPUCount, (long)definition.bootMode, storePath);
-		// VMM 里 EFI 固件路径写死成 /System/.../Virtualization.framework/.../VZG21.fd，
-		// iPad 上没有这个文件（日志里的 FATAL: Failed to open EFI ROM）。
-		// VZEFIBootLoader 有私有 _ROMImageURL，塞进去后框架会把它当 fd 传给 VMM。
-		NSURL *romURL = VFLVirtualizationEFIROMURLWithName(definition.efiFirmwareName);
-		SEL romSelector = NSSelectorFromString(@"_setROMImageURL:");
-		if (romURL == nil) {
-			return VFLConfigurationFail(error, VFLErrorCodeROMFailed,
-				[NSString stringWithFormat:@"找不到 EFI 固件：%@",
-				 definition.efiFirmwareName ?: VFLVirtualizationEFIROMURL().lastPathComponent],
-				nil);
-		}
-		if (![efiLoader respondsToSelector:romSelector]) {
-			return VFLConfigurationFail(error, VFLErrorCodeROMFailed,
-				@"VZEFIBootLoader 不支持 _setROMImageURL:", nil);
-		}
-		typedef void (*VFLSetROMFunction)(id, SEL, NSURL *);
-		VFLSetROMFunction setROM = (VFLSetROMFunction)[efiLoader methodForSelector:romSelector];
-		@try {
-			setROM(efiLoader, romSelector, romURL);
-		} @catch (NSException *exception) {
-			return VFLConfigurationFail(error, VFLErrorCodeROMFailed,
-				[NSString stringWithFormat:@"设置 EFI 固件失败：%@",
-				 exception.reason ?: @"未知异常"],
-				nil);
-		}
-		NSLog(@"[VFL] 使用自带 EFI 固件：%@", romURL.path);
-		bootLoader = efiLoader;
-	} else {
 		if (![NSFileManager.defaultManager fileExistsAtPath:definition.kernelPath]) {
 			return VFLConfigurationFail(error, VFLErrorCodeKernelMissing,
 				[NSString stringWithFormat:@"内核不存在：%@", definition.kernelPath], nil);
@@ -192,7 +130,6 @@ static VZVirtualMachineConfiguration *VFLConfigurationFail(NSError **error,
 			loader.initialRamdiskURL = [NSURL fileURLWithPath:initrd];
 		}
 		bootLoader = loader;
-	}
 	configuration.bootLoader = bootLoader;
 
 	NSMutableArray *storage = [NSMutableArray array];
