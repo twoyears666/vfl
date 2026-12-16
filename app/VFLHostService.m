@@ -72,15 +72,16 @@
 		if (machine == nil) {
 			return;
 		}
-		VFLDisplayView *display = [[VFLDisplayView alloc] initWithMachine:machine];
-		if (display != nil) {
-			strongSelf.displayViews[name] = display;
-			NSLog(@"[VFL] 已提前建画面视图（start 之前）");
-		}
 		VFLHIDInput *hid = [[VFLHIDInput alloc] initWithMachine:machine];
 		if (hid.available) {
 			strongSelf.hidInputs[name] = hid;
 			NSLog(@"[VFL] 已提前建 HID 输入（start 之前）");
+		}
+		VFLDisplayView *display = [[VFLDisplayView alloc] initWithMachine:machine];
+		if (display != nil) {
+			display.hidInput = hid;
+			strongSelf.displayViews[name] = display;
+			NSLog(@"[VFL] 已提前建画面视图（start 之前）");
 		}
 	});
 }

@@ -3,6 +3,7 @@
 
 #import "VFLHIDInput.h"
 
+#import <CoreGraphics/CoreGraphics.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -116,11 +117,25 @@ BOOL VFLHIDSupported(void) {
 }
 
 - (void)sendPointerAtX:(double)x y:(double)y {
-	// 指针设备（VZUSBScreenCoordinatePointingDeviceConfiguration）的事件类
-	// 是 _VZScreenCoordinatePointerEvent；这套 VZ 里可用时再实现。
-	// 目前图形安装器可用键盘 Tab/方向/Enter 操作，指针是可选增强。
-	(void)x;
-	(void)y;
+	[self sendPointerAtX:x y:y pressed:NO];
+}
+
+- (void)sendPointerAtX:(double)x y:(double)y pressed:(BOOL)pressed {
+	if (_pointingDevice == nil) {
+		return;
+	}
+	Class eventClass = NSClassFromString(@"_VZScreenCoordinatePointerEvent");
+	if (eventClass == Nil) {
+		return;
+	}
+	CGPoint location = CGPointMake((CGFloat)x, (CGFloat)y);
+	id event = ((id (*)(id, SEL, CGPoint, NSInteger))objc_msgSend)(
+		[eventClass alloc], NSSelectorFromString(@"initWithLocation:pressedButtons:"),
+		location, (NSInteger)(pressed ? 1 : 0));
+	if (event != nil) {
+		((void (*)(id, SEL, id))objc_msgSend)(
+			_pointingDevice, NSSelectorFromString(@"sendPointerEvents:"), @[ event ]);
+	}
 }
 
 @end

@@ -9,6 +9,7 @@
 #import "VFLDisplayView.h"
 
 #import "VFLNSViewShim.h"
+#import "VFLHIDInput.h"
 
 #import <CoreFoundation/CoreFoundation.h>
 #import <dlfcn.h>
@@ -241,9 +242,24 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 	}
 }
 
+- (void)sendPointerTouches:(NSSet<UITouch *> *)touches pressed:(BOOL)pressed {
+	if (self.hidInput == nil || self.bounds.size.width <= 0 || self.bounds.size.height <= 0) {
+		return;
+	}
+	UITouch *touch = [touches anyObject];
+	if (touch == nil || touch.type != UITouchTypeDirect) {
+		return;
+	}
+	CGPoint point = [touch locationInView:self];
+	double x = fmin(1.0, fmax(0.0, point.x / self.bounds.size.width));
+	double y = fmin(1.0, fmax(0.0, point.y / self.bounds.size.height));
+	[self.hidInput sendPointerAtX:x y:y pressed:pressed];
+}
+
 #pragma mark - 触摸
 
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+	[self sendPointerTouches:touches pressed:YES];
 	[self sendTouches:[touches allObjects]];
 }
 
@@ -252,6 +268,7 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 }
 
 - (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+	[self sendPointerTouches:touches pressed:NO];
 	[self sendTouches:[touches allObjects]];
 }
 

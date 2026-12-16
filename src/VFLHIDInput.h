@@ -28,6 +28,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// 发送一次点击（归一化坐标 0..1），用于图形安装器的按钮选择。
 - (void)sendPointerAtX:(double)x y:(double)y;
+/// 带按键状态的指针事件（pressed=YES 相当于左键按下）。
+- (void)sendPointerAtX:(double)x y:(double)y pressed:(BOOL)pressed;
 
 @end
 
