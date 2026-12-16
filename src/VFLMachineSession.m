@@ -267,8 +267,6 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 		break;
 	}
 	if (consumed > 0) {
-		NSLog(@"[VFL] 串口输入写入 %ld/%ld 字节，剩余 %lu", (long)consumed, (long)held,
-			  (unsigned long)_pendingInput.length - consumed);
 		[_pendingInput replaceBytesInRange:NSMakeRange(0, (NSUInteger)consumed) withBytes:NULL length:0];
 	}
 	if (!shouldRetry || _pendingInput.length == 0) {
@@ -304,7 +302,6 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 	if (data.length == 0) {
 		return;
 	}
-	NSLog(@"[VFL] 收到串口输入 %lu 字节", (unsigned long)data.length);
 	// 锁内同时拷贝 fd、generation 与有效标志，block 只用局部值。
 	[_lock lock];
 	int fd = _consoleWriteFD;
