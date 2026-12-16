@@ -26,6 +26,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// 控制台页面打开时直接复用。
 - (nullable id)displayViewForVMNamed:(NSString *)name;
 
+/// 图形安装器用的 HID 输入（键盘/鼠标），与画面视图一起提前建好。
+- (nullable id)hidInputForVMNamed:(NSString *)name;
+
 @end
 
 NS_ASSUME_NONNULL_END

@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 twoyears666
+//
+// USB HID 输入：给客户机加键盘/鼠标设备，并把 iPad 键盘按键、画面视图点击
+// 转成 VZ 的 HID 事件。参考 nfzerox/VirtualMacOniPad（MIT License）的
+// macVirtualKeyCode / sendKey 实现。
+//
+// 为什么需要：图形安装器（GTK initrd）跑在 tty1 的 framebuffer 上，只吃 HID
+// 键盘/鼠标；串口（sendConsoleInput）只对文本安装器有效。
+
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+@class VFLMachineSession;
+
+/// HID 输入管理器。一台虚拟机一个，由 App 侧（VFLHostService）创建并持有。
+@interface VFLHIDInput : NSObject
+
+/// 这台机器是否支持 HID（运行时有 _keyboards / _pointingDevices）。
+@property (nonatomic, readonly) BOOL available;
+
+- (instancetype)initWithMachine:(id)machine NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+
+/// 发送一个按键。usage 是 UIKeyboardHIDUsage（USB HID usage）。
+- (void)sendKeyUsage:(uint16_t)usage pressed:(BOOL)pressed;
+
+/// 发送一次点击（归一化坐标 0..1），用于图形安装器的按钮选择。
+- (void)sendPointerAtX:(double)x y:(double)y;
+
+@end
+
+/// 判断这套 VZ 运行时是否支持 USB HID 设备（键盘 + 鼠标）。
+BOOL VFLHIDSupported(void);
+
+NS_ASSUME_NONNULL_END

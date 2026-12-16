@@ -6,10 +6,14 @@
 /// 客户机键盘输入。两条路同时走：
 /// 1. 外接硬件键盘：本视图做第一响应者，用 UIKit 的按键事件（UIKey）直接收键；
 /// 2. 屏幕底部一排单键（Esc/Tab/方向/回车/退格），没有外接键盘时也能操作安装器。
-/// 所有输入都通过 sendHandler 交给串口。
+/// 所有输入都通过 sendHandler 交给串口（文本安装器）；
+/// 同时通过 hidHandler 交给客户机 HID 键盘（图形安装器），由控制台页面转发。
 @interface VFLKeyInputView : UIView
 
 @property (nonatomic, copy) void (^sendHandler)(NSData *data);
+
+/// HID 按键回调。usage 是 USB HID usage，pressed=YES 按下 / NO 抬起。
+@property (nonatomic, copy) void (^hidHandler)(uint16_t usage, BOOL pressed);
 
 /// 抢回第一响应者。切回本页、点完按钮之后都要调一次。
 - (void)focus;

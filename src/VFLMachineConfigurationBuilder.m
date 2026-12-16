@@ -2,6 +2,7 @@
 // Copyright 2026 twoyears666
 
 #import "VFLMachineConfigurationBuilder.h"
+#import "VFLHIDInput.h"
 
 NSString *const VFLConfigurationBuilderUnderlyingErrorKey = @"VFLConfigurationBuilderUnderlyingError";
 
@@ -174,6 +175,18 @@ static VZVirtualMachineConfiguration *VFLConfigurationFail(NSError **error,
 	}
 
 	configuration.entropyDevices = @[ VFLNewInstance(VZVirtioEntropyDeviceConfiguration) ];
+
+	// USB HID 键鼠：图形安装器（tty1 framebuffer）只吃 HID 事件，不吃串口输入。
+	if (VFLHIDSupported()) {
+		id keyboard = [[NSClassFromString(@"VZUSBKeyboardConfiguration") alloc] init];
+		id pointing = [[NSClassFromString(@"VZUSBScreenCoordinatePointingDeviceConfiguration") alloc] init];
+		if (keyboard != nil) {
+			[configuration setValue:@[ keyboard ] forKey:@"keyboards"];
+		}
+		if (pointing != nil) {
+			[configuration setValue:@[ pointing ] forKey:@"pointingDevices"];
+		}
+	}
 
 	// 这台 VZ 只允许一个 scanout（多配会报 "More than one scanout is configured."）。
 	// 多显示设备先按单屏处理，等确认固件能把画面跑起来再谈切换。

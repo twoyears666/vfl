@@ -217,6 +217,11 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 	if (text.length > 0) {
 		[self sendText:text];
 	}
+	// 图形安装器只吃 HID：底部按钮按下后立即抬起。
+	if (self.hidHandler != nil) {
+		self.hidHandler(usage, YES);
+		self.hidHandler(usage, NO);
+	}
 }
 
 #pragma mark - 长按重复
@@ -285,6 +290,10 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 			continue;
 		}
 		uint16_t usage = (uint16_t)key.keyCode;
+		// HID 按下：图形安装器需要；修饰键也要发（shift/ctrl 状态）。
+		if (self.hidHandler != nil && usage != 0) {
+			self.hidHandler(usage, YES);
+		}
 		if (VFLTextForHIDUsage(usage, self.applicationCursorKeys) != nil) {
 			consumed = YES;
 			if ([self.pressedUsages containsObject:@(usage)]) {
@@ -341,6 +350,9 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 			continue;
 		}
 		uint16_t usage = (uint16_t)key.keyCode;
+		if (self.hidHandler != nil && usage != 0) {
+			self.hidHandler(usage, NO);
+		}
 		if ([self.pressedUsages containsObject:@(usage)]) {
 			consumed = YES;
 			[self.pressedUsages removeObject:@(usage)];

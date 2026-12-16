@@ -9,6 +9,7 @@
 #import "VFLControlBar.h"
 #import "VFLDisplayView.h"
 #import "VFLHostService.h"
+#import "VFLHIDInput.h"
 #import "VFLKeyInputView.h"
 #import "VFLTerminalEmulator.h"
 #import "VFLTerminalView.h"
@@ -76,6 +77,11 @@
 	__weak typeof(self) weakSelf = self;
 	self.keyInputView.sendHandler = ^(NSData *data) {
 		[weakSelf.client sendConsoleInput:data];
+	};
+	// 图形安装器（framebuffer）只吃 HID：按键同时转发给客户机的 USB 键盘。
+	self.keyInputView.hidHandler = ^(uint16_t usage, BOOL pressed) {
+		VFLHIDInput *hid = [[VFLHostService shared] hidInputForVMNamed:weakSelf.vmName];
+		[hid sendKeyUsage:usage pressed:pressed];
 	};
 	[self.view addSubview:self.keyInputView];
 

@@ -5,6 +5,7 @@
 
 #import "VFLServer.h"
 #import "VFLDisplayView.h"
+#import "VFLHIDInput.h"
 
 @interface VFLHostService ()
 
@@ -13,6 +14,7 @@
 @property (nonatomic, copy, nullable) NSString *diagnostic;
 /// 虚拟机名 → 提前建好的画面视图（在 start 之前 setFramebuffer:）。
 @property (nonatomic, strong) NSMutableDictionary<NSString *, VFLDisplayView *> *displayViews;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, VFLHIDInput *> *hidInputs;
 
 @end
 
@@ -42,6 +44,7 @@
 	self.hosting = YES;
 	self.diagnostic = nil;
 	self.displayViews = [NSMutableDictionary dictionary];
+	self.hidInputs = [NSMutableDictionary dictionary];
 	// 画面视图要在 VZVirtualMachine start 之前 setFramebuffer:，否则收不到帧。
 	[[NSNotificationCenter defaultCenter] addObserver:self
 											 selector:@selector(sessionDidCreateMachine:)
@@ -74,6 +77,11 @@
 			strongSelf.displayViews[name] = display;
 			NSLog(@"[VFL] 已提前建画面视图（start 之前）");
 		}
+		VFLHIDInput *hid = [[VFLHIDInput alloc] initWithMachine:machine];
+		if (hid.available) {
+			strongSelf.hidInputs[name] = hid;
+			NSLog(@"[VFL] 已提前建 HID 输入（start 之前）");
+		}
 	});
 }
 
@@ -82,6 +90,13 @@
 		return nil;
 	}
 	return self.displayViews[name];
+}
+
+- (id)hidInputForVMNamed:(NSString *)name {
+	if (name.length == 0) {
+		return nil;
+	}
+	return self.hidInputs[name];
 }
 
 - (VFLMachineSession *)sessionNamed:(NSString *)name {

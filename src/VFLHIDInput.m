@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 twoyears666
+
+#import "VFLHIDInput.h"
+
+#import <objc/message.h>
+#import <objc/runtime.h>
+
+/// USB HID usage → macOS 虚拟键码（_VZKeyEvent 用）。
+/// 抄自 nfzerox/VirtualMacOniPad（MIT）的 macVirtualKeyCode。
+static NSInteger VFLMacVirtualKeyCode(uint16_t usage) {
+	static const int16_t alphaAndNumberRow[] = {
+		0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46,
+		45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6,
+		18, 19, 20, 21, 23, 22, 26, 28, 25, 29,
+	};
+	if (usage >= 0x04 && usage <= 0x27) {
+		return alphaAndNumberRow[usage - 0x04];
+	}
+	switch (usage) {
+		case 0x28: return 36;  // Return
+		case 0x29: return 53;  // Escape
+		case 0x2A: return 51;  // Backspace
+		case 0x2B: return 48;  // Tab
+		case 0x2C: return 49;  // Space
+		case 0x2D: return 27;  case 0x2E: return 24;
+		case 0x2F: return 33;  case 0x30: return 30;
+		case 0x31: return 42;  case 0x33: return 41;
+		case 0x34: return 39;  case 0x35: return 50;
+		case 0x36: return 43;  case 0x37: return 47;
+		case 0x38: return 44;  case 0x39: return 57;
+		case 0x3A: return 122; case 0x3B: return 120;
+		case 0x3C: return 99;  case 0x3D: return 118;
+		case 0x3E: return 96;  case 0x3F: return 97;
+		case 0x40: return 98;  case 0x41: return 100;
+		case 0x42: return 101; case 0x43: return 109;
+		case 0x44: return 103; case 0x45: return 111;
+		case 0x4A: return 115; case 0x4B: return 116;
+		case 0x4C: return 117; case 0x4D: return 119;
+		case 0x4E: return 121; case 0x4F: return 124; // Right
+		case 0x50: return 123; case 0x51: return 125; // Down
+		case 0x52: return 126;                        // Up
+		case 0x53: return 71;  case 0x54: return 75;
+		case 0x55: return 67;  case 0x56: return 78;
+		case 0x57: return 69;  case 0x58: return 76;
+		case 0x59: return 83;  case 0x5A: return 84;
+		case 0x5B: return 85;  case 0x5C: return 86;
+		case 0x5D: return 87;  case 0x5E: return 88;
+		case 0x5F: return 89;  case 0x60: return 91;
+		case 0x61: return 92;  case 0x62: return 82;
+		case 0x63: return 65;
+		case 0xE0: return 59;  case 0xE1: return 56;  // Ctrl / Shift
+		case 0xE2: return 58;  case 0xE3: return 55;  // Option / Cmd
+		case 0xE4: return 62;  case 0xE5: return 60;
+		case 0xE6: return 61;  case 0xE7: return 54;
+		default: return -1;
+	}
+}
+
+static id VFLValueForKey(id object, NSString *key) {
+	if (object == nil) {
+		return nil;
+	}
+	@try {
+		return [object valueForKey:key];
+	} @catch (NSException *exception) {
+		return nil;
+	}
+}
+
+BOOL VFLHIDSupported(void) {
+	return NSClassFromString(@"VZUSBKeyboardConfiguration") != Nil
+		&& NSClassFromString(@"_VZKeyEvent") != Nil;
+}
+
+@implementation VFLHIDInput {
+	id _machine;
+	id _keyboard;
+	id _pointingDevice;
+}
+
+- (instancetype)initWithMachine:(id)machine {
+	self = [super init];
+	if (self) {
+		_machine = machine;
+		NSArray *keyboards = VFLValueForKey(machine, @"_keyboards");
+		NSArray *pointers = VFLValueForKey(machine, @"_pointingDevices");
+		_keyboard = keyboards.firstObject;
+		_pointingDevice = pointers.firstObject;
+		_available = _keyboard != nil;
+		NSLog(@"[VFL HID] 键盘=%@ 鼠标=%@", _keyboard ? @"有" : @"无",
+			  _pointingDevice ? @"有" : @"无");
+	}
+	return self;
+}
+
+- (void)sendKeyUsage:(uint16_t)usage pressed:(BOOL)pressed {
+	if (_keyboard == nil) {
+		return;
+	}
+	NSInteger keyCode = VFLMacVirtualKeyCode(usage);
+	if (keyCode < 0) {
+		return;
+	}
+	Class eventClass = NSClassFromString(@"_VZKeyEvent");
+	if (eventClass == Nil) {
+		return;
+	}
+	id event = ((id (*)(id, SEL, NSInteger, unsigned short))objc_msgSend)(
+		[eventClass alloc], NSSelectorFromString(@"initWithType:keyCode:"),
+		pressed ? 0 : 1, (unsigned short)keyCode);
+	if (event != nil) {
+		((void (*)(id, SEL, id))objc_msgSend)(
+			_keyboard, NSSelectorFromString(@"sendKeyEvents:"), @[ event ]);
+	}
+}
+
+- (void)sendPointerAtX:(double)x y:(double)y {
+	// 指针设备（VZUSBScreenCoordinatePointingDeviceConfiguration）的事件类
+	// 是 _VZScreenCoordinatePointerEvent；这套 VZ 里可用时再实现。
+	// 目前图形安装器可用键盘 Tab/方向/Enter 操作，指针是可选增强。
+	(void)x;
+	(void)y;
+}
+
+@end
