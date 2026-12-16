@@ -65,7 +65,8 @@ vfl kill "虚拟机 1"        # 强制关机
 2. **内核 Oops（偶发，host 层缺陷，不可根治）**：Debian 客户机跑到 t≈350–2043s 时偶发 `Internal error: Oops - Undefined instruction: 0000000002000000`，崩在动态加载模块（jbd2 / ext4 / virtio_net / timer）的 `+0x0`，`Code:` 全 0。
    - **根因**：iPadOS host 是 16K 页、Linux guest 是 4K 页。host 内存压力（compressor eviction）下 VZ/HVF 把 guest 内核页读成全 0，CPU 执行 `0x00000000`（UDF）触发 Oops。ESR `0x2000000` 就是 UDF 的标准编码（IL=1, ISS=0），不是异常注入。同类问题见 [onexay/msl#42](https://github.com/onexay/msl/issues/42)：4K guest 8/8 崩，16K guest 0/2 崩。
    - **已验证无效的手段**：nokaslr（关 KASLR 后 t=2043s 照样崩）、磁盘 Cached+Fsync（iPadOS 上反而 t=350s 就崩；macOS 上有效的方案在 iPadOS 不成立）、换 6.12.117 内核。
-   - **止损（已启用）**：默认 cmdline 加 `panic_on_oops=1`，Oops 立即重启，防止带损坏内存继续写坏文件系统。实测有效（崩溃后 panic 计数增加、系统重启）。
+   - **因果验证（差值采样，非累计）**：VM 运行时监测 host compressor，Oops 恰发生在压缩活动高峰之后（comp 1151/s、decomp 483/s；`Pages stored in compressor` 从 4179MB 涨到 5447MB），压缩活动平静后不再崩。不是"可用内存不足"（iOS 的 `Pages free` 很小是正常现象），而是压缩进行时 VZ 的 4K/16K 映射短暂不一致 → 页读回全 0。
+   - **换 VZ 框架无效**：本设备（iPadOS 16.1.1）只有 macOS 13.2.1 提取的那一套 VZ，无版本可换；且 macOS 27 的最新 VZ 在 M3 上实测 4K guest 仍 8/8 崩（msl#42）。VZ 与 VMM XPC 必须同 build 配套，4K IPA granule 配置 API 是 macOS 26+ 才有、VZ 不给调用方入口。
    - **16K 页内核的取舍**：Debian 官方有 `linux-image-*-arm64-16k`（能显著减少 Oops），但会牺牲转译层：Box86、FEX 明确不支持 16K，Wine/Proton 打折（Wine≥10.5 能跑但不完美）。而 Asahi 的绕法（16K host + 4K KVM 微 VM）在本设备不可用——嵌套虚拟化需 M3+/macOS 15+，本设备是 M2/iPadOS 16，guest 里没有 `/dev/kvm`。**因此为保留游戏/转译能力，默认仍是 4K 页 + panic_on_oops**。
 3. **串口输入不会丢字节**（已实测验证：连续 5 批 4/5/2/6/3 字节全部完整写入）。若界面上看着像丢字符，是 newt 整屏重绘导致的观察误差。
 4. **DHCP 偶发失败**：VZ NAT 有时拿不到地址；重启 App（重建 NAT）或手动配静态 IP 可绕过。
