@@ -56,13 +56,17 @@ vfl kill "虚拟机 1"        # 强制关机
 
 ## 引导方式
 
-- **内核直启（默认，可用）**：host 侧从 ISO 提取 vmlinuz + initrd，用 `VZLinuxBootLoader` 直接启动。按镜像的 grub.cfg / isolinux.cfg 解析内核/参数（`VFLISOBootConfig`），不再靠文件名猜。文本安装器走串口 TUI；图形安装器需要 App 的画面视图。
-- **EFI 固件（实验，不完整）**：`VZEFIBootLoader` + patch 过的 VZG21.fd。已做到固件不 panic、shim→GRUB→内核启动、串口有内核日志；但 **initrd 传不到内核**（VZ 固件只提供 ACPI 无 device tree，arm64 GRUB 靠 DT 传 initramfs），最终 `VFS: Unable to mount root fs`。不要用它来装系统。
+- **内核直启（唯一路径）**：host 侧从 ISO 提取 vmlinuz + initrd，用 `VZLinuxBootLoader` 直接启动。按镜像的 grub.cfg / isolinux.cfg 解析内核/参数（`VFLISOBootConfig`），不再靠文件名猜。文本安装器走串口 TUI；图形安装器需要 App 的画面视图。
+- **EFI 固件已移除**（0.3.16）：曾做到固件不 panic、shim→GRUB→内核，但 VZ 的 EFI 只提供 ACPI 无 device tree，initrd 传不到内核（`VFS: Unable to mount root fs`），装不完系统。UI 与 builder 里都去掉了，`bootMode` 字段仅为兼容旧 JSON 保留。
 
 ## 已知限制（重要）
 
 1. **图形安装器只能看，不能操作**：客户机未配置 USB HID 键盘/鼠标；GUI 的按键只发到串口。要操作图形安装器需先实现 HID 输入（见"待办"）。
-2. **内核 Oops（安装后期偶发）**：Debian 6.12.107 客户机跑到 t≈1000–2000s 时偶发 `Internal error: Oops`，崩在动态加载模块（jbd2 / virtio_net / timer）的 `+0x0`，ESR=`0x2000000`、Code 全 0（模块 text 页失效）。KASLR 开关、换 6.12.117 内核均未证实能解决；根因大概率在 VZ/host 层。**这不是 VFL 代码能直接修的**。安装若崩，重启从头来一次往往能过。
+2. **内核 Oops（偶发，host 层缺陷，不可根治）**：Debian 客户机跑到 t≈350–2043s 时偶发 `Internal error: Oops - Undefined instruction: 0000000002000000`，崩在动态加载模块（jbd2 / ext4 / virtio_net / timer）的 `+0x0`，`Code:` 全 0。
+   - **根因**：iPadOS host 是 16K 页、Linux guest 是 4K 页。host 内存压力（compressor eviction）下 VZ/HVF 把 guest 内核页读成全 0，CPU 执行 `0x00000000`（UDF）触发 Oops。ESR `0x2000000` 就是 UDF 的标准编码（IL=1, ISS=0），不是异常注入。同类问题见 [onexay/msl#42](https://github.com/onexay/msl/issues/42)：4K guest 8/8 崩，16K guest 0/2 崩。
+   - **已验证无效的手段**：nokaslr（关 KASLR 后 t=2043s 照样崩）、磁盘 Cached+Fsync（iPadOS 上反而 t=350s 就崩；macOS 上有效的方案在 iPadOS 不成立）、换 6.12.117 内核。
+   - **止损（已启用）**：默认 cmdline 加 `panic_on_oops=1`，Oops 立即重启，防止带损坏内存继续写坏文件系统。实测有效（崩溃后 panic 计数增加、系统重启）。
+   - **16K 页内核的取舍**：Debian 官方有 `linux-image-*-arm64-16k`（能显著减少 Oops），但会牺牲转译层：Box86、FEX 明确不支持 16K，Wine/Proton 打折（Wine≥10.5 能跑但不完美）。而 Asahi 的绕法（16K host + 4K KVM 微 VM）在本设备不可用——嵌套虚拟化需 M3+/macOS 15+，本设备是 M2/iPadOS 16，guest 里没有 `/dev/kvm`。**因此为保留游戏/转译能力，默认仍是 4K 页 + panic_on_oops**。
 3. **串口输入不会丢字节**（已实测验证：连续 5 批 4/5/2/6/3 字节全部完整写入）。若界面上看着像丢字符，是 newt 整屏重绘导致的观察误差。
 4. **DHCP 偶发失败**：VZ NAT 有时拿不到地址；重启 App（重建 NAT）或手动配静态 IP 可绕过。
 5. 客户机只支持单 scanout（多配会报 `More than one scanout is configured`）。
@@ -86,13 +90,15 @@ CI（GitHub Actions, `macos-15-intel`）流程：Python `dpkg-deb` 兼容脚本 
 ## 待办
 
 - **HID 输入**：加 `VZUSBKeyboardConfiguration` / `VZUSBPointerConfiguration`，GUI 按键/触摸改发 HID 事件（`_VZKeyEvent.sendKeyEvents:` 等私有 API 已在 VZ 框架里确认存在）
-- **内核 Oops**：需从 VZ/host 层查（ESR=0x2000000 的异常注入源）
-- **EFI initrd 传递**：需内核内置 initramfs 或固件提供 device tree
+- **内核 Oops**：host 层缺陷，需 Apple/VZ 修复；当前用 `panic_on_oops=1` 止损。若愿意牺牲转译层，可改用 16K 页内核（Debian 官方有现成包，但需重建匹配的 initrd）
+- **图形安装器操作**：依赖 HID 输入；未配之前只能看不能点
 
 ## 版本历史（近期）
 
+- 0.3.16 — 磁盘 Cached+Fsync（实测 iPadOS 无效但无害）+ 移除 EFI + panic_on_oops
 - 0.3.15 — 稳定版：移除调试日志，含以下全部已验证修复
 - 0.3.13 — 撤回无效的 nokaslr
+- 0.3.12 — （错误尝试）默认加 nokaslr，实测无效
 - 0.3.12 — （错误尝试）默认加 nokaslr，实测无效
 - 0.3.11 — 修 `com.vfl.console` 队列 `_Block_release` 崩溃（dealloc 时 block 强捕获 self）
 - 0.3.10 — 修画面黑屏（`vz_host_vm_started`）
