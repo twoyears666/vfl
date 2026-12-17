@@ -5,6 +5,7 @@
 
 #import "VFLVMDefinition.h"
 #import "VFLVirtualization.h"
+#import "VFLDpiSetupViewController.h"
 
 @interface VFLSettingsViewController ()
 
@@ -73,6 +74,9 @@
 			@[ @"数据目录", VFLDataDirectory() ],
 			@[ @"套接字", VFLSocketPath() ],
 		],
+		@[
+			@[ @"显示 DPI (X11)", @"调整并写入虚拟机" ],
+		],
 	];
 }
 
@@ -81,6 +85,7 @@
 		case 0: return @"关于";
 		case 1: return @"运行环境";
 		case 2: return @"路径";
+		case 3: return @"显示";
 		default: return @"";
 	}
 }
@@ -88,7 +93,7 @@
 #pragma mark - UITableViewDataSource
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
-	return 3;
+	return 4;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
@@ -113,7 +118,7 @@
 	NSArray<NSString *> *row = [self rows][(NSUInteger)indexPath.section][(NSUInteger)indexPath.row];
 	cell.textLabel.text = row[0];
 	cell.detailTextLabel.text = row[1];
-	if ([row[0] isEqualToString:@"仓库"]) {
+	if ([row[0] isEqualToString:@"仓库"] || [row[0] isEqualToString:@"显示 DPI (X11)"]) {
 		cell.selectionStyle = UITableViewCellSelectionStyleDefault;
 		cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
 	} else {
@@ -131,6 +136,11 @@
 		[UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://github.com/twoyears666/vfl"]
 										options:@{}
 							  completionHandler:nil];
+		return;
+	}
+	if ([row[0] isEqualToString:@"显示 DPI (X11)"]) {
+		VFLDpiSetupViewController *dpi = [[VFLDpiSetupViewController alloc] init];
+		[self.navigationController pushViewController:dpi animated:YES];
 		return;
 	}
 	// 长按/点按路径直接复制，方便在 iSH 或终端里用。
