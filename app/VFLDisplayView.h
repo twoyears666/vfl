@@ -9,7 +9,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// 并把触摸转成 VZ 的多点触控事件。framework 缺失时 available 为 NO。
 @class VFLHIDInput;
 
-@interface VFLDisplayView : UIView <UIPointerInteractionDelegate, UIGestureRecognizerDelegate>
+@interface VFLDisplayView : UIView
 
 - (instancetype)initWithMachine:(id)machine NS_DESIGNATED_INITIALIZER;
 - (instancetype)initWithFrame:(CGRect)frame NS_UNAVAILABLE;

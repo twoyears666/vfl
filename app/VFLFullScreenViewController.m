@@ -9,6 +9,7 @@
 #import "VFLControlBar.h"
 #import "VFLDisplayView.h"
 #import "VFLHostService.h"
+#import "VFLInputOverlayView.h"
 #import "VFLHIDInput.h"
 #import "VFLKeyInputView.h"
 #import "VFLTerminalEmulator.h"
@@ -31,6 +32,8 @@
 
 /// App 内托管时才有画面；daemon 模式下为 nil，界面保持串口控制台。
 @property (nonatomic, strong, nullable) VFLDisplayView *displayView;
+/// 独立透明输入层（铺满最上层），负责触控板/触屏 → 客户机 HID。
+@property (nonatomic, strong, nullable) VFLInputOverlayView *inputOverlay;
 @property (nonatomic, assign) BOOL displayActive;
 /// 用户主动切到画面时为 YES：此时新 console 输出不会再自动抢回终端。
 @property (nonatomic, assign) BOOL displayPinnedByUser;
@@ -104,6 +107,11 @@
 	self.hudLabel.text = [NSString stringWithFormat:@"%@ · 连接中…", self.vmName];
 	[self.hudContainer addSubview:self.hudLabel];
 
+	self.inputOverlay = [[VFLInputOverlayView alloc] initWithFrame:CGRectZero];
+	self.inputOverlay.translatesAutoresizingMaskIntoConstraints = NO;
+	self.inputOverlay.inputEnabled = NO;
+	[self.view addSubview:self.inputOverlay];
+
 	[NSLayoutConstraint activateConstraints:@[
 		[self.terminalView.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor
 													constant:36.0],
@@ -124,6 +132,11 @@
 		[self.hudLabel.bottomAnchor constraintEqualToAnchor:self.hudContainer.bottomAnchor constant:-6.0],
 		[self.hudLabel.leadingAnchor constraintEqualToAnchor:self.hudContainer.leadingAnchor constant:10.0],
 		[self.hudLabel.trailingAnchor constraintEqualToAnchor:self.hudContainer.trailingAnchor constant:-10.0],
+
+		[self.inputOverlay.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+		[self.inputOverlay.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+		[self.inputOverlay.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+		[self.inputOverlay.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
 	]];
 
 	UITapGestureRecognizer *tap =
@@ -342,6 +355,9 @@
 	]];
 
 	self.displayView = display;
+	// 独立输入层绑定这份 HID + 比例；显示比例跟画面视图一致。
+	self.inputOverlay.hidInput = [[VFLHostService shared] hidInputForVMNamed:self.vmName];
+	self.inputOverlay.aspectRatio = display.aspectRatio;
 	self.displayCount = MAX(self.displayCount, display.displayCount);
 	NSLog(@"[VFL] 画面视图已挂载，framebuffer 数：%lu", (unsigned long)display.displayCount);
 	// 图形安装器要靠画面承载，默认直接切到画面并钉住，避免串口日志把它顶掉；
@@ -377,8 +393,12 @@
 	_displayActive = active;
 	self.displayView.hidden = !active;
 	self.terminalView.hidden = active;
-	NSLog(@"[VFL] 视图切换：%@（用户固定=%@）", active ? @"画面" : @"串口终端",
-		  self.displayPinnedByUser ? @"是" : @"否");
+	self.inputOverlay.inputEnabled = active;
+	// 控件层（返回/菜单/HUD）保持在输入层之上，否则会被透明输入层吃掉点击。
+	if (self.controlBar != nil) [self.view bringSubviewToFront:self.controlBar];
+	if (self.hudContainer != nil) [self.view bringSubviewToFront:self.hudContainer];
+	NSLog(@"[VFL] 视图切换：%@（用户固定=%@） overlay=%@", active ? @"画面" : @"串口终端",
+		  self.displayPinnedByUser ? @"是" : @"否", active ? @"开" : @"关");
 	[self rebuildControlMenu];
 }
 

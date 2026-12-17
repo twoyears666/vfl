@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 twoyears666
+
+#import "VFLInputOverlayView.h"
+#import "VFLHIDInput.h"
+
+/// 按 aspectRatio 在 bounds 内算出居中显示区域；nil/非法时铺满。
+static CGRect VFLOverlayAspectFrame(CGRect bounds, NSString *aspectRatio) {
+	if (CGRectIsEmpty(bounds) || aspectRatio.length == 0) {
+		return bounds;
+	}
+	NSArray *parts = [aspectRatio componentsSeparatedByString:@":"];
+	if (parts.count != 2) {
+		return bounds;
+	}
+	double w = [parts[0] doubleValue], h = [parts[1] doubleValue];
+	if (w <= 0 || h <= 0) {
+		return bounds;
+	}
+	double target = w / h, actual = bounds.size.width / bounds.size.height;
+	CGRect result = bounds;
+	if (actual > target) {
+		result.size.width = bounds.size.height * target;
+		result.origin.x = (bounds.size.width - result.size.width) / 2.0;
+	} else {
+		result.size.height = bounds.size.width / target;
+		result.origin.y = (bounds.size.height - result.size.height) / 2.0;
+	}
+	return result;
+}
+
+@interface VFLInputOverlayView ()
+@property (nonatomic, strong) UIHoverGestureRecognizer *hoverRecognizer;
+@property (nonatomic, assign) CGPoint lastNormalized;
+@end
+
+@implementation VFLInputOverlayView
+
+- (instancetype)initWithFrame:(CGRect)frame {
+	self = [super initWithFrame:frame];
+	if (self) {
+		self.backgroundColor = UIColor.clearColor;
+		self.multipleTouchEnabled = YES;
+		self.opaque = NO;
+		if (@available(iOS 13.0, *)) {
+			UIHoverGestureRecognizer *hover = [[UIHoverGestureRecognizer alloc]
+				initWithTarget:self action:@selector(handleHover:)];
+			[self addGestureRecognizer:hover];
+			self.hoverRecognizer = hover;
+			UIPointerInteraction *pointer = [[UIPointerInteraction alloc] initWithDelegate:self];
+			[self addInteraction:pointer];
+		}
+	}
+	return self;
+}
+
+- (void)setInputEnabled:(BOOL)inputEnabled {
+	_inputEnabled = inputEnabled;
+	self.userInteractionEnabled = inputEnabled;
+	self.hidden = !inputEnabled;
+}
+
+- (void)sendPoint:(CGPoint)point pressed:(BOOL)pressed {
+	if (self.hidInput == nil) {
+		return;
+	}
+	CGRect frame = VFLOverlayAspectFrame(self.bounds, self.aspectRatio);
+	if (CGRectIsEmpty(frame)) {
+		return;
+	}
+	double x = fmin(1.0, fmax(0.0, (point.x - frame.origin.x) / frame.size.width));
+	double y = fmin(1.0, fmax(0.0, (point.y - frame.origin.y) / frame.size.height));
+	self.lastNormalized = CGPointMake(x, y);
+	[self.hidInput sendPointerAtX:x y:y pressed:pressed];
+}
+
+#pragma mark - 触控板 hover
+
+- (void)handleHover:(UIHoverGestureRecognizer *)recognizer {
+	static uint64_t hc = 0;
+	uint64_t n = __sync_add_and_fetch(&hc, 1);
+	CGPoint p = [recognizer locationInView:self];
+	if (n <= 5) {
+		NSLog(@"[VFL overlay] hover#%llu state=%ld at=%.0f,%.0f enabled=%d",
+			  (unsigned long long)n, (long)recognizer.state, p.x, p.y, self.inputEnabled);
+	}
+	[self sendPoint:p pressed:NO];
+}
+
+#pragma mark - 触摸（触屏 + 触控板点击）
+
+- (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+	static uint64_t tc = 0;
+	uint64_t n = __sync_add_and_fetch(&tc, 1);
+	for (UITouch *touch in touches) {
+		if (n <= 5) {
+			NSLog(@"[VFL overlay] touchBegan#%llu type=%ld at=%.0f,%.0f enabled=%d",
+				  (unsigned long long)n, (long)touch.type,
+				  [touch locationInView:self].x, [touch locationInView:self].y, self.inputEnabled);
+		}
+		[self sendPoint:[touch locationInView:self] pressed:YES];
+	}
+}
+
+- (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+	for (UITouch *touch in touches) {
+		// 拖动时保持按下；触控板按住期间 hover 会暂停，靠这里续位置。
+		[self sendPoint:[touch locationInView:self] pressed:YES];
+	}
+}
+
+- (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+	for (UITouch *touch in touches) {
+		[self sendPoint:[touch locationInView:self] pressed:NO];
+	}
+}
+
+- (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+	if (self.hidInput != nil) {
+		[self.hidInput sendPointerAtX:self.lastNormalized.x
+									y:self.lastNormalized.y pressed:NO];
+	}
+}
+
+#pragma mark - 隐藏 iPad 系统光标
+
+- (UIPointerRegion *)pointerInteraction:(UIPointerInteraction *)interaction
+					  regionForRequest:(UIPointerRegionRequest *)request
+						 defaultRegion:(UIPointerRegion *)defaultRegion {
+	return [UIPointerRegion regionWithRect:self.bounds identifier:@"VFLDisplay"];
+}
+
+- (UIPointerStyle *)pointerInteraction:(UIPointerInteraction *)interaction
+					  styleForRegion:(UIPointerRegion *)region {
+	if (@available(iOS 14.0, *)) {
+		return [UIPointerStyle hiddenPointerStyle];
+	}
+	return nil;
+}
+
+@end

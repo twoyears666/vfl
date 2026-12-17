@@ -93,10 +93,6 @@ static CGRect VFLAspectFrame(CGRect bounds, NSString *aspectRatio) {
 /// UITouch 指针 → 最近一次的归一化位置（NSValue 包 CGPoint）。
 @property (nonatomic, strong) NSMutableDictionary<NSValue *, NSValue *> *touchPoints;
 @property (nonatomic, assign) NSUInteger touchMask;
-/// 触控板悬停手势：位置直接转成客户机指针（参考 VMOI handleHover）。
-@property (nonatomic, strong, nullable) UIHoverGestureRecognizer *hoverRecognizer;
-/// 最近一次指针位置（归一化），供点击时复用。
-@property (nonatomic, assign) CGPoint lastPointerNormalized;
 
 @end
 
@@ -149,16 +145,6 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 		self.multipleTouchEnabled = YES;
 		[self reloadDevices];
 		[self rebuildFramebufferView];
-		// 触控板：hover 手势给客户机送指针位置；pointer interaction 隐藏 iPad 光标。
-		if (@available(iOS 13.0, *)) {
-			UIHoverGestureRecognizer *hover = [[UIHoverGestureRecognizer alloc]
-				initWithTarget:self action:@selector(handleHover:)];
-			hover.delegate = self;
-			[self addGestureRecognizer:hover];
-			self.hoverRecognizer = hover;
-			UIPointerInteraction *pointer = [[UIPointerInteraction alloc] initWithDelegate:self];
-			[self addInteraction:pointer];
-		}
 	}
 	return self;
 }
@@ -296,93 +282,6 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 			((void (*)(id, SEL))objc_msgSend)(view, NSSelectorFromString(@"layout"));
 		}
 	}
-}
-
-/// 把 view 坐标（考虑比例黑边）转成归一化客户机指针坐标并发送。
-- (void)sendPointerAtViewPoint:(CGPoint)point pressed:(BOOL)pressed {
-	CGRect frame = VFLAspectFrame(self.bounds, self.aspectRatio);
-	if (self.hidInput == nil || CGRectIsEmpty(frame)) {
-		return;
-	}
-	double x = fmin(1.0, fmax(0.0, (point.x - frame.origin.x) / frame.size.width));
-	double y = fmin(1.0, fmax(0.0, (point.y - frame.origin.y) / frame.size.height));
-	self.lastPointerNormalized = CGPointMake(x, y);
-	[self.hidInput sendPointerAtX:x y:y pressed:pressed];
-}
-
-#pragma mark - 触控板（悬停手势 + 指针交互）
-
-/// iPad 触控板移动：光标到哪，客户机指针到哪（参考 VMOI handleHover）。
-- (void)handleHover:(UIHoverGestureRecognizer *)recognizer {
-	static uint64_t hoverCount = 0;
-	uint64_t hc = __sync_add_and_fetch(&hoverCount, 1);
-	CGPoint location = [recognizer locationInView:self];
-	if (hc <= 6 || hc % 100 == 0) {
-		NSLog(@"[VFL] hover#%llu state=%ld at=%.0f,%.0f",
-			  (unsigned long long)hc, (long)recognizer.state, location.x, location.y);
-	}
-	[self sendPointerAtViewPoint:location pressed:NO];
-}
-
-/// 隐藏 iPad 系统光标：进到画面视图后只显示客户机自己的光标。
-- (UIPointerStyle *)pointerInteraction:(UIPointerInteraction *)interaction
-					  styleForRegion:(UIPointerRegion *)region {
-	if (@available(iOS 14.0, *)) {
-		return [UIPointerStyle hiddenPointerStyle];
-	}
-	return nil;
-}
-
-- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
-shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer {
-	return YES;
-}
-
-#pragma mark - 触摸（触屏点击 + 触控板点击）
-
-- (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
-	static uint64_t touchCount = 0;
-	uint64_t tc = __sync_add_and_fetch(&touchCount, 1);
-	if (tc <= 6) {
-		NSMutableArray *types = [NSMutableArray array];
-		for (UITouch *t in touches) [types addObject:@(t.type)];
-		NSLog(@"[VFL] touchBegan#%llu types=%@", (unsigned long long)tc, types);
-	}
-	for (UITouch *touch in touches) {
-		// 触屏和触控板点击都转成客户机鼠标主键；触控板移动由 hover 处理。
-		if (touch.type == UITouchTypeDirect || touch.type == UITouchTypeIndirectPointer) {
-			[self sendPointerAtViewPoint:[touch locationInView:self] pressed:YES];
-		}
-	}
-	[self sendTouches:[touches allObjects]];
-}
-
-- (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
-	for (UITouch *touch in touches) {
-		if (touch.type == UITouchTypeIndirectPointer) {
-			// 触控板按住拖动：UIKit 悬停会暂停，靠间接指针 touch 续上位置。
-			[self sendPointerAtViewPoint:[touch locationInView:self] pressed:YES];
-		}
-	}
-	[self sendTouches:[touches allObjects]];
-}
-
-- (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
-	for (UITouch *touch in touches) {
-		if (touch.type == UITouchTypeDirect || touch.type == UITouchTypeIndirectPointer) {
-			[self sendPointerAtViewPoint:[touch locationInView:self] pressed:NO];
-		}
-	}
-	[self sendTouches:[touches allObjects]];
-}
-
-- (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
-	// 取消时松开按键，位置沿用最近一次（别跳到左上角）。
-	if (self.hidInput != nil) {
-		[self.hidInput sendPointerAtX:self.lastPointerNormalized.x
-									y:self.lastPointerNormalized.y pressed:NO];
-	}
-	[self sendTouches:[touches allObjects]];
 }
 
 - (void)cancelAllTouches {
