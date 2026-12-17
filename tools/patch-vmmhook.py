@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""给 VMOI 的 vmmhook.m 打 host 层 patch，规避 4K guest 在 16K host 下的内存损坏。
+
+两处改动：
+1. hv_vm_create 前调用 _hv_vm_config_set_ipa_granule(config, 4096)，强制 stage-2 4K granule。
+   这是 onexay/msl#42 的根因方向；dlsym 失败或调用失败都只记日志，回退原行为。
+2. hv_vm_map 成功后对识别为 guest RAM 的大块映射 mlock，阻止 host compressor 换出。
+   mlock 失败只记日志，不影响 VM 启动。
+
+用法：python3 tools/patch-vmmhook.py <vmmhook.m 路径> [输出路径]
+"""
+import sys
+
+
+def patch_vmm_create(src):
+    """在 vmm_hv_vm_create 里，hv_vm_create 调用前插入 granule 设置。"""
+    old = '''static int vmm_hv_vm_create(void *config) {
+    int rc = hv_vm_create(config);'''
+    new = '''typedef int (*vfl_set_ipa_granule_fn)(void *, uint32_t);
+
+static int vmm_hv_vm_create(void *config) {
+    // VFL host-layer fix: 强制 4K stage-2 IPA granule，规避 4K guest 在
+    // 16K host 下 host 内存压缩时 guest 内核页被读成全 0（UDF Oops）。
+    // 符号缺失或调用失败都只记日志，保持原行为。
+    static vfl_set_ipa_granule_fn setGranule;
+    if (!setGranule) {
+        setGranule = (vfl_set_ipa_granule_fn)
+            dlsym(RTLD_DEFAULT, "_hv_vm_config_set_ipa_granule");
+    }
+    if (setGranule && config) {
+        int grc = setGranule(config, 4096);
+        logf_("[vmmhook] VFL force IPA granule 4K rc=%d config=%p", grc, config);
+    } else {
+        logf_("[vmmhook] VFL granule skip sym=%p config=%p",
+              (void *)setGranule, config);
+    }
+    int rc = hv_vm_create(config);'''
+    if old not in src:
+        raise SystemExit("vmm_hv_vm_create 锚点未找到（VMOI 版本变化？）")
+    return src.replace(old, new, 1)
+
+
+def patch_vmm_map(src):
+    """在 vmm_hv_vm_map 里，记录映射成功后对 guest RAM 调 mlock。"""
+    old = '''    int rc = hv_vm_map(addr, ipa, size, flags);
+    if (rc == 0 && guest_runtime_policy_enabled) {'''
+    new = '''    int rc = hv_vm_map(addr, ipa, size, flags);
+    // VFL host-layer fix: 把 guest RAM（大块、RWX 映射）钉在物理内存，
+    // 阻止 host compressor 换出导致 guest 内核页读回全 0。失败只记日志。
+    if (rc == 0 && size >= (1ULL << 20) && (flags & 0x7) == 0x7) {
+        int mrc = mlock(addr, size);
+        logf_("[vmmhook] VFL wire guest RAM addr=%p size=0x%zx mlock=%d errno=%d",
+              addr, size, mrc, mrc != 0 ? errno : 0);
+    }
+    if (rc == 0 && guest_runtime_policy_enabled) {'''
+    if old not in src:
+        raise SystemExit("vmm_hv_vm_map 锚点未找到（VMOI 版本变化？）")
+    return src.replace(old, new, 1)
+
+
+def ensure_includes(src):
+    """确保 dlfcn.h / sys/mman.h / errno.h 已 import。"""
+    need = []
+    if '#include <dlfcn.h>' not in src:
+        need.append('#include <dlfcn.h>')
+    if '#include <sys/mman.h>' not in src:
+        need.append('#include <sys/mman.h>')
+    if '#include <errno.h>' not in src:
+        need.append('#include <errno.h>')
+    if need:
+        marker = '#include <pthread.h>'
+        if marker not in src:
+            raise SystemExit("include 锚点 pthread.h 未找到")
+        src = src.replace(marker, '\n'.join(need) + '\n' + marker, 1)
+    return src
+
+
+def main():
+    if len(sys.argv) < 2:
+        raise SystemExit(__doc__)
+    src_path = sys.argv[1]
+    out_path = sys.argv[2] if len(sys.argv) > 2 else src_path
+    with open(src_path, "r", encoding="utf8") as f:
+        src = f.read()
+    src = ensure_includes(src)
+    src = patch_vmm_create(src)
+    src = patch_vmm_map(src)
+    with open(out_path, "w", encoding="utf8") as f:
+        f.write(src)
+    print(f"patched vmmhook.m -> {out_path}")
+
+
+if __name__ == "__main__":
+    main()
