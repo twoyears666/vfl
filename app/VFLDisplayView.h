@@ -22,6 +22,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// 可选：设了之后触屏点击会转成客户机鼠标指针事件（图形安装器需要）。
 @property (nonatomic, strong, nullable) VFLHIDInput *hidInput;
 
+/// 显示比例锁。nil（默认）= 自动，画面铺满容器；非 nil 时按该宽高比居中显示
+/// （letterbox/pillarbox），格式如 "4:3" / "16:9" / "16:10"。guest 改分辨率时
+/// 保持此比例不变。解析失败则退回自动。
+@property (nonatomic, copy, nullable) NSString *aspectRatio;
+
 - (void)cancelAllTouches;
 
 @end

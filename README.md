@@ -74,6 +74,18 @@ vfl kill "虚拟机 1"        # 强制关机
 4. **DHCP 偶发失败**：VZ NAT 有时拿不到地址；重启 App（重建 NAT）或手动配静态 IP 可绕过。
 5. 客户机只支持单 scanout（多配会报 `More than one scanout is configured`）。
 
+## 画面比例（0.3.20+）
+
+默认"自动"：画面铺满 App 的可用区域，跟容器走（像终端仿真跟着软件比例）。要锁死比例，在 VM 定义 JSON 里加 `displayAspect`：
+
+```json
+"displayAspect": "16:9"
+```
+
+支持 `4:3` / `16:9` / `16:10` 等任意 `W:H`；画面按该比例居中显示，多余区域留黑边（letterbox/pillarbox），触屏坐标也按显示区域换算。留空或删掉该键 = 自动。改 JSON 后重启 VM 生效（App 启动/VM 创建时读取）。
+
+注：这是 App 显示层的比例适配，不改 guest 显卡分辨率（scanout 固定 1280×800）。guest 运行时改分辨率，锁比例模式下画面仍按设定比例显示。
+
 ## 画面黑屏的修复（已验证）
 
 画面视图依赖 VZHostCompat hook 的 `vz_host_vm_started()`：hook 会扣住启动前的 `process_frame_update`，等这个函数被调用才放行。VFL 早期漏了这一步，导致 framebuffer `observers=1` 但 `_lastFrameUpdate=0`（一帧不来）。修复（0.3.10）：

@@ -58,7 +58,7 @@ static NSArray<NSString *> *VFLKnownDefinitionKeys(void) {
 			@"name", @"kernel", @"initrd", @"disks", @"readOnlyDisks", @"memoryMB",
 			@"cpuCount", @"commandLine", @"distro", @"network", @"mac", @"displays",
 			@"firstBoot", @"bootMode", @"efiFirmware",
-			@"graphicalInitrd", @"installerMode",
+			@"graphicalInitrd", @"installerMode", @"displayAspect",
 		];
 	});
 	return keys;
@@ -125,6 +125,7 @@ NSString *VFLSocketPath(void) {
 		// 保留 bootMode 字段只为兼容已保存的 JSON，不再有 EFI 行为。
 		_bootMode = VFLBootModeKernel;
 		_installerMode = VFLInstallerModeGraphical;
+	_displayAspect = @"";
 	}
 	return self;
 }
@@ -137,6 +138,7 @@ NSString *VFLSocketPath(void) {
 	definition.kernelPath = VFLJSONValue(source[@"kernel"], NSString.class) ?: @"";
 	definition.initrdPath = VFLJSONValue(source[@"initrd"], NSString.class) ?: @"";
 	definition.graphicalInitrdPath = VFLJSONValue(source[@"graphicalInitrd"], NSString.class) ?: @"";
+	definition.displayAspect = VFLJSONValue(source[@"displayAspect"], NSString.class) ?: @"";
 	definition.installerMode = [VFLJSONValue(source[@"installerMode"], NSString.class) isEqualToString:@"text"]
 		? VFLInstallerModeText : VFLInstallerModeGraphical;
 
@@ -186,6 +188,7 @@ NSString *VFLSocketPath(void) {
 		@"initrd": self.initrdPath ?: @"",
 		@"graphicalInitrd": self.graphicalInitrdPath ?: @"",
 		@"installerMode": self.installerMode == VFLInstallerModeText ? @"text" : @"graphical",
+		@"displayAspect": self.displayAspect ?: @"",
 		@"disks": self.diskPaths ?: @[],
 		@"readOnlyDisks": self.readOnlyDisks ?: @[],
 		@"memoryMB": @(self.memoryMB),

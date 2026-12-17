@@ -48,6 +48,39 @@ static NSUInteger VFLFreeTouchIndex(NSUInteger occupied) {
 	return NSNotFound;
 }
 
+/// 按 aspectRatio（"W:H"）在 bounds 内算出居中显示区域；nil/非法时铺满。
+/// 默认自动 = 铺满（跟容器走），设了比例就锁死该比例、留黑边。
+static CGRect VFLAspectFrame(CGRect bounds, NSString *aspectRatio) {
+	if (CGRectIsEmpty(bounds)) {
+		return bounds;
+	}
+	if (aspectRatio.length == 0) {
+		return bounds;
+	}
+	NSArray *parts = [aspectRatio componentsSeparatedByString:@":"];
+	if (parts.count != 2) {
+		return bounds;
+	}
+	double w = [parts[0] doubleValue];
+	double h = [parts[1] doubleValue];
+	if (w <= 0 || h <= 0) {
+		return bounds;
+	}
+	double target = w / h;
+	double actual = bounds.size.width / bounds.size.height;
+	CGRect result = bounds;
+	if (actual > target) {
+		// 容器更宽：左右留黑边
+		result.size.width = bounds.size.height * target;
+		result.origin.x = (bounds.size.width - result.size.width) / 2.0;
+	} else {
+		// 容器更高：上下留黑边
+		result.size.height = bounds.size.width / target;
+		result.origin.y = (bounds.size.height - result.size.height) / 2.0;
+	}
+	return result;
+}
+
 @interface VFLDisplayView ()
 
 @property (nonatomic, strong, nullable) id machine;
@@ -183,7 +216,7 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 	// setFramebuffer:，最后补 viewDidMoveToWindow / layout。先 setFramebuffer
 	// 再挂层时层拿不到内容，画面是空的。
 	VZSetNSViewFrameRequestsSuppressed(NO);
-	CGRect frame = self.bounds;
+	CGRect frame = VFLAspectFrame(self.bounds, self.aspectRatio);
 	if (CGRectIsEmpty(frame)) {
 		frame = CGRectMake(0, 0, 1280, 800);
 	}
@@ -198,7 +231,7 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 	if (layer == nil) {
 		return;
 	}
-	layer.frame = self.bounds;
+	layer.frame = frame;
 	[self.layer insertSublayer:layer atIndex:0];
 	if ([view respondsToSelector:NSSelectorFromString(@"setShowsCursor:")]) {
 		((void (*)(id, SEL, BOOL))objc_msgSend)(view, NSSelectorFromString(@"setShowsCursor:"), NO);
@@ -225,16 +258,25 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 	});
 }
 
+- (void)setAspectRatio:(NSString *)aspectRatio {
+	if (_aspectRatio == aspectRatio || [_aspectRatio isEqualToString:aspectRatio]) {
+		return;
+	}
+	_aspectRatio = [aspectRatio copy];
+	[self setNeedsLayout];
+}
+
 - (void)layoutSubviews {
 	[super layoutSubviews];
-	self.displayLayer.frame = self.bounds;
+	CGRect frame = VFLAspectFrame(self.bounds, self.aspectRatio);
+	self.displayLayer.frame = frame;
 	// 建视图时 bounds 还是零，_VZFramebufferView 会按零尺寸建层、什么都不画。
 	// 布局后把真实尺寸同步过去，再让它重新 layout。
-	if (self.framebufferView != nil && !CGRectIsEmpty(self.bounds)) {
+	if (self.framebufferView != nil && !CGRectIsEmpty(frame)) {
 		id view = self.framebufferView;
 		if ([view respondsToSelector:NSSelectorFromString(@"setFrame:")]) {
 			((void (*)(id, SEL, CGRect))objc_msgSend)(view,
-				NSSelectorFromString(@"setFrame:"), self.bounds);
+				NSSelectorFromString(@"setFrame:"), frame);
 		}
 		if ([view respondsToSelector:NSSelectorFromString(@"layout")]) {
 			((void (*)(id, SEL))objc_msgSend)(view, NSSelectorFromString(@"layout"));
@@ -243,7 +285,8 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 }
 
 - (void)sendPointerTouches:(NSSet<UITouch *> *)touches pressed:(BOOL)pressed {
-	if (self.hidInput == nil || self.bounds.size.width <= 0 || self.bounds.size.height <= 0) {
+	CGRect frame = VFLAspectFrame(self.bounds, self.aspectRatio);
+	if (self.hidInput == nil || CGRectIsEmpty(frame)) {
 		return;
 	}
 	UITouch *touch = [touches anyObject];
@@ -251,8 +294,8 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 		return;
 	}
 	CGPoint point = [touch locationInView:self];
-	double x = fmin(1.0, fmax(0.0, point.x / self.bounds.size.width));
-	double y = fmin(1.0, fmax(0.0, point.y / self.bounds.size.height));
+	double x = fmin(1.0, fmax(0.0, (point.x - frame.origin.x) / frame.size.width));
+	double y = fmin(1.0, fmax(0.0, (point.y - frame.origin.y) / frame.size.height));
 	[self.hidInput sendPointerAtX:x y:y pressed:pressed];
 }
 

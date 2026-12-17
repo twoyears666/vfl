@@ -80,8 +80,10 @@
 		VFLDisplayView *display = [[VFLDisplayView alloc] initWithMachine:machine];
 		if (display != nil) {
 			display.hidInput = hid;
+			display.aspectRatio = session.definition.displayAspect;
 			strongSelf.displayViews[name] = display;
-			NSLog(@"[VFL] 已提前建画面视图（start 之前）");
+			NSLog(@"[VFL] 已提前建画面视图（start 之前，比例=%@）",
+				  display.aspectRatio.length > 0 ? display.aspectRatio : @"自动");
 		}
 	});
 }
