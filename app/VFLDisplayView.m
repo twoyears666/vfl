@@ -314,7 +314,13 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 
 /// iPad 触控板移动：光标到哪，客户机指针到哪（参考 VMOI handleHover）。
 - (void)handleHover:(UIHoverGestureRecognizer *)recognizer {
+	static uint64_t hoverCount = 0;
+	uint64_t hc = __sync_add_and_fetch(&hoverCount, 1);
 	CGPoint location = [recognizer locationInView:self];
+	if (hc <= 6 || hc % 100 == 0) {
+		NSLog(@"[VFL] hover#%llu state=%ld at=%.0f,%.0f",
+			  (unsigned long long)hc, (long)recognizer.state, location.x, location.y);
+	}
 	[self sendPointerAtViewPoint:location pressed:NO];
 }
 
@@ -335,6 +341,13 @@ shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherG
 #pragma mark - 触摸（触屏点击 + 触控板点击）
 
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+	static uint64_t touchCount = 0;
+	uint64_t tc = __sync_add_and_fetch(&touchCount, 1);
+	if (tc <= 6) {
+		NSMutableArray *types = [NSMutableArray array];
+		for (UITouch *t in touches) [types addObject:@(t.type)];
+		NSLog(@"[VFL] touchBegan#%llu types=%@", (unsigned long long)tc, types);
+	}
 	for (UITouch *touch in touches) {
 		// 触屏和触控板点击都转成客户机鼠标主键；触控板移动由 hover 处理。
 		if (touch.type == UITouchTypeDirect || touch.type == UITouchTypeIndirectPointer) {

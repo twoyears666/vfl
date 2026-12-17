@@ -121,6 +121,14 @@ BOOL VFLHIDSupported(void) {
 }
 
 - (void)sendPointerAtX:(double)x y:(double)y pressed:(BOOL)pressed {
+	static uint64_t pointerEventCount = 0;
+	uint64_t count = __sync_add_and_fetch(&pointerEventCount, 1);
+	BOOL logIt = count <= 12 || (count % 200 == 0);
+	if (logIt) {
+		NSLog(@"[VFL HID] pointer#%llu x=%.3f y=%.3f pressed=%d pointingDev=%@",
+			  (unsigned long long)count, x, y, pressed ? 1 : 0,
+			  _pointingDevice != nil ? @"有" : @"无");
+	}
 	if (_pointingDevice == nil) {
 		return;
 	}
