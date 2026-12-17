@@ -61,13 +61,15 @@ vfl kill "虚拟机 1"        # 强制关机
 
 ## 已知限制（重要）
 
-1. **图形安装器只能看，不能操作**：客户机未配置 USB HID 键盘/鼠标；GUI 的按键只发到串口。要操作图形安装器需先实现 HID 输入（见"待办"）。
-2. **内核 Oops（偶发，host 层缺陷，不可根治）**：Debian 客户机跑到 t≈350–2043s 时偶发 `Internal error: Oops - Undefined instruction: 0000000002000000`，崩在动态加载模块（jbd2 / ext4 / virtio_net / timer）的 `+0x0`，`Code:` 全 0。
-   - **根因**：iPadOS host 是 16K 页、Linux guest 是 4K 页。host 内存压力（compressor eviction）下 VZ/HVF 把 guest 内核页读成全 0，CPU 执行 `0x00000000`（UDF）触发 Oops。ESR `0x2000000` 就是 UDF 的标准编码（IL=1, ISS=0），不是异常注入。同类问题见 [onexay/msl#42](https://github.com/onexay/msl/issues/42)：4K guest 8/8 崩，16K guest 0/2 崩。
-   - **已验证无效的手段**：nokaslr（关 KASLR 后 t=2043s 照样崩）、磁盘 Cached+Fsync（iPadOS 上反而 t=350s 就崩；macOS 上有效的方案在 iPadOS 不成立）、换 6.12.117 内核。
-   - **因果验证（差值采样，非累计）**：VM 运行时监测 host compressor，Oops 恰发生在压缩活动高峰之后（comp 1151/s、decomp 483/s；`Pages stored in compressor` 从 4179MB 涨到 5447MB），压缩活动平静后不再崩。不是"可用内存不足"（iOS 的 `Pages free` 很小是正常现象），而是压缩进行时 VZ 的 4K/16K 映射短暂不一致 → 页读回全 0。
-   - **换 VZ 框架无效**：本设备（iPadOS 16.1.1）只有 macOS 13.2.1 提取的那一套 VZ，无版本可换；且 macOS 27 的最新 VZ 在 M3 上实测 4K guest 仍 8/8 崩（msl#42）。VZ 与 VMM XPC 必须同 build 配套，4K IPA granule 配置 API 是 macOS 26+ 才有、VZ 不给调用方入口。
-   - **16K 页内核的取舍**：Debian 官方有 `linux-image-*-arm64-16k`（能显著减少 Oops），但会牺牲转译层：Box86、FEX 明确不支持 16K，Wine/Proton 打折（Wine≥10.5 能跑但不完美）。而 Asahi 的绕法（16K host + 4K KVM 微 VM）在本设备不可用——嵌套虚拟化需 M3+/macOS 15+，本设备是 M2/iPadOS 16，guest 里没有 `/dev/kvm`。**因此为保留游戏/转译能力，默认仍是 4K 页 + panic_on_oops**。
+1. **图形安装器操作（0.3.17+ 已支持）**：客户机配了 USB HID 键盘 + 屏幕坐标指针；GUI 按键转成 `_VZKeyEvent`，触屏点击转成 `_VZScreenCoordinatePointerEvent`。文本安装器仍走串口。
+2. **内核 Oops（0.3.19 已在 host 层修复）**：早期 Debian 客户机跑到 t≈350–2043s 时偶发 `Internal error: Oops - Undefined instruction: 0000000002000000`，崩在动态加载模块（jbd2 / ext4 / virtio_net / timer）的 `+0x0`，`Code:` 全 0。
+   - **根因**：iPadOS host 是 16K 页、Linux guest 是 4K 页。host 内存压缩/换页时 VZ/HVF 的 stage-2 映射短暂不一致，guest 内核页被读成全 0，CPU 执行 `0x00000000`（UDF）触发 Oops。ESR `0x2000000` 就是 UDF 的标准编码（IL=1, ISS=0）。同类问题见 [onexay/msl#42](https://github.com/onexay/msl/issues/42)：4K guest 8/8 崩，16K guest 0/2 崩。
+   - **修复（0.3.19，host 层）**：重编译 VMOI 的 `LaunchServicesCompat.dylib`（VMM hook），加两处：
+     1. `hv_vm_create` 前 `dlsym("_hv_vm_config_set_ipa_granule")` 强制 stage-2 granule=4096（本机 Hypervisor.framework 确认有该符号，sysctl 显示 4K/16K 都支持）；
+     2. `hv_vm_map` 成功后对 guest RAM（≥1MB 且 RWX）`mlock`，阻止 host compressor 把 guest 内存换出。
+     两处失败都只记日志、回退原行为。CI 里 `tools/build-vmm-compat.sh` clone VMOI 源码 → patch → iPhoneOS SDK 编译 → ldid 签名 → 覆盖 framework 里的 dylib。
+   - **验证**：0.3.19 下完整安装 Debian 28 分钟、console 1.7MB、crash=0，远超之前必崩的时间点；系统成功装完并从系统盘启动到 `debian login:`。早期无效手段（nokaslr、磁盘 Cached+Fsync、换内核版本、调内存 1G/2G/2.5G）均已排除，不再需要。
+   - **16K 页内核不再是必需**：因为 4K 已在 host 层修好，默认继续用 4K，保留 FEX/Box64/Box86 等转译层能力。
 3. **串口输入不会丢字节**（已实测验证：连续 5 批 4/5/2/6/3 字节全部完整写入）。若界面上看着像丢字符，是 newt 整屏重绘导致的观察误差。
 4. **DHCP 偶发失败**：VZ NAT 有时拿不到地址；重启 App（重建 NAT）或手动配静态 IP 可绕过。
 5. 客户机只支持单 scanout（多配会报 `More than one scanout is configured`）。
@@ -82,7 +84,7 @@ vfl kill "虚拟机 1"        # 强制关机
 
 ## 构建
 
-CI（GitHub Actions, `macos-15-intel`）流程：Python `dpkg-deb` 兼容脚本 + 预编译 ldid（不依赖 brew）→ 克隆 Theos → 下载 VZ 私有框架与 VZHostCompat → patch VZG21.fd → `make package` → 产出 `com.twoyears666.vfl_<版本>_iphoneos-arm64.deb`。
+CI（GitHub Actions, `macos-15-intel`）流程：Python `dpkg-deb` 兼容脚本 + 预编译 ldid（不依赖 brew）→ 克隆 Theos → 下载 VZ 私有框架与 VZHostCompat → **重编译 VMM hook（host 层修复：4K IPA granule + mlock guest RAM）** → `make package` → 产出 `com.twoyears666.vfl_<版本>_iphoneos-arm64.deb`。
 
 本地迭代（在 iPad 上）：改源码 → `git commit && push` → 等 CI → `gh run download` → `dpkg -i` → 重启 App/daemon 生效。
 
@@ -90,12 +92,22 @@ CI（GitHub Actions, `macos-15-intel`）流程：Python `dpkg-deb` 兼容脚本 
 
 ## 待办
 
-- **HID 输入**：加 `VZUSBKeyboardConfiguration` / `VZUSBPointerConfiguration`，GUI 按键/触摸改发 HID 事件（`_VZKeyEvent.sendKeyEvents:` 等私有 API 已在 VZ 框架里确认存在）
-- **内核 Oops**：host 层缺陷，需 Apple/VZ 修复；当前用 `panic_on_oops=1` 止损。若愿意牺牲转译层，可改用 16K 页内核（Debian 官方有现成包，但需重建匹配的 initrd）
-- **图形安装器操作**：依赖 HID 输入；未配之前只能看不能点
+- **安装自动化产品化**：把已验证的"preseed 自动装 → ext4 读取器提取内核 → 切系统盘启动"做成 CLI 子命令（当前是工作区脚本 `install-and-switch-v2.py` + `ext4read.py`）
+- **guest 内直接提取内核**：更干净的做法是装完时由 d-i 把 `/boot/vmlinuz`/`initrd.img` 通过串口分块传回 host，免去 host 侧 ext4 解析
+
+## 从系统盘启动（kernel-direct 闭环）
+
+kernel-direct 下 VFL 用 host 上的 kernel+initrd 启动，装完系统后要切到系统盘的内核才能进装好的系统。已验证流程（工具在工作区）：
+1. preseed 全自动装 Debian（initrd 里注入 `/preseed.cfg`，`grub-installer/skip=true` 跳过引导器——我们不需要 GRUB）；
+2. host 侧用 `ext4read.py`（最小 ext4 读取器：GPT → superblock → extent tree → 目录遍历）从系统盘 p2 `/boot` 提取 `vmlinuz-*` / `initrd.img-*`；
+3. VM 定义：`disks` 移除 ISO、`kernel`/`initrd` 指向提取的文件、`commandLine` 加 `root=/dev/vda3`（GPT 第 3 分区是根）；
+4. 重启验证到 `debian login:`。已实测成功（Debian 13，EXT4-fs vda3 mounted，0 oops）。
 
 ## 版本历史（近期）
 
+- 0.3.19 — **host 层修 4K guest Oops**：重编译 VMM hook，强制 4K IPA granule + mlock guest RAM；实测完整安装无崩溃并成功从系统盘启动
+- 0.3.18 — 触屏鼠标指针（`_VZScreenCoordinatePointerEvent`）
+- 0.3.17 — GUI HID 键盘（`_VZKeyEvent`，图形安装器可操作）
 - 0.3.16 — 磁盘 Cached+Fsync（实测 iPadOS 无效但无害）+ 移除 EFI + panic_on_oops
 - 0.3.15 — 稳定版：移除调试日志，含以下全部已验证修复
 - 0.3.13 — 撤回无效的 nokaslr
