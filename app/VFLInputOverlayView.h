@@ -26,6 +26,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// 是否接受输入（画面视图 active 时为 YES；串口模式下设 NO 让位给终端）。
 @property (nonatomic, assign) BOOL inputEnabled;
 
+/// 是否画 VFL 自己的光标（guest 不画指针时打开）。默认 YES。
+@property (nonatomic, assign) BOOL showsOwnCursor;
+
 @end
 
 NS_ASSUME_NONNULL_END

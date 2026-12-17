@@ -29,9 +29,40 @@ static CGRect VFLOverlayAspectFrame(CGRect bounds, NSString *aspectRatio) {
 	return result;
 }
 
+/// 画一个鼠标箭头（白填充 + 黑描边），作为 VFL 自己的光标。
+static UIImage *VFLOverlayCursorImage(void) {
+	static UIImage *image = nil;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		CGSize size = CGSizeMake(24, 30);
+		UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size];
+		image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+			CGContextRef c = ctx.CGContext;
+			// 箭头路径（经典鼠标指针形状）
+			CGMutablePathRef path = CGPathCreateMutable();
+			CGPathMoveToPoint(path, NULL, 2, 1);
+			CGPathAddLineToPoint(path, NULL, 2, 24);
+			CGPathAddLineToPoint(path, NULL, 8, 18);
+			CGPathAddLineToPoint(path, NULL, 12, 27);
+			CGPathAddLineToPoint(path, NULL, 16, 25);
+			CGPathAddLineToPoint(path, NULL, 12, 16);
+			CGPathAddLineToPoint(path, NULL, 20, 16);
+			CGPathCloseSubpath(path);
+			CGContextSetFillColorWithColor(c, UIColor.whiteColor.CGColor);
+			CGContextSetStrokeColorWithColor(c, UIColor.blackColor.CGColor);
+			CGContextSetLineWidth(c, 1.5);
+			CGContextAddPath(c, path);
+			CGContextDrawPath(c, kCGPathFillStroke);
+			CGPathRelease(path);
+		}];
+	});
+	return image;
+}
+
 @interface VFLInputOverlayView ()
 @property (nonatomic, strong) UIHoverGestureRecognizer *hoverRecognizer;
 @property (nonatomic, assign) CGPoint lastNormalized;
+@property (nonatomic, strong) UIImageView *cursorView;
 @end
 
 @implementation VFLInputOverlayView
@@ -42,6 +73,12 @@ static CGRect VFLOverlayAspectFrame(CGRect bounds, NSString *aspectRatio) {
 		self.backgroundColor = UIColor.clearColor;
 		self.multipleTouchEnabled = YES;
 		self.opaque = NO;
+		_showsOwnCursor = YES;
+		self.cursorView = [[UIImageView alloc] initWithImage:VFLOverlayCursorImage()];
+		self.cursorView.frame = CGRectMake(0, 0, 24, 30);
+		self.cursorView.hidden = YES;
+		self.cursorView.userInteractionEnabled = NO;
+		[self addSubview:self.cursorView];
 		if (@available(iOS 13.0, *)) {
 			UIHoverGestureRecognizer *hover = [[UIHoverGestureRecognizer alloc]
 				initWithTarget:self action:@selector(handleHover:)];
@@ -54,16 +91,19 @@ static CGRect VFLOverlayAspectFrame(CGRect bounds, NSString *aspectRatio) {
 	return self;
 }
 
+- (void)setShowsOwnCursor:(BOOL)showsOwnCursor {
+	_showsOwnCursor = showsOwnCursor;
+	self.cursorView.hidden = !showsOwnCursor;
+}
+
 - (void)setInputEnabled:(BOOL)inputEnabled {
 	_inputEnabled = inputEnabled;
 	self.userInteractionEnabled = inputEnabled;
 	self.hidden = !inputEnabled;
+	if (!inputEnabled) self.cursorView.hidden = YES;
 }
 
 - (void)sendPoint:(CGPoint)point pressed:(BOOL)pressed {
-	if (self.hidInput == nil) {
-		return;
-	}
 	CGRect frame = VFLOverlayAspectFrame(self.bounds, self.aspectRatio);
 	if (CGRectIsEmpty(frame)) {
 		return;
@@ -71,6 +111,13 @@ static CGRect VFLOverlayAspectFrame(CGRect bounds, NSString *aspectRatio) {
 	double x = fmin(1.0, fmax(0.0, (point.x - frame.origin.x) / frame.size.width));
 	double y = fmin(1.0, fmax(0.0, (point.y - frame.origin.y) / frame.size.height));
 	self.lastNormalized = CGPointMake(x, y);
+	// 自己画光标：guest 不画指针时用户也能看到位置（参考 VMOI）。
+	if (self.showsOwnCursor && self.cursorView != nil) {
+		CGPoint anchor = CGPointMake(frame.origin.x + x * frame.size.width,
+									 frame.origin.y + y * frame.size.height);
+		self.cursorView.center = anchor;
+		self.cursorView.hidden = NO;
+	}
 	[self.hidInput sendPointerAtX:x y:y pressed:pressed];
 }
 
