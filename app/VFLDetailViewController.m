@@ -6,6 +6,7 @@
 #import <math.h>
 
 #import "VFLClient.h"
+#import "VFLProtocol.h"
 #import "VFLDashedPlaceholderView.h"
 #import "VFLFullScreenViewController.h"
 #import "VFLUIKitFactory.h"
@@ -23,6 +24,7 @@
 
 @property (nonatomic, strong) UILabel *cpuValueLabel;
 @property (nonatomic, strong) UILabel *memoryValueLabel;
+@property (nonatomic, strong) UISegmentedControl *displayModeControl;
 @property (nonatomic, strong) UILabel *statusLabel;
 @property (nonatomic, strong) UIButton *primaryButton;
 
@@ -257,9 +259,17 @@
 													target:self
 													action:@selector(memorySliderChanged:)];
 
+	UISegmentedControl *displayModeControl = [[UISegmentedControl alloc]
+		initWithItems:@[ @"跟随窗口", @"锁死分辨率" ]];
+	displayModeControl.selectedSegmentIndex = [definition.displayMode isEqualToString:@"fixed"] ? 1 : 0;
+	[displayModeControl addTarget:self action:@selector(displayModeChanged:)
+				forControlEvents:UIControlEventValueChanged];
+	self.displayModeControl = displayModeControl;
+
 	[self.stackView addArrangedSubview:[VFLUIKitFactory cardWithTitle:@"硬件" rows:@[
 		[self blockRowWithTitle:@"CPU 核心数" control:cpuSlider valueLabel:self.cpuValueLabel],
 		[self blockRowWithTitle:@"内存" control:memorySlider valueLabel:self.memoryValueLabel],
+		[VFLUIKitFactory rowWithTitle:@"显示" control:displayModeControl],
 	]]];
 
 	// 存储
@@ -494,6 +504,11 @@
 	[self saveDefinition];
 }
 
+- (void)displayModeChanged:(UISegmentedControl *)sender {
+	self.definition.displayMode = sender.selectedSegmentIndex == 0 ? @"window" : @"fixed";
+	[self saveDefinition];
+}
+
 - (void)cpuSliderChanged:(UISlider *)sender {
 	NSUInteger cores = (NSUInteger)MAX(1.0, roundf(sender.value));
 	sender.value = (float)cores;
@@ -537,7 +552,7 @@
 
 - (void)startTapped {
 	if ([self isMachineActive]) {
-		[self sendCommand:@"shutdown" successMessage:@"正在请求关机…" completion:nil];
+		[self sendCommand:@"shutdown" successMessage:@"正在请求关机…" extra:nil completion:nil];
 		return;
 	}
 
@@ -553,7 +568,22 @@
 
 - (void)beginStart {
 	NSString *name = self.vmName;
-	[self sendCommand:@"start" successMessage:@"正在启动…" completion:^(BOOL ok) {
+	// 启动时按窗口像素尺寸设 scanout（VMOI "WindowSizeAtStartup" 同款）：
+	// 窗口点尺寸 × nativeScale 才是 guest 看到的像素，1:1 不糊。
+	NSMutableDictionary *extra = [NSMutableDictionary dictionary];
+	VFLVMDefinition *def = [[[VFLVMStore alloc] init] definitionNamed:name];
+	BOOL followWindow = def != nil && ![def.displayMode isEqualToString:@"fixed"];
+	UIWindow *window = self.view.window;
+	if (followWindow && window != nil) {
+		CGFloat scale = window.screen.nativeScale > 0 ? window.screen.nativeScale : 2.0;
+		CGSize px = CGSizeMake(window.bounds.size.width * scale,
+							   window.bounds.size.height * scale);
+		if (px.width >= 320 && px.height >= 320) {
+			extra[VFLKeyDisplayWidth] = @((NSUInteger)px.width);
+			extra[VFLKeyDisplayHeight] = @((NSUInteger)px.height);
+		}
+	}
+	[self sendCommand:@"start" successMessage:@"正在启动…" extra:extra completion:^(BOOL ok) {
 		if (ok && name.length > 0) {
 			[self presentConsoleForVMNamed:name];
 		}
@@ -631,7 +661,7 @@
 }
 
 - (void)killTapped {
-	[self sendCommand:@"kill" successMessage:@"已强制关机" completion:nil];
+	[self sendCommand:@"kill" successMessage:@"已强制关机" extra:nil completion:nil];
 }
 
 - (void)enterConsoleTapped {
@@ -642,6 +672,7 @@
 
 - (void)sendCommand:(NSString *)command
 	  successMessage:(NSString *)successMessage
+			   extra:(nullable NSDictionary *)extra
 		  completion:(void (^)(BOOL ok))completion {
 	NSString *name = self.vmName;
 	if (name.length == 0) {
@@ -661,7 +692,11 @@
 			});
 			return;
 		}
-		NSDictionary *response = [client sendRequestWithCommand:command vm:name error:&error];
+		NSMutableDictionary *request = [(@{ VFLKeyCmd: command, VFLKeyVM: name }) mutableCopy];
+		if (extra.count > 0) {
+			[request addEntriesFromDictionary:extra];
+		}
+		NSDictionary *response = [client sendRequest:request error:&error];
 		[client close];
 		BOOL ok = [response[@"ok"] boolValue];
 		dispatch_async(dispatch_get_main_queue(), ^{

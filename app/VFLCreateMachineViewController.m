@@ -29,6 +29,7 @@
 @property (nonatomic, strong) UITextField *initrdField;
 /// 安装器类型：0=图形（gtk initrd），1=文本。仅在 GUI 里可选。
 @property (nonatomic, strong) UISegmentedControl *installerControl;
+@property (nonatomic, strong) UISegmentedControl *displayModeControl;
 @property (nonatomic, copy) NSString *isoPath;
 /// 从镜像启动配置解析出的内核参数；为空表示用默认值。
 @property (nonatomic, copy) NSString *parsedCommandLine;
@@ -173,9 +174,13 @@
 											   target:self
 											   action:@selector(memorySliderChanged:)];
 
+	self.displayModeControl = [[UISegmentedControl alloc]
+		initWithItems:@[ @"跟随窗口", @"锁死分辨率" ]];
+	self.displayModeControl.selectedSegmentIndex = 0;
 	return [VFLUIKitFactory cardWithTitle:@"硬件" rows:@[
 		[self blockRowWithTitle:@"CPU 核心数" slider:self.cpuSlider valueLabel:self.cpuValueLabel],
 		[self blockRowWithTitle:@"内存" slider:self.memorySlider valueLabel:self.memoryValueLabel],
+		[VFLUIKitFactory rowWithTitle:@"显示" control:self.displayModeControl],
 	]];
 }
 
@@ -473,6 +478,7 @@
 	definition.commandLine = self.parsedCommandLine ?: @"";
 	definition.graphicalInitrdPath = self.parsedGraphicalInitrd ?: @"";
 	// App 里默认图形安装器；CLI 只有串口，启动时按运行环境选文本安装器。
+	definition.displayMode = self.displayModeControl.selectedSegmentIndex == 0 ? @"window" : @"fixed";
 	definition.installerMode = self.installerControl.selectedSegmentIndex == 0
 		? VFLInstallerModeGraphical : VFLInstallerModeText;
 	if (self.isoPath.length > 0) {

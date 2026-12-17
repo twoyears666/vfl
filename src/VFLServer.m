@@ -411,6 +411,15 @@
 	}
 
 	if ([command isEqualToString:VFLCommandStart]) {
+		// GUI 在 start 请求里带本次窗口像素尺寸；覆盖到内存中的 definition
+		// （不落盘），让 builder 按窗口尺寸设 scanout。CLI 不带则用定义值。
+		NSNumber *reqW = request[VFLKeyDisplayWidth];
+		NSNumber *reqH = request[VFLKeyDisplayHeight];
+		if ([reqW isKindOfClass:NSNumber.class] && [reqH isKindOfClass:NSNumber.class]
+			&& reqW.unsignedIntegerValue >= 320 && reqH.unsignedIntegerValue >= 320) {
+			session.definition.displayWidth = reqW.unsignedIntegerValue;
+			session.definition.displayHeight = reqH.unsignedIntegerValue;
+		}
 		if (![session startWithError:&error]) {
 			[connection sendJSON:@{ VFLKeyOk: @NO, VFLKeyError: error.localizedDescription ?: @"启动失败" }];
 			return;

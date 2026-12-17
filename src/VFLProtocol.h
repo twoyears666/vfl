@@ -44,3 +44,6 @@ static NSString * const VFLKeyBytes   = @"bytes";
 
 static NSString * const VFLKeyCmd = @"cmd";
 static NSString * const VFLKeyVM  = @"vm";
+/// 启动时按窗口像素尺寸设 scanout（GUI start 请求带过来，仅本次生效）。
+static NSString * const VFLKeyDisplayWidth  = @"displayWidth";
+static NSString * const VFLKeyDisplayHeight = @"displayHeight";
