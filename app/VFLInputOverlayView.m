@@ -115,7 +115,8 @@ static UIImage *VFLOverlayCursorImage(void) {
 	if (self.showsOwnCursor && self.cursorView != nil) {
 		CGPoint anchor = CGPointMake(frame.origin.x + x * frame.size.width,
 									 frame.origin.y + y * frame.size.height);
-		self.cursorView.center = anchor;
+		// 箭头尖端在图片 (2,1)，让尖端（不是图片中心）对准指针位置。
+		self.cursorView.frame = CGRectMake(anchor.x - 2.0, anchor.y - 1.0, 24, 30);
 		self.cursorView.hidden = NO;
 	}
 	[self.hidInput sendPointerAtX:x y:y pressed:pressed];

@@ -133,10 +133,12 @@
 		[self.hudLabel.leadingAnchor constraintEqualToAnchor:self.hudContainer.leadingAnchor constant:10.0],
 		[self.hudLabel.trailingAnchor constraintEqualToAnchor:self.hudContainer.trailingAnchor constant:-10.0],
 
-		[self.inputOverlay.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+		// overlay 与画面视图同区域（safeArea.top+36 到 keyInputView.top），
+		// 这样触控板/触屏坐标与画面像素一一对应，光标不会偏上 36pt。
+		[self.inputOverlay.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:36.0],
 		[self.inputOverlay.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
 		[self.inputOverlay.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
-		[self.inputOverlay.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+		[self.inputOverlay.bottomAnchor constraintEqualToAnchor:self.keyInputView.topAnchor],
 	]];
 
 	UITapGestureRecognizer *tap =

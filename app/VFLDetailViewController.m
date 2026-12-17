@@ -503,8 +503,10 @@
 }
 
 - (void)memorySliderChanged:(UISlider *)sender {
+	// 先按 512 对齐，再对最终 MB 值取下限（之前括号错把 /512 的结果取 MAX(512,..)，
+	// 导致任何值都算成 512*512=262144 MB）。
 	unsigned long long megabytes =
-		(unsigned long long)(MAX(512.0, roundf(sender.value / 512.0)) * 512.0);
+		(unsigned long long)MAX(512.0, roundf(sender.value / 512.0) * 512.0);
 	sender.value = (float)megabytes;
 	self.definition.memoryMB = megabytes;
 	self.memoryValueLabel.text = [NSString stringWithFormat:@"%llu MB", megabytes];
