@@ -193,8 +193,13 @@ static VZVirtualMachineConfiguration *VFLConfigurationFail(NSError **error,
 	if (definition.displayCount > 0
 		&& NSClassFromString(@"VZVirtioGraphicsDeviceConfiguration") != nil
 		&& NSClassFromString(@"VZVirtioGraphicsScanoutConfiguration") != nil) {
+		// scanout 分辨率：默认 1600x1200（4:3），比旧的 1280x800 多 56% 像素，
+		// 显示时是缩小而非放大插值，明显更清晰。可在 VM JSON 里用
+		// displayWidth/displayHeight 覆盖（VZ 只在启动前接受这些配置）。
+		NSUInteger scanWidth = definition.displayWidth > 0 ? definition.displayWidth : 1600;
+		NSUInteger scanHeight = definition.displayHeight > 0 ? definition.displayHeight : 1200;
 		id scanout = [[NSClassFromString(@"VZVirtioGraphicsScanoutConfiguration") alloc]
-					  initWithWidthInPixels:1280 heightInPixels:800];
+					  initWithWidthInPixels:scanWidth heightInPixels:scanHeight];
 		if (scanout != nil) {
 			VZVirtioGraphicsDeviceConfiguration *graphics =
 				VFLNewInstance(VZVirtioGraphicsDeviceConfiguration);

@@ -58,7 +58,7 @@ static NSArray<NSString *> *VFLKnownDefinitionKeys(void) {
 			@"name", @"kernel", @"initrd", @"disks", @"readOnlyDisks", @"memoryMB",
 			@"cpuCount", @"commandLine", @"distro", @"network", @"mac", @"displays",
 			@"firstBoot", @"bootMode", @"efiFirmware",
-			@"graphicalInitrd", @"installerMode", @"displayAspect",
+			@"graphicalInitrd", @"installerMode", @"displayAspect", @"displayWidth", @"displayHeight",
 		];
 	});
 	return keys;
@@ -126,6 +126,8 @@ NSString *VFLSocketPath(void) {
 		_bootMode = VFLBootModeKernel;
 		_installerMode = VFLInstallerModeGraphical;
 	_displayAspect = @"";
+	_displayWidth = 1600;
+	_displayHeight = 1200;
 	}
 	return self;
 }
@@ -139,6 +141,10 @@ NSString *VFLSocketPath(void) {
 	definition.initrdPath = VFLJSONValue(source[@"initrd"], NSString.class) ?: @"";
 	definition.graphicalInitrdPath = VFLJSONValue(source[@"graphicalInitrd"], NSString.class) ?: @"";
 	definition.displayAspect = VFLJSONValue(source[@"displayAspect"], NSString.class) ?: @"";
+	NSNumber *dw = VFLJSONValue(source[@"displayWidth"], NSNumber.class);
+	NSNumber *dh = VFLJSONValue(source[@"displayHeight"], NSNumber.class);
+	definition.displayWidth = dw != nil ? dw.unsignedIntegerValue : 1600;
+	definition.displayHeight = dh != nil ? dh.unsignedIntegerValue : 1200;
 	definition.installerMode = [VFLJSONValue(source[@"installerMode"], NSString.class) isEqualToString:@"text"]
 		? VFLInstallerModeText : VFLInstallerModeGraphical;
 
@@ -189,6 +195,8 @@ NSString *VFLSocketPath(void) {
 		@"graphicalInitrd": self.graphicalInitrdPath ?: @"",
 		@"installerMode": self.installerMode == VFLInstallerModeText ? @"text" : @"graphical",
 		@"displayAspect": self.displayAspect ?: @"",
+		@"displayWidth": @(self.displayWidth),
+		@"displayHeight": @(self.displayHeight),
 		@"disks": self.diskPaths ?: @[],
 		@"readOnlyDisks": self.readOnlyDisks ?: @[],
 		@"memoryMB": @(self.memoryMB),

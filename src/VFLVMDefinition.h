@@ -48,6 +48,9 @@ typedef NS_ENUM(NSInteger, VFLInstallerMode) {
 @property (nonatomic, assign) VFLInstallerMode installerMode;
 /// 显示比例锁："4:3"/"16:9"/"16:10" 等；空表示自动（画面铺满容器）。
 @property (nonatomic, copy) NSString *displayAspect;
+/// 客户机显卡 scanout 分辨率（像素）。0/0 = 默认 1600x1200（4:3，清晰）。
+@property (nonatomic, assign) NSUInteger displayWidth;
+@property (nonatomic, assign) NSUInteger displayHeight;
 /// 第一块是系统盘；ISO 之类的附加盘按顺序排在后面。
 @property (nonatomic, copy) NSArray<NSString *> *diskPaths;
 /// 只读盘的下标集合（ISO 必须只读，否则安装器会试图往里写）。
