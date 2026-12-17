@@ -86,6 +86,10 @@ vfl kill "虚拟机 1"        # 强制关机
 
 注：这是 App 显示层的比例适配，不改 guest 显卡分辨率（scanout 固定 1280×800）。guest 运行时改分辨率，锁比例模式下画面仍按设定比例显示。
 
+## 显示 DPI 设置（0.3.28+，X11 only）
+
+iPad 屏幕物理 DPI ~265，Linux guest 经 virtio-gpu 看不到物理 DPI，默认按 96 DPI 画 UI → 按钮偏小。App「设置 → 显示 DPI (X11)」提供 slider（96~384）+ 模拟登录界面实时预览按钮大小，选虚拟机后往其串口注入命令写 `/etc/X11/Xresources/99-vfl-dpi`（`Xft.dpi: N`）。这是 X11 标准机制，KDE/GNOME/XFCE 通用，一次性写入永久生效、以后可再改。前提：目标 VM 正在运行、串口已登录 root shell。**只生效于 X11 会话**——Wayland 不读 Xft.dpi，各家 compositor 需单独设缩放。
+
 ## 画面黑屏的修复（已验证）
 
 画面视图依赖 VZHostCompat hook 的 `vz_host_vm_started()`：hook 会扣住启动前的 `process_frame_update`，等这个函数被调用才放行。VFL 早期漏了这一步，导致 framebuffer `observers=1` 但 `_lastFrameUpdate=0`（一帧不来）。修复（0.3.10）：
@@ -117,6 +121,7 @@ kernel-direct 下 VFL 用 host 上的 kernel+initrd 启动，装完系统后要�
 
 ## 版本历史（近期）
 
+- 0.3.28 — X11 DPI 设置工具（slider 预览 + 选 VM 写 Xresources）
 - 0.3.19 — **host 层修 4K guest Oops**：重编译 VMM hook，强制 4K IPA granule + mlock guest RAM；实测完整安装无崩溃并成功从系统盘启动
 - 0.3.18 — 触屏鼠标指针（`_VZScreenCoordinatePointerEvent`）
 - 0.3.17 — GUI HID 键盘（`_VZKeyEvent`，图形安装器可操作）
