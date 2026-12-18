@@ -95,8 +95,9 @@ static UIImage *VFLOverlayCursorImage(void) {
 			// 双指滚动兜底（UIKit）：转成客户机滚轮事件。
 			UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc]
 				initWithTarget:self action:@selector(handlePanScroll:)];
-			pan.minimumNumberOfTouches = 2;
-			pan.maximumNumberOfTouches = 2;
+			// 不限制触摸数：触控板双指滑动在 iPadOS 上可能只报 1 个间接触摸，
+			// 或用 hover 手势；单指 pan 也接，由 allowedTouchTypes 区分。
+			pan.allowedTouchTypes = @[ @(UITouchTypeIndirectPointer) ];
 			pan.delegate = self;
 			[self addGestureRecognizer:pan];
 			self.scrollPan = pan;
@@ -196,7 +197,12 @@ static UIImage *VFLOverlayCursorImage(void) {
 /// 双指滚动：UIPan 的 translation 差分 → HID 滚轮事件（VMOI 兜底方案）。
 - (void)handlePanScroll:(UIPanGestureRecognizer *)pan {
 	if (self.hidInput == nil || !self.inputEnabled) return;
+	static uint64_t scrollLog = 0;
+	uint64_t sl = __sync_add_and_fetch(&scrollLog, 1);
 	CGPoint t = [pan translationInView:self];
+	if (sl <= 5) NSLog(@"[VFL overlay] pan#%llu state=%ld touches=%lu t=%.0f,%.0f",
+		(unsigned long long)sl, (long)pan.state,
+		(unsigned long)pan.numberOfTouches, t.x, t.y);
 	UIGestureRecognizerState st = pan.state;
 	NSUInteger phase = st == UIGestureRecognizerStateBegan ? 1
 		: st == UIGestureRecognizerStateEnded || st == UIGestureRecognizerStateCancelled ? 8 : 4;
