@@ -182,6 +182,14 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 	_lastMessage = [message copy];
 	NSArray *observers = [_observers allObjects];
 	[_lock unlock];
+	// VM 活跃标记：SpringBoard tweak（VFLKeyboardTweak）据此抑制系统快捷键
+	// （Command+Tab 会让越狱 iPadOS 的 SpringBoard 崩 → 安全模式）。
+	if (state == VFLMachineStateRunning) {
+		[[NSFileManager defaultManager] createFileAtPath:@"/tmp/vfl-vm-active"
+												contents:nil attributes:nil];
+	} else if (state == VFLMachineStateStopped || state == VFLMachineStateError) {
+		[[NSFileManager defaultManager] removeItemAtPath:@"/tmp/vfl-vm-active" error:nil];
+	}
 	NSLog(@"[VFL] %@ 状态 %@：%@", self.definition.name, VFLMachineStateText(state), message);
 	for (id<VFLSessionObserver> observer in observers) {
 		[observer session:self didChangeState:state message:message];

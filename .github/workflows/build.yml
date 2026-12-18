@@ -104,19 +104,33 @@ jobs:
           strings vendor/app/Frameworks/LaunchServicesCompat.dylib | grep -q "VFL force IPA granule 4K"
           strings vendor/app/Frameworks/LaunchServicesCompat.dylib | grep -q "VFL wire guest RAM"
 
+      - name: 编译 SpringBoard 键盘 tweak（拦 Command+Tab 防 safemode）
+        run: |
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          xcrun --sdk iphoneos clang -arch arm64e -miphoneos-version-min=16.0 \
+            -isysroot "$SDK" -dynamiclib -fblocks -framework Foundation \
+            -Wl,-undefined,dynamic_lookup \
+            -install_name /var/jb/usr/lib/TweakInject/VFLKeyboardTweak.dylib \
+            tweak/VFLKeyboardTweak.m -o /tmp/VFLKeyboardTweak.dylib
+          tools/ldid -S /tmp/VFLKeyboardTweak.dylib
+          mkdir -p layout/usr/lib/TweakInject
+          cp /tmp/VFLKeyboardTweak.dylib layout/usr/lib/TweakInject/
+          cp tweak/VFLKeyboardTweak.plist layout/usr/lib/TweakInject/
+          strings layout/usr/lib/TweakInject/VFLKeyboardTweak.dylib | grep -q "vfl-vm-active"
+
       - name: 编译并打包 rootless deb
         run: make package FINALPACKAGE=1
 
       - name: 校验 deb 架构与包内路径
         run: |
           set -euo pipefail
-          deb="packages/com.twoyears666.vfl_0.3.57_iphoneos-arm64.deb"
+          deb="packages/com.twoyears666.vfl_0.3.58_iphoneos-arm64.deb"
           test -f "$deb" || { echo "找不到 $deb"; ls -l packages; exit 1; }
           echo "产物：$deb"
           dpkg-deb -f "$deb" Architecture | grep -qx iphoneos-arm64
           version="$(dpkg-deb -f "$deb" Version)"
           echo "版本：$version"
-          test "$version" = "0.3.57"
+          test "$version" = "0.3.58"
           listing="$(dpkg-deb -c "$deb")"
           echo "$listing"
           grep -q 'var/jb/Applications/VFL.app/VFL' <<<"$listing"
