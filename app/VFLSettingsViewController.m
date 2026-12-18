@@ -6,6 +6,7 @@
 #import "VFLVMDefinition.h"
 #import "VFLVirtualization.h"
 #import "VFLDpiSetupViewController.h"
+#import "VFLCustomButtonsViewController.h"
 
 @interface VFLSettingsViewController ()
 
@@ -80,6 +81,7 @@
 		@[
 			@[ @"控制条位置", [self controlBarCornerName] ],
 			@[ @"控制条透明度", [self controlBarOpacityName] ],
+			@[ @"自定义虚拟按钮", @"添加/删除按键" ],
 		],
 	];
 }
@@ -174,7 +176,8 @@
 	cell.textLabel.text = row[0];
 	cell.detailTextLabel.text = row[1];
 	if ([row[0] isEqualToString:@"仓库"] || [row[0] isEqualToString:@"显示 DPI (X11)"]
-		|| [row[0] isEqualToString:@"控制条位置"] || [row[0] isEqualToString:@"控制条透明度"]) {
+		|| [row[0] isEqualToString:@"控制条位置"] || [row[0] isEqualToString:@"控制条透明度"]
+		|| [row[0] isEqualToString:@"自定义虚拟按钮"]) {
 		cell.selectionStyle = UITableViewCellSelectionStyleDefault;
 		cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
 	} else {
@@ -205,6 +208,11 @@
 	}
 	if ([row[0] isEqualToString:@"控制条透明度"]) {
 		[self chooseControlBarOpacity];
+		return;
+	}
+	if ([row[0] isEqualToString:@"自定义虚拟按钮"]) {
+		VFLCustomButtonsViewController *controller = [[VFLCustomButtonsViewController alloc] init];
+		[self.navigationController pushViewController:controller animated:YES];
 		return;
 	}
 	// 长按/点按路径直接复制，方便在 iSH 或终端里用。

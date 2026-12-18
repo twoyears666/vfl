@@ -2,6 +2,7 @@
 // Copyright 2026 twoyears666
 
 #import "VFLKeyInputView.h"
+#import "VFLCustomButtons.h"
 
 #pragma mark - 按键映射
 
@@ -237,6 +238,26 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 		button.layer.borderWidth = 0.5;
 		button.layer.borderColor = UIColor.separatorColor.CGColor;
 		button.tag = usage;
+		[button addTarget:self action:@selector(accessoryTapped:) forControlEvents:UIControlEventTouchUpInside];
+		[scroll addSubview:button];
+		x += width + 6.0;
+	}
+	// 自定义虚拟按钮（用户添加的任意按键）。
+	for (NSDictionary<NSString *, id> *custom in [VFLCustomButtons buttons]) {
+		NSString *title = [custom[@"title"] isKindOfClass:NSString.class] ? custom[@"title"] : @"?";
+		NSNumber *usageNumber = [custom[@"usage"] isKindOfClass:NSNumber.class] ? custom[@"usage"] : nil;
+		if (usageNumber == nil) continue;
+		CGFloat width = title.length > 3 ? 62.0 : 48.0;
+		UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+		button.frame = CGRectMake(x, 6.0, width, 40.0);
+		[button setTitle:title forState:UIControlStateNormal];
+		button.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+		[button setTitleColor:UIColor.systemBlueColor forState:UIControlStateNormal];
+		button.backgroundColor = UIColor.tertiarySystemBackgroundColor;
+		button.layer.cornerRadius = 7.0;
+		button.layer.borderWidth = 0.5;
+		button.layer.borderColor = UIColor.separatorColor.CGColor;
+		button.tag = (NSInteger)usageNumber.unsignedShortValue;
 		[button addTarget:self action:@selector(accessoryTapped:) forControlEvents:UIControlEventTouchUpInside];
 		[scroll addSubview:button];
 		x += width + 6.0;
