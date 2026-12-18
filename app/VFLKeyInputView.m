@@ -333,6 +333,8 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 /// viewDidLoad SIGSEGV → SpringBoard 崩溃 → iPad 进安全模式）。VMOI 用越狱
 /// tweak 拦，我们在 App 层用 keyCommands 先消费，转成 HID 发给 guest。
 - (NSArray<UIKeyCommand *> *)keyCommands {
+	static uint64_t kcCount = 0;
+	if (__sync_add_and_fetch(&kcCount, 1) <= 3) NSLog(@"[VFL key] keyCommands queried");
 	UIKeyCommand *cmdTab = [UIKeyCommand keyCommandWithInput:@"\t"
 											  modifierFlags:UIKeyModifierCommand
 													 action:@selector(handleCommandTab:)];
@@ -346,6 +348,7 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 
 - (void)handleCommandTab:(UIKeyCommand *)command {
 	(void)command;
+	NSLog(@"[VFL key] Command+Tab intercepted");
 	if (self.hidHandler != nil) {
 		self.hidHandler(0xE3, YES);   // Command down
 		self.hidHandler(0x2B, YES);   // Tab down

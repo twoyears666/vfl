@@ -26,6 +26,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// （letterbox/pillarbox），格式如 "4:3" / "16:9" / "16:10"。guest 改分辨率时
 /// 保持此比例不变。解析失败则退回自动。
 @property (nonatomic, copy, nullable) NSString *aspectRatio;
+/// guest 显示像素尺寸（光标位置换算用）；由 HostService 从 VM definition 传入。
+@property (nonatomic, assign) CGSize guestSize;
 
 /// 触屏操作时隐藏 guest 光标（触屏不需要鼠标指针），触控板时恢复。
 void VFLCursorSetHiddenForTouch(BOOL hidden);

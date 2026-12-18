@@ -288,17 +288,9 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 	id device = [touchDevices isKindOfClass:NSArray.class] ? [touchDevices firstObject] : nil;
 	self.touchDevice = [device respondsToSelector:NSSelectorFromString(@"sendMultiTouchEvents:")] ? device : nil;
 
-	// guest 尺寸（光标位置换算）：从 scanout 配置读（framebufferSize KVC 读不到）。
-	NSArray *gfx = VFLObjectForKey(self.machine, @"_graphicsDevices")
-		?: VFLObjectForKey(self.machine, @"graphicsDevices");
-	id gd = [gfx isKindOfClass:NSArray.class] ? [gfx firstObject] : nil;
-	NSArray *scanouts = VFLObjectForKey(gd, @"scanouts");
-	id scanout = [scanouts isKindOfClass:NSArray.class] ? [scanouts firstObject] : nil;
-	NSNumber *sw = VFLObjectForKey(scanout, @"widthInPixels");
-	NSNumber *sh = VFLObjectForKey(scanout, @"heightInPixels");
-	if ([sw isKindOfClass:NSNumber.class] && [sh isKindOfClass:NSNumber.class]
-		&& sw.doubleValue > 0 && sh.doubleValue > 0) {
-		gVFLGuestSize = CGSizeMake(sw.doubleValue, sh.doubleValue);
+	// guest 尺寸：由 HostService 从 definition 传入（scanout 配置在 device 对象上读不到）。
+	if (self.guestSize.width > 0 && self.guestSize.height > 0) {
+		gVFLGuestSize = self.guestSize;
 	}
 	NSLog(@"[VFL cursor] guest size %.0fx%.0f", gVFLGuestSize.width, gVFLGuestSize.height);
 	// 安装 cursor hook + 建光标视图

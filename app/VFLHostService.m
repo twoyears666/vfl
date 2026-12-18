@@ -81,6 +81,8 @@
 		if (display != nil) {
 			display.hidInput = hid;
 			display.aspectRatio = session.definition.displayAspect;
+			display.guestSize = CGSizeMake(session.definition.displayWidth,
+										   session.definition.displayHeight);
 			strongSelf.displayViews[name] = display;
 			NSLog(@"[VFL] 已提前建画面视图（start 之前，比例=%@）",
 				  display.aspectRatio.length > 0 ? display.aspectRatio : @"自动");
