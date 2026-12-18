@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 twoyears666
 #import <objc/message.h>
+#import <dlfcn.h>
 
 #import "VFLScrollRecognizer.h"
 #import "VFLHIDInput.h"
@@ -55,10 +56,36 @@
 			  raw.dx, raw.dy, accel.dx, accel.dy);
 	}
 
-	// VMOI 映射：iPad Y 向下 → guest Y 向上，所以 dy 取负；发加速 delta。
-	// phase：触控板用 4(changed)，由delta结束自然停下（简化，不做 momentum 桥）。
-	if (self.hidInput != nil && (fabs(raw.dx) > 0.01 || fabs(raw.dy) > 0.01)) {
-		[self.hidInput sendScrollDeltaX:accel.dx deltaY:accel.dy phase:4];
+	// phase 从 HID event flags 解析（VMOI 方案，比 UIScrollEvent.phase 可靠）：
+	// flags>>24 的低字节是 HID 接触相位位：0x01=began 0x02=changed
+	// 0x04=ended 0x08=cancelled 0x80=mayBegin → VZ 的 phase 位。
+	NSUInteger phase = 4;  // 默认 changed
+	id hidEvent = [event respondsToSelector:NSSelectorFromString(@"_hidEvent")]
+		? ((id (*)(id, SEL))objc_msgSend)(event, NSSelectorFromString(@"_hidEvent")) : nil;
+	if (hidEvent != nil) {
+		static uint32_t (*getFlags)(CFTypeRef);
+		static dispatch_once_t once;
+		dispatch_once(&once, ^{
+			getFlags = (uint32_t (*)(CFTypeRef))dlsym(RTLD_DEFAULT, "IOHIDEventGetEventFlags");
+		});
+		if (getFlags != NULL) {
+			uint32_t flags = getFlags((__bridge CFTypeRef)hidEvent);
+			NSUInteger bits = (flags >> 24) & 0xff;
+			NSUInteger p = ((bits & 0x01) ? 0x01 : 0) |
+						   ((bits & 0x02) ? 0x04 : 0) |
+						   ((bits & 0x04) ? 0x08 : 0) |
+						   ((bits & 0x08) ? 0x10 : 0) |
+						   ((bits & 0x80) ? 0x20 : 0);
+			if (p != 0) phase = p;
+			if (n <= 8) {
+				NSLog(@"[VFL scroll] #%llu flags=0x%08x bits=0x%lx phase=0x%lx",
+					  (unsigned long long)n, flags, (unsigned long)bits, (unsigned long)p);
+			}
+		}
+	}
+	if (self.hidInput != nil && (fabs(raw.dx) > 0.01 || fabs(raw.dy) > 0.01 || (phase & 8))) {
+		// 用 raw delta（VMOI 也是 raw）：guest 自己处理加速，避免 iPad 曲线叠加。
+		[self.hidInput sendScrollDeltaX:raw.dx deltaY:raw.dy phase:phase];
 	}
 
 	// 必须调 super：UIKit 依赖父类实现驱动识别流程（VMOI 也是先处理再 super）。
