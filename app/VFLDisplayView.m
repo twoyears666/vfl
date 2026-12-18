@@ -288,13 +288,19 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 	id device = [touchDevices isKindOfClass:NSArray.class] ? [touchDevices firstObject] : nil;
 	self.touchDevice = [device respondsToSelector:NSSelectorFromString(@"sendMultiTouchEvents:")] ? device : nil;
 
-	// guest 尺寸（光标位置换算）
-	id fb = self.framebuffers.firstObject;
-	NSValue *sz = fb != nil ? VFLObjectForKey(fb, @"framebufferSize") : nil;
-	if ([sz isKindOfClass:NSValue.class]) {
-		CGSize gs = sz.CGSizeValue;
-		if (gs.width > 0 && gs.height > 0) gVFLGuestSize = gs;
+	// guest 尺寸（光标位置换算）：从 scanout 配置读（framebufferSize KVC 读不到）。
+	NSArray *gfx = VFLObjectForKey(self.machine, @"_graphicsDevices")
+		?: VFLObjectForKey(self.machine, @"graphicsDevices");
+	id gd = [gfx isKindOfClass:NSArray.class] ? [gfx firstObject] : nil;
+	NSArray *scanouts = VFLObjectForKey(gd, @"scanouts");
+	id scanout = [scanouts isKindOfClass:NSArray.class] ? [scanouts firstObject] : nil;
+	NSNumber *sw = VFLObjectForKey(scanout, @"widthInPixels");
+	NSNumber *sh = VFLObjectForKey(scanout, @"heightInPixels");
+	if ([sw isKindOfClass:NSNumber.class] && [sh isKindOfClass:NSNumber.class]
+		&& sw.doubleValue > 0 && sh.doubleValue > 0) {
+		gVFLGuestSize = CGSizeMake(sw.doubleValue, sh.doubleValue);
 	}
+	NSLog(@"[VFL cursor] guest size %.0fx%.0f", gVFLGuestSize.width, gVFLGuestSize.height);
 	// 安装 cursor hook + 建光标视图
 	VFLInstallCursorHook();
 	if (gVFLCursorImageView == nil) {

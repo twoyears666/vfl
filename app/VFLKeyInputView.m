@@ -333,11 +333,15 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 /// viewDidLoad SIGSEGV → SpringBoard 崩溃 → iPad 进安全模式）。VMOI 用越狱
 /// tweak 拦，我们在 App 层用 keyCommands 先消费，转成 HID 发给 guest。
 - (NSArray<UIKeyCommand *> *)keyCommands {
-	return @[
-		[UIKeyCommand keyCommandWithInput:@"\t"
-							modifierFlags:UIKeyModifierCommand
-								   action:@selector(handleCommandTab:)],
-	];
+	UIKeyCommand *cmdTab = [UIKeyCommand keyCommandWithInput:@"\t"
+											  modifierFlags:UIKeyModifierCommand
+													 action:@selector(handleCommandTab:)];
+	// iOS 15+：系统快捷键（Command+Tab）默认优先于 App 的 keyCommands；
+	// 必须设置 wantsPriorityOverSystemBehavior 才能让 App 先拿到。
+	if (@available(iOS 15.0, *)) {
+		cmdTab.wantsPriorityOverSystemBehavior = YES;
+	}
+	return @[ cmdTab ];
 }
 
 - (void)handleCommandTab:(UIKeyCommand *)command {
