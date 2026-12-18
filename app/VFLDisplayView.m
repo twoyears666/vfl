@@ -119,16 +119,26 @@ static void VFLCursorTrampoline(id self, SEL sel, id fb, VFLFrameUpdateSharedPtr
 			dispatch_async(dispatch_get_main_queue(), ^{
 				UIView *host = gVFLCursorImageView.superview;
 				if (host != nil && gVFLCursorPixelSize.width > 0) {
-					CGRect area = host.bounds;
 					CGFloat gw = gVFLGuestSize.width > 0 ? gVFLGuestSize.width : 1600;
 					CGFloat gh = gVFLGuestSize.height > 0 ? gVFLGuestSize.height : 1200;
-					// 等比缩放：用 min(sx,sy) 避免非等比拉伸导致光标变窄/变形。
+					// 光标区域必须和画面 letterbox 后的区域一致（不是整个 bounds），
+					// 否则画面留黑边时光标位置会偏。
+					CGRect area = host.bounds;
+					double target = gw / gh;
+					double actual = area.size.width / area.size.height;
+					if (actual > target) {
+						area.size.width = area.size.height * target;
+						area.origin.x = (host.bounds.size.width - area.size.width) / 2.0;
+					} else {
+						area.size.height = area.size.width / target;
+						area.origin.y = (host.bounds.size.height - area.size.height) / 2.0;
+					}
 					CGFloat scale = MIN(area.size.width / gw, area.size.height / gh);
 					CGSize sz = CGSizeMake(gVFLCursorPixelSize.width * scale,
 										   gVFLCursorPixelSize.height * scale);
 					gVFLCursorImageView.frame = CGRectMake(
-						(CGFloat)gx * scale - gVFLCursorHotspot.x * scale,
-						(CGFloat)gy * scale - gVFLCursorHotspot.y * scale,
+						area.origin.x + (CGFloat)gx * scale - gVFLCursorHotspot.x * scale,
+						area.origin.y + (CGFloat)gy * scale - gVFLCursorHotspot.y * scale,
 						sz.width, sz.height);
 				}
 			});
