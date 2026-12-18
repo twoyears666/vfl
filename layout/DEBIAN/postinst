@@ -31,6 +31,16 @@ chmod 775 "$data/vms" "$data/disks" "$data/boot" "$data/efi" 2>/dev/null || true
 plist=/var/jb/Library/LaunchDaemons/com.twoyears666.vfl.daemon.plist
 launchctl load "$plist" >/dev/null 2>&1 || true
 
+# SpringBoard tweak（拦 Command+Tab 防 safemode）：加 trustcache，
+# 否则 ElleKit 加载时可能因未信任被拒（VMOI postinst 同款）。
+tweak=/var/jb/usr/lib/TweakInject/VFLKeyboardTweak.dylib
+if [ -f "$tweak" ] && [ -x /var/jb/usr/bin/jbctl ] && [ -x /var/jb/usr/bin/ldid ]; then
+	cdhash=$(/var/jb/usr/bin/ldid -h "$tweak" 2>/dev/null | sed -n 's/^CDHash=//p' | head -1)
+	if [ -n "$cdhash" ]; then
+		/var/jb/usr/bin/jbctl trustcache add "$cdhash" >/dev/null 2>&1 || true
+	fi
+fi
+
 # 只结束我们自己的进程，按命令行路径匹配（不用裸 PID，避免 PID 复用误杀）。
 # 用 TERM 而不是 -9：App 会自己收尾；杀不掉也不影响安装结果。
 pkill -f "/Applications/VFL.app/VFL" >/dev/null 2>&1 || true

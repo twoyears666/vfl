@@ -267,9 +267,12 @@ static UIImage *VFLOverlayCursorImage(void) {
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
 	static uint64_t tc = 0;
 	uint64_t n = __sync_add_and_fetch(&tc, 1);
-	// 触屏操作：显示 guest 光标（手指点哪光标到哪）。
-	VFLCursorSetHiddenForTouch(YES);  // 触屏：隐藏 guest 光标
 	for (UITouch *touch in touches) {
+		// 只有触屏（direct）才隐藏 guest 光标；触控板点击是 indirect pointer，
+		// 不能隐藏（之前无条件隐藏 → 按住鼠标时光标消失）。
+		if (touch.type == UITouchTypeDirect) {
+			VFLCursorSetHiddenForTouch(YES);
+		}
 		if (n <= 5) {
 			NSLog(@"[VFL overlay] touchBegan#%llu type=%ld at=%.0f,%.0f enabled=%d",
 				  (unsigned long long)n, (long)touch.type,
