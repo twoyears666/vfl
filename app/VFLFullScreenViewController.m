@@ -168,6 +168,16 @@
 	[[NSNotificationCenter defaultCenter] addObserver:self
 		selector:@selector(externalKeyboardChanged:)
 			name:GCKeyboardDidDisconnectNotification object:nil];
+	// SpringBoard 崩溃/重启（安全模式）后 App 可能丢第一响应者，回到前台时重新聚焦。
+	[[NSNotificationCenter defaultCenter] addObserver:self
+		selector:@selector(appDidBecomeActive:)
+			name:UIApplicationDidBecomeActiveNotification object:nil];
+}
+
+- (void)appDidBecomeActive:(NSNotification *)note {
+	dispatch_async(dispatch_get_main_queue(), ^{
+		[self.keyInputView focus];
+	});
 }
 
 - (void)externalKeyboardChanged:(NSNotification *)note {

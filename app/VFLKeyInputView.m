@@ -141,7 +141,9 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 	if (self.softKeyboardField.isFirstResponder) {
 		[self.softKeyboardField resignFirstResponder];
 	}
-	[self becomeFirstResponder];
+	BOOL ok = [self becomeFirstResponder];
+	NSLog(@"[VFL key] focus -> %@ (softKb=%d)", ok ? @"YES" : @"NO",
+		  self.softKeyboardField.isFirstResponder);
 }
 
 - (void)showSoftKeyboard {
@@ -269,6 +271,7 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 
 - (void)accessoryTapped:(UIButton *)sender {
 	uint16_t usage = (uint16_t)sender.tag;
+	NSLog(@"[VFL key] accessory tap 0x%x", usage);
 	// 修饰键（⇧⌃⌥⌘）：按一下保持、再按一下释放（VMOI 同款）。
 	if (usage >= 0xE0 && usage <= 0xE7) {
 		BOOL held = [self.heldModifiers containsObject:@(usage)];
@@ -428,6 +431,12 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 			continue;
 		}
 		uint16_t usage = (uint16_t)key.keyCode;
+		static uint64_t pressCount = 0;
+		if (__sync_add_and_fetch(&pressCount, 1) <= 10) {
+			NSLog(@"[VFL key] press#%llu usage=0x%x chars=%lu hid=%d",
+				  (unsigned long long)pressCount, usage,
+				  (unsigned long)key.characters.length, self.hidHandler != nil);
+		}
 		// HID 按下：图形安装器需要；修饰键也要发（shift/ctrl 状态）。
 		if (self.hidHandler != nil && usage != 0) {
 			self.hidHandler(usage, YES);
