@@ -115,7 +115,7 @@
 
 	[NSLayoutConstraint activateConstraints:@[
 		[self.terminalView.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor
-													constant:36.0],
+													constant:0.0],
 		[self.terminalView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
 		[self.terminalView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
 		[self.terminalView.bottomAnchor constraintEqualToAnchor:self.keyInputView.topAnchor],
@@ -136,7 +136,7 @@
 
 		// overlay 与画面视图同区域（safeArea.top+36 到 keyInputView.top），
 		// 这样触控板/触屏坐标与画面像素一一对应，光标不会偏上 36pt。
-		[self.inputOverlay.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:36.0],
+		[self.inputOverlay.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:0.0],
 		[self.inputOverlay.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
 		[self.inputOverlay.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
 		[self.inputOverlay.bottomAnchor constraintEqualToAnchor:self.keyInputView.topAnchor],
@@ -365,7 +365,7 @@
 	[self.view insertSubview:display aboveSubview:self.terminalView];
 
 	[NSLayoutConstraint activateConstraints:@[
-		[display.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:36.0],
+		[display.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:0.0],
 		[display.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
 		[display.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
 		[display.bottomAnchor constraintEqualToAnchor:self.keyInputView.topAnchor],
@@ -374,7 +374,6 @@
 	self.displayView = display;
 	// 独立输入层绑定这份 HID + 比例；显示比例跟画面视图一致。
 	self.inputOverlay.hidInput = [[VFLHostService shared] hidInputForVMNamed:self.vmName];
-	self.inputOverlay.displayView = display;
 	self.inputOverlay.aspectRatio = display.aspectRatio;
 	self.displayCount = MAX(self.displayCount, display.displayCount);
 	NSLog(@"[VFL] 画面视图已挂载，framebuffer 数：%lu", (unsigned long)display.displayCount);

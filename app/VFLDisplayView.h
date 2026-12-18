@@ -27,9 +27,6 @@ NS_ASSUME_NONNULL_BEGIN
 /// 保持此比例不变。解析失败则退回自动。
 @property (nonatomic, copy, nullable) NSString *aspectRatio;
 
-/// 控制 guest 光标是否渲染（VZ setShowsCursor）。触屏显示、键盘操作时隐藏。
-- (void)setGuestCursorVisible:(BOOL)visible;
-
 - (void)cancelAllTouches;
 
 @end

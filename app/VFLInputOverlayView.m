@@ -3,7 +3,6 @@
 
 #import "VFLInputOverlayView.h"
 #import "VFLHIDInput.h"
-#import "VFLDisplayView.h"
 
 /// 按 aspectRatio 在 bounds 内算出居中显示区域；nil/非法时铺满。
 static CGRect VFLOverlayAspectFrame(CGRect bounds, NSString *aspectRatio) {
@@ -104,6 +103,15 @@ static UIImage *VFLOverlayCursorImage(void) {
 	if (!inputEnabled) self.cursorView.hidden = YES;
 }
 
+/// 始终拦截显示区域的触摸，避免事件传到下面的 _VZFramebufferView
+/// （它是 AppKit view，收到 UIKit 的 setNeedsLayout 会崩）。
+- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
+	if (!self.inputEnabled) {
+		return [super pointInside:point withEvent:event];
+	}
+	return CGRectContainsPoint(self.bounds, point);
+}
+
 - (void)sendPoint:(CGPoint)point pressed:(BOOL)pressed {
 	CGRect frame = VFLOverlayAspectFrame(self.bounds, self.aspectRatio);
 	if (CGRectIsEmpty(frame)) {
@@ -135,8 +143,6 @@ static UIImage *VFLOverlayCursorImage(void) {
 			  (unsigned long long)n, (long)recognizer.state, p.x, p.y, self.inputEnabled);
 	}
 	// 触控板/键盘操作：隐藏 guest 光标（跟随系统指针）。
-	[self.displayView setGuestCursorVisible:NO];
-	self.cursorView.hidden = YES;
 	[self sendPoint:p pressed:NO];
 }
 
@@ -146,8 +152,6 @@ static UIImage *VFLOverlayCursorImage(void) {
 	static uint64_t tc = 0;
 	uint64_t n = __sync_add_and_fetch(&tc, 1);
 	// 触屏操作：显示 guest 光标（手指点哪光标到哪）。
-	[self.displayView setGuestCursorVisible:YES];
-	self.cursorView.hidden = !self.showsOwnCursor;
 	for (UITouch *touch in touches) {
 		if (n <= 5) {
 			NSLog(@"[VFL overlay] touchBegan#%llu type=%ld at=%.0f,%.0f enabled=%d",

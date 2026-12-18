@@ -14,14 +14,11 @@
 NS_ASSUME_NONNULL_BEGIN
 
 @class VFLHIDInput;
-@class VFLDisplayView;
 
 @interface VFLInputOverlayView : UIView <UIPointerInteractionDelegate>
 
 /// 目标 HID 输入（键盘+鼠标），nil 时只接收不转发。
 @property (nonatomic, strong, nullable) VFLHIDInput *hidInput;
-/// 用于按输入源切换 guest 光标显隐（触屏显示/键盘隐藏）。
-@property (nonatomic, weak, nullable) VFLDisplayView *displayView;
 
 /// 显示比例锁 "W:H"，空=自动铺满。用于把触屏坐标按 letterbox 换算。
 @property (nonatomic, copy, nullable) NSString *aspectRatio;

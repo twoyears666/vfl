@@ -153,14 +153,6 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 	[self teardownFramebufferView];
 }
 
-- (void)setGuestCursorVisible:(BOOL)visible {
-	if (self.framebufferView == nil) return;
-	if ([self.framebufferView respondsToSelector:NSSelectorFromString(@"setShowsCursor:")]) {
-		((void (*)(id, SEL, BOOL))objc_msgSend)(self.framebufferView,
-			NSSelectorFromString(@"setShowsCursor:"), visible);
-	}
-}
-
 #pragma mark - 设备
 
 - (void)reloadDevices {
@@ -272,6 +264,18 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 	}
 	_aspectRatio = [aspectRatio copy];
 	[self setNeedsLayout];
+}
+
+/// 不让触摸传到 sublayer 的 _VZFramebufferView（AppKit view，
+/// 收到 UIKit setNeedsLayout 会崩）。触摸由上层 overlay 处理。
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+	if (self.hidden || !self.userInteractionEnabled) {
+		return nil;
+	}
+	if (CGRectContainsPoint(self.bounds, point)) {
+		return self;  // 只返回自己，不下钻到 framebuffer layer 的 view
+	}
+	return nil;
 }
 
 - (void)layoutSubviews {
