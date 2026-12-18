@@ -77,6 +77,10 @@
 		@[
 			@[ @"显示 DPI (X11)", @"调整并写入虚拟机" ],
 		],
+		@[
+			@[ @"控制条位置", [self controlBarCornerName] ],
+			@[ @"控制条透明度", [self controlBarOpacityName] ],
+		],
 	];
 }
 
@@ -86,14 +90,65 @@
 		case 1: return @"运行环境";
 		case 2: return @"路径";
 		case 3: return @"显示";
+		case 4: return @"控制条";
 		default: return @"";
 	}
+}
+
+- (NSString *)controlBarCornerName {
+	NSArray<NSString *> *names = @[ @"左上", @"右上", @"左下", @"右下" ];
+	NSInteger corner = [NSUserDefaults.standardUserDefaults integerForKey:@"VFLControlBarCorner"];
+	if (corner < 0 || corner >= (NSInteger)names.count) corner = 1;
+	return names[(NSUInteger)corner];
+}
+
+- (NSString *)controlBarOpacityName {
+	if ([NSUserDefaults.standardUserDefaults objectForKey:@"VFLControlBarOpacity"] == nil) {
+		return @"100%";
+	}
+	double value = [NSUserDefaults.standardUserDefaults doubleForKey:@"VFLControlBarOpacity"];
+	return [NSString stringWithFormat:@"%.0f%%", value * 100.0];
+}
+
+- (void)chooseControlBarCorner {
+	NSArray<NSString *> *names = @[ @"左上", @"右上", @"左下", @"右下" ];
+	UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"控制条位置"
+		message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+	for (NSUInteger i = 0; i < names.count; i++) {
+		[sheet addAction:[UIAlertAction actionWithTitle:names[i] style:UIAlertActionStyleDefault
+			handler:^(UIAlertAction *action) {
+				[NSUserDefaults.standardUserDefaults setInteger:(NSInteger)i forKey:@"VFLControlBarCorner"];
+				[self.tableView reloadData];
+			}]];
+	}
+	[sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+	sheet.popoverPresentationController.sourceView = self.view;
+	sheet.popoverPresentationController.sourceRect = self.view.bounds;
+	[self presentViewController:sheet animated:YES completion:nil];
+}
+
+- (void)chooseControlBarOpacity {
+	NSArray<NSNumber *> *values = @[ @1.0, @0.7, @0.4 ];
+	UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"控制条透明度"
+		message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+	for (NSNumber *value in values) {
+		[sheet addAction:[UIAlertAction actionWithTitle:
+			[NSString stringWithFormat:@"%.0f%%", value.doubleValue * 100.0]
+			style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+				[NSUserDefaults.standardUserDefaults setDouble:value.doubleValue forKey:@"VFLControlBarOpacity"];
+				[self.tableView reloadData];
+			}]];
+	}
+	[sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+	sheet.popoverPresentationController.sourceView = self.view;
+	sheet.popoverPresentationController.sourceRect = self.view.bounds;
+	[self presentViewController:sheet animated:YES completion:nil];
 }
 
 #pragma mark - UITableViewDataSource
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
-	return 4;
+	return 5;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
@@ -118,7 +173,8 @@
 	NSArray<NSString *> *row = [self rows][(NSUInteger)indexPath.section][(NSUInteger)indexPath.row];
 	cell.textLabel.text = row[0];
 	cell.detailTextLabel.text = row[1];
-	if ([row[0] isEqualToString:@"仓库"] || [row[0] isEqualToString:@"显示 DPI (X11)"]) {
+	if ([row[0] isEqualToString:@"仓库"] || [row[0] isEqualToString:@"显示 DPI (X11)"]
+		|| [row[0] isEqualToString:@"控制条位置"] || [row[0] isEqualToString:@"控制条透明度"]) {
 		cell.selectionStyle = UITableViewCellSelectionStyleDefault;
 		cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
 	} else {
@@ -141,6 +197,14 @@
 	if ([row[0] isEqualToString:@"显示 DPI (X11)"]) {
 		VFLDpiSetupViewController *dpi = [[VFLDpiSetupViewController alloc] init];
 		[self.navigationController pushViewController:dpi animated:YES];
+		return;
+	}
+	if ([row[0] isEqualToString:@"控制条位置"]) {
+		[self chooseControlBarCorner];
+		return;
+	}
+	if ([row[0] isEqualToString:@"控制条透明度"]) {
+		[self chooseControlBarOpacity];
 		return;
 	}
 	// 长按/点按路径直接复制，方便在 iSH 或终端里用。

@@ -151,6 +151,15 @@
 	[self.terminalView addGestureRecognizer:tap];
 
 	self.controlBar.menu = [self buildControlMenu];
+	// 控制条设置（设置页可调，持久化）。
+	if ([NSUserDefaults.standardUserDefaults objectForKey:@"VFLControlBarCorner"] != nil) {
+		self.controlBar.corner = (VFLControlBarCorner)
+			[NSUserDefaults.standardUserDefaults integerForKey:@"VFLControlBarCorner"];
+	}
+	if ([NSUserDefaults.standardUserDefaults objectForKey:@"VFLControlBarOpacity"] != nil) {
+		self.controlBar.barOpacity =
+			[NSUserDefaults.standardUserDefaults doubleForKey:@"VFLControlBarOpacity"];
+	}
 	// 外接键盘连接时隐藏键盘按钮，HUD 收成圆形三点按钮（参考 VMOI）。
 	self.controlBar.keyboardButtonVisible = (GCKeyboard.coalescedKeyboard == nil);
 	[[NSNotificationCenter defaultCenter] addObserver:self
@@ -598,6 +607,7 @@
 										 identifier:nil
 											handler:^(__kindof UIAction *selected) {
 			weakSelf.controlBar.corner = corner;
+			[NSUserDefaults.standardUserDefaults setInteger:corner forKey:@"VFLControlBarCorner"];
 			[weakSelf rebuildControlMenu];
 		}];
 		action.state = weakSelf.controlBar.corner == corner ? UIMenuElementStateOn : UIMenuElementStateOff;
@@ -613,6 +623,7 @@
 										 identifier:nil
 											handler:^(__kindof UIAction *selected) {
 			weakSelf.controlBar.barOpacity = value.doubleValue;
+			[NSUserDefaults.standardUserDefaults setDouble:value.doubleValue forKey:@"VFLControlBarOpacity"];
 			[weakSelf rebuildControlMenu];
 		}];
 		action.state = fabs(weakSelf.controlBar.barOpacity - value.doubleValue) < 0.01
