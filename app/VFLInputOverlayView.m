@@ -3,6 +3,7 @@
 
 #import "VFLInputOverlayView.h"
 #import "VFLHIDInput.h"
+#import <GameController/GameController.h>
 #import "VFLDisplayView.h"
 
 /// 按 aspectRatio 在 bounds 内算出居中显示区域；nil/非法时铺满。
@@ -89,6 +90,8 @@ static UIImage *VFLOverlayCursorImage(void) {
 			self.hoverRecognizer = hover;
 			UIPointerInteraction *pointer = [[UIPointerInteraction alloc] initWithDelegate:self];
 			[self addInteraction:pointer];
+			// 触控板点击走 GCMouse 按钮（不是 touchesBegan），照抄 VMOI。
+			[self installGCMouseButtons];
 			// 双指滚动兜底（UIKit）：转成客户机滚轮事件。
 			UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc]
 				initWithTarget:self action:@selector(handlePanScroll:)];
@@ -143,6 +146,38 @@ static UIImage *VFLOverlayCursorImage(void) {
 }
 
 #pragma mark - 触控板 hover
+
+/// 触控板点击（GCMouse.leftButton）→ 客户机鼠标按下/松开（VMOI 同款）。
+- (void)installGCMouseButtons {
+	GCMouse *mouse = GCMouse.current;
+	if (mouse == nil) {
+		NSLog(@"[VFL overlay] GCMouse 无（等连接通知）");
+		[[NSNotificationCenter defaultCenter] addObserver:self
+			selector:@selector(gcMouseChanged:) name:GCMouseDidConnectNotification object:nil];
+		return;
+	}
+	__weak typeof(self) weakSelf = self;
+	mouse.mouseInput.leftButton.pressedChangedHandler =
+		^(GCControllerButtonInput *button, float value, BOOL pressed) {
+		typeof(self) strongSelf = weakSelf;
+		if (strongSelf == nil || !strongSelf.inputEnabled) return;
+		CGPoint p = strongSelf.lastNormalized;
+		[strongSelf.hidInput sendPointerAtX:p.x y:p.y pressed:pressed];
+		NSLog(@"[VFL overlay] GC left click pressed=%d at=%.3f,%.3f", pressed, p.x, p.y);
+	};
+	mouse.mouseInput.rightButton.pressedChangedHandler =
+		^(GCControllerButtonInput *button, float value, BOOL pressed) {
+		typeof(self) strongSelf = weakSelf;
+		if (strongSelf == nil || !strongSelf.inputEnabled) return;
+		CGPoint p = strongSelf.lastNormalized;
+		[strongSelf.hidInput sendPointerAtX:p.x y:p.y pressed:pressed];
+	};
+	NSLog(@"[VFL overlay] GCMouse 按钮已装");
+}
+
+- (void)gcMouseChanged:(NSNotification *)note {
+	[self installGCMouseButtons];
+}
 
 - (void)handleHover:(UIHoverGestureRecognizer *)recognizer {
 	static uint64_t hc = 0;
