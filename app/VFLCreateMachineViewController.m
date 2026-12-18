@@ -27,8 +27,6 @@
 @property (nonatomic, strong) UILabel *diskValueLabel;
 @property (nonatomic, strong) UITextField *kernelField;
 @property (nonatomic, strong) UITextField *initrdField;
-/// 安装器类型：0=图形（gtk initrd），1=文本。仅在 GUI 里可选。
-@property (nonatomic, strong) UISegmentedControl *installerControl;
 @property (nonatomic, strong) UISegmentedControl *displayModeControl;
 @property (nonatomic, copy) NSString *isoPath;
 /// 从镜像启动配置解析出的内核参数；为空表示用默认值。
@@ -210,9 +208,6 @@
 	self.initrdField = [self textFieldWithPlaceholder:@"可选"];
 	self.initrdField.keyboardType = UIKeyboardTypeURL;
 
-	// GUI 默认用图形安装器；文本安装器留给无图形环境。
-	self.installerControl = [[UISegmentedControl alloc] initWithItems:@[ @"图形安装器", @"文本安装器" ]];
-	self.installerControl.selectedSegmentIndex = 0;
 
 	UILabel *note = [[UILabel alloc] init];
 	note.text = @"从安装镜像自动提取内核与 initrd（用镜像自带的启动配置解析），直接启动安装器。"
@@ -222,7 +217,6 @@
 	note.textColor = UIColor.secondaryLabelColor;
 
 	return [VFLUIKitFactory cardWithTitle:@"系统" rows:@[
-		[VFLUIKitFactory rowWithTitle:@"安装器" control:self.installerControl],
 		[VFLUIKitFactory rowWithTitle:@"内核" control:self.kernelField],
 		[VFLUIKitFactory rowWithTitle:@"初始内存盘" control:self.initrdField],
 		note,
@@ -477,10 +471,9 @@
 	// 否则内核挂不到根文件系统；空串表示用 VFLVMDefinition 的默认值。
 	definition.commandLine = self.parsedCommandLine ?: @"";
 	definition.graphicalInitrdPath = self.parsedGraphicalInitrd ?: @"";
-	// App 里默认图形安装器；CLI 只有串口，启动时按运行环境选文本安装器。
+	// 安装器类型不再让用户选：GUI 有图形 initrd 就用图形，CLI 自动用文本
+	// （builder 里按 graphicalHost 判断）。
 	definition.displayMode = self.displayModeControl.selectedSegmentIndex == 0 ? @"window" : @"fixed";
-	definition.installerMode = self.installerControl.selectedSegmentIndex == 0
-		? VFLInstallerModeGraphical : VFLInstallerModeText;
 	if (self.isoPath.length > 0) {
 		definition.diskPaths = @[ diskPath, self.isoPath ];
 		definition.readOnlyDisks = @[ @1 ];

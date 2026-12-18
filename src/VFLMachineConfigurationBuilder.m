@@ -116,8 +116,9 @@ static VZVirtualMachineConfiguration *VFLConfigurationFail(NSError **error,
 		// 那里只能用文本安装器。App 二进制里才有 VFLHostService 这个类。
 		BOOL graphicalHost = NSClassFromString(@"VFLHostService") != nil;
 		NSString *initrd = definition.initrdPath;
-		if (graphicalHost && definition.installerMode == VFLInstallerModeGraphical
-			&& definition.graphicalInitrdPath.length > 0) {
+		// 不再让用户选安装器类型（冷配置项已移除）：GUI 有图形 initrd 就用图形，
+		// CLI（无 GUI 类）自动用文本 initrd。
+		if (graphicalHost && definition.graphicalInitrdPath.length > 0) {
 			initrd = definition.graphicalInitrdPath;
 			// 图形安装器要在 framebuffer 上跑。installer 的 detect-console 只在
 			// stdin 是 /dev/tty* 时才启用图形前端；/dev/console 指向串口就会判成

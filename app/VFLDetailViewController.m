@@ -308,8 +308,8 @@
 	displayButton.menu = [self displayMenu];
 
 	UILabel *displayNote = [[UILabel alloc] init];
-	displayNote.text = @"Virtualization.framework 在 iPadOS 上不提供客户机画面视图，"
-					   @"这里只配置客户机的显示设备数量（下次启动生效）。";
+	displayNote.text = @"这里配置客户机的显示设备数量（下次启动生效）。"
+					   @"画面分辨率由启动时的窗口尺寸决定，可在「显示 DPI」里调 UI 缩放。";
 	displayNote.numberOfLines = 0;
 	displayNote.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
 	displayNote.textColor = UIColor.secondaryLabelColor;
