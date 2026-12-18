@@ -73,7 +73,7 @@ static UIImage *VFLOverlayCursorImage(void) {
 		self.backgroundColor = UIColor.clearColor;
 		self.multipleTouchEnabled = YES;
 		self.opaque = NO;
-		_showsOwnCursor = NO;
+		_showsOwnCursor = YES;
 		self.cursorView = [[UIImageView alloc] initWithImage:VFLOverlayCursorImage()];
 		self.cursorView.frame = CGRectMake(0, 0, 24, 30);
 		self.cursorView.hidden = YES;
@@ -120,10 +120,14 @@ static UIImage *VFLOverlayCursorImage(void) {
 	double x = fmin(1.0, fmax(0.0, (point.x - frame.origin.x) / frame.size.width));
 	double y = fmin(1.0, fmax(0.0, (point.y - frame.origin.y) / frame.size.height));
 	self.lastNormalized = CGPointMake(x, y);
-	// 自己画光标：guest 不画指针时用户也能看到位置（参考 VMOI）。
-	// 不自绘光标：guest 光标由 VZ 渲染（setShowsCursor:NO 时 guest 不画，
-	// 但用户选择删掉 VFL 自绘箭头——画面上不再有额外光标层）。
-	// 保留代码路径但 showsOwnCursor=NO 默认关闭。
+	// VFL 自绘光标：本机 VZ 的 setShowsCursor:YES 会崩溃，guest 光标无法渲染，
+	// 只能用自绘箭头（隐藏 iPad 光标 + 自绘跟随）作为唯一稳定的可见光标方案。
+	if (self.showsOwnCursor && self.cursorView != nil) {
+		CGPoint anchor = CGPointMake(frame.origin.x + x * frame.size.width,
+									 frame.origin.y + y * frame.size.height);
+		self.cursorView.frame = CGRectMake(anchor.x - 2.0, anchor.y - 1.0, 24, 30);
+		self.cursorView.hidden = NO;
+	}
 	[self.hidInput sendPointerAtX:x y:y pressed:pressed];
 }
 

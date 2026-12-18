@@ -234,7 +234,7 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 	layer.frame = frame;
 	[self.layer insertSublayer:layer atIndex:0];
 	if ([view respondsToSelector:NSSelectorFromString(@"setShowsCursor:")]) {
-		((void (*)(id, SEL, BOOL))objc_msgSend)(view, NSSelectorFromString(@"setShowsCursor:"), YES);
+		((void (*)(id, SEL, BOOL))objc_msgSend)(view, NSSelectorFromString(@"setShowsCursor:"), NO);
 	}
 	@try {
 		[view setValue:framebuffer forKey:@"framebuffer"];
