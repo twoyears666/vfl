@@ -118,7 +118,14 @@ static VZVirtualMachineConfiguration *VFLConfigurationFail(NSError **error,
 		NSString *initrd = definition.initrdPath;
 		// 不再让用户选安装器类型（冷配置项已移除）：GUI 有图形 initrd 就用图形，
 		// CLI（无 GUI 类）自动用文本 initrd。
-		if (graphicalHost && definition.graphicalInitrdPath.length > 0) {
+		// 但只在「安装器模式」（ISO 还挂在 disks 里）才用 graphicalInitrd——
+		// 装好的系统用 initrd（installed-initrd），否则会被安装器 initrd 覆盖，
+		// 启动后回到安装器（0.3.60 的回归）。
+		BOOL installerMode = NO;
+		for (NSString *path in definition.diskPaths) {
+			if ([path hasPrefix:VFLImagesDirectory()]) { installerMode = YES; break; }
+		}
+		if (graphicalHost && installerMode && definition.graphicalInitrdPath.length > 0) {
 			initrd = definition.graphicalInitrdPath;
 			// 图形安装器要在 framebuffer 上跑。installer 的 detect-console 只在
 			// stdin 是 /dev/tty* 时才启用图形前端；/dev/console 指向串口就会判成
