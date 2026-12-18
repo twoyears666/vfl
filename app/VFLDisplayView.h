@@ -29,6 +29,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// 触屏操作时隐藏 guest 光标（触屏不需要鼠标指针），触控板时恢复。
 void VFLCursorSetHiddenForTouch(BOOL hidden);
+/// 最近一次 guest 光标归一化位置（0..1），供触控板点击使用。
+CGPoint VFLCursorCurrentNormalized(void);
 
 - (void)cancelAllTouches;
 

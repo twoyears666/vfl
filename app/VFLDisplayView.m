@@ -51,6 +51,9 @@ static CGPoint gVFLCursorHotspot = {0, 0};
 static CGSize gVFLGuestSize = {0, 0};
 static BOOL gVFLCursorHiddenForTouch = NO;
 static uint64_t gVFLCursorCount = 0;
+/// 最近一次 guest 光标归一化位置（SDDM 坐标系 0..1），供点击使用（所见即所点）。
+static CGPoint gVFLCursorNormalized = {0, 0};
+CGPoint VFLCursorCurrentNormalized(void) { return gVFLCursorNormalized; }
 
 /// 从 cursor 结构（+0 pixels +8 w +12 h +16 bpp +24/28 hotspot
 /// +32 present +40 changed +48/52 guestXY）读位图。
@@ -101,6 +104,9 @@ static void VFLCursorTrampoline(id self, SEL sel, id fb, VFLFrameUpdateSharedPtr
 		}
 		// 位置每次都更新（不依赖 present/changed），避免光标卡住。
 		if (gx <= 8192 && gy <= 8192) {
+			CGFloat cw = gVFLGuestSize.width > 0 ? gVFLGuestSize.width : 1600;
+			CGFloat ch = gVFLGuestSize.height > 0 ? gVFLGuestSize.height : 1200;
+			gVFLCursorNormalized = CGPointMake(gx / cw, gy / ch);
 			dispatch_async(dispatch_get_main_queue(), ^{
 				UIView *host = gVFLCursorImageView.superview;
 				if (host != nil && gVFLCursorPixelSize.width > 0) {

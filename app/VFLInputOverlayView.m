@@ -161,7 +161,8 @@ static UIImage *VFLOverlayCursorImage(void) {
 		^(GCControllerButtonInput *button, float value, BOOL pressed) {
 		typeof(self) strongSelf = weakSelf;
 		if (strongSelf == nil || !strongSelf.inputEnabled) return;
-		CGPoint p = strongSelf.lastNormalized;
+		CGPoint p = VFLCursorCurrentNormalized();  // 所见即所点：用光标显示位置
+		if (p.x <= 0 && p.y <= 0) p = strongSelf.lastNormalized;
 		[strongSelf.hidInput sendPointerAtX:p.x y:p.y pressed:pressed];
 		NSLog(@"[VFL overlay] GC left click pressed=%d at=%.3f,%.3f", pressed, p.x, p.y);
 	};
