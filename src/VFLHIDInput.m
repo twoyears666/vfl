@@ -147,6 +147,11 @@ BOOL VFLHIDSupported(void) {
 }
 
 - (void)sendScrollDeltaX:(double)dx deltaY:(double)dy phase:(NSUInteger)phase {
+	[self sendScrollDeltaX:dx deltaY:dy acceleratedX:dx acceleratedY:dy phase:phase];
+}
+
+- (void)sendScrollDeltaX:(double)dx deltaY:(double)dy
+			acceleratedX:(double)adx acceleratedY:(double)ady phase:(NSUInteger)phase {
 	if (_pointingDevice == nil) {
 		return;
 	}
@@ -160,7 +165,7 @@ BOOL VFLHIDSupported(void) {
 		"acceleratedScrollingDeltaX:acceleratedScrollingDeltaY:scrollPhase:momentumPhase:");
 	id event = ((id (*)(id, SEL, double, double, double, double, NSUInteger, NSUInteger))objc_msgSend)(
 		[cls alloc], sel,
-		dx, -dy, dx, -dy, (NSUInteger)phase, (NSUInteger)0);
+		dx, -dy, adx, -ady, (NSUInteger)phase, (NSUInteger)0);
 	if (event != nil) {
 		((void (*)(id, SEL, id))objc_msgSend)(
 			_pointingDevice, NSSelectorFromString(@"sendScrollWheelEvents:"), @[ event ]);

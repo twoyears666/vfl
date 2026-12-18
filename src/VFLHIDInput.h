@@ -32,6 +32,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)sendPointerAtX:(double)x y:(double)y pressed:(BOOL)pressed;
 /// 滚轮/双指滚动（deltaX/deltaY 为像素位移，phase 0=began 4=changed 8=ended）。
 - (void)sendScrollDeltaX:(double)dx deltaY:(double)dy phase:(NSUInteger)phase;
+/// 带加速值的滚动（raw 作为 scrollingDelta，accel 作为 acceleratedScrollingDelta）。
+- (void)sendScrollDeltaX:(double)dx deltaY:(double)dy
+			acceleratedX:(double)adx acceleratedY:(double)ady phase:(NSUInteger)phase;
 
 @end
 

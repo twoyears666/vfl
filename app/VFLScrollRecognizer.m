@@ -84,8 +84,10 @@
 		}
 	}
 	if (self.hidInput != nil && (fabs(raw.dx) > 0.01 || fabs(raw.dy) > 0.01 || (phase & 8))) {
-		// 用 raw delta（VMOI 也是 raw）：guest 自己处理加速，避免 iPad 曲线叠加。
-		[self.hidInput sendScrollDeltaX:raw.dx deltaY:raw.dy phase:phase];
+		// 同时传 raw（scrollingDelta）和 iPad 加速值（acceleratedScrollingDelta）。
+		// 只用 raw 时 guest 几乎不动（raw 很小）；guest 通常用加速值。
+		[self.hidInput sendScrollDeltaX:raw.dx deltaY:raw.dy
+						   acceleratedX:accel.dx acceleratedY:accel.dy phase:phase];
 	}
 
 	// 必须调 super：UIKit 依赖父类实现驱动识别流程（VMOI 也是先处理再 super）。
