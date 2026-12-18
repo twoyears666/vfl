@@ -93,15 +93,25 @@ static UIImage *VFLOverlayCursorImage(void) {
 			[self addInteraction:pointer];
 			// 触控板点击走 GCMouse 按钮（不是 touchesBegan），照抄 VMOI。
 			[self installGCMouseButtons];
-			// 双指滚动兜底（UIKit）：转成客户机滚轮事件。
-			UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc]
+			// 触控板滚动：照抄 VMOI —— allowedScrollTypesMask 是关键开关，
+			// allowedTouchTypes=@[] 表示这是滚轮识别器（不是触摸识别器）。
+			VFLScrollRecognizer *scroll = [[VFLScrollRecognizer alloc]
+				initWithTarget:self action:@selector(handleScrollFallback:)];
+			if (@available(iOS 13.0, *)) {
+				scroll.allowedScrollTypesMask = UIScrollTypeMaskAll;
+			}
+			scroll.allowedTouchTypes = @[];
+			scroll.cancelsTouchesInView = NO;
+			scroll.hidInput = self.hidInput;
+			[self addGestureRecognizer:scroll];
+			// 触屏双指滚动（VMOI 同款）：allowedTouchTypes=Direct, min/max=2。
+			UIPanGestureRecognizer *touchScroll = [[UIPanGestureRecognizer alloc]
 				initWithTarget:self action:@selector(handlePanScroll:)];
-			// 不限制触摸数：触控板双指滑动在 iPadOS 上可能只报 1 个间接触摸，
-			// 或用 hover 手势；单指 pan 也接，由 allowedTouchTypes 区分。
-			pan.allowedTouchTypes = @[ @(UITouchTypeIndirectPointer) ];
-			pan.delegate = self;
-			[self addGestureRecognizer:pan];
-			self.scrollPan = pan;
+			touchScroll.minimumNumberOfTouches = 2;
+			touchScroll.maximumNumberOfTouches = 2;
+			touchScroll.allowedTouchTypes = @[ @(UITouchTypeDirect) ];
+			touchScroll.cancelsTouchesInView = NO;
+			[self addGestureRecognizer:touchScroll];
 		}
 	}
 	return self;
@@ -126,6 +136,12 @@ static UIImage *VFLOverlayCursorImage(void) {
 		return [super pointInside:point withEvent:event];
 	}
 	return CGRectContainsPoint(self.bounds, point);
+}
+
+- (void)handleScrollFallback:(UIPanGestureRecognizer *)g {
+	static uint64_t n = 0;
+	uint64_t c = __sync_add_and_fetch(&n, 1);
+	if (c <= 3) NSLog(@"[VFL scroll] action#%llu state=%ld", (unsigned long long)c, (long)g.state);
 }
 
 - (void)setHidInput:(VFLHIDInput *)hidInput {
