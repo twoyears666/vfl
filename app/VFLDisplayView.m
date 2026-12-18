@@ -64,7 +64,7 @@ static UIImage *VFLCursorImage(const uint8_t *c) {
 	CGDataProviderRef p = data ? CGDataProviderCreateWithCFData(data) : NULL;
 	CGColorSpaceRef sp = CGColorSpaceCreateDeviceRGB();
 	CGImageRef cg = p && sp ? CGImageCreate(w, h, 8, 32, row, sp,
-		(CGBitmapInfo)0x2004, p, NULL, false, kCGRenderingIntentDefault) : NULL;
+		(CGBitmapInfo)(kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst), p, NULL, false, kCGRenderingIntentDefault) : NULL;
 	UIImage *img = cg ? [UIImage imageWithCGImage:cg] : nil;
 	if (cg) CGImageRelease(cg); if (sp) CGColorSpaceRelease(sp);
 	if (p) CGDataProviderRelease(p); if (data) CFRelease(data);
@@ -95,20 +95,26 @@ static void VFLCursorTrampoline(id self, SEL sel, id fb, VFLFrameUpdateSharedPtr
 				gVFLCursorPixelSize = pixel;
 				gVFLCursorHotspot = hot;
 				gVFLCursorImageView.hidden = gVFLCursorHiddenForTouch;
-				UIView *host = gVFLCursorImageView.superview;
-				if (host != nil) {
-					CGRect area = host.bounds;
-					CGFloat gw = gVFLGuestSize.width > 0 ? gVFLGuestSize.width : 1600;
-					CGFloat gh = gVFLGuestSize.height > 0 ? gVFLGuestSize.height : 1200;
-					CGSize sz = CGSizeMake(pixel.width * area.size.width / gw,
-										   pixel.height * area.size.height / gh);
-					gVFLCursorImageView.frame = CGRectMake(
-						(gx - hot.x) * area.size.width / gw,
-						(gy - hot.y) * area.size.height / gh, sz.width, sz.height);
-				}
 			});
 		} else if (changed && !present) {
 			dispatch_async(dispatch_get_main_queue(), ^{ gVFLCursorImageView.hidden = YES; });
+		}
+		// 位置每次都更新（不依赖 present/changed），避免光标卡住。
+		if (gx <= 8192 && gy <= 8192) {
+			dispatch_async(dispatch_get_main_queue(), ^{
+				UIView *host = gVFLCursorImageView.superview;
+				if (host != nil && gVFLCursorPixelSize.width > 0) {
+					CGRect area = host.bounds;
+					CGFloat gw = gVFLGuestSize.width > 0 ? gVFLGuestSize.width : 1600;
+					CGFloat gh = gVFLGuestSize.height > 0 ? gVFLGuestSize.height : 1200;
+					CGSize sz = CGSizeMake(gVFLCursorPixelSize.width * area.size.width / gw,
+										   gVFLCursorPixelSize.height * area.size.height / gh);
+					gVFLCursorImageView.frame = CGRectMake(
+						(CGFloat)gx * area.size.width / gw - gVFLCursorHotspot.x,
+						(CGFloat)gy * area.size.height / gh - gVFLCursorHotspot.y,
+						sz.width, sz.height);
+				}
+			});
 		}
 	}
 	if (gVFLCursorOriginalIMP) {
