@@ -38,6 +38,39 @@ static NSString *VFLTextForControlCharacter(unichar character) {
 	return nil;
 }
 
+/// 可打印字符 → HID usage + 是否按 Shift（用于软键盘输入转 HID 给图形界面）。
+static BOOL VFLUsageForCharacter(unichar c, uint16_t *usage, BOOL *shift) {
+	*shift = NO;
+	if (c >= 'a' && c <= 'z') { *usage = 0x04 + (c - 'a'); return YES; }  // HID 键盘 a=0x04
+	if (c >= 'A' && c <= 'Z') { *usage = 0x04 + (c - 'A'); *shift = YES; return YES; }
+	if (c >= '1' && c <= '9') { *usage = 0x1E + (c - '1'); return YES; }  // 1=0x1E
+	if (c == '0') { *usage = 0x27; return YES; }
+	switch (c) {
+		case ' ': *usage = 0x2C; return YES;
+		case '\n': case '\r': *usage = 0x28; return YES;  // Enter
+		case '-': *usage = 0x2D; return YES;
+		case '=': *usage = 0x2E; return YES;
+		case '[': *usage = 0x2F; return YES;
+		case ']': *usage = 0x30; return YES;
+		case '\\': *usage = 0x31; return YES;
+		case ';': *usage = 0x33; return YES;
+		case '\'': *usage = 0x34; return YES;
+		case '`': *usage = 0x35; return YES;
+		case ',': *usage = 0x36; return YES;
+		case '.': *usage = 0x37; return YES;
+		case '/': *usage = 0x38; return YES;
+		case '_': *usage = 0x2D; *shift = YES; return YES;
+		case '+': *usage = 0x2E; *shift = YES; return YES;
+		case ':': *usage = 0x33; *shift = YES; return YES;
+		case '"': *usage = 0x34; *shift = YES; return YES;
+		case '~': *usage = 0x35; *shift = YES; return YES;
+		case '<': *usage = 0x36; *shift = YES; return YES;
+		case '>': *usage = 0x37; *shift = YES; return YES;
+		case '?': *usage = 0x38; *shift = YES; return YES;
+		default: return NO;
+	}
+}
+
 /// 这些键需要长按连发。
 static BOOL VFLUsageRepeats(uint16_t usage) {
 	switch (usage) {
@@ -210,6 +243,20 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 
 - (void)sendText:(NSString *)text {
 	[self sendData:[text dataUsingEncoding:NSUTF8StringEncoding]];
+	// 图形界面（SDDM/KDE）只吃 HID：软键盘字符也要转成 USB HID 键盘事件。
+	if (self.hidHandler != nil) {
+		for (NSUInteger i = 0; i < text.length; i++) {
+			unichar c = [text characterAtIndex:i];
+			uint16_t usage = 0;
+			BOOL shift = NO;
+			if (VFLUsageForCharacter(c, &usage, &shift)) {
+				if (shift) self.hidHandler(0xE1, YES);  // 左 Shift
+				self.hidHandler(usage, YES);
+				self.hidHandler(usage, NO);
+				if (shift) self.hidHandler(0xE1, NO);
+			}
+		}
+	}
 }
 
 - (void)sendUsage:(uint16_t)usage {

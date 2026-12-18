@@ -1,6 +1,6 @@
 Package: com.twoyears666.vfl
 Name: VFL
-Version: 0.3.32
+Version: 0.3.33
 Architecture: iphoneos-arm64
 Description: Linux virtual machines on jailbroken iPadOS through Apple's
  Virtualization.framework, with a GUI app and a vfl command line tool.
