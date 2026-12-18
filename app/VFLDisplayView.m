@@ -54,85 +54,27 @@ typedef struct {
 static IMP gVFLCursorOriginalIMP = NULL;
 static BOOL gVFLCursorHooked = NO;
 static UIImageView *gVFLCursorImageView = nil;
-static CGSize gVFLCursorPixelSize = {0, 0};
-static CGPoint gVFLCursorHotspot = {0, 0};
 static uint64_t gVFLCursorUpdateCount = 0;
 /// guest 显示像素尺寸（从 framebufferSize 读，用于光标位置换算）。
 static CGSize gVFLGuestDisplaySize = {0, 0};
-
-/// 把光标像素数据转成 UIImage（bpp=4, RGBA）。
-static UIImage *VFLCursorImageFromData(const uint8_t *cursor) {
-	const void *pixels = *(const void *const *)(cursor + 0);
-	uint32_t width = *(const uint32_t *)(cursor + 8);
-	uint32_t height = *(const uint32_t *)(cursor + 12);
-	uint32_t bpp = *(const uint32_t *)(cursor + 16);
-	if (pixels == NULL || width == 0 || height == 0 || bpp != 4
-		|| width > 4096 || height > 4096) {
-		return nil;
-	}
-	size_t bytesPerRow = (size_t)width * bpp;
-	CFDataRef data = CFDataCreate(kCFAllocatorDefault, pixels,
-		(CFIndex)(bytesPerRow * height));
-	CGDataProviderRef provider = data ? CGDataProviderCreateWithCFData(data) : NULL;
-	CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
-	CGImageRef cg = provider && space
-		? CGImageCreate(width, height, 8, 32, bytesPerRow, space,
-			(CGBitmapInfo)0x2004, provider, NULL, false, kCGRenderingIntentDefault)
-		: NULL;
-	UIImage *image = cg ? [UIImage imageWithCGImage:cg] : nil;
-	if (cg) CGImageRelease(cg);
-	if (space) CGColorSpaceRelease(space);
-	if (provider) CGDataProviderRelease(provider);
-	if (data) CFRelease(data);
-	return image;
-}
 
 /// hook 回调：读 guest 光标位图+位置，更新光标 UIImageView。
 static void VFLCursorUpdateTrampoline(id self, SEL selector, id framebuffer,
 									  VFLFrameUpdateSharedPtr update) {
 	const uint8_t *cursor = (const uint8_t *)update.object;
 	if (cursor != NULL && gVFLCursorImageView != nil) {
-		BOOL imageChanged = *(const uint8_t *)(cursor + 40) != 0;
-		BOOL imagePresent = *(const uint8_t *)(cursor + 32) != 0;
-		uint32_t width = *(const uint32_t *)(cursor + 8);
-		uint32_t height = *(const uint32_t *)(cursor + 12);
-		uint32_t hotspotX = *(const uint32_t *)(cursor + 24);
-		uint32_t hotspotY = *(const uint32_t *)(cursor + 28);
-		uint32_t guestX = *(const uint32_t *)(cursor + 48);
-		uint32_t guestY = *(const uint32_t *)(cursor + 52);
 		uint64_t count = __sync_add_and_fetch(&gVFLCursorUpdateCount, 1);
 		if (count <= 4) {
-			NSLog(@"[VFL cursor] #%llu pos=%u,%u imgChg=%d img=%d %ux%u",
-				  (unsigned long long)count, guestX, guestY,
-				  imageChanged, imagePresent, width, height);
+			// 诊断：dump object 指向的前 96 字节（16 个 uint64），找真实布局。
+			NSMutableString *hex = [NSMutableString string];
+			const uint64_t *words = (const uint64_t *)cursor;
+			for (int i = 0; i < 12; i++) {
+				[hex appendFormat:@" %016llx", (unsigned long long)words[i]];
+			}
+			NSLog(@"[VFL cursor] #%llu obj=%p words:%@",
+				  (unsigned long long)count, cursor, hex);
 		}
-		UIImage *newImage = (imageChanged && imagePresent)
-			? VFLCursorImageFromData(cursor) : nil;
-		dispatch_async(dispatch_get_main_queue(), ^{
-			if (imageChanged) {
-				gVFLCursorImageView.image = newImage;
-				gVFLCursorImageView.hidden = (newImage == nil);
-				gVFLCursorPixelSize = newImage ? CGSizeMake(width, height) : CGSizeZero;
-				gVFLCursorHotspot = newImage ? CGPointMake(hotspotX, hotspotY) : CGPointZero;
-			}
-			// 位置换算：guest 坐标 → view 坐标。使用当前光标视图的 bounds 作为显示区。
-			UIView *host = gVFLCursorImageView.superview;
-			if (host != nil && gVFLCursorPixelSize.width > 0) {
-				CGRect displayArea = host.bounds;
-				CGFloat gw = gVFLGuestDisplaySize.width > 0 ? gVFLGuestDisplaySize.width : 1600;
-				CGFloat gh = gVFLGuestDisplaySize.height > 0 ? gVFLGuestDisplaySize.height : 1200;
-				CGFloat sx = displayArea.size.width / gw;
-				CGFloat sy = displayArea.size.height / gh;
-				CGSize size = CGSizeMake(gVFLCursorPixelSize.width * sx,
-										 gVFLCursorPixelSize.height * sy);
-				CGPoint origin = CGPointMake(displayArea.origin.x +
-					((CGFloat)guestX - gVFLCursorHotspot.x) * sx,
-					displayArea.origin.y +
-					((CGFloat)guestY - gVFLCursorHotspot.y) * sy);
-				gVFLCursorImageView.frame = CGRectMake(origin.x, origin.y,
-					size.width, size.height);
-			}
-		});
+		// 诊断阶段不绘制：先确认 Linux cursor 回调的真实结构。
 	}
 	// 调用原始实现（保持 VZ 内部逻辑）。
 	if (gVFLCursorOriginalIMP != NULL) {
