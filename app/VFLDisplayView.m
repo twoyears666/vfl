@@ -106,7 +106,9 @@ static void VFLCursorTrampoline(id self, SEL sel, id fb, VFLFrameUpdateSharedPtr
 		if (gx <= 8192 && gy <= 8192) {
 			CGFloat cw = gVFLGuestSize.width > 0 ? gVFLGuestSize.width : 1600;
 			CGFloat ch = gVFLGuestSize.height > 0 ? gVFLGuestSize.height : 1200;
-			gVFLCursorNormalized = CGPointMake(gx / cw, gy / ch);
+			// clamp：guest 光标坐标可能超出 scanout（边缘/未更新），归一化必须 0..1。
+			gVFLCursorNormalized = CGPointMake(fmin(1.0, fmax(0.0, gx / cw)),
+												fmin(1.0, fmax(0.0, gy / ch)));
 			dispatch_async(dispatch_get_main_queue(), ^{
 				UIView *host = gVFLCursorImageView.superview;
 				if (host != nil && gVFLCursorPixelSize.width > 0) {

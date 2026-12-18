@@ -353,7 +353,10 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 		}
 		NSString *characters = key.characters;
 		if (characters.length == 0) {
-			// 纯修饰键（Shift/Ctrl/Option/Command 等）没有字符，不吞，交给系统。
+			// 纯修饰键也吞掉：交给 iPadOS 会触发系统快捷键（command-tab 等），
+			// 可能导致 SpringBoard 异常/进安全模式（VMOI 用越狱 tweak 拦截同类问题）。
+			// HID 事件已经在上面发给 guest 了，所以 guest 仍能收到修饰键。
+			consumed = YES;
 			continue;
 		}
 		consumed = YES;
@@ -400,8 +403,9 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 		if (self.hidHandler != nil && usage != 0) {
 			self.hidHandler(usage, NO);
 		}
+		// 与 pressesBegan 一致：所有按键都吞，不交给 iPadOS（避免系统快捷键）。
+		consumed = YES;
 		if ([self.pressedUsages containsObject:@(usage)]) {
-			consumed = YES;
 			[self.pressedUsages removeObject:@(usage)];
 			[self stopKeyRepeatForUsage:usage];
 		}

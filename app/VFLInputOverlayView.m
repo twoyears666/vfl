@@ -65,6 +65,8 @@ static UIImage *VFLOverlayCursorImage(void) {
 @interface VFLInputOverlayView ()
 @property (nonatomic, strong) UIHoverGestureRecognizer *hoverRecognizer;
 @property (nonatomic, assign) CGPoint lastNormalized;
+/// 合并的鼠标按钮位（GCMouse 硬件按钮 | 触屏/间接指针按钮），VMOI 同款。
+@property (nonatomic, assign) NSUInteger pointerButtons;
 @property (nonatomic, strong) UIPanGestureRecognizer *scrollPan;
 @property (nonatomic, assign) CGPoint lastScrollTranslation;
 @property (nonatomic, strong) UIImageView *cursorView;
@@ -188,10 +190,15 @@ static UIImage *VFLOverlayCursorImage(void) {
 		^(GCControllerButtonInput *button, float value, BOOL pressed) {
 		typeof(self) strongSelf = weakSelf;
 		if (strongSelf == nil || !strongSelf.inputEnabled) return;
+		if (pressed) strongSelf.pointerButtons |= 1; else strongSelf.pointerButtons &= ~1UL;
 		CGPoint p = VFLCursorCurrentNormalized();  // 所见即所点：用光标显示位置
 		if (p.x <= 0 && p.y <= 0) p = strongSelf.lastNormalized;
-		[strongSelf.hidInput sendPointerAtX:p.x y:p.y pressed:pressed];
-		NSLog(@"[VFL overlay] GC left click pressed=%d at=%.3f,%.3f", pressed, p.x, p.y);
+		// clamp：guest 光标位置可能越界
+		p.x = fmin(1.0, fmax(0.0, p.x));
+		p.y = fmin(1.0, fmax(0.0, p.y));
+		[strongSelf.hidInput sendPointerAtX:p.x y:p.y pressed:(strongSelf.pointerButtons != 0)];
+		NSLog(@"[VFL overlay] GC left click pressed=%d buttons=0x%lx at=%.3f,%.3f",
+			  pressed, (unsigned long)strongSelf.pointerButtons, p.x, p.y);
 	};
 	mouse.mouseInput.rightButton.pressedChangedHandler =
 		^(GCControllerButtonInput *button, float value, BOOL pressed) {
@@ -217,7 +224,7 @@ static UIImage *VFLOverlayCursorImage(void) {
 	}
 	// 触控板/键盘操作：隐藏 guest 光标（跟随系统指针）。
 	VFLCursorSetHiddenForTouch(NO);  // 触控板：显示 guest 光标
-	[self sendPoint:p pressed:NO];
+	[self sendPoint:p pressed:(self.pointerButtons != 0)];
 }
 
 /// 双指滚动：UIPan 的 translation 差分 → HID 滚轮事件（VMOI 兜底方案）。
@@ -257,6 +264,7 @@ static UIImage *VFLOverlayCursorImage(void) {
 				  (unsigned long long)n, (long)touch.type,
 				  [touch locationInView:self].x, [touch locationInView:self].y, self.inputEnabled);
 		}
+		self.pointerButtons |= 1;
 		[self sendPoint:[touch locationInView:self] pressed:YES];
 	}
 }
@@ -264,17 +272,19 @@ static UIImage *VFLOverlayCursorImage(void) {
 - (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
 	for (UITouch *touch in touches) {
 		// 拖动时保持按下；触控板按住期间 hover 会暂停，靠这里续位置。
-		[self sendPoint:[touch locationInView:self] pressed:YES];
+		[self sendPoint:[touch locationInView:self] pressed:(self.pointerButtons != 0)];
 	}
 }
 
 - (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
 	for (UITouch *touch in touches) {
-		[self sendPoint:[touch locationInView:self] pressed:NO];
+		self.pointerButtons &= ~1UL;
+		[self sendPoint:[touch locationInView:self] pressed:(self.pointerButtons != 0)];
 	}
 }
 
 - (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+	self.pointerButtons = 0;
 	if (self.hidInput != nil) {
 		[self.hidInput sendPointerAtX:self.lastNormalized.x
 									y:self.lastNormalized.y pressed:NO];
