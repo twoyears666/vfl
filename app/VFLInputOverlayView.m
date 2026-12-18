@@ -191,8 +191,9 @@ static UIImage *VFLOverlayCursorImage(void) {
 		typeof(self) strongSelf = weakSelf;
 		if (strongSelf == nil || !strongSelf.inputEnabled) return;
 		if (pressed) strongSelf.pointerButtons |= 1; else strongSelf.pointerButtons &= ~1UL;
-		CGPoint p = VFLCursorCurrentNormalized();  // 所见即所点：用光标显示位置
-		if (p.x <= 0 && p.y <= 0) p = strongSelf.lastNormalized;
+		// VMOI 同款：用 host 鼠标位置（hover 实时位置），不用 guest 光标位置——
+		// guest 光标有延迟，按下瞬间位置会跳，导致拖拽选中框错位。
+		CGPoint p = strongSelf.lastNormalized;
 		// clamp：guest 光标位置可能越界
 		p.x = fmin(1.0, fmax(0.0, p.x));
 		p.y = fmin(1.0, fmax(0.0, p.y));
