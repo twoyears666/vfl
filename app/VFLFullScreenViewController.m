@@ -4,6 +4,7 @@
 #import "VFLFullScreenViewController.h"
 
 #import <math.h>
+#import <GameController/GameController.h>
 
 #import "VFLClient.h"
 #import "VFLControlBar.h"
@@ -146,6 +147,20 @@
 	[self.terminalView addGestureRecognizer:tap];
 
 	self.controlBar.menu = [self buildControlMenu];
+	// 外接键盘连接时隐藏键盘按钮，HUD 收成圆形三点按钮（参考 VMOI）。
+	self.controlBar.keyboardButtonVisible = (GCKeyboard.coalescedKeyboard == nil);
+	[[NSNotificationCenter defaultCenter] addObserver:self
+		selector:@selector(externalKeyboardChanged:)
+			name:GCKeyboardDidConnectNotification object:nil];
+	[[NSNotificationCenter defaultCenter] addObserver:self
+		selector:@selector(externalKeyboardChanged:)
+			name:GCKeyboardDidDisconnectNotification object:nil];
+}
+
+- (void)externalKeyboardChanged:(NSNotification *)note {
+	dispatch_async(dispatch_get_main_queue(), ^{
+		self.controlBar.keyboardButtonVisible = (GCKeyboard.coalescedKeyboard == nil);
+	});
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -359,6 +374,7 @@
 	self.displayView = display;
 	// 独立输入层绑定这份 HID + 比例；显示比例跟画面视图一致。
 	self.inputOverlay.hidInput = [[VFLHostService shared] hidInputForVMNamed:self.vmName];
+	self.inputOverlay.displayView = display;
 	self.inputOverlay.aspectRatio = display.aspectRatio;
 	self.displayCount = MAX(self.displayCount, display.displayCount);
 	NSLog(@"[VFL] 画面视图已挂载，framebuffer 数：%lu", (unsigned long)display.displayCount);

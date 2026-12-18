@@ -200,6 +200,9 @@ static VZVirtualMachineConfiguration *VFLConfigurationFail(NSError **error,
 		NSUInteger scanHeight = definition.displayHeight > 0 ? definition.displayHeight : 1200;
 		id scanout = [[NSClassFromString(@"VZVirtioGraphicsScanoutConfiguration") alloc]
 					  initWithWidthInPixels:scanWidth heightInPixels:scanHeight];
+		NSLog(@"[VFL] scanout 配置：%lux%lu (mode=%@)",
+			  (unsigned long)scanWidth, (unsigned long)scanHeight,
+			  definition.displayMode ?: @"window");
 		if (scanout != nil) {
 			VZVirtioGraphicsDeviceConfiguration *graphics =
 				VFLNewInstance(VZVirtioGraphicsDeviceConfiguration);

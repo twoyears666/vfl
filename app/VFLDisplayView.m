@@ -153,6 +153,14 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 	[self teardownFramebufferView];
 }
 
+- (void)setGuestCursorVisible:(BOOL)visible {
+	if (self.framebufferView == nil) return;
+	if ([self.framebufferView respondsToSelector:NSSelectorFromString(@"setShowsCursor:")]) {
+		((void (*)(id, SEL, BOOL))objc_msgSend)(self.framebufferView,
+			NSSelectorFromString(@"setShowsCursor:"), visible);
+	}
+}
+
 #pragma mark - 设备
 
 - (void)reloadDevices {
