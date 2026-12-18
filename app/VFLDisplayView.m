@@ -465,6 +465,17 @@ static NSString *VFLDisplayRatio(VFLDisplayView *view) {
 	}
 }
 
+- (UIImage *)snapshotImage {
+	if (self.displayLayer == nil || CGRectIsEmpty(self.bounds)) {
+		return nil;
+	}
+	UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc]
+		initWithSize:self.bounds.size];
+	return [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+		[self.displayLayer renderInContext:ctx.CGContext];
+	}];
+}
+
 - (void)cancelAllTouches {
 	if (self.touchIndexes.count == 0 || self.touchDevice == nil) {
 		[self.touchIndexes removeAllObjects];

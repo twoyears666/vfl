@@ -209,6 +209,15 @@
 		VFLDashedPlaceholderView *placeholder = [[VFLDashedPlaceholderView alloc] init];
 		placeholder.translatesAutoresizingMaskIntoConstraints = NO;
 		placeholder.text = @"";  // 启动按钮上方文字多余（参考 UTM 简洁风格）
+		// 关机前最后一帧快照（参考 UTM）：作为启动框背景。
+		if (self.vmName.length > 0) {
+			NSString *thumb = [[[VFLDataDirectory() stringByAppendingPathComponent:@"thumbs"]
+				stringByAppendingPathComponent:self.vmName] stringByAppendingString:@".png"];
+			UIImage *snapshot = [UIImage imageWithContentsOfFile:thumb];
+			if (snapshot != nil) {
+				placeholder.snapshotImage = snapshot;
+			}
+		}
 		__weak typeof(self) weakSelf = self;
 		placeholder.onTap = ^{
 			[weakSelf startTapped];

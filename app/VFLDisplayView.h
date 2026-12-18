@@ -36,6 +36,9 @@ CGPoint VFLCursorCurrentNormalized(void);
 /// guest 显示像素尺寸（letterbox 比例用）。
 CGSize VFLGuestDisplaySize(void);
 
+/// 把当前画面渲染成 UIImage（关机前最后一帧快照用）。
+- (nullable UIImage *)snapshotImage;
+
 - (void)cancelAllTouches;
 
 @end

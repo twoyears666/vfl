@@ -323,6 +323,8 @@
 				[strongSelf prepareDisplayIfPossible];
 				[strongSelf scheduleDisplayPreparation];
 			} else if ([state isEqualToString:@"stopped"] || [state isEqualToString:@"error"]) {
+				// 保存关机前最后一帧（参考 UTM），详情页启动框显示。
+				[weakSelf saveLastFrameSnapshot];
 				// 先显示"已关机"覆盖层（避免瞬间黑屏无反馈），1 秒后自动退回详情页。
 				dispatch_async(dispatch_get_main_queue(), ^{
 					[weakSelf showPoweredOffOverlay:state];
@@ -452,6 +454,22 @@
 }
 
 #pragma mark - HUD
+
+/// 保存关机前最后一帧到 thumbs/<vmname>.png（详情页启动框显示）。
+- (void)saveLastFrameSnapshot {
+	UIImage *snapshot = [self.displayView snapshotImage];
+	if (snapshot == nil) {
+		return;
+	}
+	NSString *directory = [VFLDataDirectory() stringByAppendingPathComponent:@"thumbs"];
+	[[NSFileManager defaultManager] createDirectoryAtPath:directory
+							 withIntermediateDirectories:YES attributes:nil error:nil];
+	NSString *path = [directory stringByAppendingPathComponent:
+		[self.vmName stringByAppendingString:@".png"]];
+	NSData *data = UIImagePNGRepresentation(snapshot);
+	[data writeToFile:path atomically:YES];
+	NSLog(@"[VFL] 已保存关机前最后一帧：%@", path);
+}
 
 /// 关机/出错后在画面上显示覆盖标签（避免黑屏无反馈）。
 - (void)showPoweredOffOverlay:(NSString *)state {

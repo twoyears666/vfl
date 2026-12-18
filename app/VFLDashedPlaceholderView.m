@@ -8,6 +8,7 @@
 @property (nonatomic, strong) CAShapeLayer *borderLayer;
 @property (nonatomic, strong) UILabel *textLabel;
 @property (nonatomic, strong) UIButton *playButton;
+@property (nonatomic, strong) UIImageView *snapshotView;
 
 @end
 
@@ -24,6 +25,13 @@
 - (void)setupLayers {
 	self.backgroundColor = UIColor.clearColor;
 	self.layer.cornerRadius = 12.0;
+
+	self.snapshotView = [[UIImageView alloc] initWithFrame:CGRectZero];
+	self.snapshotView.contentMode = UIViewContentModeScaleAspectFill;
+	self.snapshotView.clipsToBounds = YES;
+	self.snapshotView.layer.cornerRadius = 12.0;
+	self.snapshotView.hidden = YES;
+	[self addSubview:self.snapshotView];
 
 	self.borderLayer = [CAShapeLayer layer];
 	self.borderLayer.fillColor = UIColor.clearColor.CGColor;
@@ -78,9 +86,19 @@
 
 - (void)layoutSubviews {
 	[super layoutSubviews];
+	self.snapshotView.frame = self.bounds;
 	self.borderLayer.frame = self.bounds;
 	self.borderLayer.path = [UIBezierPath bezierPathWithRoundedRect:self.bounds cornerRadius:12.0].CGPath;
 	self.borderLayer.strokeColor = UIColor.tertiaryLabelColor.CGColor;
+}
+
+- (void)setSnapshotImage:(UIImage *)snapshotImage {
+	_snapshotImage = snapshotImage;
+	self.snapshotView.image = snapshotImage;
+	self.snapshotView.hidden = (snapshotImage == nil);
+	// 有快照时把播放按钮换成半透明背景，保持可见。
+	self.playButton.backgroundColor = snapshotImage != nil
+		? [UIColor colorWithWhite:0.0 alpha:0.55] : UIColor.systemBlueColor;
 }
 
 - (void)setText:(NSString *)text {
