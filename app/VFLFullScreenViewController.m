@@ -140,7 +140,7 @@
 
 		// overlay 与画面视图同区域（safeArea.top+36 到 keyInputView.top），
 		// 这样触控板/触屏坐标与画面像素一一对应，光标不会偏上 36pt。
-		[self.inputOverlay.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+		[self.inputOverlay.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
 		[self.inputOverlay.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
 		[self.inputOverlay.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
 		[self.inputOverlay.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
@@ -195,6 +195,18 @@
 		split.preferredDisplayMode = UISplitViewControllerDisplayModeSecondaryOnly;
 	}
 	[self setNeedsStatusBarAppearanceUpdate];
+}
+
+- (void)viewDidLayoutSubviews {
+	[super viewDidLayoutSubviews];
+	static BOOL loggedInsets;
+	if (!loggedInsets) {
+		loggedInsets = YES;
+		NSLog(@"[VFL] 窗口 bounds=%@ safeArea=%@ overlay=%@",
+			  NSStringFromCGRect(self.view.bounds),
+			  NSStringFromUIEdgeInsets(self.view.safeAreaInsets),
+			  NSStringFromCGRect(self.inputOverlay.frame));
+	}
 }
 
 - (void)viewDidAppear:(BOOL)animated {
@@ -393,7 +405,7 @@
 	[self.view insertSubview:display aboveSubview:self.terminalView];
 
 	[NSLayoutConstraint activateConstraints:@[
-		[display.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+		[display.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
 		[display.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
 		[display.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
 		[display.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
