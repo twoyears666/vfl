@@ -89,6 +89,10 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 /// 已按下、还没抬起的键（HID 用法号）。
 @property (nonatomic, strong) NSMutableSet<NSNumber *> *pressedUsages;
 @property (nonatomic, strong) UITextField *softKeyboardField;
+/// 软键盘 accessory 按键条（VMOI 26 键），只在软键盘唤起时出现。
+@property (nonatomic, strong) UIView *accessoryBar;
+/// 当前按住的修饰键（⇧⌃⌥⌘ 切换保持）。
+@property (nonatomic, strong) NSMutableSet<NSNumber *> *heldModifiers;
 /// 每个键独立维护“首次延迟”和“重复”两个 timer，互不取消。
 @property (nonatomic, strong) NSMutableDictionary<NSNumber *, NSTimer *> *keyRepeatDelayTimers;
 @property (nonatomic, strong) NSMutableDictionary<NSNumber *, NSTimer *> *keyRepeatTimers;
@@ -101,10 +105,10 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 	self = [super initWithFrame:frame];
 	if (self) {
 		_pressedUsages = [NSMutableSet set];
+		_heldModifiers = [NSMutableSet set];
 		_keyRepeatDelayTimers = [NSMutableDictionary dictionary];
 		_keyRepeatTimers = [NSMutableDictionary dictionary];
 		self.backgroundColor = [UIColor colorWithWhite:0.09 alpha:0.94];
-		[self buildKeys];
 		self.userInteractionEnabled = YES;
 	}
 	return self;
@@ -116,6 +120,13 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 
 - (BOOL)resignFirstResponder {
 	[self stopAllKeyRepeat];
+	// 释放按住的修饰键，避免 guest 收到卡住的 Shift/Ctrl。
+	for (NSNumber *usage in [self.heldModifiers copy]) {
+		if (self.hidHandler != nil) {
+			self.hidHandler((uint16_t)usage.unsignedShortValue, NO);
+		}
+	}
+	[self.heldModifiers removeAllObjects];
 	return [super resignFirstResponder];
 }
 
@@ -146,6 +157,8 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 		field.tintColor = UIColor.clearColor;
 		// 常驻一个空格：内容为空时退格不会触发 delegate。
 		field.text = @" ";
+		// 按键条作为软键盘 accessory：只在软键盘唤起时出现。
+		field.inputAccessoryView = [self buildAccessoryBar];
 		[self addSubview:field];
 		self.softKeyboardField = field;
 	}
@@ -187,41 +200,70 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 
 #pragma mark - 底部单键
 
-- (void)buildKeys {
-	NSArray<NSArray<NSString *> *> *specs = @[
-		@[ @"Esc", @"1b" ], @[ @"Tab", @"09" ], @[ @"←", @"1b5b44" ], @[ @"↑", @"1b5b41" ],
-		@[ @"↓", @"1b5b42" ], @[ @"→", @"1b5b43" ], @[ @"⏎", @"0d" ], @[ @"⌫", @"7f" ],
+- (UIView *)buildAccessoryBar {
+	UIInputView *bar = [[UIInputView alloc]
+		initWithFrame:CGRectMake(0, 0, UIScreen.mainScreen.bounds.size.width, 52)
+		inputViewStyle:UIInputViewStyleKeyboard];
+	UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:bar.bounds];
+	scroll.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+	scroll.showsHorizontalScrollIndicator = NO;
+	scroll.alwaysBounceHorizontal = YES;
+	[bar addSubview:scroll];
+
+	// 参考 VMOI 的 26 键：esc/tab/⇧⌃⌥⌘/方向/home/end/pgup/pgdn/F1-F12。
+	NSArray<NSArray *> *specs = @[
+		@[ @"esc", @0x29, @NO ], @[ @"tab", @0x2B, @NO ],
+		@[ @"⇧", @0xE1, @YES ], @[ @"⌃", @0xE0, @YES ],
+		@[ @"⌥", @0xE2, @YES ], @[ @"⌘", @0xE3, @YES ],
+		@[ @"←", @0x50, @NO ], @[ @"↓", @0x51, @NO ], @[ @"↑", @0x52, @NO ], @[ @"→", @0x4F, @NO ],
+		@[ @"home", @0x4A, @NO ], @[ @"end", @0x4D, @NO ],
+		@[ @"pg up", @0x4B, @NO ], @[ @"pg dn", @0x4E, @NO ],
+		@[ @"F1", @0x3A, @NO ], @[ @"F2", @0x3B, @NO ], @[ @"F3", @0x3C, @NO ], @[ @"F4", @0x3D, @NO ],
+		@[ @"F5", @0x3E, @NO ], @[ @"F6", @0x3F, @NO ], @[ @"F7", @0x40, @NO ], @[ @"F8", @0x41, @NO ],
+		@[ @"F9", @0x42, @NO ], @[ @"F10", @0x43, @NO ], @[ @"F11", @0x44, @NO ], @[ @"F12", @0x45, @NO ],
 	];
-	// 与 specs 一一对应的 HID 用法号；按钮统一经 sendUsage 发送，方向键才会跟着 DECCKM 走。
-	NSArray<NSNumber *> *usages = @[ @(0x29), @(0x2B), @(0x50), @(0x52),
-									 @(0x51), @(0x4F), @(0x28), @(0x2A) ];
-	UIStackView *row = [[UIStackView alloc] init];
-	row.translatesAutoresizingMaskIntoConstraints = NO;
-	row.axis = UILayoutConstraintAxisHorizontal;
-	row.distribution = UIStackViewDistributionFillEqually;
-	row.spacing = 6.0;
-	[self addSubview:row];
-
-	[NSLayoutConstraint activateConstraints:@[
-		[row.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:8.0],
-		[row.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-8.0],
-		[row.topAnchor constraintEqualToAnchor:self.topAnchor constant:4.0],
-		[row.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-4.0],
-	]];
-
-	for (NSUInteger index = 0; index < specs.count; index++) {
-		NSArray<NSString *> *spec = specs[index];
-		UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
-		[button setTitle:spec[0] forState:UIControlStateNormal];
-		button.titleLabel.font = [UIFont monospacedSystemFontOfSize:14.0 weight:UIFontWeightMedium];
-		[button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-		button.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.14];
-		button.layer.cornerRadius = 6.0;
-		button.accessibilityIdentifier = spec[1];
-		button.tag = usages[index].integerValue;
-		[button addTarget:self action:@selector(keyTapped:) forControlEvents:UIControlEventTouchUpInside];
-		[row addArrangedSubview:button];
+	CGFloat x = 8.0;
+	for (NSArray *spec in specs) {
+		NSString *title = spec[0];
+		uint16_t usage = (uint16_t)[spec[1] integerValue];
+		CGFloat width = title.length > 3 ? 62.0 : 48.0;
+		UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+		button.frame = CGRectMake(x, 6.0, width, 40.0);
+		[button setTitle:title forState:UIControlStateNormal];
+		button.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+		[button setTitleColor:UIColor.labelColor forState:UIControlStateNormal];
+		button.backgroundColor = UIColor.secondarySystemBackgroundColor;
+		button.layer.cornerRadius = 7.0;
+		button.layer.borderWidth = 0.5;
+		button.layer.borderColor = UIColor.separatorColor.CGColor;
+		button.tag = usage;
+		[button addTarget:self action:@selector(accessoryTapped:) forControlEvents:UIControlEventTouchUpInside];
+		[scroll addSubview:button];
+		x += width + 6.0;
 	}
+	scroll.contentSize = CGSizeMake(x + 8.0, 52.0);
+	self.accessoryBar = bar;
+	return bar;
+}
+
+- (void)accessoryTapped:(UIButton *)sender {
+	uint16_t usage = (uint16_t)sender.tag;
+	// 修饰键（⇧⌃⌥⌘）：按一下保持、再按一下释放（VMOI 同款）。
+	if (usage >= 0xE0 && usage <= 0xE7) {
+		BOOL held = [self.heldModifiers containsObject:@(usage)];
+		if (held) {
+			[self.heldModifiers removeObject:@(usage)];
+			sender.backgroundColor = UIColor.secondarySystemBackgroundColor;
+		} else {
+			[self.heldModifiers addObject:@(usage)];
+			sender.backgroundColor = UIColor.systemGray3Color;
+		}
+		if (self.hidHandler != nil) {
+			self.hidHandler(usage, !held);
+		}
+		return;
+	}
+	[self sendUsage:usage];
 }
 
 - (void)keyTapped:(UIButton *)sender {

@@ -125,7 +125,9 @@
 		[self.keyInputView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
 		[self.keyInputView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
 		[self.keyInputView.bottomAnchor constraintEqualToAnchor:self.view.keyboardLayoutGuide.topAnchor],
-		[self.keyInputView.heightAnchor constraintEqualToConstant:48.0],
+		// 按键条已移到软键盘 accessory（只在软键盘唤起时出现），这里只留
+		// 一个 0 高度的视图当第一响应者（硬件键盘输入）。
+		[self.keyInputView.heightAnchor constraintEqualToConstant:0.0],
 
 		[self.hudContainer.leadingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor
 														constant:12.0],
