@@ -87,8 +87,14 @@ static void VFLCursorTrampoline(id self, SEL sel, id fb, VFLFrameUpdateSharedPtr
 		uint32_t gx = *(const uint32_t *)(c + 48), gy = *(const uint32_t *)(c + 52);
 		uint64_t n = __sync_add_and_fetch(&gVFLCursorCount, 1);
 		BOOL sane = (w > 0 && w <= 256 && h > 0 && h <= 256);
-		if (n <= 4) NSLog(@"[VFL cursor] #%llu present=%d chg=%d %ux%u hot=%u,%u pos=%u,%u sane=%d",
-			(unsigned long long)n, present, changed, w, h, hx, hy, gx, gy, sane);
+		if (n <= 4) {
+			// 诊断：位图前 4 个像素 + guest 尺寸
+			const uint32_t *px = *(const uint32_t *const *)(c + 0);
+			NSLog(@"[VFL cursor] #%llu present=%d chg=%d %ux%u hot=%u,%u pos=%u,%u sane=%d guest=%.0fx%.0f px0=%08x,%08x,%08x,%08x",
+				(unsigned long long)n, present, changed, w, h, hx, hy, gx, gy, sane,
+				gVFLGuestSize.width, gVFLGuestSize.height,
+				px ? px[0] : 0, px ? px[1] : 0, px ? px[2] : 0, px ? px[3] : 0);
+		}
 		if (sane && changed && present) {
 			UIImage *img = VFLCursorImage(c);
 			CGSize pixel = CGSizeMake(w, h);

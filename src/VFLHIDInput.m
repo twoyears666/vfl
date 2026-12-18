@@ -163,11 +163,10 @@ BOOL VFLHIDSupported(void) {
 	// 初始化器：initWithScrollingDeltaX:scrollingDeltaY:accelerated...:scrollPhase:momentumPhase:
 	SEL sel = NSSelectorFromString(@"initWithScrollingDeltaX:scrollingDeltaY:"
 		"acceleratedScrollingDeltaX:acceleratedScrollingDeltaY:scrollPhase:momentumPhase:");
-	// VMOI 轴映射：scrollingDeltaX = -dy, scrollingDeltaY = dx（交换轴）。
-	// 之前传 (dx, -dy) 轴错了，导致"判断不出方向"。
+	// VMOI 轴映射取反：用户反馈方向反了 → (dy, -dx)。
 	id event = ((id (*)(id, SEL, double, double, double, double, NSUInteger, NSUInteger))objc_msgSend)(
 		[cls alloc], sel,
-		-dy, dx, -ady, adx, (NSUInteger)phase, (NSUInteger)0);
+		dy, -dx, ady, -adx, (NSUInteger)phase, (NSUInteger)0);
 	if (event != nil) {
 		((void (*)(id, SEL, id))objc_msgSend)(
 			_pointingDevice, NSSelectorFromString(@"sendScrollWheelEvents:"), @[ event ]);

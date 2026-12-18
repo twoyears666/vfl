@@ -329,6 +329,27 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 
 #pragma mark - 硬件键盘
 
+/// 拦截 Command+Tab：iPadOS SpringBoard 处理它会崩（SBCommandTabViewController
+/// viewDidLoad SIGSEGV → SpringBoard 崩溃 → iPad 进安全模式）。VMOI 用越狱
+/// tweak 拦，我们在 App 层用 keyCommands 先消费，转成 HID 发给 guest。
+- (NSArray<UIKeyCommand *> *)keyCommands {
+	return @[
+		[UIKeyCommand keyCommandWithInput:@"\t"
+							modifierFlags:UIKeyModifierCommand
+								   action:@selector(handleCommandTab:)],
+	];
+}
+
+- (void)handleCommandTab:(UIKeyCommand *)command {
+	(void)command;
+	if (self.hidHandler != nil) {
+		self.hidHandler(0xE3, YES);   // Command down
+		self.hidHandler(0x2B, YES);   // Tab down
+		self.hidHandler(0x2B, NO);
+		self.hidHandler(0xE3, NO);
+	}
+}
+
 - (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
 	BOOL consumed = NO;
 	for (UIPress *press in presses) {
