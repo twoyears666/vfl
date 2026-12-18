@@ -11,6 +11,25 @@
 
 @implementation VFLScrollRecognizer
 
+- (instancetype)init {
+	self = [super init];
+	if (self) {
+		// 诊断：打印 UIPanGestureRecognizer 里所有含 scroll 的方法 selector。
+		NSMutableArray *names = [NSMutableArray array];
+		for (Class cls = [VFLScrollRecognizer class]; cls != Nil; cls = class_getSuperclass(cls)) {
+			unsigned int count = 0;
+			Method *methods = class_copyMethodList(cls, &count);
+			for (unsigned int i = 0; i < count; i++) {
+				NSString *n = NSStringFromSelector(method_getName(methods[i]));
+				if ([n.lowercaseString containsString:@"scroll"]) [names addObject:n];
+			}
+			free(methods);
+		}
+		NSLog(@"[VFL scroll] 可用 scroll 方法: %@", names);
+	}
+	return self;
+}
+
 /// iPadOS 私有方法：触控板/鼠标滚动事件。UIScrollEvent 提供 delta。
 - (void)_scrollingChangedWithEvent:(id)event {
 	CGVector raw = CGVectorMake(0, 0);
@@ -42,7 +61,11 @@
 		[self.hidInput sendScrollDeltaX:accel.dx deltaY:accel.dy phase:4];
 	}
 
-	// 不调 super：我们只需要滚动 delta 转发给客户机，不需要 UIKit 手势状态。
+	// 必须调 super：UIKit 依赖父类实现驱动识别流程（VMOI 也是先处理再 super）。
+	Class superClass = class_getSuperclass([VFLScrollRecognizer class]);
+	struct objc_super superInfo = { self, superClass };
+	((void (*)(struct objc_super *, SEL, id))objc_msgSendSuper)(
+		&superInfo, NSSelectorFromString(@"_scrollingChangedWithEvent:"), event);
 }
 
 @end

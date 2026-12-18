@@ -113,11 +113,13 @@ static void VFLCursorTrampoline(id self, SEL sel, id fb, VFLFrameUpdateSharedPtr
 					CGRect area = host.bounds;
 					CGFloat gw = gVFLGuestSize.width > 0 ? gVFLGuestSize.width : 1600;
 					CGFloat gh = gVFLGuestSize.height > 0 ? gVFLGuestSize.height : 1200;
-					CGSize sz = CGSizeMake(gVFLCursorPixelSize.width * area.size.width / gw,
-										   gVFLCursorPixelSize.height * area.size.height / gh);
+					// 等比缩放：用 min(sx,sy) 避免非等比拉伸导致光标变窄/变形。
+					CGFloat scale = MIN(area.size.width / gw, area.size.height / gh);
+					CGSize sz = CGSizeMake(gVFLCursorPixelSize.width * scale,
+										   gVFLCursorPixelSize.height * scale);
 					gVFLCursorImageView.frame = CGRectMake(
-						(CGFloat)gx * area.size.width / gw - gVFLCursorHotspot.x,
-						(CGFloat)gy * area.size.height / gh - gVFLCursorHotspot.y,
+						(CGFloat)gx * scale - gVFLCursorHotspot.x * scale,
+						(CGFloat)gy * scale - gVFLCursorHotspot.y * scale,
 						sz.width, sz.height);
 				}
 			});
