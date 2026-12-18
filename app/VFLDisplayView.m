@@ -67,7 +67,7 @@ static UIImage *VFLCursorImage(const uint8_t *c) {
 	CGDataProviderRef p = data ? CGDataProviderCreateWithCFData(data) : NULL;
 	CGColorSpaceRef sp = CGColorSpaceCreateDeviceRGB();
 	CGImageRef cg = p && sp ? CGImageCreate(w, h, 8, 32, row, sp,
-		(CGBitmapInfo)0x2004, p, NULL, false, kCGRenderingIntentDefault) : NULL;
+		(CGBitmapInfo)(kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst), p, NULL, false, kCGRenderingIntentDefault) : NULL;
 	UIImage *img = cg ? [UIImage imageWithCGImage:cg] : nil;
 	if (cg) CGImageRelease(cg); if (sp) CGColorSpaceRelease(sp);
 	if (p) CGDataProviderRelease(p); if (data) CFRelease(data);
