@@ -39,6 +39,126 @@ static id VFLObjectForKey(id object, NSString *key) {
 	}
 }
 
+#pragma mark - Guest 光标（hook VZ framebuffer cursor 回调，参考 VMOI）
+
+/// VZFrameUpdateSharedPtr 是两个指针 {object, control}；object 指向光标结构。
+/// 光标结构布局（VMOI 反编译 iPadOS 16.3.1）：
+///   +0 pixels(void*) +8 width +12 height +16 bpp
+///   +24 hotspotX +28 hotspotY +32 imagePresent +40 imageChanged
+///   +48 guestX +52 guestY
+typedef struct {
+	const void *object;
+	const void *control;
+} VFLFrameUpdateSharedPtr;
+
+static IMP gVFLCursorOriginalIMP = NULL;
+static BOOL gVFLCursorHooked = NO;
+static UIImageView *gVFLCursorImageView = nil;
+static CGSize gVFLCursorPixelSize = {0, 0};
+static CGPoint gVFLCursorHotspot = {0, 0};
+static uint64_t gVFLCursorUpdateCount = 0;
+/// guest 显示像素尺寸（从 framebufferSize 读，用于光标位置换算）。
+static CGSize gVFLGuestDisplaySize = {0, 0};
+
+/// 把光标像素数据转成 UIImage（bpp=4, RGBA）。
+static UIImage *VFLCursorImageFromData(const uint8_t *cursor) {
+	const void *pixels = *(const void *const *)(cursor + 0);
+	uint32_t width = *(const uint32_t *)(cursor + 8);
+	uint32_t height = *(const uint32_t *)(cursor + 12);
+	uint32_t bpp = *(const uint32_t *)(cursor + 16);
+	if (pixels == NULL || width == 0 || height == 0 || bpp != 4
+		|| width > 4096 || height > 4096) {
+		return nil;
+	}
+	size_t bytesPerRow = (size_t)width * bpp;
+	CFDataRef data = CFDataCreate(kCFAllocatorDefault, pixels,
+		(CFIndex)(bytesPerRow * height));
+	CGDataProviderRef provider = data ? CGDataProviderCreateWithCFData(data) : NULL;
+	CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+	CGImageRef cg = provider && space
+		? CGImageCreate(width, height, 8, 32, bytesPerRow, space,
+			(CGBitmapInfo)0x2004, provider, NULL, false, kCGRenderingIntentDefault)
+		: NULL;
+	UIImage *image = cg ? [UIImage imageWithCGImage:cg] : nil;
+	if (cg) CGImageRelease(cg);
+	if (space) CGColorSpaceRelease(space);
+	if (provider) CGDataProviderRelease(provider);
+	if (data) CFRelease(data);
+	return image;
+}
+
+/// hook 回调：读 guest 光标位图+位置，更新光标 UIImageView。
+static void VFLCursorUpdateTrampoline(id self, SEL selector, id framebuffer,
+									  VFLFrameUpdateSharedPtr update) {
+	const uint8_t *cursor = (const uint8_t *)update.object;
+	if (cursor != NULL && gVFLCursorImageView != nil) {
+		BOOL imageChanged = *(const uint8_t *)(cursor + 40) != 0;
+		BOOL imagePresent = *(const uint8_t *)(cursor + 32) != 0;
+		uint32_t width = *(const uint32_t *)(cursor + 8);
+		uint32_t height = *(const uint32_t *)(cursor + 12);
+		uint32_t hotspotX = *(const uint32_t *)(cursor + 24);
+		uint32_t hotspotY = *(const uint32_t *)(cursor + 28);
+		uint32_t guestX = *(const uint32_t *)(cursor + 48);
+		uint32_t guestY = *(const uint32_t *)(cursor + 52);
+		uint64_t count = __sync_add_and_fetch(&gVFLCursorUpdateCount, 1);
+		if (count <= 4) {
+			NSLog(@"[VFL cursor] #%llu pos=%u,%u imgChg=%d img=%d %ux%u",
+				  (unsigned long long)count, guestX, guestY,
+				  imageChanged, imagePresent, width, height);
+		}
+		UIImage *newImage = (imageChanged && imagePresent)
+			? VFLCursorImageFromData(cursor) : nil;
+		dispatch_async(dispatch_get_main_queue(), ^{
+			if (imageChanged) {
+				gVFLCursorImageView.image = newImage;
+				gVFLCursorImageView.hidden = (newImage == nil);
+				gVFLCursorPixelSize = newImage ? CGSizeMake(width, height) : CGSizeZero;
+				gVFLCursorHotspot = newImage ? CGPointMake(hotspotX, hotspotY) : CGPointZero;
+			}
+			// 位置换算：guest 坐标 → view 坐标。使用当前光标视图的 bounds 作为显示区。
+			UIView *host = gVFLCursorImageView.superview;
+			if (host != nil && gVFLCursorPixelSize.width > 0) {
+				CGRect displayArea = host.bounds;
+				CGFloat gw = gVFLGuestDisplaySize.width > 0 ? gVFLGuestDisplaySize.width : 1600;
+				CGFloat gh = gVFLGuestDisplaySize.height > 0 ? gVFLGuestDisplaySize.height : 1200;
+				CGFloat sx = displayArea.size.width / gw;
+				CGFloat sy = displayArea.size.height / gh;
+				CGSize size = CGSizeMake(gVFLCursorPixelSize.width * sx,
+										 gVFLCursorPixelSize.height * sy);
+				CGPoint origin = CGPointMake(displayArea.origin.x +
+					((CGFloat)guestX - gVFLCursorHotspot.x) * sx,
+					displayArea.origin.y +
+					((CGFloat)guestY - gVFLCursorHotspot.y) * sy);
+				gVFLCursorImageView.frame = CGRectMake(origin.x, origin.y,
+					size.width, size.height);
+			}
+		});
+	}
+	// 调用原始实现（保持 VZ 内部逻辑）。
+	if (gVFLCursorOriginalIMP != NULL) {
+		((void (*)(id, SEL, id, VFLFrameUpdateSharedPtr))gVFLCursorOriginalIMP)(
+			self, selector, framebuffer, update);
+	}
+}
+
+/// 安装 hook（只装一次）。
+static void VFLInstallCursorHook(void) {
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		Class cls = objc_getClass("_VZFramebufferView");
+		if (cls == Nil) return;
+		SEL sel = NSSelectorFromString(@"framebuffer:didUpdateCursor:");
+		Method method = class_getInstanceMethod(cls, sel);
+		if (method == NULL) return;
+		IMP orig = method_getImplementation(method);
+		if (orig == NULL || orig == (IMP)VFLCursorUpdateTrampoline) return;
+		gVFLCursorOriginalIMP = method_setImplementation(method,
+			(IMP)VFLCursorUpdateTrampoline);
+		gVFLCursorHooked = (gVFLCursorOriginalIMP != NULL);
+		NSLog(@"[VFL cursor] hook installed=%d", gVFLCursorHooked);
+	});
+}
+
 static NSUInteger VFLFreeTouchIndex(NSUInteger occupied) {
 	for (NSUInteger index = 0; index < 10; index++) {
 		if ((occupied & (1UL << index)) == 0) {
@@ -165,6 +285,29 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 	NSArray *touchDevices = VFLObjectForKey(self.machine, @"_multiTouchDevices");
 	id device = [touchDevices isKindOfClass:NSArray.class] ? [touchDevices firstObject] : nil;
 	self.touchDevice = [device respondsToSelector:NSSelectorFromString(@"sendMultiTouchEvents:")] ? device : nil;
+
+	// guest 显示尺寸（从 framebuffer 的 framebufferSize 读，用于光标位置换算）。
+	id framebuffer = self.framebuffers.firstObject;
+	if (framebuffer != nil) {
+		NSValue *sizeValue = VFLObjectForKey(framebuffer, @"framebufferSize");
+		if ([sizeValue isKindOfClass:NSValue.class]) {
+			CGSize sz = sizeValue.CGSizeValue;
+			if (sz.width > 0 && sz.height > 0) {
+				gVFLGuestDisplaySize = sz;
+				NSLog(@"[VFL cursor] guest display %.0fx%.0f", sz.width, sz.height);
+			}
+		}
+	}
+
+	// 安装 cursor hook + 建光标视图（VMOI 方案：显示 guest 自己的光标位图）。
+	VFLInstallCursorHook();
+	if (gVFLCursorImageView == nil) {
+		gVFLCursorImageView = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, 24, 24)];
+		gVFLCursorImageView.backgroundColor = UIColor.clearColor;
+		gVFLCursorImageView.contentMode = UIViewContentModeScaleToFill;
+		gVFLCursorImageView.userInteractionEnabled = NO;
+		gVFLCursorImageView.hidden = YES;
+	}
 }
 
 - (BOOL)available {
@@ -233,6 +376,11 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 	}
 	layer.frame = frame;
 	[self.layer insertSublayer:layer atIndex:0];
+	// guest 光标视图（VMOI 方案）挂在 framebuffer 层之上。
+	if (gVFLCursorImageView != nil) {
+		[gVFLCursorImageView removeFromSuperview];
+		[self addSubview:gVFLCursorImageView];
+	}
 	if ([view respondsToSelector:NSSelectorFromString(@"setShowsCursor:")]) {
 		((void (*)(id, SEL, BOOL))objc_msgSend)(view, NSSelectorFromString(@"setShowsCursor:"), NO);
 	}

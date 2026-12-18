@@ -73,7 +73,7 @@ static UIImage *VFLOverlayCursorImage(void) {
 		self.backgroundColor = UIColor.clearColor;
 		self.multipleTouchEnabled = YES;
 		self.opaque = NO;
-		_showsOwnCursor = YES;
+		_showsOwnCursor = NO;
 		self.cursorView = [[UIImageView alloc] initWithImage:VFLOverlayCursorImage()];
 		self.cursorView.frame = CGRectMake(0, 0, 24, 30);
 		self.cursorView.hidden = YES;
