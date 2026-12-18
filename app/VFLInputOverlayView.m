@@ -5,6 +5,7 @@
 #import "VFLHIDInput.h"
 #import <GameController/GameController.h>
 #import "VFLDisplayView.h"
+#import "VFLScrollRecognizer.h"
 
 /// 按 aspectRatio 在 bounds 内算出居中显示区域；nil/非法时铺满。
 static CGRect VFLOverlayAspectFrame(CGRect bounds, NSString *aspectRatio) {
@@ -125,6 +126,15 @@ static UIImage *VFLOverlayCursorImage(void) {
 		return [super pointInside:point withEvent:event];
 	}
 	return CGRectContainsPoint(self.bounds, point);
+}
+
+- (void)setHidInput:(VFLHIDInput *)hidInput {
+	_hidInput = hidInput;
+	for (UIGestureRecognizer *g in self.gestureRecognizers) {
+		if ([g isKindOfClass:VFLScrollRecognizer.class]) {
+			((VFLScrollRecognizer *)g).hidInput = hidInput;
+		}
+	}
 }
 
 - (void)sendPoint:(CGPoint)point pressed:(BOOL)pressed {
