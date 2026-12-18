@@ -30,6 +30,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)sendPointerAtX:(double)x y:(double)y;
 /// 带按键状态的指针事件（pressed=YES 相当于左键按下）。
 - (void)sendPointerAtX:(double)x y:(double)y pressed:(BOOL)pressed;
+/// 滚轮/双指滚动（deltaX/deltaY 为像素位移，phase 0=began 4=changed 8=ended）。
+- (void)sendScrollDeltaX:(double)dx deltaY:(double)dy phase:(NSUInteger)phase;
 
 @end
 

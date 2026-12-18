@@ -146,4 +146,25 @@ BOOL VFLHIDSupported(void) {
 	}
 }
 
+- (void)sendScrollDeltaX:(double)dx deltaY:(double)dy phase:(NSUInteger)phase {
+	if (_pointingDevice == nil) {
+		return;
+	}
+	Class cls = NSClassFromString(@"_VZScrollWheelEvent");
+	if (cls == Nil) {
+		return;
+	}
+	// VMOI 映射：iPad Y 向下 → guest Y 向上，所以 dy 取负；dx 保持。
+	// 初始化器：initWithScrollingDeltaX:scrollingDeltaY:accelerated...:scrollPhase:momentumPhase:
+	SEL sel = NSSelectorFromString(@"initWithScrollingDeltaX:scrollingDeltaY:"
+		"acceleratedScrollingDeltaX:acceleratedScrollingDeltaY:scrollPhase:momentumPhase:");
+	id event = ((id (*)(id, SEL, double, double, double, double, NSUInteger, NSUInteger))objc_msgSend)(
+		[cls alloc], sel,
+		dx, -dy, dx, -dy, (NSUInteger)phase, (NSUInteger)0);
+	if (event != nil) {
+		((void (*)(id, SEL, id))objc_msgSend)(
+			_pointingDevice, NSSelectorFromString(@"sendScrollWheelEvents:"), @[ event ]);
+	}
+}
+
 @end

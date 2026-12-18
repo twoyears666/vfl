@@ -39,71 +39,103 @@ static id VFLObjectForKey(id object, NSString *key) {
 	}
 }
 
-#pragma mark - Guest 光标（hook VZ framebuffer cursor 回调，参考 VMOI）
+#pragma mark - Guest 光标（hook VZ didUpdateCursor，两层解引用 + VMOI 偏移）
 
-/// VZFrameUpdateSharedPtr 是两个指针 {object, control}；object 指向光标结构。
-/// 光标结构布局（VMOI 反编译 iPadOS 16.3.1）：
-///   +0 pixels(void*) +8 width +12 height +16 bpp
-///   +24 hotspotX +28 hotspotY +32 imagePresent +40 imageChanged
-///   +48 guestX +52 guestY
-typedef struct {
-	const void *object;
-	const void *control;
-} VFLFrameUpdateSharedPtr;
+typedef struct { const void *object; const void *control; } VFLFrameUpdateSharedPtr;
 
 static IMP gVFLCursorOriginalIMP = NULL;
 static BOOL gVFLCursorHooked = NO;
 static UIImageView *gVFLCursorImageView = nil;
-static uint64_t gVFLCursorUpdateCount = 0;
-/// guest 显示像素尺寸（从 framebufferSize 读，用于光标位置换算）。
-static CGSize gVFLGuestDisplaySize = {0, 0};
+static CGSize gVFLCursorPixelSize = {0, 0};
+static CGPoint gVFLCursorHotspot = {0, 0};
+static CGSize gVFLGuestSize = {0, 0};
+static BOOL gVFLCursorHiddenForTouch = NO;
+static uint64_t gVFLCursorCount = 0;
 
-/// hook 回调：读 guest 光标位图+位置，更新光标 UIImageView。
-static void VFLCursorUpdateTrampoline(id self, SEL selector, id framebuffer,
-									  VFLFrameUpdateSharedPtr update) {
-	const uint8_t *cursor = (const uint8_t *)update.object;
-	if (cursor != NULL && gVFLCursorImageView != nil) {
-		uint64_t count = __sync_add_and_fetch(&gVFLCursorUpdateCount, 1);
-		if (count <= 4) {
-			// 诊断：按 32 位字段 dump + 尝试读前几个字段含义。
-			NSMutableString *hex = [NSMutableString string];
-			const uint32_t *w32 = (const uint32_t *)cursor;
-			for (int i = 0; i < 24; i++) {
-				[hex appendFormat:@" %08x", w32[i]];
-			}
-			const void *p0 = *(const void *const *)(cursor + 0);
-			const void *p1 = *(const void *const *)(cursor + 8);
-			NSLog(@"[VFL cursor] #%llu w32:%@", (unsigned long long)count, hex);
-			NSLog(@"[VFL cursor]   p0=%p p1=%p *(u32@16)=%u @20=%u @24=%u @28=%u",
-				  p0, p1, *(const uint32_t *)(cursor + 16),
-				  *(const uint32_t *)(cursor + 20),
-				  *(const uint32_t *)(cursor + 24),
-				  *(const uint32_t *)(cursor + 28));
+/// 从 cursor 结构（+0 pixels +8 w +12 h +16 bpp +24/28 hotspot
+/// +32 present +40 changed +48/52 guestXY）读位图。
+static UIImage *VFLCursorImage(const uint8_t *c) {
+	const void *pixels = *(const void *const *)(c + 0);
+	uint32_t w = *(const uint32_t *)(c + 8), h = *(const uint32_t *)(c + 12);
+	uint32_t bpp = *(const uint32_t *)(c + 16);
+	if (!pixels || w == 0 || h == 0 || w > 4096 || h > 4096 || bpp != 4) return nil;
+	size_t row = (size_t)w * bpp;
+	CFDataRef data = CFDataCreate(kCFAllocatorDefault, pixels, (CFIndex)(row * h));
+	CGDataProviderRef p = data ? CGDataProviderCreateWithCFData(data) : NULL;
+	CGColorSpaceRef sp = CGColorSpaceCreateDeviceRGB();
+	CGImageRef cg = p && sp ? CGImageCreate(w, h, 8, 32, row, sp,
+		(CGBitmapInfo)0x2004, p, NULL, false, kCGRenderingIntentDefault) : NULL;
+	UIImage *img = cg ? [UIImage imageWithCGImage:cg] : nil;
+	if (cg) CGImageRelease(cg); if (sp) CGColorSpaceRelease(sp);
+	if (p) CGDataProviderRelease(p); if (data) CFRelease(data);
+	return img;
+}
+
+static void VFLCursorTrampoline(id self, SEL sel, id fb, VFLFrameUpdateSharedPtr update) {
+	// 关键：两层解引用（VMOI）。update.object 是 shared_ptr 的托管对象，
+	// 它本身又是一个 {object, control}，object 才是真正的 cursor 结构。
+	const VFLFrameUpdateSharedPtr *shared = (const VFLFrameUpdateSharedPtr *)update.object;
+	const uint8_t *c = shared ? (const uint8_t *)shared->object : NULL;
+	if (c != NULL && gVFLCursorImageView != nil) {
+		BOOL changed = *(const uint8_t *)(c + 40) != 0;
+		BOOL present = *(const uint8_t *)(c + 32) != 0;
+		uint32_t w = *(const uint32_t *)(c + 8), h = *(const uint32_t *)(c + 12);
+		uint32_t hx = *(const uint32_t *)(c + 24), hy = *(const uint32_t *)(c + 28);
+		uint32_t gx = *(const uint32_t *)(c + 48), gy = *(const uint32_t *)(c + 52);
+		uint64_t n = __sync_add_and_fetch(&gVFLCursorCount, 1);
+		BOOL sane = (w > 0 && w <= 256 && h > 0 && h <= 256);
+		if (n <= 4) NSLog(@"[VFL cursor] #%llu present=%d chg=%d %ux%u hot=%u,%u pos=%u,%u sane=%d",
+			(unsigned long long)n, present, changed, w, h, hx, hy, gx, gy, sane);
+		if (sane && changed && present) {
+			UIImage *img = VFLCursorImage(c);
+			CGSize pixel = CGSizeMake(w, h);
+			CGPoint hot = CGPointMake(hx, hy);
+			dispatch_async(dispatch_get_main_queue(), ^{
+				gVFLCursorImageView.image = img;
+				gVFLCursorPixelSize = pixel;
+				gVFLCursorHotspot = hot;
+				gVFLCursorImageView.hidden = gVFLCursorHiddenForTouch;
+				UIView *host = gVFLCursorImageView.superview;
+				if (host != nil) {
+					CGRect area = host.bounds;
+					CGFloat gw = gVFLGuestSize.width > 0 ? gVFLGuestSize.width : 1600;
+					CGFloat gh = gVFLGuestSize.height > 0 ? gVFLGuestSize.height : 1200;
+					CGSize sz = CGSizeMake(pixel.width * area.size.width / gw,
+										   pixel.height * area.size.height / gh);
+					gVFLCursorImageView.frame = CGRectMake(
+						(gx - hot.x) * area.size.width / gw,
+						(gy - hot.y) * area.size.height / gh, sz.width, sz.height);
+				}
+			});
+		} else if (changed && !present) {
+			dispatch_async(dispatch_get_main_queue(), ^{ gVFLCursorImageView.hidden = YES; });
 		}
-		// 诊断阶段不绘制：先确认 Linux cursor 回调的真实结构。
 	}
-	// 调用原始实现（保持 VZ 内部逻辑）。
-	if (gVFLCursorOriginalIMP != NULL) {
+	if (gVFLCursorOriginalIMP) {
 		((void (*)(id, SEL, id, VFLFrameUpdateSharedPtr))gVFLCursorOriginalIMP)(
-			self, selector, framebuffer, update);
+			self, sel, fb, update);
 	}
 }
 
-/// 安装 hook（只装一次）。
 static void VFLInstallCursorHook(void) {
 	static dispatch_once_t once;
 	dispatch_once(&once, ^{
 		Class cls = objc_getClass("_VZFramebufferView");
-		if (cls == Nil) return;
-		SEL sel = NSSelectorFromString(@"framebuffer:didUpdateCursor:");
-		Method method = class_getInstanceMethod(cls, sel);
-		if (method == NULL) return;
-		IMP orig = method_getImplementation(method);
-		if (orig == NULL || orig == (IMP)VFLCursorUpdateTrampoline) return;
-		gVFLCursorOriginalIMP = method_setImplementation(method,
-			(IMP)VFLCursorUpdateTrampoline);
+		Method m = class_getInstanceMethod(cls, NSSelectorFromString(@"framebuffer:didUpdateCursor:"));
+		if (!m) return;
+		IMP orig = method_getImplementation(m);
+		if (!orig || orig == (IMP)VFLCursorTrampoline) return;
+		gVFLCursorOriginalIMP = method_setImplementation(m, (IMP)VFLCursorTrampoline);
 		gVFLCursorHooked = (gVFLCursorOriginalIMP != NULL);
-		NSLog(@"[VFL cursor] hook installed=%d", gVFLCursorHooked);
+		NSLog(@"[VFL cursor] hook=%d", gVFLCursorHooked);
+	});
+}
+
+/// 触屏时隐藏 guest 光标（用户期望触屏无鼠标），触控板时显示（游戏时 guest 自己隐藏）。
+void VFLCursorSetHiddenForTouch(BOOL hidden) {
+	gVFLCursorHiddenForTouch = hidden;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		gVFLCursorImageView.hidden = hidden || gVFLCursorImageView.image == nil;
 	});
 }
 
@@ -234,25 +266,18 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 	id device = [touchDevices isKindOfClass:NSArray.class] ? [touchDevices firstObject] : nil;
 	self.touchDevice = [device respondsToSelector:NSSelectorFromString(@"sendMultiTouchEvents:")] ? device : nil;
 
-	// guest 显示尺寸（从 framebuffer 的 framebufferSize 读，用于光标位置换算）。
-	id framebuffer = self.framebuffers.firstObject;
-	if (framebuffer != nil) {
-		NSValue *sizeValue = VFLObjectForKey(framebuffer, @"framebufferSize");
-		if ([sizeValue isKindOfClass:NSValue.class]) {
-			CGSize sz = sizeValue.CGSizeValue;
-			if (sz.width > 0 && sz.height > 0) {
-				gVFLGuestDisplaySize = sz;
-				NSLog(@"[VFL cursor] guest display %.0fx%.0f", sz.width, sz.height);
-			}
-		}
+	// guest 尺寸（光标位置换算）
+	id fb = self.framebuffers.firstObject;
+	NSValue *sz = fb != nil ? VFLObjectForKey(fb, @"framebufferSize") : nil;
+	if ([sz isKindOfClass:NSValue.class]) {
+		CGSize gs = sz.CGSizeValue;
+		if (gs.width > 0 && gs.height > 0) gVFLGuestSize = gs;
 	}
-
-	// 安装 cursor hook + 建光标视图（VMOI 方案：显示 guest 自己的光标位图）。
+	// 安装 cursor hook + 建光标视图
 	VFLInstallCursorHook();
 	if (gVFLCursorImageView == nil) {
 		gVFLCursorImageView = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, 24, 24)];
 		gVFLCursorImageView.backgroundColor = UIColor.clearColor;
-		gVFLCursorImageView.contentMode = UIViewContentModeScaleToFill;
 		gVFLCursorImageView.userInteractionEnabled = NO;
 		gVFLCursorImageView.hidden = YES;
 	}
@@ -324,7 +349,6 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 	}
 	layer.frame = frame;
 	[self.layer insertSublayer:layer atIndex:0];
-	// guest 光标视图（VMOI 方案）挂在 framebuffer 层之上。
 	if (gVFLCursorImageView != nil) {
 		[gVFLCursorImageView removeFromSuperview];
 		[self addSubview:gVFLCursorImageView];

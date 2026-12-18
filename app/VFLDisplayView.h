@@ -27,6 +27,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// 保持此比例不变。解析失败则退回自动。
 @property (nonatomic, copy, nullable) NSString *aspectRatio;
 
+/// 触屏操作时隐藏 guest 光标（触屏不需要鼠标指针），触控板时恢复。
+void VFLCursorSetHiddenForTouch(BOOL hidden);
+
 - (void)cancelAllTouches;
 
 @end

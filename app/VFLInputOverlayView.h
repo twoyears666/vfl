@@ -15,7 +15,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @class VFLHIDInput;
 
-@interface VFLInputOverlayView : UIView <UIPointerInteractionDelegate>
+@interface VFLInputOverlayView : UIView <UIPointerInteractionDelegate, UIGestureRecognizerDelegate>
 
 /// 目标 HID 输入（键盘+鼠标），nil 时只接收不转发。
 @property (nonatomic, strong, nullable) VFLHIDInput *hidInput;

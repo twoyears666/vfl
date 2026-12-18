@@ -3,6 +3,7 @@
 
 #import "VFLInputOverlayView.h"
 #import "VFLHIDInput.h"
+#import "VFLDisplayView.h"
 
 /// 按 aspectRatio 在 bounds 内算出居中显示区域；nil/非法时铺满。
 static CGRect VFLOverlayAspectFrame(CGRect bounds, NSString *aspectRatio) {
@@ -62,6 +63,8 @@ static UIImage *VFLOverlayCursorImage(void) {
 @interface VFLInputOverlayView ()
 @property (nonatomic, strong) UIHoverGestureRecognizer *hoverRecognizer;
 @property (nonatomic, assign) CGPoint lastNormalized;
+@property (nonatomic, strong) UIPanGestureRecognizer *scrollPan;
+@property (nonatomic, assign) CGPoint lastScrollTranslation;
 @property (nonatomic, strong) UIImageView *cursorView;
 @end
 
@@ -86,6 +89,14 @@ static UIImage *VFLOverlayCursorImage(void) {
 			self.hoverRecognizer = hover;
 			UIPointerInteraction *pointer = [[UIPointerInteraction alloc] initWithDelegate:self];
 			[self addInteraction:pointer];
+			// 双指滚动兜底（UIKit）：转成客户机滚轮事件。
+			UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc]
+				initWithTarget:self action:@selector(handlePanScroll:)];
+			pan.minimumNumberOfTouches = 2;
+			pan.maximumNumberOfTouches = 2;
+			pan.delegate = self;
+			[self addGestureRecognizer:pan];
+			self.scrollPan = pan;
 		}
 	}
 	return self;
@@ -142,7 +153,27 @@ static UIImage *VFLOverlayCursorImage(void) {
 			  (unsigned long long)n, (long)recognizer.state, p.x, p.y, self.inputEnabled);
 	}
 	// 触控板/键盘操作：隐藏 guest 光标（跟随系统指针）。
+	VFLCursorSetHiddenForTouch(NO);  // 触控板：显示 guest 光标
 	[self sendPoint:p pressed:NO];
+}
+
+/// 双指滚动：UIPan 的 translation 差分 → HID 滚轮事件（VMOI 兜底方案）。
+- (void)handlePanScroll:(UIPanGestureRecognizer *)pan {
+	if (self.hidInput == nil || !self.inputEnabled) return;
+	CGPoint t = [pan translationInView:self];
+	UIGestureRecognizerState st = pan.state;
+	NSUInteger phase = st == UIGestureRecognizerStateBegan ? 1
+		: st == UIGestureRecognizerStateEnded || st == UIGestureRecognizerStateCancelled ? 8 : 4;
+	double dx = t.x - self.lastScrollTranslation.x;
+	double dy = t.y - self.lastScrollTranslation.y;
+	self.lastScrollTranslation = t;
+	if (st == UIGestureRecognizerStateBegan) {
+		self.lastScrollTranslation = CGPointZero;
+		return;
+	}
+	if (fabs(dx) > 0.5 || fabs(dy) > 0.5) {
+		[self.hidInput sendScrollDeltaX:dx deltaY:dy phase:phase];
+	}
 }
 
 #pragma mark - 触摸（触屏 + 触控板点击）
@@ -151,6 +182,7 @@ static UIImage *VFLOverlayCursorImage(void) {
 	static uint64_t tc = 0;
 	uint64_t n = __sync_add_and_fetch(&tc, 1);
 	// 触屏操作：显示 guest 光标（手指点哪光标到哪）。
+	VFLCursorSetHiddenForTouch(YES);  // 触屏：隐藏 guest 光标
 	for (UITouch *touch in touches) {
 		if (n <= 5) {
 			NSLog(@"[VFL overlay] touchBegan#%llu type=%ld at=%.0f,%.0f enabled=%d",
@@ -179,6 +211,11 @@ static UIImage *VFLOverlayCursorImage(void) {
 		[self.hidInput sendPointerAtX:self.lastNormalized.x
 									y:self.lastNormalized.y pressed:NO];
 	}
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g
+shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other {
+	return YES;
 }
 
 #pragma mark - 隐藏 iPad 系统光标
