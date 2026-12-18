@@ -146,9 +146,14 @@ static UIImage *VFLOverlayCursorImage(void) {
 	if (c <= 3) NSLog(@"[VFL scroll] action#%llu state=%ld", (unsigned long long)c, (long)g.state);
 }
 
-/// 与 VFLDisplayView 一致：aspectRatio 为空 = 自动铺满容器。
+/// 与 VFLDisplayView 一致的显示比例（aspectRatio 为空时用 guest 尺寸比例）。
 - (NSString *)displayRatio {
-	return self.aspectRatio;
+	if (self.aspectRatio.length > 0) return self.aspectRatio;
+	CGSize gs = VFLGuestDisplaySize();
+	if (gs.width > 0 && gs.height > 0) {
+		return [NSString stringWithFormat:@"%.0f:%.0f", gs.width, gs.height];
+	}
+	return nil;
 }
 
 - (void)setHidInput:(VFLHIDInput *)hidInput {

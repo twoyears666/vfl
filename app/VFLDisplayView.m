@@ -121,37 +121,24 @@ static void VFLCursorTrampoline(id self, SEL sel, id fb, VFLFrameUpdateSharedPtr
 				if (host != nil && gVFLCursorPixelSize.width > 0) {
 					CGFloat gw = gVFLGuestSize.width > 0 ? gVFLGuestSize.width : 1600;
 					CGFloat gh = gVFLGuestSize.height > 0 ? gVFLGuestSize.height : 1200;
-					// 光标区域必须和画面显示区域一致：自动比例 = 铺满 bounds
-					//（台前调度自由比例跟窗口走）；显式比例才 letterbox。
+					// 光标区域必须和画面 letterbox 后的区域一致（不是整个 bounds），
+					// 否则画面留黑边时光标位置会偏。
 					CGRect area = host.bounds;
-					NSString *ratio = nil;
-					if ([host isKindOfClass:VFLDisplayView.class]) {
-						ratio = ((VFLDisplayView *)host).aspectRatio;
+					double target = gw / gh;
+					double actual = area.size.width / area.size.height;
+					if (actual > target) {
+						area.size.width = area.size.height * target;
+						area.origin.x = (host.bounds.size.width - area.size.width) / 2.0;
+					} else {
+						area.size.height = area.size.width / target;
+						area.origin.y = (host.bounds.size.height - area.size.height) / 2.0;
 					}
-					if (ratio.length > 0) {
-						NSArray<NSString *> *parts = [ratio componentsSeparatedByString:@":"];
-						if (parts.count == 2) {
-							double target = [parts[0] doubleValue] / [parts[1] doubleValue];
-							double actual = area.size.width / area.size.height;
-							if (target > 0) {
-								if (actual > target) {
-									area.size.width = area.size.height * target;
-									area.origin.x = (host.bounds.size.width - area.size.width) / 2.0;
-								} else {
-									area.size.height = area.size.width / target;
-									area.origin.y = (host.bounds.size.height - area.size.height) / 2.0;
-								}
-							}
-						}
-					}
-					CGFloat scaleX = area.size.width / gw;
-					CGFloat scaleY = area.size.height / gh;
-					CGFloat scale = MIN(scaleX, scaleY);
+					CGFloat scale = MIN(area.size.width / gw, area.size.height / gh);
 					CGSize sz = CGSizeMake(gVFLCursorPixelSize.width * scale,
 										   gVFLCursorPixelSize.height * scale);
 					gVFLCursorImageView.frame = CGRectMake(
-						area.origin.x + (CGFloat)gx * scaleX - gVFLCursorHotspot.x * scale,
-						area.origin.y + (CGFloat)gy * scaleY - gVFLCursorHotspot.y * scale,
+						area.origin.x + (CGFloat)gx * scale - gVFLCursorHotspot.x * scale,
+						area.origin.y + (CGFloat)gy * scale - gVFLCursorHotspot.y * scale,
 						sz.width, sz.height);
 				}
 			});
@@ -450,10 +437,14 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 	return nil;
 }
 
-/// aspectRatio 为空 = 自动：铺满容器（跟台前调度的自由比例窗口走）。
-/// 只有显式设了比例才 letterbox。
+/// aspectRatio 为空时用 guest 尺寸比例（letterbox，不拉伸画面）。
 static NSString *VFLDisplayRatio(VFLDisplayView *view) {
-	return view.aspectRatio;
+	if (view.aspectRatio.length > 0) return view.aspectRatio;
+	CGSize gs = VFLGuestDisplaySize();
+	if (gs.width > 0 && gs.height > 0) {
+		return [NSString stringWithFormat:@"%.0f:%.0f", gs.width, gs.height];
+	}
+	return nil;
 }
 
 - (void)layoutSubviews {
