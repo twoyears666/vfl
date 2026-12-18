@@ -320,10 +320,16 @@
 				[strongSelf prepareDisplayIfPossible];
 				[strongSelf scheduleDisplayPreparation];
 			} else if ([state isEqualToString:@"stopped"] || [state isEqualToString:@"error"]) {
-				// 关机后不自动退回（否则瞬间黑屏）：在画面上显示"已关机"覆盖层。
-				// 用户可点返回按钮自己退出（参考 UTM 行为）。
+				// 先显示"已关机"覆盖层（避免瞬间黑屏无反馈），1 秒后自动退回详情页。
 				dispatch_async(dispatch_get_main_queue(), ^{
 					[weakSelf showPoweredOffOverlay:state];
+				});
+				dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)),
+							   dispatch_get_main_queue(), ^{
+					VFLFullScreenViewController *controller = weakSelf;
+					if (controller != nil && [controller.state isEqualToString:state]) {
+						[controller exitConsole];
+					}
 				});
 			}
 			[strongSelf updateHUD:message];
@@ -408,6 +414,12 @@
 	// 控件层（返回/菜单/HUD）保持在输入层之上，否则会被透明输入层吃掉点击。
 	if (self.controlBar != nil) [self.view bringSubviewToFront:self.controlBar];
 	if (self.hudContainer != nil) [self.view bringSubviewToFront:self.hudContainer];
+	// keyInputView 必须在 overlay 之上，否则全屏 overlay 吃掉键盘按钮的触摸和按键事件。
+	if (self.keyInputView != nil) {
+		[self.view bringSubviewToFront:self.keyInputView];
+		// overlay 铺满后可能让 keyInputView 失去第一响应者，重新聚焦保证键盘输入。
+		if (active) [self.keyInputView focus];
+	}
 	NSLog(@"[VFL] 视图切换：%@（用户固定=%@） overlay=%@", active ? @"画面" : @"串口终端",
 		  self.displayPinnedByUser ? @"是" : @"否", active ? @"开" : @"关");
 	[self rebuildControlMenu];
