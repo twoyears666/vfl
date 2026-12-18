@@ -99,6 +99,7 @@
 	self.hudContainer.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.55];
 	self.hudContainer.layer.cornerRadius = 10.0;
 	self.hudContainer.userInteractionEnabled = NO;
+	self.hudContainer.hidden = YES;  // HUD 文字多余，只保留悬浮控制条
 	[self.view addSubview:self.hudContainer];
 
 	self.hudLabel = [[UILabel alloc] init];
@@ -139,7 +140,7 @@
 		[self.inputOverlay.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:0.0],
 		[self.inputOverlay.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
 		[self.inputOverlay.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
-		[self.inputOverlay.bottomAnchor constraintEqualToAnchor:self.keyInputView.topAnchor],
+		[self.inputOverlay.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
 	]];
 
 	UITapGestureRecognizer *tap =
@@ -319,13 +320,10 @@
 				[strongSelf prepareDisplayIfPossible];
 				[strongSelf scheduleDisplayPreparation];
 			} else if ([state isEqualToString:@"stopped"] || [state isEqualToString:@"error"]) {
-				// 客户机已经关机/出错：自动退回详情页，不用用户再点返回。
-				dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)),
-							   dispatch_get_main_queue(), ^{
-					VFLFullScreenViewController *controller = weakSelf;
-					if (controller != nil && [controller.state isEqualToString:state]) {
-						[controller exitConsole];
-					}
+				// 关机后不自动退回（否则瞬间黑屏）：在画面上显示"已关机"覆盖层。
+				// 用户可点返回按钮自己退出（参考 UTM 行为）。
+				dispatch_async(dispatch_get_main_queue(), ^{
+					[weakSelf showPoweredOffOverlay:state];
 				});
 			}
 			[strongSelf updateHUD:message];
@@ -368,7 +366,7 @@
 		[display.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:0.0],
 		[display.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
 		[display.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
-		[display.bottomAnchor constraintEqualToAnchor:self.keyInputView.topAnchor],
+		[display.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
 	]];
 
 	self.displayView = display;
@@ -377,14 +375,10 @@
 	self.inputOverlay.aspectRatio = display.aspectRatio;
 	self.displayCount = MAX(self.displayCount, display.displayCount);
 	NSLog(@"[VFL] 画面视图已挂载，framebuffer 数：%lu", (unsigned long)display.displayCount);
-	// 图形安装器要靠画面承载，默认直接切到画面并钉住，避免串口日志把它顶掉；
-	// 文本安装器留在串口终端。
-	BOOL graphicalInstaller = session.definition.installerMode == VFLInstallerModeGraphical
-		&& session.definition.graphicalInitrdPath.length > 0;
-	if (graphicalInstaller) {
-		self.displayPinnedByUser = YES;
-	}
-	[self setDisplayActive:graphicalInstaller];
+	// 默认钉住画面：系统装好后用户主要看画面（SDDM/桌面），
+	// 串口日志不该把视图抢回终端（否则看起来像黑屏）。图形安装器更是必须钉住。
+	self.displayPinnedByUser = YES;
+	[self setDisplayActive:YES];
 	[self rebuildControlMenu];
 }
 
@@ -444,6 +438,29 @@
 
 #pragma mark - HUD
 
+/// 关机/出错后在画面上显示覆盖标签（避免黑屏无反馈）。
+- (void)showPoweredOffOverlay:(NSString *)state {
+	NSString *text = [state isEqualToString:@"error"] ? @"虚拟机出错" : @"虚拟机已关机";
+	if ([self.view viewWithTag:9988] != nil) return;
+	UILabel *label = [[UILabel alloc] init];
+	label.tag = 9988;
+	label.translatesAutoresizingMaskIntoConstraints = NO;
+	label.text = text;
+	label.textColor = UIColor.whiteColor;
+	label.font = [UIFont systemFontOfSize:24 weight:UIFontWeightMedium];
+	label.textAlignment = NSTextAlignmentCenter;
+	label.backgroundColor = [UIColor colorWithWhite:0 alpha:0.6];
+	label.layer.cornerRadius = 12;
+	label.clipsToBounds = YES;
+	[self.view insertSubview:label aboveSubview:self.inputOverlay];
+	[NSLayoutConstraint activateConstraints:@[
+		[label.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+		[label.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor],
+		[label.widthAnchor constraintEqualToConstant:240],
+		[label.heightAnchor constraintEqualToConstant:60],
+	]];
+}
+
 - (void)updateHUD:(NSString *)message {
 	NSString *stateText = @"未知";
 	if ([self.state isEqualToString:@"running"]) {
@@ -466,6 +483,7 @@
 		text = [text stringByAppendingFormat:@"\n%@", message];
 	}
 	self.hudLabel.text = text;
+	self.hudContainer.hidden = YES;
 }
 
 #pragma mark - 控制条
@@ -578,18 +596,18 @@
 
 	NSMutableArray<UIMenuElement *> *children = [NSMutableArray array];
 	[children addObject:back];
-	if (self.displayView != nil) {
-		UIAction *toggle = [UIAction actionWithTitle:self.displayActive ? @"切换到串口控制台" : @"切换到画面"
-											  image:[UIImage systemImageNamed:
-													 self.displayActive ? @"terminal" : @"display"]
-										 identifier:nil
-											handler:^(__kindof UIAction *selected) {
-			BOOL activate = !weakSelf.displayActive;
-			weakSelf.displayPinnedByUser = activate;
-			[weakSelf setDisplayActive:activate];
-		}];
-		[children addObject:toggle];
-	}
+	// 按用户要求移除"切换串口/画面"菜单项：画面默认钉住，串口输出不再抢视图。
+	UIAction *esc = [UIAction actionWithTitle:@"发送 Esc"
+										image:[UIImage systemImageNamed:@"escape"]
+								   identifier:nil
+									  handler:^(__kindof UIAction *action) {
+		[weakSelf.client sendConsoleInput:[NSData dataWithBytes:(const uint8_t[]){ 0x1b } length:1]];
+		// HID Esc（图形界面也需要）
+		VFLHIDInput *hid = [[VFLHostService shared] hidInputForVMNamed:weakSelf.vmName];
+		[hid sendKeyUsage:0x29 pressed:YES];
+		[hid sendKeyUsage:0x29 pressed:NO];
+	}];
+	[children addObject:esc];
 	[children addObject:ctrlC];
 	[children addObject:keyboard];
 	[children addObjectsFromArray:heavyMenus];

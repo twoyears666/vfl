@@ -208,7 +208,7 @@
 	} else {
 		VFLDashedPlaceholderView *placeholder = [[VFLDashedPlaceholderView alloc] init];
 		placeholder.translatesAutoresizingMaskIntoConstraints = NO;
-		placeholder.text = @"点按启动虚拟机\n串口控制台会显示在独立的全屏页面里";
+		placeholder.text = @"";  // 启动按钮上方文字多余（参考 UTM 简洁风格）
 		__weak typeof(self) weakSelf = self;
 		placeholder.onTap = ^{
 			[weakSelf startTapped];
@@ -369,6 +369,7 @@
 	self.statusLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
 	self.statusLabel.textColor = UIColor.secondaryLabelColor;
 	self.statusLabel.text = self.statusMessage.length > 0 ? self.statusMessage : [self stateText];
+	self.statusLabel.hidden = self.statusMessage.length == 0;  // 平时隐藏，减少视觉噪音
 	[self.stackView addArrangedSubview:self.statusLabel];
 }
 
