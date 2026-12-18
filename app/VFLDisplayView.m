@@ -65,14 +65,20 @@ static void VFLCursorUpdateTrampoline(id self, SEL selector, id framebuffer,
 	if (cursor != NULL && gVFLCursorImageView != nil) {
 		uint64_t count = __sync_add_and_fetch(&gVFLCursorUpdateCount, 1);
 		if (count <= 4) {
-			// 诊断：dump object 指向的前 96 字节（16 个 uint64），找真实布局。
+			// 诊断：按 32 位字段 dump + 尝试读前几个字段含义。
 			NSMutableString *hex = [NSMutableString string];
-			const uint64_t *words = (const uint64_t *)cursor;
-			for (int i = 0; i < 12; i++) {
-				[hex appendFormat:@" %016llx", (unsigned long long)words[i]];
+			const uint32_t *w32 = (const uint32_t *)cursor;
+			for (int i = 0; i < 24; i++) {
+				[hex appendFormat:@" %08x", w32[i]];
 			}
-			NSLog(@"[VFL cursor] #%llu obj=%p words:%@",
-				  (unsigned long long)count, cursor, hex);
+			const void *p0 = *(const void *const *)(cursor + 0);
+			const void *p1 = *(const void *const *)(cursor + 8);
+			NSLog(@"[VFL cursor] #%llu w32:%@", (unsigned long long)count, hex);
+			NSLog(@"[VFL cursor]   p0=%p p1=%p *(u32@16)=%u @20=%u @24=%u @28=%u",
+				  p0, p1, *(const uint32_t *)(cursor + 16),
+				  *(const uint32_t *)(cursor + 20),
+				  *(const uint32_t *)(cursor + 24),
+				  *(const uint32_t *)(cursor + 28));
 		}
 		// 诊断阶段不绘制：先确认 Linux cursor 回调的真实结构。
 	}
