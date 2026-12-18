@@ -11,6 +11,7 @@
 #import "VFLDisplayView.h"
 #import "VFLHostService.h"
 #import "VFLInputOverlayView.h"
+#import "VFLDpiSetupViewController.h"
 #import "VFLHIDInput.h"
 #import "VFLKeyInputView.h"
 #import "VFLTerminalEmulator.h"
@@ -559,6 +560,15 @@
 		[weakSelf toggleSoftwareKeyboard];
 	}];
 
+	UIAction *dpi = [UIAction actionWithTitle:@"显示 DPI (X11)"
+									   image:[UIImage systemImageNamed:@"textformat.size"]
+								  identifier:nil
+									 handler:^(__kindof UIAction *action) {
+		VFLDpiSetupViewController *setup = [[VFLDpiSetupViewController alloc] init];
+		UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:setup];
+		[weakSelf presentViewController:nav animated:YES completion:nil];
+	}];
+
 	NSMutableArray<UIAction *> *cornerActions = [NSMutableArray array];
 	NSArray<NSString *> *cornerTitles = @[ @"左上", @"右上", @"左下", @"右下" ];
 	for (NSUInteger index = 0; index < cornerTitles.count; index++) {
@@ -622,6 +632,7 @@
 	[children addObject:esc];
 	[children addObject:ctrlC];
 	[children addObject:keyboard];
+	[children addObject:dpi];
 	[children addObjectsFromArray:heavyMenus];
 	if (addDisplay != nil) {
 		[children addObject:addDisplay];
