@@ -187,8 +187,10 @@ static UIImage *VFLOverlayCursorImage(void) {
 
 - (UIPointerStyle *)pointerInteraction:(UIPointerInteraction *)interaction
 					  styleForRegion:(UIPointerRegion *)region {
-	// 用 iPad 原生光标：不隐藏系统指针（不再返回 hiddenPointerStyle）。
-	// 返回 nil = 用系统默认箭头样式。
+	// 用 Linux guest 自己的光标：隐藏 iPad 系统指针，避免双重光标。
+	if (@available(iOS 14.0, *)) {
+		return [UIPointerStyle hiddenPointerStyle];
+	}
 	return nil;
 }
 
