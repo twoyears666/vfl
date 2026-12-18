@@ -11,6 +11,28 @@
 #import "VFLRootSplitViewController.h"
 #import "VFLVMDefinition.h"
 
+@interface VFLSceneDelegate : UIResponder <UIWindowSceneDelegate>
+@property (strong, nonatomic) UIWindow *window;
+@end
+
+@implementation VFLSceneDelegate
+
+- (void)scene:(UIScene *)scene
+	willConnectToSession:(UISceneSession *)session
+				 options:(UISceneConnectionOptions *)connectionOptions {
+	UIWindowScene *windowScene = (UIWindowScene *)scene;
+	if (![windowScene isKindOfClass:UIWindowScene.class]) {
+		return;
+	}
+	// 场景模式：window 在场景委托里建（台前调度可自由调窗口比例）。
+	self.window = [[UIWindow alloc] initWithWindowScene:windowScene];
+	self.window.frame = windowScene.coordinateSpace.bounds;
+	self.window.rootViewController = [[VFLRootSplitViewController alloc] init];
+	[self.window makeKeyAndVisible];
+}
+
+@end
+
 @implementation VFLAppDelegate
 
 /// 未捕获的 Objective-C 异常先落到 app.log，闪退后至少能看到原因。
@@ -52,9 +74,14 @@ static void VFLInstallCrashHandlers(void) {
 	// 先抢 socket：GUI 要拿到 VZVirtualMachine 才能显示画面。
 	[[VFLHostService shared] start];
 
-	self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
-	self.window.rootViewController = [[VFLRootSplitViewController alloc] init];
-	[self.window makeKeyAndVisible];
+	// 有 UIApplicationSceneManifest 时 window 由 VFLSceneDelegate 创建；
+	// 没有（旧包/无场景）才走这里，保持兼容。
+	BOOL sceneBased = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UIApplicationSceneManifest"] != nil;
+	if (!sceneBased) {
+		self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+		self.window.rootViewController = [[VFLRootSplitViewController alloc] init];
+		[self.window makeKeyAndVisible];
+	}
 	return YES;
 }
 
