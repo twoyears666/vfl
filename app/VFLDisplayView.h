@@ -33,6 +33,8 @@ NS_ASSUME_NONNULL_BEGIN
 void VFLCursorSetHiddenForTouch(BOOL hidden);
 /// 最近一次 guest 光标归一化位置（0..1），供触控板点击使用。
 CGPoint VFLCursorCurrentNormalized(void);
+/// guest 显示像素尺寸（letterbox 比例用）。
+CGSize VFLGuestDisplaySize(void);
 
 - (void)cancelAllTouches;
 

@@ -54,6 +54,7 @@ static uint64_t gVFLCursorCount = 0;
 /// 最近一次 guest 光标归一化位置（SDDM 坐标系 0..1），供点击使用（所见即所点）。
 static CGPoint gVFLCursorNormalized = {0, 0};
 CGPoint VFLCursorCurrentNormalized(void) { return gVFLCursorNormalized; }
+CGSize VFLGuestDisplaySize(void) { return gVFLGuestSize; }
 
 /// 从 cursor 结构（+0 pixels +8 w +12 h +16 bpp +24/28 hotspot
 /// +32 present +40 changed +48/52 guestXY）读位图。
@@ -277,6 +278,14 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 
 #pragma mark - 设备
 
+- (void)setGuestSize:(CGSize)guestSize {
+	_guestSize = guestSize;
+	if (guestSize.width > 0 && guestSize.height > 0) {
+		gVFLGuestSize = guestSize;
+		NSLog(@"[VFL cursor] guest size %.0fx%.0f", guestSize.width, guestSize.height);
+	}
+}
+
 - (void)reloadDevices {
 	NSArray *graphicsDevices = VFLObjectForKey(self.machine, @"_graphicsDevices")
 		?: VFLObjectForKey(self.machine, @"graphicsDevices");
@@ -352,7 +361,7 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 	// setFramebuffer:，最后补 viewDidMoveToWindow / layout。先 setFramebuffer
 	// 再挂层时层拿不到内容，画面是空的。
 	VZSetNSViewFrameRequestsSuppressed(NO);
-	CGRect frame = VFLAspectFrame(self.bounds, self.aspectRatio);
+	CGRect frame = VFLAspectFrame(self.bounds, VFLDisplayRatio(self));
 	if (CGRectIsEmpty(frame)) {
 		frame = CGRectMake(0, 0, 1280, 800);
 	}
@@ -418,9 +427,19 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 	return nil;
 }
 
+/// aspectRatio 为空时用 guest 尺寸比例（letterbox，不拉伸画面）。
+static NSString *VFLDisplayRatio(VFLDisplayView *view) {
+	if (view.aspectRatio.length > 0) return view.aspectRatio;
+	CGSize gs = VFLGuestDisplaySize();
+	if (gs.width > 0 && gs.height > 0) {
+		return [NSString stringWithFormat:@"%.0f:%.0f", gs.width, gs.height];
+	}
+	return nil;
+}
+
 - (void)layoutSubviews {
 	[super layoutSubviews];
-	CGRect frame = VFLAspectFrame(self.bounds, self.aspectRatio);
+	CGRect frame = VFLAspectFrame(self.bounds, VFLDisplayRatio(self));
 	self.displayLayer.frame = frame;
 	// 建视图时 bounds 还是零，_VZFramebufferView 会按零尺寸建层、什么都不画。
 	// 布局后把真实尺寸同步过去，再让它重新 layout。

@@ -146,6 +146,16 @@ static UIImage *VFLOverlayCursorImage(void) {
 	if (c <= 3) NSLog(@"[VFL scroll] action#%llu state=%ld", (unsigned long long)c, (long)g.state);
 }
 
+/// 与 VFLDisplayView 一致的显示比例（aspectRatio 为空时用 guest 尺寸比例）。
+- (NSString *)displayRatio {
+	if (self.aspectRatio.length > 0) return self.aspectRatio;
+	CGSize gs = VFLGuestDisplaySize();
+	if (gs.width > 0 && gs.height > 0) {
+		return [NSString stringWithFormat:@"%.0f:%.0f", gs.width, gs.height];
+	}
+	return nil;
+}
+
 - (void)setHidInput:(VFLHIDInput *)hidInput {
 	_hidInput = hidInput;
 	for (UIGestureRecognizer *g in self.gestureRecognizers) {
@@ -156,7 +166,7 @@ static UIImage *VFLOverlayCursorImage(void) {
 }
 
 - (void)sendPoint:(CGPoint)point pressed:(BOOL)pressed {
-	CGRect frame = VFLOverlayAspectFrame(self.bounds, self.aspectRatio);
+	CGRect frame = VFLOverlayAspectFrame(self.bounds, [self displayRatio]);
 	if (CGRectIsEmpty(frame)) {
 		return;
 	}
