@@ -437,10 +437,8 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 				  (unsigned long long)pressCount, usage,
 				  (unsigned long)key.characters.length, self.hidHandler != nil);
 		}
-		// HID 按下：图形安装器需要；修饰键也要发（shift/ctrl 状态）。
-		if (self.hidHandler != nil && usage != 0) {
-			self.hidHandler(usage, YES);
-		}
+		// 特殊键（方向/Home/End 等）：走 sendUsage，它内部会发一次按下+抬起。
+		// 之前这里先发一次按下、sendUsage 又发一次，guest 收到重复按下 → 混乱。
 		if (VFLTextForHIDUsage(usage, self.applicationCursorKeys) != nil) {
 			consumed = YES;
 			if ([self.pressedUsages containsObject:@(usage)]) {
@@ -450,6 +448,11 @@ static BOOL VFLUsageRepeats(uint16_t usage) {
 			[self sendUsage:usage];
 			[self startKeyRepeatForUsage:usage];
 			continue;
+		}
+		// 其它键（字母/数字/修饰键）：HID 按下在这里发、抬起在 pressesEnded 发，
+		// 保证 guest 看到正确的按下/抬起配对。
+		if (self.hidHandler != nil && usage != 0) {
+			self.hidHandler(usage, YES);
 		}
 		NSString *characters = key.characters;
 		if (characters.length == 0) {

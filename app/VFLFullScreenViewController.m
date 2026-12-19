@@ -140,7 +140,7 @@
 
 		// overlay 与画面视图同区域（safeArea.top+36 到 keyInputView.top），
 		// 这样触控板/触屏坐标与画面像素一一对应，光标不会偏上 36pt。
-		[self.inputOverlay.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+		[self.inputOverlay.topAnchor constraintEqualToAnchor:self.view.topAnchor],
 		[self.inputOverlay.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
 		[self.inputOverlay.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
 		[self.inputOverlay.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
@@ -405,7 +405,9 @@
 	[self.view insertSubview:display aboveSubview:self.terminalView];
 
 	[NSLayoutConstraint activateConstraints:@[
-		[display.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+		// 画面铺满整个 view（包括顶部 safeArea 那 24pt，否则那里是黑边）；
+		// 输入 overlay 仍从 safeArea 开始，避开台前调度窗口的标题栏死区。
+		[display.topAnchor constraintEqualToAnchor:self.view.topAnchor],
 		[display.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
 		[display.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
 		[display.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],

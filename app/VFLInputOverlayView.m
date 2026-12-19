@@ -264,6 +264,15 @@ static UIImage *VFLOverlayCursorImage(void) {
 
 #pragma mark - 触摸（触屏 + 触控板点击）
 
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+	// 台前调度窗口顶部 24pt 是系统标题栏（safeArea 之上），
+	// 画面铺满到这里，但触控不响应，避免和系统拖窗口手势冲突。
+	if (self.safeAreaInsets.top > 0 && point.y < self.safeAreaInsets.top) {
+		return nil;
+	}
+	return [super hitTest:point withEvent:event];
+}
+
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
 	static uint64_t tc = 0;
 	uint64_t n = __sync_add_and_fetch(&tc, 1);
