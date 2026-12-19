@@ -30,7 +30,10 @@ fi
 if [ -d External/SPIRV-Tools ]; then
   unzip -o -q -d External/SPIRV-Tools Templates/spirv-tools/build.zip
   rm -rf External/SPIRV-Tools/__MACOSX
-  find External/SPIRV-Tools -maxdepth 1 -name "OpenCLDebugInfo100.h" -print
+  # build.zip 内容是 build/ 子目录，但 Xcode 工程期望 header 在 SPIRV-Tools 根目录。
+  cp External/SPIRV-Tools/build/*.h External/SPIRV-Tools/ 2>/dev/null || true
+  cp External/SPIRV-Tools/build/*.inc External/SPIRV-Tools/ 2>/dev/null || true
+  ls External/SPIRV-Tools/*.h | head -5
 fi
 
 xcodebuild -project MoltenVKPackaging.xcodeproj \
