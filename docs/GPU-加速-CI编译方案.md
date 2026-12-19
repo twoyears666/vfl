@@ -26,8 +26,8 @@ Metal 设备 (VMM 进程 ✅)
 
 | 组件 | 来源 | 许可证 | 获取方式 |
 |---|---|---|---|
-| virglrenderer | freedesktop virglrenderer (UTM 编译) | MIT | UTM.ipa 提取 或 源码编译 |
-| epoxy | libepoxy (UTM 编译) | MIT | UTM.ipa 提取 |
+| virglrenderer | freedesktop virglrenderer | MIT | **源码编译 arm64e**（UTM.ipa 的 arm64 库在 VMM 进程不可用） |
+| epoxy | libepoxy | MIT | **源码编译 arm64e** |
 | ANGLE | aaaapai/angle (用户 fork) | BSD-3-Clause | CI 源码编译 |
 | MoltenVK | EternityQwQ/MoltenVK (用户 fork) | Apache-2.0 | CI 源码编译 |
 | VZHostCompat | VMOI (MIT) | MIT | 已有（CI 现编译） |
@@ -67,11 +67,11 @@ xcodebuild -project MoltenVKPackaging.xcodeproj \
 ```
 预估耗时：10-20 分钟（fetchDependencies 下载 SPIRV-Cross/glslang 等 + Xcode 编译）
 
-### Step 3: 提取 virglrenderer + epoxy
-从 UTM release 的 UTM.deb → UTM.ipa 提取 frameworks：
-- virglrenderer.1.framework
-- epoxy.0.framework
-- （EGL/GLESv2 用我们自己的 ANGLE 编译产物，不用 UTM 的）
+### Step 3: 源码编译 virglrenderer + epoxy for iOS arm64e
+UTM.ipa 里的库是 arm64，VMM 进程需要 arm64e，必须源码编译：
+- libepoxy：meson 交叉编译 arm64e
+- virglrenderer：meson 交叉编译 arm64e（-Drender-server-mode=thread -Dvenus=true）
+- 这一步是 UTM build_dependencies.sh 的精简版
 
 ### Step 4: 打包进 deb
 ```
@@ -116,4 +116,4 @@ VMM 进程有 Metal（已证实），但 ANGLE/MoltenVK 需要正确的 rpath、
 ## 决策点
 
 - ANGLE 用 `develop` 还是 `feat/ios-moltenvk-only-build` 分支？（后者可能专为 MoltenVK-only 设计）
-- virglrenderer 用 UTM 预编译还是源码编译？（建议先用 UTM 预编译做 POC）
+- virglrenderer/epoxy 必须源码编译 arm64e：UTM.ipa 的库是 arm64（cpusub=0x0），VMM 进程是 arm64e（cpusub=0x80000002），架构不匹配 dlopen 必失败（已实测）。
