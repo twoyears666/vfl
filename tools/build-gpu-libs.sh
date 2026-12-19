@@ -12,7 +12,15 @@ mkdir -p "$BUILD" "$OUT"
 echo "==> [1/3] 编译 MoltenVK (arm64e) - Vulkan→Metal"
 git clone --depth 1 --recurse-submodules https://github.com/EternityQwQ/MoltenVK.git "$BUILD/MoltenVK" 2>/dev/null || true
 cd "$BUILD/MoltenVK"
-./fetchDependencies --ios
+# 用源码版 SPIRV-Cross/Tools，让 Xcode 用 arm64e 编译（预编译 xcframework 是 arm64）。
+SPIRV_SRC="$ROOT/.gpu-build/spirv"
+if [ -d "$SPIRV_SRC/SPIRV-Cross" ]; then
+  CROSS_ARG="--spirv-cross-root $SPIRV_SRC/SPIRV-Cross"
+fi
+if [ -d "$SPIRV_SRC/SPIRV-Tools" ]; then
+  TOOLS_ARG="--spirv-tools-root $SPIRV_SRC/SPIRV-Tools"
+fi
+./fetchDependencies --ios --build-spirv-tools ${CROSS_ARG:-} ${TOOLS_ARG:-}
 xcodebuild -project MoltenVKPackaging.xcodeproj \
   -scheme "MoltenVK Package (iOS only)" \
   -configuration Release -sdk iphoneos \
