@@ -145,6 +145,7 @@ jobs:
           want = {
             'virglrenderer.1.framework/virglrenderer.1': 'virglrenderer.1',
             'epoxy.0.framework/epoxy.0': 'epoxy.0',
+            'vulkan.1.framework/vulkan.1': 'vulkan.1',
           }
           out = os.environ["GITHUB_WORKSPACE"] + "/layout/var/mobile/Media/VFL/gpu"
           for name, dest in want.items():
@@ -157,6 +158,23 @@ jobs:
             open(p, "wb").write(data)
             print("extracted", p, len(data))
           PYEOF
+          # 改 @rpath 依赖为绝对路径（rootless 前缀），否则 dlopen 找不到依赖。
+          GPUDIR="$GITHUB_WORKSPACE/layout/var/mobile/Media/VFL/gpu"
+          install_name_tool -id /var/jb/var/mobile/Media/VFL/gpu/epoxy.framework/epoxy.0 \
+            "$GPUDIR/epoxy.framework/epoxy.0"
+          install_name_tool -id /var/jb/var/mobile/Media/VFL/gpu/virglrenderer.framework/virglrenderer.1 \
+            "$GPUDIR/virglrenderer.framework/virglrenderer.1"
+          install_name_tool -change @rpath/epoxy.0.framework/epoxy.0 \
+            /var/jb/var/mobile/Media/VFL/gpu/epoxy.framework/epoxy.0 \
+            "$GPUDIR/virglrenderer.framework/virglrenderer.1"
+          install_name_tool -change @rpath/vulkan.1.framework/vulkan.1 \
+            /var/jb/var/mobile/Media/VFL/gpu/vulkan.framework/vulkan.1 \
+            "$GPUDIR/virglrenderer.framework/virglrenderer.1"
+          # 改了 Mach-O 需要重签（adhoc）。
+          tools/ldid -S "$GPUDIR/epoxy.framework/epoxy.0"
+          tools/ldid -S "$GPUDIR/virglrenderer.framework/virglrenderer.1"
+          tools/ldid -S "$GPUDIR/vulkan.framework/vulkan.1"
+          otool -L "$GPUDIR/virglrenderer.framework/virglrenderer.1" | grep -E "epoxy|vulkan|virgl"
           ls -la "$GITHUB_WORKSPACE/layout/var/mobile/Media/VFL/gpu/"
 
       - name: 编译并打包 rootless deb

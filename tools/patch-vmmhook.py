@@ -91,8 +91,8 @@ def patch_metal_probe(src):
         }
         // dlopen virglrenderer 依赖链（epoxy → vulkan → Metal）。
         const char *libs[] = {
-            "/var/mobile/Media/VFL/gpu/epoxy.0.framework/epoxy.0",
-            "/var/mobile/Media/VFL/gpu/virglrenderer.1.framework/virglrenderer.1",
+            "/var/jb/var/mobile/Media/VFL/gpu/epoxy.framework/epoxy.0",
+            "/var/jb/var/mobile/Media/VFL/gpu/virglrenderer.framework/virglrenderer.1",
         };
         for (unsigned i = 0; i < sizeof(libs)/sizeof(libs[0]); i++) {
             void *h = dlopen(libs[i], RTLD_NOW | RTLD_GLOBAL);
