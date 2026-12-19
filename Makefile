@@ -1,7 +1,7 @@
 export ARCHS = arm64
 export TARGET = iphone:clang:latest:16.0
 export THEOS_PACKAGE_SCHEME = rootless
-export PACKAGE_VERSION = 0.3.81
+export PACKAGE_VERSION = 0.3.82
 
 include $(THEOS)/makefiles/common.mk
 
@@ -28,7 +28,7 @@ VFL_FILES = $(wildcard app/*.m) \
             src/VFLCustomButtons.m \
             src/VFLTerminalEmulator.m \
             src/VFLTerminalView.m
-VFL_FRAMEWORKS = UIKit Foundation UniformTypeIdentifiers
+VFL_FRAMEWORKS = UIKit Foundation UniformTypeIdentifiers Metal
 VFL_CFLAGS = -fobjc-arc -Wall -Isrc
 VFL_CODESIGN_FLAGS = -Sentitlements.plist
 # 自带 VZ 运行时由 tools/fetch-vz-frameworks.sh 下载组装（CI 也会跑），不入库。

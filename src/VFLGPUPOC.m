@@ -2,6 +2,7 @@
 // POC: 验证 VFL App 能加载 MoltenVK 并创建 Vulkan 实例（host Metal 渲染地基）。
 #import "VFLGPUPOC.h"
 #import <dlfcn.h>
+#import <Metal/Metal.h>
 
 typedef int VkResult;
 typedef void *VkInstance;
@@ -12,6 +13,9 @@ typedef struct { char extensionName[256]; unsigned specVersion; } VkExtensionPro
 @implementation VFLGPUPOC
 
 + (void)probe {
+	// 先诊断 Metal 设备本身是否可用。
+	id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+	NSLog(@"[VFL GPU-POC] Metal device=%@", device ? device.name : @"(nil)");
 	// dylib 由 CI 下载放进 App bundle 的 Frameworks/MoltenVK.framework/MoltenVK。
 	NSString *path = [NSBundle.mainBundle pathForResource:@"MoltenVK"
 											   ofType:nil
@@ -47,19 +51,38 @@ typedef struct { char extensionName[256]; unsigned specVersion; } VkExtensionPro
 		}
 	}
 	// iOS 上 MoltenVK 必须启用 surface 扩展，否则 -9 (incompatible driver)。
-	const char *extensions[] = { "VK_KHR_surface", "VK_MVK_ios_surface" };
-	VkApplicationInfo app = {0};
-	app.sType = 0; // VK_STRUCTURE_TYPE_APPLICATION_INFO
-	app.pApplicationName = "VFL-GPU-POC";
-	app.apiVersion = (1 << 22); // Vulkan 1.0
-	VkInstanceCreateInfo info = {0};
-	info.sType = 1; // VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO
-	info.pApplicationInfo = &app;
-	info.enabledExtensionCount = 2;
-	info.ppEnabledExtensionNames = extensions;
-	VkInstance instance = NULL;
-	VkResult result = createInstance(&info, NULL, &instance);
-	NSLog(@"[VFL GPU-POC] vkCreateInstance(with surface) result=%d instance=%p (0=success)", result, instance);
+	// 依次尝试多种配置，找出 MoltenVK 能接受的组合。
+	const char *extSets[][4] = {
+		{ "VK_KHR_surface", "VK_MVK_ios_surface", NULL, NULL },
+		{ "VK_KHR_surface", "VK_EXT_metal_surface", NULL, NULL },
+		{ "VK_MVK_ios_surface", NULL, NULL, NULL },
+		{ "VK_KHR_surface", NULL, NULL, NULL },
+		{ NULL, NULL, NULL, NULL },
+	};
+	unsigned apiVersions[] = { 0, (1 << 22) };
+	for (unsigned v = 0; v < 2; v++) {
+		for (unsigned e = 0; e < 5; e++) {
+			unsigned extCount = 0;
+			while (extSets[e][extCount] != NULL) extCount++;
+			VkApplicationInfo app = {0};
+			app.sType = 0;
+			app.pApplicationName = "VFL-GPU-POC";
+			app.apiVersion = apiVersions[v];
+			VkInstanceCreateInfo info = {0};
+			info.sType = 1;
+			info.pApplicationInfo = &app;
+			info.enabledExtensionCount = extCount;
+			info.ppEnabledExtensionNames = extCount > 0 ? extSets[e] : NULL;
+			VkInstance instance = NULL;
+			VkResult result = createInstance(&info, NULL, &instance);
+			NSLog(@"[VFL GPU-POC] try api=%u ext=%u result=%d instance=%p",
+				  apiVersions[v], e, result, instance);
+			if (result == 0) {
+				NSLog(@"[VFL GPU-POC] SUCCESS api=%u ext=%u", apiVersions[v], e);
+				return;
+			}
+		}
+	}
 }
 
 @end
