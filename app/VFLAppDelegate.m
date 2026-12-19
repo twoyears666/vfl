@@ -74,7 +74,11 @@ static void VFLInstallCrashHandlers(void) {
 	VFLInstallCrashHandlers();
 	// GPU POC：只在标记文件存在时跑（避免影响日常启动）。
 	if ([[NSFileManager defaultManager] fileExistsAtPath:@"/var/mobile/Media/VFL/run/gpu-poc"]) {
-		[VFLGPUPOC probe];
+		// Metal 设备在某些时机拿不到：延迟到 window 就绪后再探测。
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
+					   dispatch_get_main_queue(), ^{
+			[VFLGPUPOC probe];
+		});
 	}
 	// 先抢 socket：GUI 要拿到 VZVirtualMachine 才能显示画面。
 	[[VFLHostService shared] start];

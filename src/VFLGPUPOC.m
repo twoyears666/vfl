@@ -13,9 +13,21 @@ typedef struct { char extensionName[256]; unsigned specVersion; } VkExtensionPro
 @implementation VFLGPUPOC
 
 + (void)probe {
-	// 先诊断 Metal 设备本身是否可用。
+	// 诊断 Metal 设备：两种取法都试。
 	id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-	NSLog(@"[VFL GPU-POC] Metal device=%@", device ? device.name : @"(nil)");
+	NSLog(@"[VFL GPU-POC] Metal default device=%@", device ? device.name : @"(nil)");
+	NSArray<id<MTLDevice>> * (*copyAllDevices)(void) =
+		(NSArray<id<MTLDevice>> * (*)(void))dlsym(RTLD_DEFAULT, "MTLCopyAllDevices");
+	NSArray<id<MTLDevice>> *allDevices = copyAllDevices != NULL ? copyAllDevices() : @[];
+	NSLog(@"[VFL GPU-POC] Metal all devices count=%lu", (unsigned long)allDevices.count);
+	for (id<MTLDevice> dev in allDevices) {
+		NSLog(@"[VFL GPU-POC] Metal device=%@", dev.name);
+	}
+	// 尝试用私有 API 拿设备（Air2 可能用了这种方式）。
+	if (device == nil && allDevices.count > 0) {
+		device = allDevices.firstObject;
+		NSLog(@"[VFL GPU-POC] fallback to first device=%@", device.name);
+	}
 	// dylib 由 CI 下载放进 App bundle 的 Frameworks/MoltenVK.framework/MoltenVK。
 	NSString *path = [NSBundle.mainBundle pathForResource:@"MoltenVK"
 											   ofType:nil
