@@ -25,6 +25,14 @@ fi
   cat dependenciesbuild.log 2>/dev/null | tail -80
   exit 1
 }
+# 传 --spirv-tools-root 时 fetchDependencies 跳过 build.zip 解压，
+# 手动补上 OpenCLDebugInfo100.h 等 header（MoltenVK Xcode 工程需要）。
+if [ -d External/SPIRV-Tools ]; then
+  unzip -o -q -d External/SPIRV-Tools Templates/spirv-tools/build.zip
+  rm -rf External/SPIRV-Tools/__MACOSX
+  find External/SPIRV-Tools -maxdepth 1 -name "OpenCLDebugInfo100.h" -print
+fi
+
 xcodebuild -project MoltenVKPackaging.xcodeproj \
   -scheme "MoltenVK Package (iOS only)" \
   -configuration Release -sdk iphoneos \
