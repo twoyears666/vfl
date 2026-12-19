@@ -1,0 +1,28 @@
+#!/bin/bash
+# 在 CI (macOS + Xcode) 编译所有 GPU 加速库为 iOS arm64e。
+# VMM 进程是 arm64e，必须用 arm64e 库（UTM 的 arm64 库 dlopen 失败已实测）。
+set -euo pipefail
+die() { echo "ERROR: $*" >&2; exit 1; }
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+BUILD="$ROOT/.gpu-build"
+OUT="$ROOT/layout/var/mobile/Media/VFL/gpu"
+mkdir -p "$BUILD" "$OUT"
+
+echo "==> [1/3] 编译 MoltenVK (arm64e) - Vulkan→Metal"
+git clone --depth 1 --recurse-submodules https://github.com/EternityQwQ/MoltenVK.git "$BUILD/MoltenVK" 2>/dev/null || true
+cd "$BUILD/MoltenVK"
+./fetchDependencies --ios
+xcodebuild -project MoltenVKPackaging.xcodeproj \
+  -scheme "MoltenVK Package (iOS only)" \
+  -configuration Release -sdk iphoneos \
+  ARCHS=arm64e VALID_ARCHS=arm64e ONLY_ACTIVE_ARCH=NO \
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+  SYMROOT="$BUILD/mvk-out" build
+MVK=$(find "$BUILD/mvk-out" -path "*Release-iphoneos*libMoltenVK.dylib" -print -quit)
+[ -n "$MVK" ] || die "MoltenVK 编译产物未找到"
+mkdir -p "$OUT/MoltenVK.framework"
+cp "$MVK" "$OUT/MoltenVK.framework/MoltenVK"
+
+# TODO: epoxy + virglrenderer arm64e 编译（下一步）
+echo "==> 完成"

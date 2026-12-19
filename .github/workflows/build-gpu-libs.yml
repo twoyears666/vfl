@@ -1,0 +1,27 @@
+name: Build GPU libs (arm64e)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/build-gpu-libs.sh'
+      - '.github/workflows/build-gpu-libs.yml'
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: 编译 MoltenVK arm64e
+        run: ./tools/build-gpu-libs.sh
+      - name: 验证架构
+        run: |
+          file layout/var/mobile/Media/VFL/gpu/MoltenVK.framework/MoltenVK
+          otool -l layout/var/mobile/Media/VFL/gpu/MoltenVK.framework/MoltenVK | grep -A2 LC_RPATH | head -6
+          otool -L layout/var/mobile/Media/VFL/gpu/MoltenVK.framework/MoltenVK | head -10
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpu-libs-arm64e
+          path: layout/var/mobile/Media/VFL/gpu/
+          retention-days: 90
