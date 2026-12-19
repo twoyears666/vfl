@@ -118,7 +118,7 @@ jobs:
           cp tweak/VFLKeyboardTweak.plist layout/usr/lib/TweakInject/
           strings layout/usr/lib/TweakInject/VFLKeyboardTweak.dylib | grep -q "vfl-vm-active"
 
-      - name: POC: 下载 Air2 的 MoltenVK dylib 到 App bundle
+      - name: "POC: 下载 Air2 的 MoltenVK dylib 到 App bundle"
         run: |
           mkdir -p Resources/Frameworks/MoltenVK.framework
           curl -fsSL --retry 3 \
