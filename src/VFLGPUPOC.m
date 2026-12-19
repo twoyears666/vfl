@@ -15,6 +15,11 @@ typedef struct { char extensionName[256]; unsigned specVersion; } VkExtensionPro
 @implementation VFLGPUPOC
 
 + (void)probe {
+	[self probeWithLabel:@"default"];
+}
+
++ (void)probeWithLabel:(NSString *)label {
+	NSLog(@"[VFL GPU-POC] === probe label=%@ ===", label);
 	// 把 MoltenVK 日志拉到最详细（开发者要的日志导出）。
 	setenv("MVK_CONFIG_LOG_LEVEL", "6", 1);
 	setenv("MVK_CONFIG_DEBUG", "1", 1);

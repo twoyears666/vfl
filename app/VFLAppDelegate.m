@@ -72,14 +72,14 @@ static void VFLInstallCrashHandlers(void) {
 	didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
 	[self redirectLogToFile];
 	VFLInstallCrashHandlers();
-	// GPU POC：只在标记文件存在时跑（避免影响日常启动）。
+	// GPU POC：在 VZ 启动之前同步探测（验证 VZ 是否独占 Metal）。
 	if ([[NSFileManager defaultManager] fileExistsAtPath:@"/var/mobile/Media/VFL/run/gpu-poc"]) {
-		// Metal 设备只有 App 在前台活跃时才拿得到：监听 didBecomeActive，
-		// 每次回前台都探测一次（首次启动也会触发）。
+		[VFLGPUPOC probeWithLabel:@"BEFORE-VZ"];  // VZ 启动前
+		// 同时保留 didBecomeActive 探测（VZ 启动后对照）。
 		[[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidBecomeActiveNotification
 			object:nil queue:NSOperationQueue.mainQueue
 			usingBlock:^(NSNotification *note) {
-			[VFLGPUPOC probe];
+			[VFLGPUPOC probeWithLabel:@"AFTER-VZ"];  // VZ 启动后
 		}];
 	}
 	// 先抢 socket：GUI 要拿到 VZVirtualMachine 才能显示画面。
