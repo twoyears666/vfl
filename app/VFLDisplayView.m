@@ -51,10 +51,13 @@ static CGPoint gVFLCursorHotspot = {0, 0};
 static CGSize gVFLGuestSize = {0, 0};
 static BOOL gVFLCursorHiddenForTouch = NO;
 static uint64_t gVFLCursorCount = 0;
+/// VZ framebuffer 报告的刷新率（fps），0=未知。
+static NSUInteger gVFLFrameRate = 0;
 /// 最近一次 guest 光标归一化位置（SDDM 坐标系 0..1），供点击使用（所见即所点）。
 static CGPoint gVFLCursorNormalized = {0, 0};
 CGPoint VFLCursorCurrentNormalized(void) { return gVFLCursorNormalized; }
 CGSize VFLGuestDisplaySize(void) { return gVFLGuestSize; }
+NSUInteger VFLGuestFrameRate(void) { return gVFLFrameRate; }
 
 /// 从 cursor 结构（+0 pixels +8 w +12 h +16 bpp +24/28 hotspot
 /// +32 present +40 changed +48/52 guestXY）读位图。
@@ -253,6 +256,7 @@ static void VFLLogFramebufferState(id framebuffer, id view, NSString *phase) {
 	uint64_t rate = 0;
 	if (rateIvar != NULL) {
 		rate = *(const uint64_t *)(bytes + ivar_getOffset(rateIvar));
+		gVFLFrameRate = (NSUInteger)rate;
 	}
 	const void *lastFrame = NULL;
 	if (lastFrameIvar != NULL) {

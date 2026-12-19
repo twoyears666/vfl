@@ -112,7 +112,8 @@
 	self.hudLabel.font = [UIFont monospacedSystemFontOfSize:11.0 weight:UIFontWeightMedium];
 	self.hudLabel.textColor = UIColor.whiteColor;
 	self.hudLabel.textAlignment = NSTextAlignmentCenter;
-	self.hudLabel.text = [VFLHostStats statusLine];
+	NSUInteger fps = VFLGuestFrameRate();
+	self.hudLabel.text = [VFLHostStats statusLineWithGPU:@"virtio-gpu 2D(软渲染)" fps:fps];
 	[self.hudContainer addSubview:self.hudLabel];
 
 	self.inputOverlay = [[VFLInputOverlayView alloc] initWithFrame:CGRectZero];
@@ -230,7 +231,8 @@
 }
 
 - (void)refreshStats:(NSTimer *)timer {
-	self.hudLabel.text = [VFLHostStats statusLine];
+	NSUInteger fps = VFLGuestFrameRate();
+	self.hudLabel.text = [VFLHostStats statusLineWithGPU:@"virtio-gpu 2D(软渲染)" fps:fps];
 }
 
 - (void)viewWillDisappear:(BOOL)animated {

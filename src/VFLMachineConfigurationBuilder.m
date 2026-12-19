@@ -4,6 +4,8 @@
 #import "VFLMachineConfigurationBuilder.h"
 #import "VFLHIDInput.h"
 
+#import <objc/message.h>
+
 NSString *const VFLConfigurationBuilderUnderlyingErrorKey = @"VFLConfigurationBuilderUnderlyingError";
 
 /// VZGenericMachineIdentifier 在 iOS SDK 里没有公开声明，这里显式声明用到的选择器。
@@ -198,7 +200,25 @@ static VZVirtualMachineConfiguration *VFLConfigurationFail(NSError **error,
 
 	// 这台 VZ 只允许一个 scanout（多配会报 "More than one scanout is configured."）。
 	// 多显示设备先按单屏处理，等确认固件能把画面跑起来再谈切换。
-	if (definition.displayCount > 0
+	// POC：graphicsBackend="mac" 时用 VZMacGraphicsDeviceConfiguration（PVG），
+	// 验证 Linux guest 能否借用 macOS 的 Metal 加速图形设备。
+	if ([definition.graphicsBackend isEqualToString:@"mac"]
+		&& NSClassFromString(@"VZMacGraphicsDeviceConfiguration") != nil
+		&& NSClassFromString(@"VZMacGraphicsDisplayConfiguration") != nil) {
+		NSUInteger scanWidth = definition.displayWidth > 0 ? definition.displayWidth : 1600;
+		NSUInteger scanHeight = definition.displayHeight > 0 ? definition.displayHeight : 1200;
+		id graphics = [[NSClassFromString(@"VZMacGraphicsDeviceConfiguration") alloc] init];
+		id displayClass = NSClassFromString(@"VZMacGraphicsDisplayConfiguration");
+		id display = ((id (*)(id, SEL, NSUInteger, NSUInteger, NSInteger))objc_msgSend)(
+			[displayClass alloc], NSSelectorFromString(@"initWithWidthInPixels:heightInPixels:pixelsPerInch:"),
+			scanWidth, scanHeight, (NSInteger)265);
+		NSArray *displays = display != nil ? @[ display ] : @[];
+		((void (*)(id, SEL, id))objc_msgSend)(graphics,
+			NSSelectorFromString(@"setDisplays:"), displays);
+		configuration.graphicsDevices = @[ graphics ];
+		NSLog(@"[VFL] graphicsBackend=mac (PVG) %lux%lu",
+			  (unsigned long)scanWidth, (unsigned long)scanHeight);
+	} else if (definition.displayCount > 0
 		&& NSClassFromString(@"VZVirtioGraphicsDeviceConfiguration") != nil
 		&& NSClassFromString(@"VZVirtioGraphicsScanoutConfiguration") != nil) {
 		// scanout 分辨率：默认 1600x1200（4:3），比旧的 1280x800 多 56% 像素，

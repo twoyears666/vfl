@@ -58,7 +58,7 @@ static NSArray<NSString *> *VFLKnownDefinitionKeys(void) {
 			@"name", @"kernel", @"initrd", @"disks", @"readOnlyDisks", @"memoryMB",
 			@"cpuCount", @"commandLine", @"distro", @"network", @"mac", @"displays",
 			@"firstBoot", @"bootMode", @"efiFirmware",
-			@"graphicalInitrd", @"installerMode", @"displayAspect", @"displayMode", @"displayWidth", @"displayHeight",
+			@"graphicalInitrd", @"installerMode", @"displayAspect", @"displayMode", @"displayWidth", @"displayHeight", @"graphicsBackend",
 		];
 	});
 	return keys;
@@ -142,6 +142,7 @@ NSString *VFLSocketPath(void) {
 	definition.initrdPath = VFLJSONValue(source[@"initrd"], NSString.class) ?: @"";
 	definition.graphicalInitrdPath = VFLJSONValue(source[@"graphicalInitrd"], NSString.class) ?: @"";
 	definition.displayAspect = VFLJSONValue(source[@"displayAspect"], NSString.class) ?: @"";
+	definition.graphicsBackend = VFLJSONValue(source[@"graphicsBackend"], NSString.class);
 	definition.displayMode = VFLJSONValue(source[@"displayMode"], NSString.class) ?: @"window";
 	NSNumber *dw = VFLJSONValue(source[@"displayWidth"], NSNumber.class);
 	NSNumber *dh = VFLJSONValue(source[@"displayHeight"], NSNumber.class);
@@ -197,6 +198,7 @@ NSString *VFLSocketPath(void) {
 		@"graphicalInitrd": self.graphicalInitrdPath ?: @"",
 		@"installerMode": self.installerMode == VFLInstallerModeText ? @"text" : @"graphical",
 		@"displayAspect": self.displayAspect ?: @"",
+		@"graphicsBackend": self.graphicsBackend ?: @"virtio",
 		@"displayMode": self.displayMode ?: @"window",
 		@"displayWidth": @(self.displayWidth),
 		@"displayHeight": @(self.displayHeight),

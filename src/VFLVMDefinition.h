@@ -50,6 +50,8 @@ typedef NS_ENUM(NSInteger, VFLInstallerMode) {
 @property (nonatomic, copy) NSString *displayAspect;
 /// 显示模式："window"（默认，启动时按窗口像素尺寸设 scanout 1:1）/"fixed"（锁死分辨率）。
 @property (nonatomic, copy) NSString *displayMode;
+/// 图形后端 POC："virtio"（默认）/"mac"（VZMacGraphicsDeviceConfiguration，验证 Linux 能否用 PVG）。
+@property (nonatomic, copy, nullable) NSString *graphicsBackend;
 /// 客户机显卡 scanout 分辨率（像素）。fixed 模式用此值；window 模式由 GUI 启动时覆盖。
 @property (nonatomic, assign) NSUInteger displayWidth;
 @property (nonatomic, assign) NSUInteger displayHeight;

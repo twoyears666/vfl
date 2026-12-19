@@ -35,6 +35,8 @@ void VFLCursorSetHiddenForTouch(BOOL hidden);
 CGPoint VFLCursorCurrentNormalized(void);
 /// guest 显示像素尺寸（letterbox 比例用）。
 CGSize VFLGuestDisplaySize(void);
+/// VZ framebuffer 报告的刷新率（fps），0 表示未知。
+NSUInteger VFLGuestFrameRate(void);
 
 /// 把当前画面渲染成 UIImage（关机前最后一帧快照用）。
 - (nullable UIImage *)snapshotImage;

@@ -35,7 +35,7 @@
 	return usage;
 }
 
-+ (NSString *)statusLine {
++ (NSString *)statusLineWithGPU:(NSString *)gpu fps:(NSUInteger)fps {
 	NSMutableArray<NSString *> *parts = [NSMutableArray array];
 	double cpu = [self cpuUsage];
 	if (cpu >= 0) {
@@ -64,6 +64,12 @@
 		NSInteger state = (NSInteger)((NSInteger (*)(id, SEL))objc_msgSend)(
 			device, NSSelectorFromString(@"thermalState"));
 		thermal = @[ @"正常", @"轻度", @"中度", @"严重" ][(NSUInteger)MIN(MAX(state, 0), 3)];
+	}
+	if (gpu.length > 0) {
+		[parts addObject:[NSString stringWithFormat:@"GPU %@", gpu]];
+	}
+	if (fps > 0) {
+		[parts addObject:[NSString stringWithFormat:@"FPS %lu", (unsigned long)fps]];
 	}
 	if (thermal.length > 0) {
 		[parts addObject:[NSString stringWithFormat:@"温度 %@", thermal]];
