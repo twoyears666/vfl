@@ -20,7 +20,11 @@ fi
 if [ -d "$SPIRV_SRC/SPIRV-Tools" ]; then
   TOOLS_ARG="--spirv-tools-root $SPIRV_SRC/SPIRV-Tools"
 fi
-./fetchDependencies --ios ${CROSS_ARG:-} ${TOOLS_ARG:-}
+./fetchDependencies --ios ${CROSS_ARG:-} ${TOOLS_ARG:-} || {
+  echo "=== fetchDependencies 失败，dump dependenciesbuild.log ==="
+  cat dependenciesbuild.log 2>/dev/null | tail -80
+  exit 1
+}
 xcodebuild -project MoltenVKPackaging.xcodeproj \
   -scheme "MoltenVK Package (iOS only)" \
   -configuration Release -sdk iphoneos \
