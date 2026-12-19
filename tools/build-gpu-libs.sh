@@ -25,6 +25,18 @@ fi
   cat dependenciesbuild.log 2>/dev/null | tail -80
   exit 1
 }
+# MoltenVKShaderConverter 的 HEADER_SEARCH_PATHS 指向它自己的 SPIRV-Tools/SPIRV-Cross
+# 目录（仓库里是空的），把源码 symlink 进去。
+SPIRV_SRC="$ROOT/.gpu-build/spirv"
+if [ -d "$SPIRV_SRC/SPIRV-Tools" ]; then
+  rm -rf MoltenVKShaderConverter/SPIRV-Tools
+  ln -sfn "$SPIRV_SRC/SPIRV-Tools" MoltenVKShaderConverter/SPIRV-Tools
+fi
+if [ -d "$SPIRV_SRC/SPIRV-Cross" ]; then
+  rm -rf MoltenVKShaderConverter/SPIRV-Cross
+  ln -sfn "$SPIRV_SRC/SPIRV-Cross" MoltenVKShaderConverter/SPIRV-Cross
+fi
+
 # 传 --spirv-tools-root 时 fetchDependencies 跳过 build.zip 解压，
 # 手动补上 OpenCLDebugInfo100.h 等 header（MoltenVK Xcode 工程需要）。
 if [ -d External/SPIRV-Tools ]; then
