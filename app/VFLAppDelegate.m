@@ -72,7 +72,10 @@ static void VFLInstallCrashHandlers(void) {
 	didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
 	[self redirectLogToFile];
 	VFLInstallCrashHandlers();
-	[VFLGPUPOC probe];  // GPU 远程渲染 POC：验证 MoltenVK 可加载
+	// GPU POC：只在标记文件存在时跑（避免影响日常启动）。
+	if ([[NSFileManager defaultManager] fileExistsAtPath:@"/var/mobile/Media/VFL/run/gpu-poc"]) {
+		[VFLGPUPOC probe];
+	}
 	// 先抢 socket：GUI 要拿到 VZVirtualMachine 才能显示画面。
 	[[VFLHostService shared] start];
 
