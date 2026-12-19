@@ -4,6 +4,7 @@
 #import <dlfcn.h>
 #import <stdlib.h>
 #import <Metal/Metal.h>
+#import <QuartzCore/CAMetalLayer.h>
 
 typedef int VkResult;
 typedef void *VkInstance;
@@ -24,6 +25,10 @@ typedef struct { char extensionName[256]; unsigned specVersion; } VkExtensionPro
 		(NSArray<id<MTLDevice>> * (*)(void))dlsym(RTLD_DEFAULT, "MTLCopyAllDevices");
 	NSArray<id<MTLDevice>> *allDevices = copyAllDevices != NULL ? copyAllDevices() : @[];
 	NSLog(@"[VFL GPU-POC] Metal all devices count=%lu", (unsigned long)allDevices.count);
+	// CAMetalLayer 间接验证：它初始化时会内部拿 Metal 设备。
+	CAMetalLayer *testLayer = [CAMetalLayer layer];
+	id<MTLDevice> layerDevice = testLayer.device;
+	NSLog(@"[VFL GPU-POC] CAMetalLayer device=%@", layerDevice ? layerDevice.name : @"(nil)");
 	for (id<MTLDevice> dev in allDevices) {
 		NSLog(@"[VFL GPU-POC] Metal device=%@", dev.name);
 	}
