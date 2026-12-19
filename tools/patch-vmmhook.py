@@ -75,6 +75,26 @@ def ensure_includes(src):
     return src
 
 
+def patch_metal_probe(src):
+    """POC: 在 VMM hook constructor 里探测 Metal 设备，写日志。"""
+    old = "    logf_(\"[vmmhook] loaded pid %d\", getpid());"
+    new = """    logf_("[vmmhook] loaded pid %d", getpid());
+    // VFL GPU POC: 探测 VMM 进程里的 Metal 设备。
+    {
+        void *metalLib = dlopen("/System/Library/Frameworks/Metal.framework/Metal", RTLD_NOW);
+        if (metalLib) {
+            id (*createDev)(void) = (id (*)(void))dlsym(metalLib, "MTLCreateSystemDefaultDevice");
+            if (createDev) {
+                void *dev = (void *)createDev();
+                logf_("[vmmhook] VFL Metal device=%p", dev);
+            }
+        }
+    }"""
+    if old not in src:
+        return src
+    return src.replace(old, new, 1)
+
+
 def main():
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
@@ -85,6 +105,7 @@ def main():
     src = ensure_includes(src)
     src = patch_vmm_create(src)
     src = patch_vmm_map(src)
+    src = patch_metal_probe(src)
     with open(out_path, "w", encoding="utf8") as f:
         f.write(src)
     print(f"patched vmmhook.m -> {out_path}")
