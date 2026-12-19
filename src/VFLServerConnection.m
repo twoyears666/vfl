@@ -9,6 +9,7 @@
 
 #import <errno.h>
 #import <stdatomic.h>
+#import <sys/socket.h>
 #import <unistd.h>
 
 /// VFLServer 的私有回调在 VFLServer.m 的类扩展里声明；这里用协议把契约补上，
@@ -141,14 +142,19 @@
 	}
 	[self.attachedSession removeObserver:self];
 	self.attachedSession = nil;
-	// 先阻塞式排空写队列并置 closed，再关 fd：在途任务要么写完，要么看到 closed 放弃；
-	// 不在 writeQueue 上同步关 fd，避免 cancel handler 持读队列等写队列时潜在死锁。
-	dispatch_sync(self.writeQueue, ^{
-		atomic_store(&_writeClosed, true);
-	});
-	if (self.fd >= 0) {
-		close(self.fd);
-		self.fd = -1;
+	// 不能 dispatch_sync 等写队列：close 在读队列的 cancel handler 里执行，
+	// 写队列若正卡在 write()（对端不读 / fd 半关），sync 会互等 → 整个 daemon
+	// 的 accept 循环挂死（表现成"daemon 卡死、socket 连不上"）。
+	// 改为：先原子置 closed + 置 fd=-1（在途写入会看到并放弃），shutdown 唤醒
+	// 可能阻塞的 write，再异步把真正的 close 丢到写队列尾部（保证 write 期间 fd 不被复用）。
+	atomic_store(&_writeClosed, true);
+	int fd = self.fd;
+	self.fd = -1;
+	if (fd >= 0) {
+		shutdown(fd, SHUT_RDWR);
+		dispatch_async(self.writeQueue, ^{
+			close(fd);
+		});
 	}
 	// 最后再从服务端摘掉自己：这一步可能把最后一个强引用释放掉。
 	[self.server removeConnection:self];
