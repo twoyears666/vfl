@@ -26,11 +26,14 @@ set(CMAKE_CXX_FLAGS "-arch arm64e -isysroot $SDK" CACHE STRING "" FORCE)
 CMK
 
 echo "==> [1/2] 编译 SPIRV-Headers（header-only）"
-git clone --depth 1 --branch main https://github.com/KhronosGroup/SPIRV-Headers.git "$BUILD/SPIRV-Headers" 2>/dev/null || true
+git clone --filter=blob:none https://github.com/KhronosGroup/SPIRV-Headers.git "$BUILD/SPIRV-Headers" 2>/dev/null || true
+cd "$BUILD/SPIRV-Headers"
+git checkout 29981f65241605e08b0ede4cfeb999fe3b723c6a 2>/dev/null || true
 
 echo "==> [2/2] 编译 SPIRV-Cross arm64e"
-git clone --depth 1 https://github.com/KhronosGroup/SPIRV-Cross.git "$BUILD/SPIRV-Cross" 2>/dev/null || true
+git clone --filter=blob:none https://github.com/KhronosGroup/SPIRV-Cross.git "$BUILD/SPIRV-Cross" 2>/dev/null || true
 cd "$BUILD/SPIRV-Cross"
+git checkout aa217aeb6c9f0ace7a0ab233b28807edf45eb165 2>/dev/null || true
 cmake -S . -B build-ios \
   -DCMAKE_TOOLCHAIN_FILE="$BUILD/ios-arm64e.cmake" \
   -DSPIRV_CROSS_STATIC=ON \
@@ -45,10 +48,13 @@ echo "==> 产物:"
 find "$BUILD/out" -name "*.a" -o -name "*.h" | head -10
 
 echo "==> [3/3] 编译 SPIRV-Tools arm64e"
-git clone --depth 1 https://github.com/KhronosGroup/SPIRV-Tools.git "$BUILD/SPIRV-Tools" 2>/dev/null || true
+git clone --filter=blob:none https://github.com/KhronosGroup/SPIRV-Tools.git "$BUILD/SPIRV-Tools" 2>/dev/null || true
 cd "$BUILD/SPIRV-Tools"
-# SPIRV-Tools 需要 SPIRV-Headers
-python3 utils/git-sync-deps -q 2>/dev/null || true
+git checkout 0d6fd73ca73830ccab5fa1f00ed5ed40124e2c55 2>/dev/null || true
+# SPIRV-Tools 期望 headers 在 external/spirv-headers
+mkdir -p external
+rm -rf external/spirv-headers
+ln -sfn "$BUILD/SPIRV-Headers" external/spirv-headers
 cmake -S . -B build-ios \
   -DCMAKE_TOOLCHAIN_FILE="$BUILD/ios-arm64e.cmake" \
   -DSPIRV_SKIP_TESTS=ON \
