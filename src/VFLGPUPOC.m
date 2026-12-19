@@ -6,7 +6,7 @@
 typedef int VkResult;
 typedef void *VkInstance;
 typedef struct { int sType; const void *pNext; const char *pApplicationName; int applicationVersion; const char *pEngineName; int engineVersion; int apiVersion; } VkApplicationInfo;
-typedef struct { int sType; const void *pNext; const VkApplicationInfo *pApplicationInfo; unsigned enabledLayerCount; const char *const*ppEnabledLayerNames; unsigned enabledExtensionCount; const char *const*ppEnabledExtensionNames; } VkInstanceCreateInfo;
+typedef struct { int sType; const void *pNext; unsigned flags; const VkApplicationInfo *pApplicationInfo; unsigned enabledLayerCount; const char *const*ppEnabledLayerNames; unsigned enabledExtensionCount; const char *const*ppEnabledExtensionNames; } VkInstanceCreateInfo;
 typedef struct { char extensionName[256]; unsigned specVersion; } VkExtensionProperties;
 
 @implementation VFLGPUPOC
