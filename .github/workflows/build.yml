@@ -146,7 +146,7 @@ jobs:
             'virglrenderer.1.framework/virglrenderer.1': 'virglrenderer.1',
             'epoxy.0.framework/epoxy.0': 'epoxy.0',
           }
-          out = "layout/var/mobile/Media/VFL/gpu"
+          out = os.environ["GITHUB_WORKSPACE"] + "/layout/var/mobile/Media/VFL/gpu"
           for name, dest in want.items():
             matches = [n for n in z.namelist() if n.endswith(name)]
             if not matches:
