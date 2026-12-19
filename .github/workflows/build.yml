@@ -157,7 +157,7 @@ jobs:
             open(p, "wb").write(data)
             print("extracted", p, len(data))
           PYEOF
-          ls -la layout/var/mobile/Media/VFL/gpu/*/
+          ls -la "$GITHUB_WORKSPACE/layout/var/mobile/Media/VFL/gpu/"
 
       - name: 编译并打包 rootless deb
         run: make package FINALPACKAGE=1
