@@ -586,8 +586,11 @@
 	UIWindow *window = self.view.window;
 	if (followWindow && window != nil) {
 		CGFloat scale = window.screen.nativeScale > 0 ? window.screen.nativeScale : 2.0;
+		// 画面从 safeArea.top 开始（顶部是性能栏），传给 guest 的 scanout
+		// 必须扣掉顶部安全区，否则 guest 像素比实际显示区域高，画面被缩放不是 1:1。
+		CGFloat topInset = window.safeAreaInsets.top;
 		CGSize px = CGSizeMake(window.bounds.size.width * scale,
-							   window.bounds.size.height * scale);
+							   (window.bounds.size.height - topInset) * scale);
 		if (px.width >= 320 && px.height >= 320) {
 			extra[VFLKeyDisplayWidth] = @((NSUInteger)px.width);
 			extra[VFLKeyDisplayHeight] = @((NSUInteger)px.height);
