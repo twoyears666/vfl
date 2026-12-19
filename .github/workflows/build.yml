@@ -171,9 +171,9 @@ jobs:
             /var/jb/var/mobile/Media/VFL/gpu/vulkan.framework/vulkan.1 \
             "$GPUDIR/virglrenderer.framework/virglrenderer.1"
           # 改了 Mach-O 需要重签（adhoc）。
-          tools/ldid -S "$GPUDIR/epoxy.framework/epoxy.0"
-          tools/ldid -S "$GPUDIR/virglrenderer.framework/virglrenderer.1"
-          tools/ldid -S "$GPUDIR/vulkan.framework/vulkan.1"
+          "$GITHUB_WORKSPACE/tools/ldid" -S "$GPUDIR/epoxy.framework/epoxy.0"
+          "$GITHUB_WORKSPACE/tools/ldid" -S "$GPUDIR/virglrenderer.framework/virglrenderer.1"
+          "$GITHUB_WORKSPACE/tools/ldid" -S "$GPUDIR/vulkan.framework/vulkan.1"
           otool -L "$GPUDIR/virglrenderer.framework/virglrenderer.1" | grep -E "epoxy|vulkan|virgl"
           ls -la "$GITHUB_WORKSPACE/layout/var/mobile/Media/VFL/gpu/"
 
