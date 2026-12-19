@@ -10,6 +10,7 @@
 #import "VFLHostService.h"
 #import "VFLRootSplitViewController.h"
 #import "VFLVMDefinition.h"
+#import "VFLGPUPOC.h"
 
 @interface VFLSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property (strong, nonatomic) UIWindow *window;
@@ -71,6 +72,7 @@ static void VFLInstallCrashHandlers(void) {
 	didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
 	[self redirectLogToFile];
 	VFLInstallCrashHandlers();
+	[VFLGPUPOC probe];  // GPU 远程渲染 POC：验证 MoltenVK 可加载
 	// 先抢 socket：GUI 要拿到 VZVirtualMachine 才能显示画面。
 	[[VFLHostService shared] start];
 
