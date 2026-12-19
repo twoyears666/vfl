@@ -43,3 +43,19 @@ cmake --build build-ios -j$(sysctl -n hw.ncpu)
 cmake --install build-ios
 echo "==> 产物:"
 find "$BUILD/out" -name "*.a" -o -name "*.h" | head -10
+
+echo "==> [3/3] 编译 SPIRV-Tools arm64e"
+git clone --depth 1 https://github.com/KhronosGroup/SPIRV-Tools.git "$BUILD/SPIRV-Tools" 2>/dev/null || true
+cd "$BUILD/SPIRV-Tools"
+# SPIRV-Tools 需要 SPIRV-Headers
+python3 utils/git-sync-deps -q 2>/dev/null || true
+cmake -S . -B build-ios \
+  -DCMAKE_TOOLCHAIN_FILE="$BUILD/ios-arm64e.cmake" \
+  -DSPIRV_SKIP_TESTS=ON \
+  -DSPIRV_WERROR=OFF \
+  -DSPIRV-Headers_SOURCE_DIR="$BUILD/SPIRV-Headers" \
+  -DCMAKE_INSTALL_PREFIX="$BUILD/out"
+cmake --build build-ios -j$(sysctl -n hw.ncpu)
+cmake --install build-ios
+echo "==> 最终产物:"
+find "$BUILD/out" -name "*.a" | head -20
