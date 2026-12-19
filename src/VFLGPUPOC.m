@@ -2,6 +2,7 @@
 // POC: 验证 VFL App 能加载 MoltenVK 并创建 Vulkan 实例（host Metal 渲染地基）。
 #import "VFLGPUPOC.h"
 #import <dlfcn.h>
+#import <stdlib.h>
 #import <Metal/Metal.h>
 
 typedef int VkResult;
@@ -13,6 +14,9 @@ typedef struct { char extensionName[256]; unsigned specVersion; } VkExtensionPro
 @implementation VFLGPUPOC
 
 + (void)probe {
+	// 把 MoltenVK 日志拉到最详细（开发者要的日志导出）。
+	setenv("MVK_CONFIG_LOG_LEVEL", "6", 1);
+	setenv("MVK_CONFIG_DEBUG", "1", 1);
 	// 诊断 Metal 设备：两种取法都试。
 	id<MTLDevice> device = MTLCreateSystemDefaultDevice();
 	NSLog(@"[VFL GPU-POC] Metal default device=%@", device ? device.name : @"(nil)");
