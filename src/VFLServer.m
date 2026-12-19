@@ -254,29 +254,12 @@
 
 /// 另一个 VFLServer（App 内托管的那个）退出时会把 socket 文件删掉，
 /// daemon 每几秒看一次：文件不见了就重新监听，CLI 不必开着 App。
-/// 探测 socket 是否真的有人监听：文件存在不代表能连（App 被强杀后
-/// 残留的文件属于死进程，客户端连它会 ConnectionRefused，daemon 之前
-/// 只看文件存在 → 永远不重绑 → 表现成"daemon 卡死"）。
-static BOOL VFLSocketIsLive(NSString *path) {
-	int fd = socket(AF_UNIX, SOCK_STREAM, 0);
-	if (fd < 0) {
-		return NO;
-	}
-	struct sockaddr_un address = { 0 };
-	address.sun_family = AF_UNIX;
-	strlcpy(address.sun_path, path.UTF8String, sizeof(address.sun_path));
-	int result = connect(fd, (struct sockaddr *)&address, sizeof(address));
-	close(fd);
-	return result == 0;
-}
-
 - (void)rebindSocketIfMissing {
 	NSString *path = VFLSocketPath();
-	// 文件不存在 或 文件存在但连不上（死 socket），都要重绑。
-	if ([[NSFileManager defaultManager] fileExistsAtPath:path] && VFLSocketIsLive(path)) {
+	if ([[NSFileManager defaultManager] fileExistsAtPath:path]) {
 		return;
 	}
-	NSLog(@"[VFL] socket 失效（文件丢失或无监听），重新监听 %@", path);
+	NSLog(@"[VFL] socket 已被移走，重新监听 %@", path);
 	if (_listenSource != nil) {
 		dispatch_source_cancel(_listenSource);
 		_listenSource = nil;
