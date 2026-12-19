@@ -74,11 +74,13 @@ static void VFLInstallCrashHandlers(void) {
 	VFLInstallCrashHandlers();
 	// GPU POC：只在标记文件存在时跑（避免影响日常启动）。
 	if ([[NSFileManager defaultManager] fileExistsAtPath:@"/var/mobile/Media/VFL/run/gpu-poc"]) {
-		// Metal 设备在某些时机拿不到：延迟到 window 就绪后再探测。
-		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
-					   dispatch_get_main_queue(), ^{
+		// Metal 设备只有 App 在前台活跃时才拿得到：监听 didBecomeActive，
+		// 每次回前台都探测一次（首次启动也会触发）。
+		[[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidBecomeActiveNotification
+			object:nil queue:NSOperationQueue.mainQueue
+			usingBlock:^(NSNotification *note) {
 			[VFLGPUPOC probe];
-		});
+		}];
 	}
 	// 先抢 socket：GUI 要拿到 VZVirtualMachine 才能显示画面。
 	[[VFLHostService shared] start];
