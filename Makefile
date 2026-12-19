@@ -1,7 +1,7 @@
 export ARCHS = arm64
 export TARGET = iphone:clang:latest:16.0
 export THEOS_PACKAGE_SCHEME = rootless
-export PACKAGE_VERSION = 0.3.74
+export PACKAGE_VERSION = 0.3.75
 
 include $(THEOS)/makefiles/common.mk
 
@@ -23,6 +23,7 @@ VFL_FILES = $(wildcard app/*.m) \
             src/VFLISOExtractor.m \
             src/VFLISOBootConfig.m \
             src/VFLHIDInput.m \
+            src/VFLHostStats.m \
             src/VFLCustomButtons.m \
             src/VFLTerminalEmulator.m \
             src/VFLTerminalView.m

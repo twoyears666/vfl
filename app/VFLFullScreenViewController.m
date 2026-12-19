@@ -17,6 +17,7 @@
 #import "VFLTerminalEmulator.h"
 #import "VFLTerminalView.h"
 #import "VFLVMDefinition.h"
+#import "VFLHostStats.h"
 
 @interface VFLFullScreenViewController ()
 
@@ -28,6 +29,8 @@
 @property (nonatomic, strong) VFLTerminalEmulator *emulator;
 @property (nonatomic, strong) VFLTerminalView *terminalView;
 @property (nonatomic, strong) VFLKeyInputView *keyInputView;
+/// 顶栏性能数据刷新定时器（每 2 秒）。
+@property (nonatomic, strong, nullable) NSTimer *statsTimer;
 @property (nonatomic, strong) VFLControlBar *controlBar;
 @property (nonatomic, strong) UILabel *hudLabel;
 @property (nonatomic, strong) UIView *hudContainer;
@@ -95,19 +98,21 @@
 	}];
 	[self.view addSubview:self.controlBar];
 
+	// 顶部性能栏：占满顶部 safeArea（台前调度标题栏那块空间），显示宿主机
+	// CPU/内存/电池/温度。不拦截触控（userInteractionEnabled=NO）。
 	self.hudContainer = [[UIView alloc] init];
 	self.hudContainer.translatesAutoresizingMaskIntoConstraints = NO;
-	self.hudContainer.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.55];
-	self.hudContainer.layer.cornerRadius = 10.0;
+	self.hudContainer.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.72];
+	self.hudContainer.layer.cornerRadius = 0.0;
 	self.hudContainer.userInteractionEnabled = NO;
-	self.hudContainer.hidden = YES;  // HUD 文字多余，只保留悬浮控制条
 	[self.view addSubview:self.hudContainer];
 
 	self.hudLabel = [[UILabel alloc] init];
 	self.hudLabel.translatesAutoresizingMaskIntoConstraints = NO;
-	self.hudLabel.font = [UIFont monospacedSystemFontOfSize:12.0 weight:UIFontWeightMedium];
+	self.hudLabel.font = [UIFont monospacedSystemFontOfSize:11.0 weight:UIFontWeightMedium];
 	self.hudLabel.textColor = UIColor.whiteColor;
-	self.hudLabel.text = [NSString stringWithFormat:@"%@ · 连接中…", self.vmName];
+	self.hudLabel.textAlignment = NSTextAlignmentCenter;
+	self.hudLabel.text = [VFLHostStats statusLine];
 	[self.hudContainer addSubview:self.hudLabel];
 
 	self.inputOverlay = [[VFLInputOverlayView alloc] initWithFrame:CGRectZero];
@@ -129,18 +134,18 @@
 		// 一个 0 高度的视图当第一响应者（硬件键盘输入）。
 		[self.keyInputView.heightAnchor constraintEqualToConstant:0.0],
 
-		[self.hudContainer.leadingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor
-														constant:12.0],
-		[self.hudContainer.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor
-													constant:4.0],
-		[self.hudLabel.topAnchor constraintEqualToAnchor:self.hudContainer.topAnchor constant:6.0],
-		[self.hudLabel.bottomAnchor constraintEqualToAnchor:self.hudContainer.bottomAnchor constant:-6.0],
-		[self.hudLabel.leadingAnchor constraintEqualToAnchor:self.hudContainer.leadingAnchor constant:10.0],
-		[self.hudLabel.trailingAnchor constraintEqualToAnchor:self.hudContainer.trailingAnchor constant:-10.0],
+		[self.hudContainer.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+		[self.hudContainer.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+		[self.hudContainer.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+		[self.hudContainer.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+		[self.hudLabel.topAnchor constraintEqualToAnchor:self.hudContainer.topAnchor constant:2.0],
+		[self.hudLabel.bottomAnchor constraintEqualToAnchor:self.hudContainer.bottomAnchor constant:-2.0],
+		[self.hudLabel.leadingAnchor constraintEqualToAnchor:self.hudContainer.leadingAnchor constant:8.0],
+		[self.hudLabel.trailingAnchor constraintEqualToAnchor:self.hudContainer.trailingAnchor constant:-8.0],
 
 		// overlay 与画面视图同区域（safeArea.top+36 到 keyInputView.top），
 		// 这样触控板/触屏坐标与画面像素一一对应，光标不会偏上 36pt。
-		[self.inputOverlay.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+		[self.inputOverlay.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
 		[self.inputOverlay.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
 		[self.inputOverlay.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
 		[self.inputOverlay.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
@@ -216,11 +221,23 @@
 	[self prepareDisplayIfPossible];
 	[self scheduleDisplayPreparation];
 	[self.keyInputView focus];
+	// 顶栏性能数据定时刷新。
+	if (self.statsTimer == nil) {
+		self.statsTimer = [NSTimer scheduledTimerWithTimeInterval:2.0
+			target:self selector:@selector(refreshStats:) userInfo:nil repeats:YES];
+	}
+	[self refreshStats:nil];
+}
+
+- (void)refreshStats:(NSTimer *)timer {
+	self.hudLabel.text = [VFLHostStats statusLine];
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
 	[super viewWillDisappear:animated];
 	[self restoreBarsIfNeeded];
+	[self.statsTimer invalidate];
+	self.statsTimer = nil;
 	// 先让在途 connect 的代次失效，下面的 detach/close 才不会被后台回调重新挂上。
 	self.connectionGeneration += 1;
 	[self tearDownDisplay];
@@ -405,9 +422,7 @@
 	[self.view insertSubview:display aboveSubview:self.terminalView];
 
 	[NSLayoutConstraint activateConstraints:@[
-		// 画面铺满整个 view（包括顶部 safeArea 那 24pt，否则那里是黑边）；
-		// 输入 overlay 仍从 safeArea 开始，避开台前调度窗口的标题栏死区。
-		[display.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+		[display.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
 		[display.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
 		[display.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
 		[display.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
@@ -548,8 +563,8 @@
 	if (message.length > 0) {
 		text = [text stringByAppendingFormat:@"\n%@", message];
 	}
-	self.hudLabel.text = text;
-	self.hudContainer.hidden = YES;
+	// 顶栏只显示宿主机性能数据（简洁），VM 状态不塞进来。
+	(void)text;
 }
 
 #pragma mark - 控制条
