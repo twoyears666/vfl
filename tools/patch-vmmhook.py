@@ -76,10 +76,10 @@ def ensure_includes(src):
 
 
 def patch_metal_probe(src):
-    """POC: 在 VMM hook constructor 里探测 Metal 设备，写日志。"""
+    """POC: 在 VMM hook constructor 里 dlopen virglrenderer + epoxy 验证。"""
     old = "    logf_(\"[vmmhook] loaded pid %d\", getpid());"
     new = """    logf_("[vmmhook] loaded pid %d", getpid());
-    // VFL GPU POC: 探测 VMM 进程里的 Metal 设备。
+    // VFL GPU POC: 探测 Metal + 加载 virglrenderer/epoxy 全套。
     {
         void *metalLib = dlopen("/System/Library/Frameworks/Metal.framework/Metal", RTLD_NOW);
         if (metalLib) {
@@ -89,11 +89,21 @@ def patch_metal_probe(src):
                 logf_("[vmmhook] VFL Metal device=%p", dev);
             }
         }
+        // dlopen virglrenderer 依赖链（epoxy → vulkan → Metal）。
+        const char *libs[] = {
+            "/var/mobile/Media/VFL/gpu/epoxy.0.framework/epoxy.0",
+            "/var/mobile/Media/VFL/gpu/virglrenderer.1.framework/virglrenderer.1",
+        };
+        for (unsigned i = 0; i < sizeof(libs)/sizeof(libs[0]); i++) {
+            void *h = dlopen(libs[i], RTLD_NOW | RTLD_GLOBAL);
+            logf_("[vmmhook] VFL dlopen %s -> %p err=%s", libs[i], h, h ? "" : dlerror());
+        }
+        void *vr = dlsym(RTLD_DEFAULT, "virgl_renderer_init");
+        logf_("[vmmhook] VFL virgl_renderer_init=%p", vr);
     }"""
     if old not in src:
         return src
     return src.replace(old, new, 1)
-
 
 def main():
     if len(sys.argv) < 2:

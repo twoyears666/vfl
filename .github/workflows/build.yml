@@ -126,19 +126,52 @@ jobs:
             -o Resources/Frameworks/MoltenVK.framework/MoltenVK
           test -f Resources/Frameworks/MoltenVK.framework/MoltenVK
 
+      - name: "GPU: 从 UTM.ipa 提取 virglrenderer + epoxy"
+        run: |
+          set -euo pipefail
+          UTM_DEB="$RUNNER_TEMP/UTM.deb"
+          curl -fsSL --retry 3 \
+            https://github.com/utmapp/UTM/releases/download/v5.0.9-2/UTM.deb \
+            -o "$UTM_DEB"
+          WORK="$RUNNER_TEMP/utm-extract"
+          mkdir -p "$WORK"
+          cd "$WORK"
+          ar x "$UTM_DEB"
+          tar xzf data.tar.gz
+          IPA=$(find . -name "UTM.ipa" -print -quit)
+          python3 - "$IPA" <<'PYEOF'
+          import zipfile, sys, os
+          z = zipfile.ZipFile(sys.argv[1])
+          want = {
+            'virglrenderer.1.framework/virglrenderer.1': 'virglrenderer.1',
+            'epoxy.0.framework/epoxy.0': 'epoxy.0',
+          }
+          out = "layout/var/mobile/Media/VFL/gpu"
+          for name, dest in want.items():
+            matches = [n for n in z.namelist() if n.endswith(name)]
+            if not matches:
+              raise SystemExit("missing " + name)
+            os.makedirs(out + "/" + dest.split('.')[0] + ".framework", exist_ok=True)
+            data = z.read(matches[0])
+            p = out + "/" + dest.split('.')[0] + ".framework/" + dest
+            open(p, "wb").write(data)
+            print("extracted", p, len(data))
+          PYEOF
+          ls -la layout/var/mobile/Media/VFL/gpu/*/
+
       - name: 编译并打包 rootless deb
         run: make package FINALPACKAGE=1
 
       - name: 校验 deb 架构与包内路径
         run: |
           set -euo pipefail
-          deb="packages/com.twoyears666.vfl_0.3.91_iphoneos-arm64.deb"
+          deb="packages/com.twoyears666.vfl_0.3.92_iphoneos-arm64.deb"
           test -f "$deb" || { echo "找不到 $deb"; ls -l packages; exit 1; }
           echo "产物：$deb"
           dpkg-deb -f "$deb" Architecture | grep -qx iphoneos-arm64
           version="$(dpkg-deb -f "$deb" Version)"
           echo "版本：$version"
-          test "$version" = "0.3.91"
+          test "$version" = "0.3.92"
           listing="$(dpkg-deb -c "$deb")"
           echo "$listing"
           grep -q 'var/jb/Applications/VFL.app/VFL' <<<"$listing"
