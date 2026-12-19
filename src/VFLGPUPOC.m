@@ -23,9 +23,26 @@ typedef struct { char extensionName[256]; unsigned specVersion; } VkExtensionPro
 	// 把 MoltenVK 日志拉到最详细（开发者要的日志导出）。
 	setenv("MVK_CONFIG_LOG_LEVEL", "6", 1);
 	setenv("MVK_CONFIG_DEBUG", "1", 1);
+	// VMOI 启动 VM 前设置的 Metal/PVG 环境变量——可能是 deb App 拿到 Metal 的关键。
+	setenv("PVG_METALLIB_FALLBACK", "1", 1);
+	setenv("VZ_METAL_BC_SUPPORT", "1", 1);
+	setenv("VZ_GUEST_RUNTIME_POLICY", "1", 1);
 	// 诊断 Metal 设备：两种取法都试。
 	id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-	NSLog(@"[VFL GPU-POC] Metal default device=%@", device ? device.name : @"(nil)");
+	NSLog(@"[VFL GPU-POC] Metal default device(link)=%@", device ? device.name : @"(nil)");
+	// 对照：运行时 dlopen 系统 Metal，直接 dlsym 调用（绕过链接期旧 stub）。
+	void *metalHandle = dlopen("/System/Library/Frameworks/Metal.framework/Metal", RTLD_NOW);
+	NSLog(@"[VFL GPU-POC] dlopen system Metal=%p err=%s", metalHandle, dlerror());
+	if (metalHandle != NULL) {
+		id<MTLDevice> (*createDev)(void) = (id<MTLDevice> (*)(void))dlsym(metalHandle, "MTLCreateSystemDefaultDevice");
+		if (createDev != NULL) {
+			id<MTLDevice> d2 = createDev();
+			NSLog(@"[VFL GPU-POC] Metal default device(dlsym)=%@", d2 ? d2.name : @"(nil)");
+			if (device == nil && d2 != nil) device = d2;
+		} else {
+			NSLog(@"[VFL GPU-POC] dlsym MTLCreateSystemDefaultDevice FAILED: %s", dlerror());
+		}
+	}
 	NSArray<id<MTLDevice>> * (*copyAllDevices)(void) =
 		(NSArray<id<MTLDevice>> * (*)(void))dlsym(RTLD_DEFAULT, "MTLCopyAllDevices");
 	NSArray<id<MTLDevice>> *allDevices = copyAllDevices != NULL ? copyAllDevices() : @[];
