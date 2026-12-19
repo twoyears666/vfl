@@ -634,6 +634,8 @@
 									 handler:^(__kindof UIAction *action) {
 		VFLDpiSetupViewController *setup = [[VFLDpiSetupViewController alloc] init];
 		UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:setup];
+		// iPad 上 present 默认 formSheet（不全屏）：显式全屏。
+		nav.modalPresentationStyle = UIModalPresentationFullScreen;
 		[weakSelf presentViewController:nav animated:YES completion:nil];
 	}];
 

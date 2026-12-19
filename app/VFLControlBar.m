@@ -28,6 +28,10 @@ static const CGFloat VFLControlBarInset = 12.0;
 		self.layer.cornerRadius = VFLControlBarButtonSize / 2.0;
 		[self buildSubviews];
 		[self applyVisibilityAnimated:NO];
+		// 拖动：pan 手势自由移动，松手吸附到最近角。
+		UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc]
+			initWithTarget:self action:@selector(handlePan:)];
+		[self addGestureRecognizer:pan];
 	}
 	return self;
 }
@@ -129,6 +133,46 @@ static const CGFloat VFLControlBarInset = 12.0;
 	if (_keyboardHandler != nil) {
 		_keyboardHandler();
 	}
+}
+
+#pragma mark - 拖动
+
+- (void)handlePan:(UIPanGestureRecognizer *)pan {
+	CGPoint translation = [pan translationInView:self.superview];
+	static CGPoint startCenter;
+	if (pan.state == UIGestureRecognizerStateBegan) {
+		startCenter = self.center;
+	} else if (pan.state == UIGestureRecognizerStateChanged) {
+		CGPoint target = CGPointMake(startCenter.x + translation.x,
+									 startCenter.y + translation.y);
+		[self updateCenterConstraintsToPoint:target];
+	} else if (pan.state == UIGestureRecognizerStateEnded ||
+			   pan.state == UIGestureRecognizerStateCancelled) {
+		CGSize size = self.superview.bounds.size;
+		BOOL right = self.center.x > size.width / 2.0;
+		BOOL bottom = self.center.y > size.height / 2.0;
+		self.corner = bottom ? (right ? VFLControlBarCornerBottomRight : VFLControlBarCornerBottomLeft)
+							 : (right ? VFLControlBarCornerTopRight : VFLControlBarCornerTopLeft);
+		[NSUserDefaults.standardUserDefaults setInteger:self.corner forKey:@"VFLControlBarCorner"];
+	}
+}
+
+/// 拖动中把定位约束换成 center 约束到当前位置。
+- (void)updateCenterConstraintsToPoint:(CGPoint)point {
+	UIView *superview = self.superview;
+	if (superview == nil) return;
+	if (_firstConstraint != nil) {
+		[_firstConstraint setActive:NO];
+		[_secondConstraint setActive:NO];
+		_firstConstraint = nil;
+		_secondConstraint = nil;
+	}
+	_firstConstraint = [self.centerXAnchor constraintEqualToAnchor:superview.leadingAnchor
+														  constant:point.x];
+	_secondConstraint = [self.centerYAnchor constraintEqualToAnchor:superview.topAnchor
+														  constant:point.y];
+	_firstConstraint.active = YES;
+	_secondConstraint.active = YES;
 }
 
 #pragma mark - 定位

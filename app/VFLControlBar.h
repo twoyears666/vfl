@@ -19,7 +19,7 @@ typedef NS_ENUM(NSInteger, VFLControlBarCorner) {
 /// 挂在「更多」按钮上的菜单。
 @property (nonatomic, copy) UIMenu *menu;
 
-/// 贴在哪个角。改这个值会重建约束。
+/// 贴在哪个角。改这个值会重建约束（拖动后会自动吸附到最近角并更新此值）。
 @property (nonatomic, assign) VFLControlBarCorner corner;
 
 /// 整体透明度，0.2–1.0。
