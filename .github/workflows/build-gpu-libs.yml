@@ -12,6 +12,8 @@ jobs:
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
+      - name: 编译 SPIRV-Cross arm64e
+        run: ./tools/build-spirv-arm64e.sh
       - name: 编译 MoltenVK arm64e
         run: ./tools/build-gpu-libs.sh
       - name: 验证架构
