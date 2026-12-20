@@ -182,6 +182,10 @@ endian = 'little'
 [built-in options]
 c_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0', '-I$BUILD/angle/include']
 c_link_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0']
+objc_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0', '-I$BUILD/angle/include']
+objc_link_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0']
+objcpp_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0', '-I$BUILD/angle/include']
+objcpp_link_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0']
 CROSS
 meson setup build-ios --cross-file "$BUILD/meson-arm64e.cross" --prefix "$BUILD/out-epoxy" -Dtests=false -Dglx=no -Degl=yes
 meson compile -C build-ios
