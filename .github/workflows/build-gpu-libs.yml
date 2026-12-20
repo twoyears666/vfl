@@ -22,8 +22,12 @@ jobs:
           otool -l layout/var/mobile/Media/VFL/gpu/MoltenVK.framework/MoltenVK | grep -A2 LC_RPATH | head -6
           otool -L layout/var/mobile/Media/VFL/gpu/MoltenVK.framework/MoltenVK | head -10
       - name: 上传产物
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: gpu-libs-arm64e
-          path: layout/var/mobile/Media/VFL/gpu/
+          path: |
+            layout/var/mobile/Media/VFL/gpu/
+            .gpu-build/MoltenVK/dependenciesbuild.log
           retention-days: 90
+          if-no-files-found: warn
