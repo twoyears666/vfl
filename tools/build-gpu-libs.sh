@@ -67,6 +67,9 @@ print("cpusub =", hex(struct.unpack_from('<I', d, 8)[0]), "(0x80000002=arm64e)")
 PYEOF
 
 echo "==> [2/3] 编译 ANGLE (arm64e) - GLES→Vulkan"
+if [ -f "$OUT/angle/libEGL_static.a" ] && [ -f "$OUT/angle/libGLESv2_static.a" ]; then
+  echo "ANGLE 产物已存在（缓存），跳过编译"
+else
 cd "$BUILD"
 if [ ! -d angle ]; then
   git clone --depth 1 --branch feat/ios-moltenvk-only-build https://github.com/aaaapai/angle.git angle
@@ -147,6 +150,7 @@ find out/ios-arm64 -maxdepth 3 \( -name "libEGL*.dylib" -o -name "libGLESv2*.dyl
 mkdir -p "$OUT/angle"
 cp out/ios-arm64/obj/libEGL_static.a out/ios-arm64/obj/libGLESv2_static.a "$OUT/angle/" 2>/dev/null || true
 cp -R include "$OUT/angle/include" 2>/dev/null || true
+fi
 
 echo "==> [3/4] 编译 epoxy (arm64e)"
 cd "$BUILD"
@@ -194,7 +198,12 @@ fi
 cd virglrenderer
 git checkout dd0652b13e589c4c124ea79123a3adcd85173f4f 2>/dev/null || true
 export PKG_CONFIG_PATH="$BUILD/out-epoxy/lib/pkgconfig"
-meson setup build-ios --cross-file "$BUILD/meson-arm64e.cross" --prefix "$BUILD/out-virgl" \
+# virglrenderer 用 host_machine.system() == 'darwin' 判断 Apple 平台；
+# iOS 要像 UTM 那样用 system='darwin' + subsystem='ios'（否则 objc 语言不开，
+# vrend_metal.m 编译报 "No host machine compiler"）。
+sed 's/^system = .ios./system = '"'"'darwin'"'"'\nkernel = '"'"'xnu'"'"'\nsubsystem = '"'"'ios'"'"'/' \
+  "$BUILD/meson-arm64e.cross" > "$BUILD/meson-virgl.cross"
+meson setup build-ios --cross-file "$BUILD/meson-virgl.cross" --prefix "$BUILD/out-virgl" \
   -Dtests=false -Dcheck-gl-errors=false -Dvenus=false -Dneptune=false \
   -Drender-server-mode=thread -Dplatforms=egl
 meson compile -C build-ios
