@@ -38,7 +38,11 @@ if [ -d "$SPIRV_SRC/SPIRV-Cross" ]; then
   ln -sfn "$SPIRV_SRC/SPIRV-Cross" MoltenVKShaderConverter/SPIRV-Cross
 fi
 
-./fetchDependencies --ios ${CROSS_ARG:-} ${TOOLS_ARG:-} || {
+# fetchDependencies 内部的 xcodebuild 不带 ARCHS，编出来是 arm64。
+# 用 XCODE_XCCONFIG_FILE 给它的所有 target 注入 ARCHS=arm64e。
+echo 'ARCHS = arm64e' > "$BUILD/arm64e.xcconfig"
+echo 'ONLY_ACTIVE_ARCH = NO' >> "$BUILD/arm64e.xcconfig"
+XCODE_XCCONFIG_FILE="$BUILD/arm64e.xcconfig" ./fetchDependencies --ios ${CROSS_ARG:-} ${TOOLS_ARG:-} || {
   echo "=== fetchDependencies 失败，dump dependenciesbuild.log ==="
   cat dependenciesbuild.log 2>/dev/null | tail -80
   exit 1
