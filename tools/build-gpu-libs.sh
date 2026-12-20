@@ -69,7 +69,7 @@ PYEOF
 echo "==> [2/3] 编译 ANGLE (arm64e) - GLES→Vulkan"
 cd "$BUILD"
 if [ ! -d angle ]; then
-  git clone --depth 1 --branch develop https://github.com/aaaapai/angle.git angle
+  git clone --depth 1 --branch feat/ios-moltenvk-only-build https://github.com/aaaapai/angle.git angle
 fi
 cd angle
 if [ ! -d depot_tools ]; then
