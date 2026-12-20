@@ -114,21 +114,26 @@ if old in s:
 else:
     print("WARN: ios toolchain anchor not found")
 
-# arm64e 时 Chromium 会把 use_lld 关掉 → 静态库用 Xcode 的 libtool，
-# 但 Xcode 16.4 的 libtool 读不了 LLVM24 生成的 .o（Unknown attribute kind 107）。
-# 去掉这个禁用，让 arm64e 也走 lld / llvm-ar。
+PYEOF
+
+# arm64e 时 Chromium 用 ld64 链接（lld 对 arm64e ptrauth 支持不全），
+# 但静态库走 Xcode 的 libtool，读不了 LLVM24 生成的 .o（Unknown attribute kind 107）。
+# 只把静态库打包改成 llvm-ar，链接保持 ld64。
+python3 - <<'PYEOF'
+p = 'build/toolchain/apple/toolchain.gni'
 s = open(p).read()
-old_lld = """      # TODO(crbug.com/408032145): Add ptrauth support to lld, remove this.
-      if (current_cpu == "arm64e") {
-        use_lld = false
-      }
-"""
-if old_lld in s:
-    s = s.replace(old_lld, "", 1)
+old = """      if (!toolchain_uses_lld) {
+        script = rebase_path("//build/toolchain/apple/filter_libtool.py",
+                             root_build_dir)"""
+new = """      if (false) {
+        script = rebase_path("//build/toolchain/apple/filter_libtool.py",
+                             root_build_dir)"""
+if old in s:
+    s = s.replace(old, new, 1)
     open(p, 'w').write(s)
-    print("removed use_lld=false for arm64e")
+    print("patched alink to use llvm-ar")
 else:
-    print("WARN: use_lld anchor not found")
+    print("WARN: alink anchor not found")
 PYEOF
 if grep -q 'expand_directory_allowlist' .gn 2>/dev/null; then
   sed -i 's|]|,\n  "//build/modules/BUILD.gn"\n]|' .gn
