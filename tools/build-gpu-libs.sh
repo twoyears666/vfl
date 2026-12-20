@@ -12,22 +12,23 @@ mkdir -p "$BUILD" "$OUT"
 echo "==> [1/3] 编译 MoltenVK (arm64e) - Vulkan→Metal"
 git clone --depth 1 --recurse-submodules https://github.com/EternityQwQ/MoltenVK.git "$BUILD/MoltenVK" 2>/dev/null || true
 cd "$BUILD/MoltenVK"
-# 用源码版 SPIRV-Cross/Tools，让 Xcode 用 arm64e 编译（预编译 xcframework 是 arm64）。
+# 用源码版 SPIRV-Cross/Tools（预编译 xcframework 只有 arm64）。
 SPIRV_SRC="$ROOT/.gpu-build/spirv"
+CROSS_ARG=""
+TOOLS_ARG=""
 if [ -d "$SPIRV_SRC/SPIRV-Cross" ]; then
   CROSS_ARG="--spirv-cross-root $SPIRV_SRC/SPIRV-Cross"
 fi
 if [ -d "$SPIRV_SRC/SPIRV-Tools" ]; then
   TOOLS_ARG="--spirv-tools-root $SPIRV_SRC/SPIRV-Tools"
+  # 传 --spirv-tools-root 时 fetchDependencies 跳过 build.zip 解压，
+  # 必须先自己解压（它依赖的 .inc 在 build/ 下，ExternalDependencies 工程
+  # 的 HEADER_SEARCH_PATHS 找 External/SPIRV-Tools/build）。
+  unzip -o -q -d "$SPIRV_SRC/SPIRV-Tools" Templates/spirv-tools/build.zip
+  rm -rf "$SPIRV_SRC/SPIRV-Tools/__MACOSX"
 fi
-./fetchDependencies --ios ${CROSS_ARG:-} ${TOOLS_ARG:-} || {
-  echo "=== fetchDependencies 失败，dump dependenciesbuild.log ==="
-  cat dependenciesbuild.log 2>/dev/null | tail -80
-  exit 1
-}
 # MoltenVKShaderConverter 的 HEADER_SEARCH_PATHS 指向它自己的 SPIRV-Tools/SPIRV-Cross
 # 目录（仓库里是空的），把源码 symlink 进去。
-SPIRV_SRC="$ROOT/.gpu-build/spirv"
 if [ -d "$SPIRV_SRC/SPIRV-Tools" ]; then
   rm -rf MoltenVKShaderConverter/SPIRV-Tools
   ln -sfn "$SPIRV_SRC/SPIRV-Tools" MoltenVKShaderConverter/SPIRV-Tools
@@ -37,16 +38,11 @@ if [ -d "$SPIRV_SRC/SPIRV-Cross" ]; then
   ln -sfn "$SPIRV_SRC/SPIRV-Cross" MoltenVKShaderConverter/SPIRV-Cross
 fi
 
-# 传 --spirv-tools-root 时 fetchDependencies 跳过 build.zip 解压，
-# 手动补上 OpenCLDebugInfo100.h 等 header（MoltenVK Xcode 工程需要）。
-if [ -d External/SPIRV-Tools ]; then
-  unzip -o -q -d External/SPIRV-Tools Templates/spirv-tools/build.zip
-  rm -rf External/SPIRV-Tools/__MACOSX
-  # build.zip 内容是 build/ 子目录，但 Xcode 工程期望 header 在 SPIRV-Tools 根目录。
-  cp External/SPIRV-Tools/build/*.h External/SPIRV-Tools/ 2>/dev/null || true
-  cp External/SPIRV-Tools/build/*.inc External/SPIRV-Tools/ 2>/dev/null || true
-  ls External/SPIRV-Tools/*.h | head -5
-fi
+./fetchDependencies --ios ${CROSS_ARG:-} ${TOOLS_ARG:-} || {
+  echo "=== fetchDependencies 失败，dump dependenciesbuild.log ==="
+  cat dependenciesbuild.log 2>/dev/null | tail -80
+  exit 1
+}
 
 xcodebuild -project MoltenVKPackaging.xcodeproj \
   -scheme "MoltenVK Package (iOS only)" \
