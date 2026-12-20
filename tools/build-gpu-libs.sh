@@ -83,7 +83,7 @@ gclient sync --no-history --shallow --reset --force
 if [ -f angle-patches.diff ]; then
   git apply --verbose angle-patches.diff || true
 fi
-bash scripts/gen_args.sh ios arm64 release out/ios-arm64
+bash scripts/gen_args.sh ios arm64 release ios-arm64
 # GN 只支持 target_cpu=arm64；追加 -arch arm64e 让产物是含 arm64e slice 的 fat 二进制。
 cat >> out/ios-arm64/args.gn <<'GNEOF'
 
