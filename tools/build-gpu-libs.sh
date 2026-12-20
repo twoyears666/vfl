@@ -162,6 +162,7 @@ c = ['xcrun', '--sdk', 'iphoneos', 'clang']
 cpp = ['xcrun', '--sdk', 'iphoneos', 'clang++']
 ar = ['xcrun', '--sdk', 'iphoneos', 'ar']
 strip = ['xcrun', '--sdk', 'iphoneos', 'strip']
+pkgconfig = 'pkg-config'
 
 [properties]
 needs_exe_wrapper = true
