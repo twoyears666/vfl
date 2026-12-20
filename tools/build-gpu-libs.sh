@@ -87,7 +87,8 @@ bash scripts/gen_args.sh ios arm64 release ios-arm64
 # GN 只支持 target_cpu=arm64；追加 -arch arm64e 让产物是含 arm64e slice 的 fat 二进制。
 cat >> out/ios-arm64/args.gn <<'GNEOF'
 
-# VFL: 追加 arm64e slice（VMM 进程是 arm64e）
+# VFL: 关掉 ccache（CI 没装）+ 追加 arm64e slice（VMM 进程是 arm64e）
+use_ccache = false
 angle_extra_cflags += [ "-arch", "arm64e" ]
 angle_extra_cflags_cc += [ "-arch", "arm64e" ]
 angle_extra_ldflags += [ "-arch", "arm64e" ]
