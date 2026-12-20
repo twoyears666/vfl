@@ -54,10 +54,17 @@ xcodebuild -project MoltenVKPackaging.xcodeproj \
   ARCHS=arm64e VALID_ARCHS=arm64e ONLY_ACTIVE_ARCH=NO \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
   SYMROOT="$BUILD/mvk-out" build
-MVK=$(find "$BUILD/mvk-out" -path "*Release-iphoneos*libMoltenVK.dylib" -print -quit)
+MVK=$(find "$BUILD/mvk-out" -path "*Release-iphoneos*/MoltenVK.framework/MoltenVK" -print -quit)
+[ -n "$MVK" ] || MVK=$(find "$BUILD/mvk-out" -name "libMoltenVK.dylib" -print -quit)
 [ -n "$MVK" ] || die "MoltenVK 编译产物未找到"
 mkdir -p "$OUT/MoltenVK.framework"
 cp "$MVK" "$OUT/MoltenVK.framework/MoltenVK"
+echo "==> MoltenVK 产物: $MVK"
+python3 - "$OUT/MoltenVK.framework/MoltenVK" <<'PYEOF'
+import struct, sys
+d = open(sys.argv[1], 'rb').read(32)
+print("cpusub =", hex(struct.unpack_from('<I', d, 8)[0]), "(0x80000002=arm64e)")
+PYEOF
 
 # TODO: epoxy + virglrenderer arm64e 编译（下一步）
 echo "==> 完成"
