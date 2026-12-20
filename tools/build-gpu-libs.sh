@@ -183,5 +183,22 @@ mkdir -p "$OUT/epoxy"
 cp "$BUILD/out-epoxy/lib/"libepoxy*.dylib "$OUT/epoxy/" 2>/dev/null || cp "$BUILD/out-epoxy/lib/"libepoxy*.a "$OUT/epoxy/" 2>/dev/null || true
 ls -la "$OUT/epoxy/" | head
 
-# TODO: virglrenderer arm64e 编译（下一步）
+echo "==> [4/4] 编译 virglrenderer (arm64e)"
+cd "$BUILD"
+if [ ! -d virglrenderer ]; then
+  git clone https://github.com/utmapp/virglrenderer.git virglrenderer
+fi
+cd virglrenderer
+git checkout dd0652b13e589c4c124ea79123a3adcd85173f4f 2>/dev/null || true
+export PKG_CONFIG_PATH="$BUILD/out-epoxy/lib/pkgconfig"
+meson setup build-ios --cross-file "$BUILD/meson-arm64e.cross" --prefix "$BUILD/out-virgl" \
+  -Dtests=false -Dcheck-gl-errors=false -Dvenus=false -Dneptune=false \
+  -Drender-server-mode=thread -Dplatforms=egl
+meson compile -C build-ios
+meson install -C build-ios
+mkdir -p "$OUT/virgl"
+cp "$BUILD/out-virgl/lib/"libvirglrenderer*.dylib "$OUT/virgl/" 2>/dev/null || \
+  cp "$BUILD/out-virgl/lib/"libvirglrenderer*.a "$OUT/virgl/" 2>/dev/null || true
+ls -la "$OUT/virgl/" | head
+
 echo "==> 完成"

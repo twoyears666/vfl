@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: 安装 meson/ninja
-        run: brew install meson ninja
+        run: brew install meson ninja pkg-config
       - name: 编译 SPIRV-Cross arm64e
         run: ./tools/build-spirv-arm64e.sh
       - name: 编译 MoltenVK arm64e
