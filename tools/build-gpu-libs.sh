@@ -144,6 +144,44 @@ gn gen out/ios-arm64
 autoninja -C out/ios-arm64 -j "$(sysctl -n hw.ncpu)"
 echo "==> ANGLE 产物:"
 find out/ios-arm64 -maxdepth 3 \( -name "libEGL*.dylib" -o -name "libGLESv2*.dylib" -o -name "libEGL*.a" -o -name "libGLESv2*.a" \) | head -10
+mkdir -p "$OUT/angle"
+cp out/ios-arm64/obj/libEGL_static.a out/ios-arm64/obj/libGLESv2_static.a "$OUT/angle/" 2>/dev/null || true
+cp -R include "$OUT/angle/include" 2>/dev/null || true
 
-# TODO: epoxy + virglrenderer arm64e 编译（下一步）
+echo "==> [3/4] 编译 epoxy (arm64e)"
+cd "$BUILD"
+if [ ! -d epoxy ]; then
+  git clone https://github.com/utmapp/libepoxy.git epoxy
+fi
+cd epoxy
+git checkout bf98587477fe68d07b93319ece7b40a7d0e2eabe 2>/dev/null || true
+SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+cat > "$BUILD/meson-arm64e.cross" <<CROSS
+[binaries]
+c = ['xcrun', '--sdk', 'iphoneos', 'clang']
+cpp = ['xcrun', '--sdk', 'iphoneos', 'clang++']
+ar = ['xcrun', '--sdk', 'iphoneos', 'ar']
+strip = ['xcrun', '--sdk', 'iphoneos', 'strip']
+
+[properties]
+needs_exe_wrapper = true
+
+[host_machine]
+system = 'ios'
+cpu_family = 'aarch64'
+cpu = 'arm64e'
+endian = 'little'
+
+[built-in options]
+c_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0', '-I$BUILD/angle/include']
+c_link_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0']
+CROSS
+meson setup build-ios --cross-file "$BUILD/meson-arm64e.cross" --prefix "$BUILD/out-epoxy" -Dtests=false -Dglx=no -Degl=yes
+meson compile -C build-ios
+meson install -C build-ios
+mkdir -p "$OUT/epoxy"
+cp "$BUILD/out-epoxy/lib/"libepoxy*.dylib "$OUT/epoxy/" 2>/dev/null || cp "$BUILD/out-epoxy/lib/"libepoxy*.a "$OUT/epoxy/" 2>/dev/null || true
+ls -la "$OUT/epoxy/" | head
+
+# TODO: virglrenderer arm64e 编译（下一步）
 echo "==> 完成"

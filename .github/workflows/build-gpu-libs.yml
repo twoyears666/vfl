@@ -12,15 +12,19 @@ jobs:
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
+      - name: 安装 meson/ninja
+        run: brew install meson ninja
       - name: 编译 SPIRV-Cross arm64e
         run: ./tools/build-spirv-arm64e.sh
       - name: 编译 MoltenVK arm64e
         run: ./tools/build-gpu-libs.sh
       - name: 验证架构
         run: |
+          set -x
           file layout/var/mobile/Media/VFL/gpu/MoltenVK.framework/MoltenVK
-          otool -l layout/var/mobile/Media/VFL/gpu/MoltenVK.framework/MoltenVK | grep -A2 LC_RPATH | head -6
-          otool -L layout/var/mobile/Media/VFL/gpu/MoltenVK.framework/MoltenVK | head -10
+          file layout/var/mobile/Media/VFL/gpu/angle/*.a 2>/dev/null | head
+          file layout/var/mobile/Media/VFL/gpu/epoxy/* 2>/dev/null | head
+          find layout/var/mobile/Media/VFL/gpu -type f | head -20
       - name: 上传产物
         if: always()
         uses: actions/upload-artifact@v4
