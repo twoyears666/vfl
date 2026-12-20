@@ -87,14 +87,33 @@ bash scripts/gen_args.sh ios arm64 release ios-arm64
 # GN 只支持 target_cpu=arm64；追加 -arch arm64e 让产物是含 arm64e slice 的 fat 二进制。
 cat >> out/ios-arm64/args.gn <<'GNEOF'
 
-# VFL: 关掉 ccache（CI 没装）+ 追加 arm64e slice（VMM 进程是 arm64e）
+# VFL: 关掉 ccache（CI 没装）
 use_ccache = false
 cc_wrapper = ""
 c_wrapper = ""
-angle_extra_cflags += [ "-arch", "arm64e" ]
-angle_extra_cflags_cc += [ "-arch", "arm64e" ]
-angle_extra_ldflags += [ "-arch", "arm64e" ]
 GNEOF
+# VFL: 让 iOS target toolchain 编 arm64e（VMM 进程是 arm64e）。
+# 只改 toolchain 的 current_cpu，host 工具（x64）不受影响。
+python3 - <<'PYEOF'
+p = 'build/toolchain/ios/BUILD.gn'
+s = open(p).read()
+old = """ios_all_toolchains("ios_clang_arm64") {
+  toolchain_args = {
+    current_cpu = "arm64"
+  }
+}"""
+new = """ios_all_toolchains("ios_clang_arm64") {
+  toolchain_args = {
+    current_cpu = "arm64e"
+  }
+}"""
+if old in s:
+    s = s.replace(old, new, 1)
+    open(p, 'w').write(s)
+    print("patched ios_clang_arm64 -> arm64e")
+else:
+    print("WARN: ios toolchain anchor not found")
+PYEOF
 if grep -q 'expand_directory_allowlist' .gn 2>/dev/null; then
   sed -i 's|]|,\n  "//build/modules/BUILD.gn"\n]|' .gn
 else
