@@ -66,5 +66,41 @@ d = open(sys.argv[1], 'rb').read(32)
 print("cpusub =", hex(struct.unpack_from('<I', d, 8)[0]), "(0x80000002=arm64e)")
 PYEOF
 
+echo "==> [2/3] 编译 ANGLE (arm64e) - GLES→Vulkan"
+cd "$BUILD"
+if [ ! -d angle ]; then
+  git clone --depth 1 --branch develop https://github.com/aaaapai/angle.git angle
+fi
+cd angle
+if [ ! -d depot_tools ]; then
+  git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git depot_tools
+fi
+export PATH="$PWD/depot_tools:$PATH"
+if [ ! -f .gclient ]; then
+  python3 scripts/bootstrap.py
+fi
+gclient sync --no-history --shallow --reset --force
+if [ -f angle-patches.diff ]; then
+  git apply --verbose angle-patches.diff || true
+fi
+bash scripts/gen_args.sh ios arm64 release out/ios-arm64
+# GN 只支持 target_cpu=arm64；追加 -arch arm64e 让产物是含 arm64e slice 的 fat 二进制。
+cat >> out/ios-arm64/args.gn <<'GNEOF'
+
+# VFL: 追加 arm64e slice（VMM 进程是 arm64e）
+angle_extra_cflags += [ "-arch", "arm64e" ]
+angle_extra_cflags_cc += [ "-arch", "arm64e" ]
+angle_extra_ldflags += [ "-arch", "arm64e" ]
+GNEOF
+if grep -q 'expand_directory_allowlist' .gn 2>/dev/null; then
+  sed -i 's|]|,\n  "//build/modules/BUILD.gn"\n]|' .gn
+else
+  echo 'expand_directory_allowlist = [ "//build/modules/BUILD.gn" ]' >> .gn
+fi
+gn gen out/ios-arm64
+autoninja -C out/ios-arm64 -j "$(sysctl -n hw.ncpu)"
+echo "==> ANGLE 产物:"
+find out/ios-arm64 -maxdepth 3 \( -name "libEGL*.dylib" -o -name "libGLESv2*.dylib" -o -name "libEGL*.a" -o -name "libGLESv2*.a" \) | head -10
+
 # TODO: epoxy + virglrenderer arm64e 编译（下一步）
 echo "==> 完成"
