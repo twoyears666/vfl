@@ -89,6 +89,8 @@ cat >> out/ios-arm64/args.gn <<'GNEOF'
 
 # VFL: 关掉 ccache（CI 没装）+ 追加 arm64e slice（VMM 进程是 arm64e）
 use_ccache = false
+cc_wrapper = ""
+c_wrapper = ""
 angle_extra_cflags += [ "-arch", "arm64e" ]
 angle_extra_cflags_cc += [ "-arch", "arm64e" ]
 angle_extra_ldflags += [ "-arch", "arm64e" ]
