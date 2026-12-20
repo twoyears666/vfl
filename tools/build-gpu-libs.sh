@@ -149,6 +149,8 @@ echo "==> ANGLE 产物:"
 find out/ios-arm64 -maxdepth 3 \( -name "libEGL*.dylib" -o -name "libGLESv2*.dylib" -o -name "libEGL*.a" -o -name "libGLESv2*.a" \) | head -10
 mkdir -p "$OUT/angle"
 cp out/ios-arm64/obj/libEGL_static.a out/ios-arm64/obj/libGLESv2_static.a "$OUT/angle/" 2>/dev/null || true
+# ANGLE 的 .a 是 thin archive（只存符号索引），成员 .o 要一起带上
+cp -R out/ios-arm64/obj/libEGL_static out/ios-arm64/obj/libGLESv2_static "$OUT/angle/" 2>/dev/null || true
 cp -R include "$OUT/angle/include" 2>/dev/null || true
 fi
 
