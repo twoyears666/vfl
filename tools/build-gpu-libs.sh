@@ -113,6 +113,22 @@ if old in s:
     print("patched ios_clang_arm64 -> arm64e")
 else:
     print("WARN: ios toolchain anchor not found")
+
+# arm64e 时 Chromium 会把 use_lld 关掉 → 静态库用 Xcode 的 libtool，
+# 但 Xcode 16.4 的 libtool 读不了 LLVM24 生成的 .o（Unknown attribute kind 107）。
+# 去掉这个禁用，让 arm64e 也走 lld / llvm-ar。
+s = open(p).read()
+old_lld = """      # TODO(crbug.com/408032145): Add ptrauth support to lld, remove this.
+      if (current_cpu == "arm64e") {
+        use_lld = false
+      }
+"""
+if old_lld in s:
+    s = s.replace(old_lld, "", 1)
+    open(p, 'w').write(s)
+    print("removed use_lld=false for arm64e")
+else:
+    print("WARN: use_lld anchor not found")
 PYEOF
 if grep -q 'expand_directory_allowlist' .gn 2>/dev/null; then
   sed -i 's|]|,\n  "//build/modules/BUILD.gn"\n]|' .gn
