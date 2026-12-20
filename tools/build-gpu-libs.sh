@@ -162,6 +162,8 @@ c = ['xcrun', '--sdk', 'iphoneos', 'clang']
 cpp = ['xcrun', '--sdk', 'iphoneos', 'clang++']
 ar = ['xcrun', '--sdk', 'iphoneos', 'ar']
 strip = ['xcrun', '--sdk', 'iphoneos', 'strip']
+objc = ['xcrun', '--sdk', 'iphoneos', 'clang']
+objcpp = ['xcrun', '--sdk', 'iphoneos', 'clang++']
 pkgconfig = 'pkg-config'
 
 [properties]
