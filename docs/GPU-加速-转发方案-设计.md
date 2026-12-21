@@ -54,3 +54,24 @@ guest 游戏
 - ✅ VZ vsock API
 - ✅ 脚本注入方案
 - ⚠️ MoltenVK dlopen SIGBUS（Vulkan 路径待查；GL 路径不依赖它，ANGLE 有 Metal 后端）
+
+## 渲染结果回传（关键missing环节）
+
+guest RPC 让 host ANGLE 渲染后，画面要回传显示：
+
+**方案 A（先做）**：host ANGLE readPixels → vsock 回传 → guest 画到 framebuffer
+- 优点：guest 桌面/窗口合成正常，MC 窗口内渲染能显示
+- 缺点：每帧 8MB（1080p RGBA），vsock 带宽可能不够
+- 优化：降分辨率（640x480 = 1.2MB/帧）、脏矩形、共享内存
+
+**方案 B（后续）**：host 直接 Metal 显示（绕过 guest framebuffer）
+- 无回传开销，但和 VZ 2D 桌面冲突
+
+**最小 POC 流程**：
+1. guest glClearColor/glClear/glViewport → RPC → host ANGLE 执行
+2. guest glSwapBuffers → RPC VFL_OP_READ_PIXELS → host readPixels → 回传
+3. guest 把回传像素画到自己的 framebuffer（用 X11/XShmPutImage 或直接 write /dev/fb0）
+
+注意：guest 的 libGL override 拦截 glSwapBuffers 时，系统 libGL 已经把（软件渲染的）画面画到窗口了。
+我们要用回传的 Metal 渲染结果**覆盖**它——需要 guest 侧拿到窗口的 X11 drawable 或 framebuffer fd。
+这是 guest 侧最麻烦的部分。
