@@ -112,7 +112,6 @@ def patch_virgl_feature(src):
     改成 `mov w0,#1; ret`（52800020 d65f03c0）只需改 1 字节。
     VZ base 由 hook 的 rebind 逻辑算出（vzbase）。
     """
-    return src  # 暂时禁用：VMM 崩溃待排查
     old = "    logf_(\"[vmmhook] loaded pid %d\", getpid());"
     new = """    logf_("[vmmhook] loaded pid %d", getpid());
     // VFL GPU POC: patch supportsVirgl() 返回 1，让 guest 协商出 VIRGL feature。
@@ -132,9 +131,16 @@ def patch_virgl_feature(src):
         }
         if (vzbase) {
             uintptr_t addr = vzbase + 0xc6934;  // supportsVirgl 函数入口
+            void *page = (void *)(addr & ~0xfffUL);
+            mprotect(page, 0x1000, PROT_READ | PROT_WRITE | PROT_EXEC);
             uint32_t *insn = (uint32_t *)addr;
             uint32_t oldv = *insn;
-            logf_("[vmmhook] VFL supportsVirgl DRYRUN addr=%p insn=0x%x", (void *)addr, oldv);
+            if (oldv == 0x52800000U) {
+                *insn = 0x52800020U;  // mov w0,#1
+                logf_("[vmmhook] VFL patched supportsVirgl -> true (%p)", (void *)addr);
+            } else {
+                logf_("[vmmhook] VFL supportsVirgl insn unexpected=0x%x", oldv);
+            }
         } else {
             logf_("[vmmhook] VFL no vzbase, skip supportsVirgl patch");
         }
