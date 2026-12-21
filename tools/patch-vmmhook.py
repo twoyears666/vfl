@@ -120,7 +120,7 @@ def patch_virgl_feature(src):
         // 所以签名 diversity = vptr_addr | (0xb3fe << 48)
         void *probe = ptrauth_sign_unauthenticated((void *)0x1000c6934UL,
                                ptrauth_key_asia,
-                               ptrauth_blend_discriminator((void *)0x1001b9378UL, 0xb3fe));
+                               (0xb3fe000000000000UL | 0x1001b9378UL));
         void *stripped = ptrauth_strip(probe, ptrauth_key_asia);
         logf_("[vmmhook] VFL ptrauth probe signed=%p stripped=%p", probe, stripped);
     }"""
