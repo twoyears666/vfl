@@ -122,3 +122,36 @@ VMOI 的 hook 从来不改 __TEXT，只 rebind __DATA_CONST 的 GOT 槽（数据
 - 在 VMM hook 里 hook `SoftwareVirtioGpuRenderer` 构造函数（0x10016566c）之后，
   或 hook 设备对象初始化后，替换 renderer vptr 为我们的实现
 - 我们的 renderer：2D 方法转发给原 renderer，3D 方法转给 virglrenderer
+
+## 关键突破：让编译器生成 vtable，绕过手动 ptrauth 签名（0.3.98 实测）
+
+手动用 `ptrauth_sign_unauthenticated` 签名很难匹配 VZ 的 vtable 条目签名
+（试了多种 discriminator 都签不出正确 sig）。
+
+**验证**：本地 clang 编译一个 16 虚函数的 C++ 类，dump 它的 vtable：
+```
+我编译的: 0x80011cb300000000  （auth + sig=0x1cb3, diversity, target=0 占位）
+VZ 的:    0x8009b3fe000c6934  （auth + sig=0x9,   diversity, target=0xc6934 rebase后）
+```
+结构完全一致（auth bit + 签名 + 低32位 target）。dyld rebase 会把 target=0 的占位
+替换成正确签名的函数指针。
+
+**结论**：不用手动 ptrauth 签名。在 CI 里编译 C++ renderer 类，
+编译器自动生成的 vtable 就是正确的 arm64e 格式。运行时把设备对象的
+renderer vptr（`+0x1be0` 指向的对象的第一个字）指向我们的 vtable 即可。
+
+## 运行时真实数据（0.3.98 probe）
+
+```
+vtable slot = 0x102c55378 (supportsVirgl 槽，运行时)
+slide       = 0x2a9c000
+真实值      = 0x166d000102b62934  (target=0x102b62934 = 0x1000c6934+slide ✓)
+```
+
+## 下一步：实现 renderer 替换
+
+1. 在 CI 编译 renderer 类（16 虚函数，签名对齐 VZ 的 VirtioGpuRenderer）
+2. constructor 里（或 hook device 初始化后）把 device->renderer (+0x1be0) 的 vptr
+   改成我们的 vtable
+3. 2D 方法转发给原 SoftwareVirtioGpuRenderer（保存原对象指针）
+4. 3D 方法（supportsVirgl 返回 true，其余用 virglrenderer）
