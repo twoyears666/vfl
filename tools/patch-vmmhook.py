@@ -118,6 +118,7 @@ def patch_metal_probe(src):
 
 def patch_virgl_feature(src):
     """POC: 扫描 VMM 内存找 VirtioGpuDevice 对象（vptr 特征）。"""
+    return src  # DISABLED: 所有 VZ hook 尝试都致 codesign/内存崩溃
     old = "    logf_(\"[vmmhook] loaded pid %d\", getpid());"
     new = """    logf_("[vmmhook] loaded pid %d", getpid());
     // VFL GPU POC: 扫描内存找 VirtioGpuDevice 对象（延迟到 VM 启动后）。
