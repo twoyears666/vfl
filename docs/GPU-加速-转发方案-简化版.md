@@ -1,0 +1,48 @@
+# GPU 加速转发方案（简化版，用户指正后）
+
+## 核心（用户指出）
+
+窗口系统（X11/Wayland）**完全不用管**。不管什么应用，最终落点都是：
+- OpenGL → libGL.so / libEGL.so 的 glXXX 函数
+- Vulkan → libvulkan.so 的 vkXXX 函数
+
+我们在**这一层拦截**，窗口系统差异在这一层之下已被抹平。
+
+## 架构
+
+```
+guest 任意应用 (X11/Wayland/裸机)
+    ↓ glXXX / vkXXX 标准 API
+libGL.so / libEGL.so / libvulkan.so override  ← 唯一拦截点
+    ↓ RPC (vsock)
+host ANGLE → Metal 渲染
+    ↓ 像素回传到 guest 的 drawing buffer
+拦截层调用真正的 swap (dlsym RTLD_NEXT)
+    ↓
+guest 窗口系统自己显示（我们不用管 X11/Wayland）
+```
+
+## 关键简化
+
+1. **渲染逻辑不用写**：ANGLE 全包（GL→Metal, VK→Metal）
+2. **窗口系统不用管**：拦截 swap 后调真正的 swap，guest 自己显示
+3. **像素回传简单**：host 渲染到 FBO → readPixels → 写回 guest drawing buffer
+4. **跨发行版**：脚本 + LD_PRELOAD / VK_ICD_FILENAMES（已做 vfl-run）
+
+## guest 拦截层实现
+
+- `libGL_vfl.so`：拦截 glXXX，转发 RPC；拦截 swap，回传像素后调真 swap
+- `libvulkan_vfl.so`：ICD，拦截 vkXXX 转发 RPC
+- 用 `dlsym(RTLD_NEXT, ...)` 拿真函数做 fallback 和最终 swap
+
+## host 渲染服务
+
+- VMM 进程（有 Metal）
+- ANGLE 执行 GL/VK 命令（arm64e dylib，构建中）
+- readPixels 回传像素
+
+## 不看窗口系统
+
+- X11 应用：glXSwapBuffers → 我们拦截 → 真 glXSwapBuffers
+- Wayland 应用：eglSwapBuffers → 我们拦截 → 真 eglSwapBuffers
+- 两者最终都走 GL/VK API，我们统一处理
