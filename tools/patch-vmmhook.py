@@ -118,15 +118,19 @@ def patch_virgl_feature(src):
         // target=0xc6934, diversity=0xb3fe, addrDiv=1, key=asia(0), auth bit=1
         // blraa 时 x17 = vptr_addr | (0xb3fe << 48)
         // 所以签名 diversity = vptr_addr | (0xb3fe << 48)
-        // 测多种 discriminator，找能产生 modifier=0xb3fe 的签名
-        unsigned long discriminators[] = {
-            0xb3fe, 0x1001b9378UL, 0x1001b9358UL,
-            0xb3fe000000000000UL, 0x1001b9378UL | 0xb3fe,
-        };
-        for (int pi = 0; pi < 5; pi++) {
-            void *pr = ptrauth_sign_unauthenticated((void *)0x1000c6934UL,
-                               ptrauth_key_asia, discriminators[pi]);
-            logf_("[vmmhook] VFL probe discr=0x%lx signed=%p", discriminators[pi], pr);
+        // 读运行时真实的 vtable 条目（dyld rebase 后的值）+ 我们的函数签名值
+        void *vt = (void *)0x1001b9378UL; // supportsVirgl 槽（运行时地址，slide 可能非0）
+        // 用 MH_EXECUTE slide 修正
+        for (int i = 0; i < 8; i++) {
+            const struct mach_header_64 *mh = (const struct mach_header_64 *)_dyld_get_image_header(i);
+            if (!mh) break;
+            if (mh->filetype == MH_EXECUTE) {
+                intptr_t slide = _dyld_get_image_vmaddr_slide(i);
+                vt = (void *)(0x1001b9378UL + slide);
+                void *real = *(void **)vt;
+                logf_("[vmmhook] VFL real vtable slot=%p slide=0x%lx value=%p", vt, slide, real);
+                break;
+            }
         }
     }"""
     if old not in src:
