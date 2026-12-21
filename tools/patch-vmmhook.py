@@ -118,11 +118,11 @@ def patch_virgl_feature(src):
         // target=0xc6934, diversity=0xb3fe, addrDiv=1, key=asia(0), auth bit=1
         // blraa 时 x17 = vptr_addr | (0xb3fe << 48)
         // 所以签名 diversity = vptr_addr | (0xb3fe << 48)
-        unsigned long probe = ptrauth_sign_unauthenticated(0x1000c6934UL,
+        void *probe = ptrauth_sign_unauthenticated((void *)0x1000c6934UL,
                                ptrauth_key_asia,
                                ptrauth_blend_discriminator((void *)0x1001b9378UL, 0xb3fe));
-        unsigned long stripped = ptrauth_strip(probe, 0);
-        logf_("[vmmhook] VFL ptrauth probe signed=0x%lx stripped=0x%lx", probe, stripped);
+        void *stripped = ptrauth_strip(probe, ptrauth_key_asia);
+        logf_("[vmmhook] VFL ptrauth probe signed=%p stripped=%p", probe, stripped);
     }"""
     if old not in src:
         return src
