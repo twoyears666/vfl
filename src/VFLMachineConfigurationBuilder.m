@@ -186,6 +186,16 @@ static VZVirtualMachineConfiguration *VFLConfigurationFail(NSError **error,
 
 	configuration.entropyDevices = @[ VFLNewInstance(VZVirtioEntropyDeviceConfiguration) ];
 
+	// GPU 加速（方案2）：virtio-vsock 设备，guest 渲染驱动经此与 host 通信。
+	// 运行时检查类是否存在，兼容不同 iOS/VZ 版本。
+	if (NSClassFromString(@"VZVirtioSocketDeviceConfiguration") != nil) {
+		id vsock = [[NSClassFromString(@"VZVirtioSocketDeviceConfiguration") alloc] init];
+		if (vsock != nil) {
+			[configuration setValue:@[ vsock ] forKey:@"socketDevices"];
+			NSLog(@"[VFL] virtio-vsock device configured for GPU rendering");
+		}
+	}
+
 	// USB HID 键鼠：图形安装器（tty1 framebuffer）只吃 HID 事件，不吃串口输入。
 	if (VFLHIDSupported()) {
 		id keyboard = [[NSClassFromString(@"VZUSBKeyboardConfiguration") alloc] init];
