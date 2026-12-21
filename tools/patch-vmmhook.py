@@ -90,6 +90,11 @@ def patch_metal_probe(src):
     """POC: 在 VMM hook constructor 里探测 Metal 设备，写日志。"""
     old = "    logf_(\"[vmmhook] loaded pid %d\", getpid());"
     new = """    logf_("[vmmhook] loaded pid %d", getpid());
+    // VFL 渲染服务：启动 unix socket server（接收 guest GPU RPC）。
+    {
+        extern void VFLRenderServerStart(void);
+        VFLRenderServerStart();
+    }
     // VFL GPU POC: 探测 VMM 进程里的 Metal 设备。
     {
         void *metalLib = dlopen("/System/Library/Frameworks/Metal.framework/Metal", RTLD_NOW);

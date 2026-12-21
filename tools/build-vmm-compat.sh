@@ -53,6 +53,8 @@ xcrun --sdk iphoneos clang \
 	"$VMM_SRC/vmmhook.m" \
 	"$VMM_SRC/VZNativeTouchBackend.m" \
 	"$VMM_SRC/pvg_trace.m" \
+	"$REPO_ROOT/src/VFLRenderServer.c" \
+	-I"$REPO_ROOT/src" \
 	-o "$TMP/LaunchServicesCompat.dylib"
 
 echo "==> ldid 签名"
