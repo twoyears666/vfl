@@ -106,45 +106,23 @@ def patch_metal_probe(src):
     return src.replace(old, new, 1)
 
 def patch_virgl_feature(src):
-    """POC (DISABLED): patch SoftwareVirtioGpuRenderer::supportsVirgl() 返回 1。
+    """POC: 验证 arm64e vtable 条目的 ptrauth 签名算法（只读，不改内存）。
 
-    函数 0x1000c6934 = `mov w0,#0; ret`（机器码 52800000 d65f03c0）。
-    改成 `mov w0,#1; ret`（52800020 d65f03c0）只需改 1 字节。
-    VZ base 由 hook 的 rebind 逻辑算出（vzbase）。
+    从我们的函数地址签出和 vtable 条目同格式的指针，打印对比。
     """
-    return src  # DISABLED: patch 导致 VMM SIGSEGV，待用更安全时机重做
     old = "    logf_(\"[vmmhook] loaded pid %d\", getpid());"
     new = """    logf_("[vmmhook] loaded pid %d", getpid());
-    // VFL GPU POC: patch supportsVirgl() 返回 1，让 guest 协商出 VIRGL feature。
+    // VFL GPU POC: 验证 vtable 条目的 ptrauth 签名格式（只读）。
     {
-        extern uintptr_t vmmhook_get_vz_base(void) __attribute__((weak));
-        uintptr_t vzbase = 0;
-        if (vmmhook_get_vz_base) vzbase = vmmhook_get_vz_base();
-        if (!vzbase) {
-            // 兜底：从 __TEXT 段的 image header 算（VMM 主二进制）。
-            for (int i = 0; i < 8; i++) {
-                const struct mach_header_64 *mh = (const struct mach_header_64 *)
-                    _dyld_get_image_header(i);
-                if (!mh) break;
-                uintptr_t slide = (uintptr_t)_dyld_get_image_vmaddr_slide(i);
-                if (mh->filetype == MH_EXECUTE) { vzbase = slide; break; }
-            }
-        }
-        if (vzbase) {
-            uintptr_t addr = vzbase + 0xc6934;  // supportsVirgl 函数入口
-            void *page = (void *)(addr & ~0xfffUL);
-            mprotect(page, 0x1000, PROT_READ | PROT_WRITE | PROT_EXEC);
-            uint32_t *insn = (uint32_t *)addr;
-            uint32_t oldv = *insn;
-            if (oldv == 0x52800000U) {
-                *insn = 0x52800020U;  // mov w0,#1
-                logf_("[vmmhook] VFL patched supportsVirgl -> true (%p)", (void *)addr);
-            } else {
-                logf_("[vmmhook] VFL supportsVirgl insn unexpected=0x%x", oldv);
-            }
-        } else {
-            logf_("[vmmhook] VFL no vzbase, skip supportsVirgl patch");
-        }
+        // vtable 条目 raw = 0x8009b3fe000c6934
+        // target=0xc6934, diversity=0xb3fe, addrDiv=1, key=asia(0), auth bit=1
+        // blraa 时 x17 = vptr_addr | (0xb3fe << 48)
+        // 所以签名 diversity = vptr_addr | (0xb3fe << 48)
+        unsigned long probe = ptrauth_sign_unauthenticated(0x1000c6934UL,
+                               ptrauth_key_asia,
+                               ptrauth_blend_discriminator((void *)0x1001b9378UL, 0xb3fe));
+        unsigned long stripped = ptrauth_strip(probe, 0);
+        logf_("[vmmhook] VFL ptrauth probe signed=0x%lx stripped=0x%lx", probe, stripped);
     }"""
     if old not in src:
         return src
