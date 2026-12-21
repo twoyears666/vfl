@@ -122,6 +122,7 @@ def patch_virgl_feature(src):
     vtable 在 __DATA_CONST（可写），不改 __TEXT 代码段（避免 SIGSEGV）。
     用确认的 ptrauth 公式签名我们的函数。
     """
+    return src  # DISABLED: 改 vtable 页触发 codesign SIGSEGV
     old = "    logf_(\"[vmmhook] loaded pid %d\", getpid());"
     new = """    logf_("[vmmhook] loaded pid %d", getpid());
     // VFL GPU POC: patch supportsVirgl vtable slot -> true。
