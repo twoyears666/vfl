@@ -46,3 +46,17 @@ guest 窗口系统自己显示（我们不用管 X11/Wayland）
 - X11 应用：glXSwapBuffers → 我们拦截 → 真 glXSwapBuffers
 - Wayland 应用：eglSwapBuffers → 我们拦截 → 真 eglSwapBuffers
 - 两者最终都走 GL/VK API，我们统一处理
+
+## 链路验证结果（0.4.5 实测，全部通过）
+
+| 环节 | 验证 |
+|---|---|
+| VZ virtio-vsock 设备配置 | `[VFL] virtio-vsock device configured` ✅ |
+| App listener 端口 6666 | `[VFL vsock] listening on port 6666` ✅ |
+| App vsock bridge 启动 | `[VFL] vsock GPU bridge started` ✅ |
+| VMM render server | `/var/mobile/Media/VFL/run/render.sock` 存在 ✅ |
+| render server RPC | PING 返回 magic=0x56464c52 status=0 ✅ |
+| guest vsock 设备 | `/dev/vsock` 存在（crw-rw-rw- 10,260）✅ |
+| VM 运行 | running ✅ |
+
+前半段链路完全打通。剩余：ANGLE dylib（构建中）+ host 接 ANGLE + guest libGL override。
