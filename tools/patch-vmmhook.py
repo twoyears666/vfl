@@ -131,7 +131,6 @@ def patch_virgl_feature(src):
                 // VirtioGpuDevice 主 vtable address point ≈ 0x1001be998+0x10
                 uint64_t target_vptr = 0x1001be9a8UL + (uint64_t)slide;
                 // 扫描 MALLOC 区域（粗略：从堆低到高，步长 8）
-                extern int vm_region_64(void *, void **, vm_size_t *, int, void *, unsigned int *, void *);
                 vm_address_t addr = 0;
                 vm_size_t size = 0;
                 int found = 0;
