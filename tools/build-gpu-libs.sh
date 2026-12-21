@@ -67,7 +67,10 @@ print("cpusub =", hex(struct.unpack_from('<I', d, 8)[0]), "(0x80000002=arm64e)")
 PYEOF
 
 echo "==> [2/3] 编译 ANGLE (arm64e) - GLES→Vulkan"
-if [ -f "$OUT/angle/libEGL_static.a" ] && [ -f "$OUT/angle/libGLESv2_static.a" ]; then
+# 强制重编标记：改这个数字让所有 CI 重编 ANGLE（产物不完整时）
+ANGLE_BUILD_TAG="v2-full-ar"
+if [ -f "$OUT/angle/.build-tag" ] && [ "$(cat "$OUT/angle/.build-tag")" = "$ANGLE_BUILD_TAG" ] \
+   && [ -f "$BUILD/angle/out/ios-arm64/obj/libGLESv2_static/libGLESv2_autogen.o" ]; then
   echo "ANGLE 产物已存在（缓存），跳过编译"
 else
 cd "$BUILD"
@@ -162,8 +165,19 @@ fi
 # 无论是否跳过编译，都把产物同步到 layout（缓存命中时 .o 在 .gpu-build 里）。
 if [ -d "$BUILD/angle/out/ios-arm64" ]; then
   mkdir -p "$OUT/angle"
-  # 全部静态库（libGLESv2 依赖 libangle_common / libtranslator 等）
-  find "$BUILD/angle/out/ios-arm64" -name "*.a" -exec cp {} "$OUT/angle/" \; 2>/dev/null || true
+  # thin archive 展开成完整 archive（含所有 .o），否则拷出来只有符号索引
+  for a in $(find "$BUILD/angle/out/ios-arm64" -name "*.a"); do
+    base=$(basename "$a")
+    adir=$(dirname "$a")
+    # thin archive 的成员路径相对于 archive 所在目录；展开成完整 archive。
+    members=$(cd "$adir" && ar t "$base" 2>/dev/null)
+    if [ -n "$members" ]; then
+      (cd "$adir" && ar rc "$OUT/angle/$base" $members) 2>/dev/null || cp "$a" "$OUT/angle/$base"
+    else
+      cp "$a" "$OUT/angle/$base"
+    fi
+  done
+  echo "$ANGLE_BUILD_TAG" > "$OUT/angle/.build-tag"
   cp -R "$BUILD/angle/include" "$OUT/angle/include" 2>/dev/null || true
 fi
 
