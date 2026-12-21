@@ -93,3 +93,32 @@ RTTI 名字字符串偏移（file）：
 - ANGLE 静态库（libEGL_static.a / libGLESv2_static.a + .o 成员；thin archive，LTO bitcode）
 - libepoxy.0.dylib
 - libvirglrenderer.1.dylib
+
+## 教训：不能 patch __TEXT 代码段（0.3.96 实测 SIGSEGV）
+
+尝试在 constructor 里 mprotect + 写 `supportsVirgl()` 的函数入口（0x1000c6934），
+结果 VMM 进程 `signal=11` SIGSEGV 崩溃。
+
+原因：VMM 是 arm64e 进程，Apple 对 __TEXT 代码页有严格的 code-signing 校验，
+即使 mprotect 加了 PROT_WRITE 也**不能**执行被修改的页（arm64e ptrauth + codesign）。
+
+VMOI 的 hook 从来不改 __TEXT，只 rebind __DATA_CONST 的 GOT 槽（数据页可写）。
+
+## 正确的 hook 方向
+
+1. **改 vtable（在 __DATA_CONST）**：SoftwareVirtioGpuRenderer 的 vtable 在
+   0x1001b9348（数据页），但条目是 **arm64e 认证指针**（AUTH-REBASE，
+   带 diversity）。要替换成我们的函数，必须能正确签名（ptrauth_sign，
+   用 `ptrauth_key_function_pointer` + diversity 0xb3fe 等），否则 blraa 校验失败。
+   - 简单槽（如 supportsVirgl，diversity=0xb3fe）：可用 `__ptrauth_function_pointer`
+     签名我们的函数。
+2. **改设备对象的 renderer 指针（+0x1be0）**：在 VMM 运行时（构造完成后），
+   把 renderer 换成我们自己的 C++ 对象（自己构造 vtable），这样所有虚调用走我们的实现。
+   这是最干净的思路——类似 UTM 的 virglrenderer 替换。
+
+## 后续 POC 计划（安全）
+
+- 不 patch 代码段
+- 在 VMM hook 里 hook `SoftwareVirtioGpuRenderer` 构造函数（0x10016566c）之后，
+  或 hook 设备对象初始化后，替换 renderer vptr 为我们的实现
+- 我们的 renderer：2D 方法转发给原 renderer，3D 方法转给 virglrenderer
