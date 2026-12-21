@@ -60,3 +60,20 @@ guest 窗口系统自己显示（我们不用管 X11/Wayland）
 | VM 运行 | running ✅ |
 
 前半段链路完全打通。剩余：ANGLE dylib（构建中）+ host 接 ANGLE + guest libGL override。
+
+## vtest 方案评估（用户建议，实测后结论）
+
+**vtest 是 virglrenderer 官方的远程渲染协议**（`[length][cmd_id][data]`，10 个命令：
+GET_CAPS/RESOURCE_CREATE/TRANSFER_GET/TRANSFER_PUT/SUBMIT_CMD 等）。
+
+**host 侧**：virglrenderer 已编译 arm64e，vtest server 源码在 `vtest/` 目录 ✅
+
+**guest 侧障碍**：Mesa 25（Debian 13）的 virtio_gpu_dri.so **没有编译 vtest winsys**
+- `VIRGL_RENDERER_SERVER` 环境变量字符串不存在
+- 驱动只走内核 virtio-gpu 设备（VZ 不支持 virgl feature）
+- 发行版默认关闭 vtest 测试特性
+
+**结论**：vtest 方案要通用，必须在 guest 重编 Mesa（带 vtest winsys）——
+违反"跨发行版通用"目标（每个发行版/Mesa 版本要重编）。
+
+**所以 vtest 不适合通用方案**。回到"代码生成完整 GL ABI 转发"路线。
