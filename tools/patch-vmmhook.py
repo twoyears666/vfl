@@ -72,6 +72,8 @@ def ensure_includes(src):
     need = []
     if '#include <dlfcn.h>' not in src:
         need.append('#include <dlfcn.h>')
+    if '#include <mach/mach.h>' not in src:
+        need.append('#include <mach/mach.h>')
     if '#include <sys/mman.h>' not in src:
         need.append('#include <sys/mman.h>')
     if '#include <errno.h>' not in src:
@@ -136,7 +138,13 @@ def patch_virgl_feature(src):
                 // mprotect 整个 __DATA_CONST 页可写
                 void *page = (void *)((uintptr_t)slot & ~0xfffUL);
                 int kr = mprotect(page, 0x1000, PROT_READ | PROT_WRITE);
-                logf_("[vmmhook] VFL vtable mprotect kr=%d slot=%p", kr, slot);
+                logf_("[vmmhook] VFL mprotect kr=%d errno=%d slot=%p page=%p", kr, errno, slot, page);
+                if (kr != 0) {
+                    // mprotect 失败，试 vm_protect + VM_PROT_COPY（VMOI rebind 用法）
+                    kr = vm_protect(mach_task_self(), (vm_address_t)(uintptr_t)page,
+                                    0x1000, 0, VM_PROT_READ|VM_PROT_WRITE|VM_PROT_COPY);
+                    logf_("[vmmhook] VFL vm_protect kr=%d", kr);
+                }
                 if (kr == 0) {
                     // 用确认的公式签名：asia key, diversity = 0xb3fe<<48 | slot地址
                     void *signed_fn = ptrauth_sign_unauthenticated(
