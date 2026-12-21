@@ -165,8 +165,11 @@ gn gen out/ios-arm64
 autoninja -C out/ios-arm64 -j "$(sysctl -n hw.ncpu)"
 # 显式构建 ANGLE 的 shared library 目标（libEGL/libGLESv2 framework），
 # 默认 default 目标只构建 static 库，动态库要单独指定。
-autoninja -C out/ios-arm64 libEGL libGLESv2 -j "$(sysctl -n hw.ncpu)" 2>/dev/null || \
-  echo "NOTE: shared library 目标构建失败，用 static 库"
+# 显式构建 framework 目标（iOS 上 angle_shared_library = framework）
+autoninja -C out/ios-arm64 :libEGL :libGLESv2 -j "$(sysctl -n hw.ncpu)" || \
+  echo "NOTE: framework 目标构建失败，检查上面错误"
+echo "==> framework 产物:"
+find out/ios-arm64 -name "*.framework" -o -name "libEGL" -o -name "libGLESv2" | head -10
 echo "==> ANGLE 产物:"
 find out/ios-arm64 -maxdepth 3 \( -name "libEGL*.dylib" -o -name "libGLESv2*.dylib" -o -name "libEGL*.a" -o -name "libGLESv2*.a" \) | head -10
 fi
