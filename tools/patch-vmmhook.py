@@ -112,6 +112,7 @@ def patch_virgl_feature(src):
     改成 `mov w0,#1; ret`（52800020 d65f03c0）只需改 1 字节。
     VZ base 由 hook 的 rebind 逻辑算出（vzbase）。
     """
+    return src  # DISABLED: patch 导致 VMM SIGSEGV，待用更安全时机重做
     old = "    logf_(\"[vmmhook] loaded pid %d\", getpid());"
     new = """    logf_("[vmmhook] loaded pid %d", getpid());
     // VFL GPU POC: patch supportsVirgl() 返回 1，让 guest 协商出 VIRGL feature。
