@@ -12,6 +12,15 @@
 import sys
 
 
+def inject_vfl_functions(src):
+    """注入 VFL 的 C 函数（supportsVirgl 替换）。"""
+    fn = """
+// VFL GPU POC: supportsVirgl 替换函数（返回 true 让 3D 命令通过检查）。
+uint64_t vfl_supports_virgl(void) { return 1; }
+"""
+    return src.replace("static void logf_(const char *fmt, ...);", "static void logf_(const char *fmt, ...);\n" + fn, 1)
+
+
 def patch_vmm_create(src):
     """在 vmm_hv_vm_create 里，hv_vm_create 调用前插入 granule 设置。"""
     old = '''static int vmm_hv_vm_create(void *config) {
@@ -106,36 +115,36 @@ def patch_metal_probe(src):
     return src.replace(old, new, 1)
 
 def patch_virgl_feature(src):
-    """POC: 验证 arm64e vtable 条目的 ptrauth 签名算法（只读，不改内存）。
+    """POC: 改 VZ SoftwareVirtioGpuRenderer vtable slot 4 (supportsVirgl) 返回 true。
 
-    从我们的函数地址签出和 vtable 条目同格式的指针，打印对比。
+    vtable 在 __DATA_CONST（可写），不改 __TEXT 代码段（避免 SIGSEGV）。
+    用确认的 ptrauth 公式签名我们的函数。
     """
     old = "    logf_(\"[vmmhook] loaded pid %d\", getpid());"
     new = """    logf_("[vmmhook] loaded pid %d", getpid());
-    // VFL GPU POC: 验证 vtable 条目的 ptrauth 签名格式（只读）。
+    // VFL GPU POC: patch supportsVirgl vtable slot -> true。
     {
-        // vtable 条目 raw = 0x8009b3fe000c6934
-        // target=0xc6934, diversity=0xb3fe, addrDiv=1, key=asia(0), auth bit=1
-        // blraa 时 x17 = vptr_addr | (0xb3fe << 48)
-        // 所以签名 diversity = vptr_addr | (0xb3fe << 48)
-        // 读运行时真实的 vtable 条目（dyld rebase 后的值）+ 我们的函数签名值
-        void *vt = (void *)0x1001b9378UL; // supportsVirgl 槽（运行时地址，slide 可能非0）
-        // 用 MH_EXECUTE slide 修正
+        // 我们的 supportsVirgl 替换函数（返回 1）
+        extern uint64_t vfl_supports_virgl(void);
         for (int i = 0; i < 8; i++) {
             const struct mach_header_64 *mh = (const struct mach_header_64 *)_dyld_get_image_header(i);
             if (!mh) break;
             if (mh->filetype == MH_EXECUTE) {
                 intptr_t slide = _dyld_get_image_vmaddr_slide(i);
-                vt = (void *)(0x1001b9378UL + slide);
-                void *real = *(void **)vt;
-                logf_("[vmmhook] VFL real vtable slot=%p slide=0x%lx value=%p", vt, slide, real);
-                // 用真实 target 测签名：target = real stripped
-                void *rawtarget = ptrauth_strip(real, ptrauth_key_asia);
-                unsigned long disc = 0xb3fe000000000000UL | (unsigned long)vt;
-                void *s1 = ptrauth_sign_unauthenticated(rawtarget, ptrauth_key_asia, disc);
-                void *s2 = ptrauth_sign_unauthenticated(rawtarget, ptrauth_key_asia, (unsigned long)vt | 0xb3fe);
-                void *s3 = ptrauth_sign_unauthenticated(rawtarget, ptrauth_key_asib, disc);
-                logf_("[vmmhook] VFL real=%p RUNTIME=%p alt=%p asib=%p", real, s1, s2, s3);
+                // vtable slot 4 (supportsVirgl) 的运行时地址
+                void *slot = (void *)(0x1001b9378UL + slide);
+                // mprotect 整个 __DATA_CONST 页可写
+                void *page = (void *)((uintptr_t)slot & ~0xfffUL);
+                int kr = mprotect(page, 0x1000, PROT_READ | PROT_WRITE);
+                logf_("[vmmhook] VFL vtable mprotect kr=%d slot=%p", kr, slot);
+                if (kr == 0) {
+                    // 用确认的公式签名：asia key, diversity = 0xb3fe<<48 | slot地址
+                    void *signed_fn = ptrauth_sign_unauthenticated(
+                        (void *)vfl_supports_virgl, ptrauth_key_asia,
+                        (0xb3fe000000000000UL | (uintptr_t)slot));
+                    *(void **)slot = signed_fn;
+                    logf_("[vmmhook] VFL patched supportsVirgl vtable -> %p", signed_fn);
+                }
                 break;
             }
         }
@@ -153,6 +162,7 @@ def main():
     with open(src_path, "r", encoding="utf8") as f:
         src = f.read()
     src = ensure_includes(src)
+    src = inject_vfl_functions(src)
     src = patch_vmm_create(src)
     src = patch_vmm_map(src)
     src = patch_metal_probe(src)
