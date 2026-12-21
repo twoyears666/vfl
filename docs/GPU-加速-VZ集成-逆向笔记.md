@@ -155,3 +155,30 @@ slide       = 0x2a9c000
    改成我们的 vtable
 3. 2D 方法转发给原 SoftwareVirtioGpuRenderer（保存原对象指针）
 4. 3D 方法（supportsVirgl 返回 true，其余用 virglrenderer）
+
+## 决定性突破：ptrauth 签名公式确认（0.3.98 runtime-disc probe）
+
+```
+real  = 0x851600010244a934   (vtable slot 真实值)
+RUNTIME = 0x851600010244a934  ← ptrauth_sign_unauthenticated 签出，完全匹配
+```
+
+**正确签名公式**（之前失败是用了未 slide 的地址）：
+```c
+void *sign_vtable_func(void *func_addr, void *vtable_slot_addr, uint16_t diversity) {
+    return ptrauth_sign_unauthenticated(
+        func_addr,
+        ptrauth_key_asia,
+        ((uint64_t)diversity << 48) | (uint64_t)vtable_slot_addr);
+}
+```
+- supportsVirgl 槽：diversity = 0xb3fe
+- 每个槽的 diversity 不同（从 vtable 条目中间16位读，或从调用点 movk 读）
+
+## vptr 替换方案（最终）
+
+1. 复制源头 renderer vtable 到新分配的可写内存（vm_allocate，__DATA 可写）
+2. 修改 slot 4 (supportsVirgl)：用上面公式签我们的函数
+3. 把 device->renderer (+0x1be0) 对象的 vptr 改成新 vtable 的地址
+   - vptr 本身是认证指针（pacda，diversity=0xfa1），要正确签名
+4. 其他 2D 槽保持原函数（转发），3D 槽接 virglrenderer
