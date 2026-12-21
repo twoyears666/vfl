@@ -117,47 +117,24 @@ def patch_metal_probe(src):
     return src.replace(old, new, 1)
 
 def patch_virgl_feature(src):
-    """POC: 扫描 VMM 内存找 VirtioGpuDevice 对象（vptr 特征）。"""
-    return src  # DISABLED: 所有 VZ hook 尝试都致 codesign/内存崩溃
+    """POC: 验证 VMM 进程能否 dlopen arm64e GPU 库（只读，不渲染）。"""
     old = "    logf_(\"[vmmhook] loaded pid %d\", getpid());"
     new = """    logf_("[vmmhook] loaded pid %d", getpid());
-    // VFL GPU POC: 扫描内存找 VirtioGpuDevice 对象（延迟到 VM 启动后）。
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5.0 * NSEC_PER_SEC)),
-        dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-        for (int i = 0; i < 8; i++) {
-            const struct mach_header_64 *mh = (const struct mach_header_64 *)_dyld_get_image_header(i);
-            if (!mh) break;
-            if (mh->filetype == MH_EXECUTE) {
-                intptr_t slide = _dyld_get_image_vmaddr_slide(i);
-                // VirtioGpuDevice 主 vtable address point ≈ 0x1001be998+0x10
-                uint64_t target_vptr = 0x1001be9a8UL + (uint64_t)slide;
-                // 扫描 MALLOC 区域（粗略：从堆低到高，步长 8）
-                vm_address_t addr = 0;
-                vm_size_t size = 0;
-                int found = 0;
-                unsigned long scanned = 0;
-                while (vm_region_64(mach_task_self(), &addr, &size, 1 /*VM_REGION_BASIC_INFO*/,
-                                    NULL, NULL, NULL) == 0 && addr < 0x3000000000UL) {
-                    // 只读扫描每个 region，总量限制 32MB，避免卡死
-                    vm_address_t p = addr;
-                    vm_address_t end = addr + size;
-                    if (end - p > 0x100000) end = p + 0x100000; // 每 region 最多 1MB
-                    while (p + 8 <= end && found < 5 && scanned < (32UL<<20)) {
-                        uint64_t val = *(volatile uint64_t *)p;
-                        uint64_t stripped = (uint64_t)ptrauth_strip((void *)val, ptrauth_key_asia);
-                        if (stripped == target_vptr) {
-                            logf_("[vmmhook] VFL found device-like obj at %p vptr=0x%lx", (void*)p, val);
-                            found++;
-                        }
-                        p += 8; scanned += 8;
-                    }
-                    addr = addr + size;
-                }
-                logf_("[vmmhook] VFL device scan done found=%d scanned=%lu", found, scanned);
-                break;
-            }
+    // VFL GPU POC: 验证 VMM 进程 dlopen arm64e 库。
+    {
+        const char *libs[] = {
+            "/var/jb/var/mobile/Media/VFL/gpu/epoxy/libepoxy.0.dylib",
+            "/var/jb/var/mobile/Media/VFL/gpu/virgl/libvirglrenderer.1.dylib",
+            "/var/jb/var/mobile/Media/VFL/gpu/MoltenVK.framework/MoltenVK",
+        };
+        for (unsigned i = 0; i < sizeof(libs)/sizeof(libs[0]); i++) {
+            void *h = dlopen(libs[i], RTLD_NOW | RTLD_GLOBAL);
+            logf_("[vmmhook] VFL dlopen %s -> %p err=%s", libs[i], h,
+                  h ? "" : dlerror());
         }
-    });"""
+        void *vr = dlsym(RTLD_DEFAULT, "virgl_renderer_init");
+        logf_("[vmmhook] VFL virgl_renderer_init=%p", vr);
+    }"""
     if old not in src:
         return src
     return src.replace(old, new, 1)

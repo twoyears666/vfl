@@ -40,10 +40,45 @@ guest framebuffer 显示
 - 收到渲染命令 → 调 virglrenderer/ANGLE → Metal
 - 结果回传
 
-### 3. guest 侧：渲染驱动
-- DRI driver（`/usr/lib/dri/vfl_dri.so`）：实现 GL 3.2，命令走 vsock
-- 或 Vulkan ICD：实现 Vulkan，命令走 vsock
-- 用 ANGLE fork（GL 3.2）+ MoltenVK 的能力
+### 3. guest 侧：两个前端 + 一套传输层（都要做）
+
+**架构**：GL 和 Vulkan 两个前端，共享同一套 vsock 序列化传输和 host 渲染服务。
+
+```
+guest 游戏
+   ├─ libGL.so.1 override (GL 3.2 API) ─────┐
+   │   基于 ANGLE fork 的 GL 前端            │
+   └─ libvulkan.so.1 override / ICD ─────────┤
+       标准 Vulkan loader + MoltenVK ICD     │
+                                             ↓
+                                  统一的命令序列化层
+                                             ↓
+                                       vsock 通道
+                                             ↓
+                                  host 渲染服务（VMM 进程）
+                                  ├─ ANGLE 处理 GL 命令
+                                  └─ MoltenVK 处理 Vulkan 命令
+                                             ↓
+                                           Metal
+```
+
+**为什么两个都做**（用户明确要求）：
+- 不是所有游戏用 GL（新游戏用 Vulkan）
+- 不是所有游戏用 VK（老游戏/MC 默认走 GL）
+- 两个前端都是薄壳，共享传输层，增量成本小
+- 覆盖 100% 场景
+
+**GL 前端**：
+- libGL.so.1 override（LD_PRELOAD 或替换）
+- 实现 GL 3.2 核心 API，命令走 vsock
+- 用 ANGLE fork 的 GL 前端适配（已适配 OpenGL 3.2）
+
+**Vulkan 前端**：
+- Vulkan ICD（libvulkan_vfl.so + ICD JSON）
+- 标准 vk_icdGetInstanceProcAddr 入口
+- 命令走 vsock，host 用 MoltenVK 渲染
+
+**传输层**：统一的命令协议（GL 命令 / Vulkan 命令用不同 opcode，共享帧格式）
 
 ### 4. 结果回传
 - 最简单：host 渲染到 framebuffer，通过 VZ framebuffer 显示（但 guest 要能写 framebuffer）
@@ -53,7 +88,7 @@ guest framebuffer 显示
 
 - App 侧 vsock：小（1-2 天）
 - VMM hook unix socket 渲染服务：中（2-3 天）
-- guest 驱动：大（这是主要工作量，取决于用 DRI 还是 ICD）
+- guest 双前端：中（两个薄壳 + 共享传输层；GL 前端基于 ANGLE，VK 前端基于 ICD）
 - 结果回传：中（1-2 天）
 
 ## 风险

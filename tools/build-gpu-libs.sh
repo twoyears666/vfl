@@ -233,6 +233,14 @@ meson install -C build-ios
 mkdir -p "$OUT/virgl"
 cp "$BUILD/out-virgl/lib/"libvirglrenderer*.dylib "$OUT/virgl/" 2>/dev/null || \
   cp "$BUILD/out-virgl/lib/"libvirglrenderer*.a "$OUT/virgl/" 2>/dev/null || true
+# 修依赖路径：CI 绝对路径 → 设备相对路径（@loader_path），否则 dlopen 找不到 epoxy。
+for dylib in "$OUT/virgl/"libvirglrenderer*.dylib; do
+  [ -f "$dylib" ] || continue
+  install_name_tool -id "@loader_path/$(basename "$dylib")" "$dylib" 2>/dev/null || true
+  install_name_tool -change "$BUILD/out-epoxy/lib/libepoxy.0.dylib" \
+    "@loader_path/../epoxy/libepoxy.0.dylib" "$dylib" 2>/dev/null || true
+  "$GITHUB_WORKSPACE/tools/ldid" -S "$dylib" 2>/dev/null || true
+done
 ls -la "$OUT/virgl/" | head
 
 echo "==> 完成"
