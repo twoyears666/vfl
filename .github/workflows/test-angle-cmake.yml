@@ -1,0 +1,41 @@
+# 临时 workflow：在 VFL 仓库里测试 ANGLE CMake iOS arm64e 构建
+name: Test ANGLE CMake arm64e
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: twoyears666/angle
+          ref: develop
+          path: angle
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch deps
+        run: |
+          cd angle
+          python3 tools/fetch_deps.py --platform ios --arch arm64e --mode release
+      - name: Generate CMakeLists
+        run: |
+          cd angle
+          python3 tools/gen_cmake.py --platform ios --arch arm64e --mode release --out ios-arm64e/CMakeLists.txt
+      - name: Build
+        run: |
+          cd angle/ios-arm64e/obj
+          SYSROOT=$(xcrun --sdk iphoneos --show-sdk-path)
+          cmake \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_SYSROOT="$SYSROOT" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 \
+            -DCMAKE_OSX_ARCHITECTURES=arm64e \
+            -DCMAKE_XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH=NO \
+            -DCMAKE_BUILD_TYPE=Release \
+            -G Ninja ..
+          cmake --build . -j $(sysctl -n hw.ncpu)
+      - name: 验证产物
+        run: |
+          find angle/ios-arm64e/obj -name "*.dylib" -exec file {} \;
