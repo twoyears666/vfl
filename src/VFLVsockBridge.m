@@ -55,7 +55,15 @@ static const uint32_t kVFLGpuVsockPort = 6666;
     VFLVsockListenerDelegate *delegate = [[VFLVsockListenerDelegate alloc] init];
     delegate.bridge = self;
     objc_setAssociatedObject(listener, "vfl_delegate", delegate, OBJC_ASSOCIATION_RETAIN);
-    [listener performSelector:NSSelectorFromString(@"setDelegate:") withObject:delegate];
+    // 用 NSInvocation 避免 -Warc-performSelector-leaks（CI -Werror）
+    SEL setDelSel = NSSelectorFromString(@"setDelegate:");
+    NSMethodSignature *delSig = [listener methodSignatureForSelector:setDelSel];
+    if (delSig) {
+        NSInvocation *delInv = [NSInvocation invocationWithMethodSignature:delSig];
+        [delInv setSelector:setDelSel];
+        [delInv setArgument:&delegate atIndex:2];
+        [delInv invoke];
+    }
     self.listener = listener;
 
     // setSocketListener:forPort:
