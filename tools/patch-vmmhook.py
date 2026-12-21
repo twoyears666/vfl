@@ -118,11 +118,16 @@ def patch_virgl_feature(src):
         // target=0xc6934, diversity=0xb3fe, addrDiv=1, key=asia(0), auth bit=1
         // blraa 时 x17 = vptr_addr | (0xb3fe << 48)
         // 所以签名 diversity = vptr_addr | (0xb3fe << 48)
-        void *probe = ptrauth_sign_unauthenticated((void *)0x1000c6934UL,
-                               ptrauth_key_asia,
-                               (0xb3fe000000000000UL | 0x1001b9378UL));
-        void *stripped = ptrauth_strip(probe, ptrauth_key_asia);
-        logf_("[vmmhook] VFL ptrauth probe signed=%p stripped=%p", probe, stripped);
+        // 测多种 discriminator，找能产生 modifier=0xb3fe 的签名
+        unsigned long discriminators[] = {
+            0xb3fe, 0x1001b9378UL, 0x1001b9358UL,
+            0xb3fe000000000000UL, 0x1001b9378UL | 0xb3fe,
+        };
+        for (int pi = 0; pi < 5; pi++) {
+            void *pr = ptrauth_sign_unauthenticated((void *)0x1000c6934UL,
+                               ptrauth_key_asia, discriminators[pi]);
+            logf_("[vmmhook] VFL probe discr=0x%lx signed=%p", discriminators[pi], pr);
+        }
     }"""
     if old not in src:
         return src
