@@ -141,11 +141,16 @@ if old in s:
 else:
     print("WARN: alink anchor not found")
 PYEOF
-if grep -q 'expand_directory_allowlist' .gn 2>/dev/null; then
-  sed -i 's|]|,\n  "//build/modules/BUILD.gn"\n]|' .gn
-else
-  echo 'expand_directory_allowlist = [ "//build/modules/BUILD.gn" ]' >> .gn
-fi
+python3 - <<'PYEOF'
+p = '.gn'
+s = open(p).read()
+if 'expand_directory_allowlist' not in s:
+    s += '\nexpand_directory_allowlist = [ "//build/modules/BUILD.gn" ]\n'
+    open(p, 'w').write(s)
+    print("added expand_directory_allowlist to .gn")
+else:
+    print("expand_directory_allowlist already present")
+PYEOF
 # 关掉 LTO：-flto=thin 产物是 LLVM24 bitcode（要 Chromium 的 lld 才能链接），
 # 我们的 dylib 用 Xcode 工具链链接，必须用普通对象。
 python3 - <<'PYEOF'
