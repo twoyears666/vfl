@@ -237,8 +237,11 @@ cp "$BUILD/out-virgl/lib/"libvirglrenderer*.dylib "$OUT/virgl/" 2>/dev/null || \
 for dylib in "$OUT/virgl/"libvirglrenderer*.dylib; do
   [ -f "$dylib" ] || continue
   install_name_tool -id "@loader_path/$(basename "$dylib")" "$dylib" 2>/dev/null || true
+  # meson 编出来的依赖是 @rpath/libepoxy.0.dylib，改成设备绝对路径
+  install_name_tool -change "@rpath/libepoxy.0.dylib" \
+    "/var/jb/var/mobile/Media/VFL/gpu/epoxy/libepoxy.0.dylib" "$dylib" 2>/dev/null || true
   install_name_tool -change "$BUILD/out-epoxy/lib/libepoxy.0.dylib" \
-    "@loader_path/../epoxy/libepoxy.0.dylib" "$dylib" 2>/dev/null || true
+    "/var/jb/var/mobile/Media/VFL/gpu/epoxy/libepoxy.0.dylib" "$dylib" 2>/dev/null || true
   "$GITHUB_WORKSPACE/tools/ldid" -S "$dylib" 2>/dev/null || true
 done
 ls -la "$OUT/virgl/" | head
