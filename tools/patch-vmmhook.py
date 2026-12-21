@@ -125,7 +125,6 @@ def patch_virgl_feature(src):
         const char *libs[] = {
             "/var/jb/var/mobile/Media/VFL/gpu/epoxy/libepoxy.0.dylib",
             "/var/jb/var/mobile/Media/VFL/gpu/virgl/libvirglrenderer.1.dylib",
-            "/var/jb/var/mobile/Media/VFL/gpu/MoltenVK.framework/MoltenVK",
         };
         for (unsigned i = 0; i < sizeof(libs)/sizeof(libs[0]); i++) {
             void *h = dlopen(libs[i], RTLD_NOW | RTLD_GLOBAL);
