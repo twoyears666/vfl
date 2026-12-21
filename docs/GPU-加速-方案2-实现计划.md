@@ -96,3 +96,16 @@ guest 游戏
 - guest 驱动是最大未知数：mesa DRI 驱动开发复杂，可能要做简化版
 - vsock 带宽：渲染命令可能很大，vsock 性能未知
 - 结果回传路径：需要设计高效的共享内存机制
+
+## VMM dlopen 验证结果（0.4.3 实测）
+
+| 库 | dlopen 结果 |
+|---|---|
+| epoxy (arm64e) | ✅ 成功 0x1800000012a9d0 |
+| virglrenderer (arm64e) | ✅ 成功 0x2500000012b580 |
+| MoltenVK (arm64e) | ❌ SIGBUS (signal=10) |
+
+**结论**：VMM 进程能加载 virglrenderer + epoxy（virgl 路径可行）。
+MoltenVK 崩溃单独排查（可能 JIT/metal 初始化权限，或 vulkan loader 问题）。
+
+**调整**：优先走 virglrenderer 路径（GLES → ANGLE Metal 后端），MoltenVK/Vulkan 路径后补。
