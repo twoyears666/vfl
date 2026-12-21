@@ -182,3 +182,24 @@ void *sign_vtable_func(void *func_addr, void *vtable_slot_addr, uint16_t diversi
 3. 把 device->renderer (+0x1be0) 对象的 vptr 改成新 vtable 的地址
    - vptr 本身是认证指针（pacda，diversity=0xfa1），要正确签名
 4. 其他 2D 槽保持原函数（转发），3D 槽接 virglrenderer
+
+## 教训 2：__DATA_CONST vtable 页 patch 也触发 codesign SIGSEGV（0.4.0 实测）
+
+流程：mprotect 失败（errno=22 EINVAL，页对齐/权限问题）→ vm_protect + VM_PROT_COPY
+成功（kr=0）→ 写入签名的 supportsVirgl 函数指针成功（日志确认）→ 但 VMM 随后 `signal=11` 崩溃。
+
+原因同 __TEXT：arm64e codesign 禁止修改已签名页后执行其中的指针。
+
+**结论：不能修改任何已签名的页（__TEXT 或 __DATA_CONST）。**
+
+## 唯一可行方案：新分配内存 + 替换对象指针
+
+1. 用 `vm_allocate` / `malloc` 分配**新的 vtable**（未签名内存，可自由写）
+2. 用编译器生成的 vtable 或手动 ptrauth 签名填槽（公式已确认）
+3. 分配新的 renderer 对象，vptr 指向新 vtable
+4. 把 device->renderer (+0x1be0) 指针改成指向新对象
+5. 不修改任何已签名页 → codesign 不报错
+
+难点：定位 device 对象（VMM 运行时）。思路：
+- 扫描 VMM 内存找 VirtioGpuDevice 的 vtable 特征（0x1001be998 等）
+- 或 hook 一个已知会被调用的函数（IOSurface 相关），在那时扫描
