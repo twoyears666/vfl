@@ -143,6 +143,16 @@ if grep -q 'expand_directory_allowlist' .gn 2>/dev/null; then
 else
   echo 'expand_directory_allowlist = [ "//build/modules/BUILD.gn" ]' >> .gn
 fi
+# 关掉 LTO：-flto=thin 产物是 LLVM24 bitcode（要 Chromium 的 lld 才能链接），
+# 我们的 dylib 用 Xcode 工具链链接，必须用普通对象。
+python3 - <<'PYEOF'
+p = 'out/ios-arm64/args.gn'
+s = open(p).read()
+s = s.replace('  "-flto=thin",\n', '')
+s = s.replace('use_lto = true', 'use_lto = false')
+open(p, 'w').write(s)
+print("LTO disabled in ANGLE args")
+PYEOF
 gn gen out/ios-arm64
 autoninja -C out/ios-arm64 -j "$(sysctl -n hw.ncpu)"
 echo "==> ANGLE 产物:"
@@ -150,11 +160,10 @@ find out/ios-arm64 -maxdepth 3 \( -name "libEGL*.dylib" -o -name "libGLESv2*.dyl
 fi
 
 # 无论是否跳过编译，都把产物同步到 layout（缓存命中时 .o 在 .gpu-build 里）。
-if [ -d "$BUILD/angle/out/ios-arm64/obj" ]; then
+if [ -d "$BUILD/angle/out/ios-arm64" ]; then
   mkdir -p "$OUT/angle"
-  cp "$BUILD/angle/out/ios-arm64/obj/libEGL_static.a" "$BUILD/angle/out/ios-arm64/obj/libGLESv2_static.a" "$OUT/angle/" 2>/dev/null || true
-  # ANGLE 的 .a 是 thin archive（只存符号索引），成员 .o 要一起带上
-  cp -R "$BUILD/angle/out/ios-arm64/obj/libEGL_static" "$BUILD/angle/out/ios-arm64/obj/libGLESv2_static" "$OUT/angle/" 2>/dev/null || true
+  # 全部静态库（libGLESv2 依赖 libangle_common / libtranslator 等）
+  find "$BUILD/angle/out/ios-arm64" -name "*.a" -exec cp {} "$OUT/angle/" \; 2>/dev/null || true
   cp -R "$BUILD/angle/include" "$OUT/angle/include" 2>/dev/null || true
 fi
 
