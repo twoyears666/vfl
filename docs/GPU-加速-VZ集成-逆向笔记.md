@@ -1,0 +1,95 @@
+# VZ virtio-gpu 3D 集成 — 逆向笔记
+
+分析对象：VFL.app 内的 `VirtualMachine.xpc/Contents/MacOS/com.apple.Virtualization.VirtualMachine`
+（VMM 进程，1.85MB，stripped，arm64e，chained fixups 格式 `DYLD_CHAINED_PTR_ARM64E_USERLAND24`）
+
+## Mach-O 布局
+
+| 段 | vmaddr | fileoff |
+|---|---|---|
+| __TEXT | 0x100000000 | 0 |
+| __DATA_CONST | 0x1001b0000 | 0x1b0000 |
+| __DATA | 0x1001c4000 | 0x1c4000 |
+
+## Chained fixups 解码要点（arm64e userland24）
+
+- 指针：bit63 = auth，bit62 = bind，bits 51-61 = next（8 字节步进）
+- auth-rebase：target 32 位（runtimeOffset，+0x100000000 得 vmaddr）
+- auth-bind / bind24：ordinal 24 位，diversity 16 位
+- imports 表：`imports_format=2`（DYLD_CHAINED_IMPORT_ADDEND），8 字节条目
+  （uint32: lib_ordinal:8, weak:1, name_offset:23；后跟 uint32 addend）
+- 注意：vtable 条目是 auth-rebase（不是普通 rebase），直接用 43 位 target 解码会得到垃圾值
+
+## RTTI / vtable
+
+| 类 | typeinfo | vtable | 备注 |
+|---|---|---|---|
+| `VzCore::Hardware::SoftwareVirtioGpuRenderer` | 0x1001b9410 | 0x1001b9348（address point 0x1b9358） | 2D 软件渲染器 |
+| `VzCore::Hardware::VirtioGpuRenderer`（抽象基类） | 0x1001bf4d0 | 0x1001bf3f8 | 纯虚函数用 __cxa_pure_virtual（bind ord 0x207） |
+| `VzCore::Hardware::VirtioGpuDevice` | 0x1001bebb0 | 0x1001be998 等 3 个 | 主 vtable + 2 个 secondary |
+
+RTTI 名字字符串偏移（file）：
+- `N6VzCore8Hardware25SoftwareVirtioGpuRendererE` @ 0x18cf6c
+- `N6VzCore8Hardware17VirtioGpuRendererE` @ 0x192783
+- `N6VzCore8Hardware15VirtioGpuDeviceE` @ 0x19246b
+
+## SoftwareVirtioGpuRenderer vtable（vptr = 0x1b9358）
+
+| vptr+ | 函数 | 说明 |
+|---|---|---|
+| +0x00 | 0x1000c6cc4 | 析构 |
+| +0x08 | 0x1000c6b80 | deleting 析构 |
+| +0x10 | 0x1000c6b74 | |
+| +0x18 | 0x1000c693c | |
+| +0x20 | 0x1000c6934 | **`mov w0,#0; ret` → “是否支持 3D/virgl”** |
+| +0x28 | 0x1000c66c4 | |
+| +0x30 | 0x1000c6134 | |
+| +0x38 | 0x1000c6010 | |
+| +0x40 | 0x1000c5e88 | |
+| +0x48 | 0x1000c5c28 | |
+| +0x50 | 0x1000c5c24 | |
+| +0x58 | 0x1000c5c20 | |
+| +0x60 | 0x1000c5c1c | |
+| +0x68 | 0x1000c5c18 | |
+| +0x70 | 0x1000c5c14 | |
+| +0x78 | 0x1000c5c10 | |
+
+## virtio-gpu 命令处理
+
+- 主处理函数：**0x100161374**（大函数，读 virtio_gpu_ctrl_hdr、校验 buffer 大小、switch 分发）
+- 命令 switch 表（file offsets）：
+  - 0x100-0x109：表 @ 0x1001655f8（`adr x17,#0x4128` @ 0x1001614d0）
+  - 0x200-0x207：表 @ 0x100165620（`adr x17,#0x4014` @ 0x10016160c）
+    - 0x200 CTX_CREATE → 0x100161628
+    - 0x201 CTX_DESTROY → 0x100162004
+    - 0x202 CTX_ATTACH_RESOURCE → 0x100161b38
+    - 0x203 CTX_DETACH_RESOURCE → 0x100161bfc
+    - 0x204 RESOURCE_CREATE_3D → 0x100161cc0
+    - 0x205 TRANSFER_TO_HOST_3D → 0x1001620cc
+    - 0x206 TRANSFER_FROM_HOST_3D → 0x100162194
+    - 0x207 SUBMIT_3D → 0x10016225c
+- 每个 3D case 开头都做“是否支持 3D”检查：`ldr x0,[x23,#0x1be0]`（取 renderer）
+  → `ldr x16,[x0]`（vptr）→ `ldr x8,[x16,#0x20]!` → `blraa` → `tbz w0,#0,bail`
+  失败则构造 `Invalid command, VIRTIO_GPU_CMD_... must not be used when VIRTIO_GPU_F_VIRGL is not negotiated.`
+- 例：RESOURCE_CREATE_3D 的检查在 0x100161d18-0x100161d2c，失败跳 0x1001626c4
+- 设备对象 +0x1be0 = renderer 指针
+- SoftwareVirtioGpuRenderer 构造函数：**0x10016566c**（`adr x16,#0x53b6c` → vtable 0x1b9348，+0x10 → vptr，写入 +0x1be0）
+  - 0x100165814: `ldr x0,[x20,#0x1be0]; str x19,[x20,#0x1be0]` 替换 renderer
+
+## 待办 / 下一步
+
+1. **找 feature bits**：VIRTIO_GPU_F_VIRGL（bit 0）在哪里设置（设备 feature word）
+2. **实现 renderer**：写一个 VirtioGpuRenderer 子类（vtable 对齐上面 16 个槽），
+   2D 方法转发给原 SoftwareVirtioGpuRenderer，3D 方法用 virglrenderer 实现；
+   或者直接 patch 各槽指向我们的函数
+3. **hook 方式**：LaunchServicesCompat.dylib 已在 VMM 进程加载，
+   可在 constructor 里做内存 patch（VZ base 可用 `_dyld_get_image_header` 拿到）
+4. 需要的 3D 语义：CTX_CREATE / RESOURCE_CREATE_3D / TRANSFER_TO_HOST_3D /
+   TRANSFER_FROM_HOST_3D / SUBMIT_3D / GET_CAPSET_INFO / GET_CAPSET
+
+## 已有库（arm64e，CI artifact `gpu-libs-arm64e`）
+
+- MoltenVK.framework/MoltenVK（Vulkan→Metal）
+- ANGLE 静态库（libEGL_static.a / libGLESv2_static.a + .o 成员；thin archive，LTO bitcode）
+- libepoxy.0.dylib
+- libvirglrenderer.1.dylib
