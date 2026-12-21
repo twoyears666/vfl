@@ -174,6 +174,8 @@ if [ ! -d epoxy ]; then
 fi
 cd epoxy
 git checkout bf98587477fe68d07b93319ece7b40a7d0e2eabe 2>/dev/null || true
+# 缓存里可能有旧 meson 版本生成的 build 目录，重建避免版本不兼容
+rm -rf build-ios
 SDK=$(xcrun --sdk iphoneos --show-sdk-path)
 cat > "$BUILD/meson-arm64e.cross" <<CROSS
 [binaries]
@@ -216,6 +218,7 @@ if [ ! -d virglrenderer ]; then
 fi
 cd virglrenderer
 git checkout dd0652b13e589c4c124ea79123a3adcd85173f4f 2>/dev/null || true
+rm -rf build-ios
 export PKG_CONFIG_PATH="$BUILD/out-epoxy/lib/pkgconfig"
 # virglrenderer 用 host_machine.system() == 'darwin' 判断 Apple 平台；
 # iOS 要像 UTM 那样用 system='darwin' + subsystem='ios'（否则 objc 语言不开，
