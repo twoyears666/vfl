@@ -105,6 +105,51 @@ def patch_metal_probe(src):
         return src
     return src.replace(old, new, 1)
 
+def patch_virgl_feature(src):
+    """POC: patch SoftwareVirtioGpuRenderer::supportsVirgl() 返回 1。
+
+    函数 0x1000c6934 = `mov w0,#0; ret`（机器码 52800000 d65f03c0）。
+    改成 `mov w0,#1; ret`（52800020 d65f03c0）只需改 1 字节。
+    VZ base 由 hook 的 rebind 逻辑算出（vzbase）。
+    """
+    old = "    logf_(\"[vmmhook] loaded pid %d\", getpid());"
+    new = """    logf_("[vmmhook] loaded pid %d", getpid());
+    // VFL GPU POC: patch supportsVirgl() 返回 1，让 guest 协商出 VIRGL feature。
+    {
+        extern uintptr_t vmmhook_get_vz_base(void) __attribute__((weak));
+        uintptr_t vzbase = 0;
+        if (vmmhook_get_vz_base) vzbase = vmmhook_get_vz_base();
+        if (!vzbase) {
+            // 兜底：从 __TEXT 段的 image header 算（VMM 主二进制）。
+            for (int i = 0; i < 8; i++) {
+                const struct mach_header_64 *mh = (const struct mach_header_64 *)
+                    _dyld_get_image_header(i);
+                if (!mh) break;
+                uintptr_t slide = (uintptr_t)_dyld_get_image_vmaddr_slide(i);
+                if (mh->filetype == MH_EXECUTE) { vzbase = slide; break; }
+            }
+        }
+        if (vzbase) {
+            uintptr_t addr = vzbase + 0xc6934;  // supportsVirgl 函数入口
+            void *page = (void *)(addr & ~0xfffUL);
+            mprotect(page, 0x1000, PROT_READ | PROT_WRITE | PROT_EXEC);
+            uint32_t *insn = (uint32_t *)addr;
+            uint32_t oldv = *insn;
+            if (oldv == 0x52800000U) {
+                *insn = 0x52800020U;  // mov w0,#1
+                logf_("[vmmhook] VFL patched supportsVirgl -> true (%p)", (void *)addr);
+            } else {
+                logf_("[vmmhook] VFL supportsVirgl insn unexpected=0x%x", oldv);
+            }
+        } else {
+            logf_("[vmmhook] VFL no vzbase, skip supportsVirgl patch");
+        }
+    }"""
+    if old not in src:
+        return src
+    return src.replace(old, new, 1)
+
+
 def main():
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
@@ -116,6 +161,7 @@ def main():
     src = patch_vmm_create(src)
     src = patch_vmm_map(src)
     src = patch_metal_probe(src)
+    src = patch_virgl_feature(src)
     with open(out_path, "w", encoding="utf8") as f:
         f.write(src)
     print(f"patched vmmhook.m -> {out_path}")
