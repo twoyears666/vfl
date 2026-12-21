@@ -25,6 +25,7 @@ jobs:
           python3 tools/gen_cmake.py --platform ios --arch arm64e --mode release --out ios-arm64e/CMakeLists.txt
       - name: Build
         run: |
+          mkdir -p angle/ios-arm64e/obj
           cd angle/ios-arm64e/obj
           SYSROOT=$(xcrun --sdk iphoneos --show-sdk-path)
           cmake \
