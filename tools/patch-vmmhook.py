@@ -106,12 +106,13 @@ def patch_metal_probe(src):
     return src.replace(old, new, 1)
 
 def patch_virgl_feature(src):
-    """POC: patch SoftwareVirtioGpuRenderer::supportsVirgl() 返回 1。
+    """POC (DISABLED): patch SoftwareVirtioGpuRenderer::supportsVirgl() 返回 1。
 
     函数 0x1000c6934 = `mov w0,#0; ret`（机器码 52800000 d65f03c0）。
     改成 `mov w0,#1; ret`（52800020 d65f03c0）只需改 1 字节。
     VZ base 由 hook 的 rebind 逻辑算出（vzbase）。
     """
+    return src  # 暂时禁用：VMM 崩溃待排查
     old = "    logf_(\"[vmmhook] loaded pid %d\", getpid());"
     new = """    logf_("[vmmhook] loaded pid %d", getpid());
     // VFL GPU POC: patch supportsVirgl() 返回 1，让 guest 协商出 VIRGL feature。

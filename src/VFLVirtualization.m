@@ -232,15 +232,6 @@ BOOL VFLVirtualizationPrepare(NSString **diagnostic) {
 		// 固件拿到的设备树是残缺的 —— 表现为固件去 0x20000000 读 PCIe ECAM 扑空、
 		// 卡在轮询里再也起不来。参考实现用的是 2000000，这里保持一致。
 		setenv("VMM_FACTORY_SETTLE_USEC", "2000000", 1);
-		// VMOI 同款 PVG/Metal 初始化：让 VMM 进程能用 Metal 做图形加速。
-		setenv("PVG_METALLIB_FALLBACK", "1", 1);
-		setenv("VZ_METAL_BC_SUPPORT", "1", 1);
-		setenv("PVG_TASK_RESERVATION_MB", "256", 1);
-		setenv("PVG_TASK_OVERFLOW_MB", "2048", 1);
-		setenv("PVG_LARGE_TASK_RESERVATION_MB", "2048", 1);
-		setenv("PVG_LARGE_TASK_COUNT", "3", 1);
-		setenv("PVG_MIN_TASK_RESERVATION_MB", "64", 1);
-		setenv("VZ_GUEST_RUNTIME_POLICY", "1", 1);
 		setenv("VZ_DEBUG_LOGGING", "1", 1);
 		NSString *vmmStderr = [VFLDataDirectory() stringByAppendingPathComponent:@"vmm.stderr.log"];
 		setenv("VZ_VMM_STDERR_LOG", vmmStderr.fileSystemRepresentation, 1);
