@@ -117,47 +117,47 @@ def patch_metal_probe(src):
     return src.replace(old, new, 1)
 
 def patch_virgl_feature(src):
-    """POC: 改 VZ SoftwareVirtioGpuRenderer vtable slot 4 (supportsVirgl) 返回 true。
-
-    vtable 在 __DATA_CONST（可写），不改 __TEXT 代码段（避免 SIGSEGV）。
-    用确认的 ptrauth 公式签名我们的函数。
-    """
-    return src  # DISABLED: 改 vtable 页触发 codesign SIGSEGV
+    """POC: 扫描 VMM 内存找 VirtioGpuDevice 对象（vptr 特征）。"""
     old = "    logf_(\"[vmmhook] loaded pid %d\", getpid());"
     new = """    logf_("[vmmhook] loaded pid %d", getpid());
-    // VFL GPU POC: patch supportsVirgl vtable slot -> true。
-    {
-        // 我们的 supportsVirgl 替换函数（返回 1）
-        extern uint64_t vfl_supports_virgl(void);
+    // VFL GPU POC: 扫描内存找 VirtioGpuDevice 对象（延迟到 VM 启动后）。
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5.0 * NSEC_PER_SEC)),
+        dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         for (int i = 0; i < 8; i++) {
             const struct mach_header_64 *mh = (const struct mach_header_64 *)_dyld_get_image_header(i);
             if (!mh) break;
             if (mh->filetype == MH_EXECUTE) {
                 intptr_t slide = _dyld_get_image_vmaddr_slide(i);
-                // vtable slot 4 (supportsVirgl) 的运行时地址
-                void *slot = (void *)(0x1001b9378UL + slide);
-                // mprotect 整个 __DATA_CONST 页可写
-                void *page = (void *)((uintptr_t)slot & ~0xfffUL);
-                int kr = mprotect(page, 0x1000, PROT_READ | PROT_WRITE);
-                logf_("[vmmhook] VFL mprotect kr=%d errno=%d slot=%p page=%p", kr, errno, slot, page);
-                if (kr != 0) {
-                    // mprotect 失败，试 vm_protect + VM_PROT_COPY（VMOI rebind 用法）
-                    kr = vm_protect(mach_task_self(), (vm_address_t)(uintptr_t)page,
-                                    0x1000, 0, VM_PROT_READ|VM_PROT_WRITE|VM_PROT_COPY);
-                    logf_("[vmmhook] VFL vm_protect kr=%d", kr);
+                // VirtioGpuDevice 主 vtable address point ≈ 0x1001be998+0x10
+                uint64_t target_vptr = 0x1001be9a8UL + (uint64_t)slide;
+                // 扫描 MALLOC 区域（粗略：从堆低到高，步长 8）
+                extern int vm_region_64(void *, void **, vm_size_t *, int, void *, unsigned int *, void *);
+                vm_address_t addr = 0;
+                vm_size_t size = 0;
+                int found = 0;
+                unsigned long scanned = 0;
+                while (vm_region_64(mach_task_self(), &addr, &size, 1 /*VM_REGION_BASIC_INFO*/,
+                                    NULL, NULL, NULL) == 0 && addr < 0x3000000000UL) {
+                    // 只读扫描每个 region，总量限制 32MB，避免卡死
+                    vm_address_t p = addr;
+                    vm_address_t end = addr + size;
+                    if (end - p > 0x100000) end = p + 0x100000; // 每 region 最多 1MB
+                    while (p + 8 <= end && found < 5 && scanned < (32UL<<20)) {
+                        uint64_t val = *(volatile uint64_t *)p;
+                        uint64_t stripped = (uint64_t)ptrauth_strip((void *)val, ptrauth_key_asia);
+                        if (stripped == target_vptr) {
+                            logf_("[vmmhook] VFL found device-like obj at %p vptr=0x%lx", (void*)p, val);
+                            found++;
+                        }
+                        p += 8; scanned += 8;
+                    }
+                    addr = addr + size;
                 }
-                if (kr == 0) {
-                    // 用确认的公式签名：asia key, diversity = 0xb3fe<<48 | slot地址
-                    void *signed_fn = ptrauth_sign_unauthenticated(
-                        (void *)vfl_supports_virgl, ptrauth_key_asia,
-                        (0xb3fe000000000000UL | (uintptr_t)slot));
-                    *(void **)slot = signed_fn;
-                    logf_("[vmmhook] VFL patched supportsVirgl vtable -> %p", signed_fn);
-                }
+                logf_("[vmmhook] VFL device scan done found=%d scanned=%lu", found, scanned);
                 break;
             }
         }
-    }"""
+    });"""
     if old not in src:
         return src
     return src.replace(old, new, 1)
