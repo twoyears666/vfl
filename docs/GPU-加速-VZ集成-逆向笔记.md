@@ -203,3 +203,31 @@ void *sign_vtable_func(void *func_addr, void *vtable_slot_addr, uint16_t diversi
 难点：定位 device 对象（VMM 运行时）。思路：
 - 扫描 VMM 内存找 VirtioGpuDevice 的 vtable 特征（0x1001be998 等）
 - 或 hook 一个已知会被调用的函数（IOSurface 相关），在那时扫描
+
+## 教训总结：三种 VMM hook 方式全部崩溃
+
+| 方式 | 结果 | 原因 |
+|---|---|---|
+| 1. patch __TEXT 代码段（supportsVirgl 函数） | SIGSEGV | arm64e codesign 保护代码页 |
+| 2. patch __DATA_CONST vtable 页（vm_protect 成功写入） | SIGSEGV | arm64e codesign 保护已签名数据页 |
+| 3. 扫描内存找 device 对象 | SIGSEGV | 读到不可读页 / 扫描破坏 VMM |
+
+**根本障碍**：arm64e VMM 进程对已签名内存有严格保护，任何修改已签名页的操作都会崩溃。
+VMOI 能 hook 是因为它只 rebind __DATA_CONST 的 GOT 槽（dyld 允许的特定入口），不是通用内存修改。
+
+## 现实评估
+
+在 VMM 进程里 hook VZ 的 virtio-gpu 实现，需要：
+1. 修改已签名内存（codesign 阻止）→ 不可行
+2. 或用 dyld interpose 替换 VZ 导入的函数（VMOI 的方式）→ 但 virtio-gpu 的命令处理是 VZ 内部 C++ 方法，不通过导入函数
+3. 或让编译器重建整个 VZ（没有源码）→ 不可行
+
+**结论**：在当前环境（arm64e codesign + 无 VZ 源码）下，hook VZ 内部 virtio-gpu 实现**不可行**。
+
+## 剩余可行方向
+
+1. **guest tools + vsock 渲染**（方案 2）：guest 装专门驱动，渲染命令走 vsock 到 host，
+   host 用 virglrenderer/ANGLE/MoltenVK 渲染。不碰 VZ，风险低。缺点：guest 要装驱动。
+2. **接受 virtio-gpu 2D 现状**：清理 POC，恢复干净版本。
+3. **等 UTM 的方案**：UTM 用 QEMU 而非 VZ，所以能自由 hook virglrenderer。
+   VFL 用 VZ 是根本限制。
