@@ -129,6 +129,12 @@ def patch_virgl_feature(src):
                 vt = (void *)(0x1001b9378UL + slide);
                 void *real = *(void **)vt;
                 logf_("[vmmhook] VFL real vtable slot=%p slide=0x%lx value=%p", vt, slide, real);
+                // 用真实 target 测签名：target = real stripped
+                void *rawtarget = ptrauth_strip(real, ptrauth_key_asia);
+                void *s1 = ptrauth_sign_unauthenticated(rawtarget, ptrauth_key_asia, (unsigned long)vt);
+                void *s2 = ptrauth_sign_unauthenticated(rawtarget, ptrauth_key_asia, 0xb3fe);
+                void *s3 = ptrauth_sign_unauthenticated(rawtarget, ptrauth_key_asia, 0);
+                logf_("[vmmhook] VFL resign raw=%p slot=%p d0xb3fe=%p d0=%p", rawtarget, s1, s2, s3);
                 break;
             }
         }
