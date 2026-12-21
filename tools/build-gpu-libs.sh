@@ -163,6 +163,10 @@ print("LTO disabled in ANGLE args")
 PYEOF
 gn gen out/ios-arm64
 autoninja -C out/ios-arm64 -j "$(sysctl -n hw.ncpu)"
+# 显式构建 ANGLE 的 shared library 目标（libEGL/libGLESv2 framework），
+# 默认 default 目标只构建 static 库，动态库要单独指定。
+autoninja -C out/ios-arm64 libEGL libGLESv2 -j "$(sysctl -n hw.ncpu)" 2>/dev/null || \
+  echo "NOTE: shared library 目标构建失败，用 static 库"
 echo "==> ANGLE 产物:"
 find out/ios-arm64 -maxdepth 3 \( -name "libEGL*.dylib" -o -name "libGLESv2*.dylib" -o -name "libEGL*.a" -o -name "libGLESv2*.a" \) | head -10
 fi
