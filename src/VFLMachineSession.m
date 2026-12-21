@@ -2,6 +2,7 @@
 // Copyright 2026 twoyears666
 
 #import "VFLMachineSession.h"
+#import "VFLVsockBridge.h"
 
 #import "VFLError.h"
 #import "VFLProtocol.h"
@@ -42,6 +43,7 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 
 @implementation VFLMachineSession {
 	VZVirtualMachine *_machine;
+	VFLVsockBridge *_vsockBridge;
 	NSFileHandle *_consoleReader;
 	int _consoleWriteFD;
 	dispatch_queue_t _consoleQueue;
@@ -593,6 +595,17 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 				return;
 			}
 			strongSelf->_machine = machine;
+			// GPU 转发：拿到 vsock 设备，启动 guest ↔ VMM 渲染服务的桥接。
+			id socketDevices = [machine valueForKey:@"socketDevices"];
+			id socketDevice = [socketDevices isKindOfClass:[NSArray class]]
+				? ((NSArray *)socketDevices).firstObject : nil;
+			if (socketDevice != nil) {
+				NSString *renderSock = @"/var/mobile/Media/VFL/run/render.sock";
+				strongSelf->_vsockBridge = [[VFLVsockBridge alloc]
+					initWithSocketDevice:socketDevice unixSocketPath:renderSock];
+				[strongSelf->_vsockBridge start];
+				NSLog(@"[VFL] vsock GPU bridge started");
+			}
 			// 画面视图要在 start 之前建好并 setFramebuffer:，否则收不到帧。
 			[[NSNotificationCenter defaultCenter]
 				postNotificationName:VFLMachineSessionDidCreateMachineNotification

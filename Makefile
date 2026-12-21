@@ -20,6 +20,7 @@ VFL_FILES = $(wildcard app/*.m) \
             $(VFL_SHARED_FILES) \
             src/VFLServer.m \
             src/VFLServerConnection.m \
+            src/VFLVsockBridge.m \
             src/VFLISOExtractor.m \
             src/VFLISOBootConfig.m \
             src/VFLHIDInput.m \
@@ -42,6 +43,7 @@ vfl_FILES = cli/main.m \
             $(VFL_SHARED_FILES) \
             src/VFLServer.m \
             src/VFLServerConnection.m \
+            src/VFLVsockBridge.m \
             src/VFLISOExtractor.m \
             src/VFLISOBootConfig.m \
             src/VFLHIDInput.m
