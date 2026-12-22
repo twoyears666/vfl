@@ -116,14 +116,14 @@ int VFLANGLEInit(void) {
     logf_("[VFL ANGLE] dlopen libGLESv2 ok: %p", g_angle);
     /* libGLESv2 自包含所有 EGL + GL entry points（状态单一）。
      * dlsym 用 C 名字（无下划线）。 */
-    p_eglGetPlatformDisplayEXT = (void *)dlsym(g_angle, "eglGetPlatformDisplayEXT");
-    p_eglInitialize = (void *)dlsym(g_angle, "eglInitialize");
-    p_eglChooseConfig = (void *)dlsym(g_angle, "eglChooseConfig");
-    p_eglCreatePbufferSurface = (void *)dlsym(g_angle, "eglCreatePbufferSurface");
-    p_eglCreateContext = (void *)dlsym(g_angle, "eglCreateContext");
-    p_eglMakeCurrent = (void *)dlsym(g_angle, "eglMakeCurrent");
-    p_eglGetError = (void *)dlsym(g_angle, "eglGetError");
-    p_eglGetCurrentContext = (void *)dlsym(g_angle, "eglGetCurrentContext");
+    p_eglGetPlatformDisplayEXT = (void *)dlsym(g_angle, "EGL_GetPlatformDisplayEXT");
+    p_eglInitialize = (void *)dlsym(g_angle, "EGL_Initialize");
+    p_eglChooseConfig = (void *)dlsym(g_angle, "EGL_ChooseConfig");
+    p_eglCreatePbufferSurface = (void *)dlsym(g_angle, "EGL_CreatePbufferSurface");
+    p_eglCreateContext = (void *)dlsym(g_angle, "EGL_CreateContext");
+    p_eglMakeCurrent = (void *)dlsym(g_angle, "EGL_MakeCurrent");
+    p_eglGetError = (void *)dlsym(g_angle, "EGL_GetError");
+    p_eglGetCurrentContext = (void *)dlsym(g_angle, "EGL_GetCurrentContext");
     logf_("[VFL ANGLE] EGL syms: getPlatform=%p init=%p choose=%p pbuffer=%p ctx=%p make=%p",
           p_eglGetPlatformDisplayEXT, p_eglInitialize, p_eglChooseConfig,
           p_eglCreatePbufferSurface, p_eglCreateContext, p_eglMakeCurrent);
@@ -147,7 +147,7 @@ int VFLANGLEInit(void) {
     }
     if (g_display == EGL_NO_DISPLAY) {
         /* fallback: eglGetDisplay + ANGLE_DEFAULT_PLATFORM=metal */
-        EGLDisplay (*p_eglGetDisplay)(void *) = (void *)dlsym(g_angle, "eglGetDisplay");
+        EGLDisplay (*p_eglGetDisplay)(void *) = (void *)dlsym(g_angle, "EGL_GetDisplay");
         if (p_eglGetDisplay) g_display = p_eglGetDisplay(EGL_DEFAULT_DISPLAY);
     }
     logf_("[VFL ANGLE] display=%p (ANGLE_DEFAULT_PLATFORM=metal)", g_display);
