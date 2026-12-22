@@ -225,6 +225,13 @@ int VFLANGLECall(uint32_t opcode, const void *params, uint32_t plen,
             return -3;
         }
     }
+    /* 诊断：直接读 ANGLE 的全局 context 变量（dlsym 全局符号） */
+    {
+        void **pctx = (void **)dlsym(RTLD_DEFAULT, "gCurrentValidContext");
+        void **pthread_ = (void **)dlsym(RTLD_DEFAULT, "gCurrentThread");
+        logf_("[VFL ANGLE] gValidContext sym=%p val=%p | gCurrentThread sym=%p val=%p",
+              pctx, pctx ? *pctx : NULL, pthread_, pthread_ ? *pthread_ : NULL);
+    }
     switch (opcode) {
         case VFL_GL_CLEAR_COLOR: {
             if (plen < 16 || !p_glClearColor) return -2;
