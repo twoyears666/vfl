@@ -595,17 +595,6 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 				return;
 			}
 			strongSelf->_machine = machine;
-			// GPU 转发：拿到 vsock 设备，启动 guest ↔ VMM 渲染服务的桥接。
-			id socketDevices = [machine valueForKey:@"socketDevices"];
-			id socketDevice = [socketDevices isKindOfClass:[NSArray class]]
-				? ((NSArray *)socketDevices).firstObject : nil;
-			if (socketDevice != nil) {
-				NSString *renderSock = @"/var/mobile/Media/VFL/run/render.sock";
-				strongSelf->_vsockBridge = [[VFLVsockBridge alloc]
-					initWithSocketDevice:socketDevice unixSocketPath:renderSock];
-				[strongSelf->_vsockBridge start];
-				NSLog(@"[VFL] vsock GPU bridge started");
-			}
 			// 画面视图要在 start 之前建好并 setFramebuffer:，否则收不到帧。
 			[[NSNotificationCenter defaultCenter]
 				postNotificationName:VFLMachineSessionDidCreateMachineNotification
@@ -631,6 +620,19 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 					}
 					// 告诉 VZHostCompat 虚拟机已启动：它会把启动前扣住的帧更新放行。
 					VFLNotifyHostVMStarted();
+					// GPU 转发：VM running 后再注册 vsock listener（设备此时才就绪）。
+					id socketDevices = [insideSelf->_machine valueForKey:@"socketDevices"];
+					id socketDevice = [socketDevices isKindOfClass:[NSArray class]]
+						? ((NSArray *)socketDevices).firstObject : nil;
+					if (socketDevice != nil) {
+						NSString *renderSock = @"/var/mobile/Media/VFL/run/render.sock";
+						insideSelf->_vsockBridge = [[VFLVsockBridge alloc]
+							initWithSocketDevice:socketDevice unixSocketPath:renderSock];
+						[insideSelf->_vsockBridge start];
+						NSLog(@"[VFL] vsock GPU bridge started (after VM running)");
+					} else {
+						NSLog(@"[VFL] vsock: no socket device after start!");
+					}
 					[insideSelf setState:VFLMachineStateRunning message:@"客户机运行中"];
 				}];
 			} @catch (NSException *exception) {

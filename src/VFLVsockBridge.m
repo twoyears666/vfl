@@ -2,6 +2,7 @@
 // VFL vsock 桥接实现（运行时 API，无 VZ headers）。
 #import "VFLVsockBridge.h"
 #import <objc/runtime.h>
+#import <objc/message.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -68,17 +69,16 @@ static const uint32_t kVFLGpuVsockPort = 6666;
     }
     self.listener = listener;
 
-    // setSocketListener:forPort:
+    // setSocketListener:forPort: —— 用 objc_msgSend 直接调用（NSInvocation 对
+    // 某些私有 API 的参数类型处理不可靠）。
     SEL setSel = NSSelectorFromString(@"setSocketListener:forPort:");
     if ([self.socketDevice respondsToSelector:setSel]) {
-        NSMethodSignature *sig = [self.socketDevice methodSignatureForSelector:setSel];
-        NSInvocation *inv = [NSInvocation invocationWithMethodSignature:sig];
-        [inv setSelector:setSel];
-        [inv setArgument:&listener atIndex:2];
-        uint32_t port = kVFLGpuVsockPort;
-        [inv setArgument:&port atIndex:3];
-        [inv invoke];
-        NSLog(@"[VFL vsock] listening on port %u", kVFLGpuVsockPort);
+        ((void (*)(id, SEL, id, uint32_t))objc_msgSend)(self.socketDevice, setSel,
+                                                       listener, kVFLGpuVsockPort);
+        NSLog(@"[VFL vsock] setSocketListener(%u) called, device=%@, listener=%@",
+              kVFLGpuVsockPort, self.socketDevice, listener);
+    } else {
+        NSLog(@"[VFL vsock] device does NOT respond to setSocketListener:forPort:");
     }
 }
 
