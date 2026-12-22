@@ -123,14 +123,14 @@ int VFLANGLEInit(void) {
     logf_("[VFL ANGLE] dlopen libEGL ok: %p", g_egl);
 
     /* EGL 入口点在 libEGL，GL 入口点在 libGLESv2。
-     * dlsym 需要带下划线前缀（Mach-O C 符号）。 */
-    p_eglGetPlatformDisplayEXT = (void *)dlsym(g_egl, "_eglGetPlatformDisplayEXT");
-    p_eglInitialize = (void *)dlsym(g_egl, "_eglInitialize");
-    p_eglChooseConfig = (void *)dlsym(g_egl, "_eglChooseConfig");
-    p_eglCreatePbufferSurface = (void *)dlsym(g_egl, "_eglCreatePbufferSurface");
-    p_eglCreateContext = (void *)dlsym(g_egl, "_eglCreateContext");
-    p_eglMakeCurrent = (void *)dlsym(g_egl, "_eglMakeCurrent");
-    p_eglGetError = (void *)dlsym(g_egl, "_eglGetError");
+     * dlsym 用 C 名字（无下划线）。 */
+    p_eglGetPlatformDisplayEXT = (void *)dlsym(g_egl, "eglGetPlatformDisplayEXT");
+    p_eglInitialize = (void *)dlsym(g_egl, "eglInitialize");
+    p_eglChooseConfig = (void *)dlsym(g_egl, "eglChooseConfig");
+    p_eglCreatePbufferSurface = (void *)dlsym(g_egl, "eglCreatePbufferSurface");
+    p_eglCreateContext = (void *)dlsym(g_egl, "eglCreateContext");
+    p_eglMakeCurrent = (void *)dlsym(g_egl, "eglMakeCurrent");
+    p_eglGetError = (void *)dlsym(g_egl, "eglGetError");
     logf_("[VFL ANGLE] EGL syms: getPlatform=%p init=%p choose=%p pbuffer=%p ctx=%p make=%p",
           p_eglGetPlatformDisplayEXT, p_eglInitialize, p_eglChooseConfig,
           p_eglCreatePbufferSurface, p_eglCreateContext, p_eglMakeCurrent);
@@ -154,7 +154,7 @@ int VFLANGLEInit(void) {
     }
     if (g_display == EGL_NO_DISPLAY) {
         /* fallback: eglGetDisplay + ANGLE_DEFAULT_PLATFORM=metal */
-        EGLDisplay (*p_eglGetDisplay)(void *) = (void *)dlsym(g_egl, "_eglGetDisplay");
+        EGLDisplay (*p_eglGetDisplay)(void *) = (void *)dlsym(g_egl, "eglGetDisplay");
         if (p_eglGetDisplay) g_display = p_eglGetDisplay(EGL_DEFAULT_DISPLAY);
     }
     logf_("[VFL ANGLE] display=%p (ANGLE_DEFAULT_PLATFORM=metal)", g_display);
@@ -198,11 +198,11 @@ int VFLANGLEInit(void) {
     }
 
     /* GL 函数 */
-    p_glClearColor = (void *)dlsym(g_angle, "_glClearColor");
-    p_glClear = (void *)dlsym(g_angle, "_glClear");
-    p_glViewport = (void *)dlsym(g_angle, "_glViewport");
-    p_glEnable = (void *)dlsym(g_angle, "_glEnable");
-    p_glDisable = (void *)dlsym(g_angle, "_glDisable");
+    p_glClearColor = (void *)dlsym(g_angle, "glClearColor");
+    p_glClear = (void *)dlsym(g_angle, "glClear");
+    p_glViewport = (void *)dlsym(g_angle, "glViewport");
+    p_glEnable = (void *)dlsym(g_angle, "glEnable");
+    p_glDisable = (void *)dlsym(g_angle, "glDisable");
     logf_("[VFL ANGLE] GL syms: clearColor=%p clear=%p viewport=%p",
           p_glClearColor, p_glClear, p_glViewport);
 
