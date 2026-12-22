@@ -167,7 +167,19 @@ def main():
     tree = ET.parse(sys.argv[1]); root = tree.getroot()
     outdir = sys.argv[2]; os.makedirs(outdir, exist_ok=True)
     core = core_commands(root)
-    cmds = [c for c in root.find('commands') if c.find('proto/name').text in core]
+    # 立即模式（glBegin/glEnd/glVertex*/glColor*/glNormal*/glTexCoord*/...）
+    # ANGLE 没有，由 gen_immediate.py 生成 gl_immediate.c 实现，这里跳过。
+    import re as _re
+    IMM_RE = _re.compile(
+        r'^gl(Vertex[234][dfis]v?|Color[34](?:b|d|f|i|s|ub|ui|us)v?'
+        r'|Normal3(?:b|d|f|i|s)v?|TexCoord[1234](?:d|f|i|s)v?'
+        r'|MultiTexCoord[1234](?:d|f|i|s)v?|EdgeFlagv?|Index(?:d|f|i|s|ub)v?'
+        r'|FogCoord(?:d|f)v?|SecondaryColor3(?:b|d|f|i|s|ub|ui|us)v?)$')
+    def is_immediate(name):
+        return name in ('glBegin', 'glEnd') or bool(IMM_RE.match(name))
+    cmds = [c for c in root.find('commands')
+            if c.find('proto/name').text in core
+            and not is_immediate(c.find('proto/name').text)]
     print(f'core GL functions: {len(cmds)}')
 
     hdr = open(os.path.join(outdir, 'gl_opcodes.h'), 'w')

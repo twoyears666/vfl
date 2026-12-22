@@ -46,6 +46,9 @@ typedef struct {
 /* GL opcode 由 gl_opcodes.h 生成（VFL_GL_OP_BASE + 函数索引），
  * 与 guest 侧 gl_stubs.c 的 VFL_GL_OPCODE_glXXX 一一对应。 */
 
+/* 立即模式批量绘制（guest 累积顶点 → host GLES1 client arrays） */
+#define VFL_OP_GL_IMMEDIATE 0x1F00
+
 /* 默认 vsock 端口（guest → host） */
 #define VFL_VSOCK_PORT  6666
 

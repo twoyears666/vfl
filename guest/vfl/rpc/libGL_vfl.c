@@ -11,3 +11,5 @@
 #include "gl_types.h"
 #include "gl_stub_runtime.h"
 #include "gl_stubs.c"
+#include "gl_immediate.c"
+#include "gl_immediate_rt.c"

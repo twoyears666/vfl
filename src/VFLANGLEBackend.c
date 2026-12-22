@@ -68,6 +68,14 @@ static void (*p_glViewport)(int, int, int, int);
 static void (*p_glEnable)(unsigned int);
 static void (*p_glDisable)(unsigned int);
 static void (*p_glReadPixels)(int, int, int, int, unsigned int, unsigned int, void *);
+/* GLES1 client arrays（立即模式兼容层用） */
+static void (*p_glEnableClientState)(unsigned int);
+static void (*p_glDisableClientState)(unsigned int);
+static void (*p_glVertexPointer)(int, unsigned int, int, const void *);
+static void (*p_glColorPointer)(int, unsigned int, int, const void *);
+static void (*p_glNormalPointer)(unsigned int, int, const void *);
+static void (*p_glTexCoordPointer)(int, unsigned int, int, const void *);
+static void (*p_glDrawArrays)(unsigned int, int, int);
 /* glxgears 固定管线函数 */
 static void (*p_glBegin)(unsigned int);
 static void (*p_glEnd)(void);
@@ -259,6 +267,13 @@ int VFLANGLEInit(void) {
     p_glLightfv = (void *)dlsym(g_angle, "glLightfv");
     p_glMaterialfv = (void *)dlsym(g_angle, "glMaterialfv");
     p_glGetString = (void *)dlsym(g_angle, "glGetString");
+    p_glEnableClientState = (void *)dlsym(g_angle, "glEnableClientState");
+    p_glDisableClientState = (void *)dlsym(g_angle, "glDisableClientState");
+    p_glVertexPointer = (void *)dlsym(g_angle, "glVertexPointer");
+    p_glColorPointer = (void *)dlsym(g_angle, "glColorPointer");
+    p_glNormalPointer = (void *)dlsym(g_angle, "glNormalPointer");
+    p_glTexCoordPointer = (void *)dlsym(g_angle, "glTexCoordPointer");
+    p_glDrawArrays = (void *)dlsym(g_angle, "glDrawArrays");
     logf_("[VFL ANGLE] GL syms: clearColor=%p clear=%p viewport=%p",
           p_glClearColor, p_glClear, p_glViewport);
 
@@ -267,10 +282,48 @@ int VFLANGLEInit(void) {
     return 0;
 }
 
+/* 立即模式批量绘制：guest 已把顶点累积成数组，这里用 GLES1 client arrays 画。 */
+typedef struct {
+    float x, y, z;
+    float r, g, b, a;
+    float nx, ny, nz;
+    float s, t;
+} VFLImmVertexHost;
+
+static int VFLANGLEImmediate(const uint8_t *p, uint32_t plen) {
+    if (plen < 8) return -2;
+    uint32_t mode, count;
+    memcpy(&mode, p, 4);
+    memcpy(&count, p + 4, 4);
+    if (count == 0) return 0;
+    if (plen < 8 + count * (uint32_t)sizeof(VFLImmVertexHost)) return -2;
+    if (!p_glVertexPointer || !p_glDrawArrays) return -99;
+    const VFLImmVertexHost *v = (const VFLImmVertexHost *)(p + 8);
+    int stride = (int)sizeof(VFLImmVertexHost);
+    p_glEnableClientState(0x8074 /*GL_VERTEX_ARRAY*/);
+    p_glVertexPointer(3, 0x1406 /*GL_FLOAT*/, stride, &v->x);
+    p_glEnableClientState(0x8076 /*GL_COLOR_ARRAY*/);
+    p_glColorPointer(4, 0x1406, stride, &v->r);
+    p_glEnableClientState(0x8075 /*GL_NORMAL_ARRAY*/);
+    p_glNormalPointer(0x1406, stride, &v->nx);
+    p_glEnableClientState(0x8078 /*GL_TEXTURE_COORD_ARRAY*/);
+    p_glTexCoordPointer(2, 0x1406, stride, &v->s);
+    p_glDrawArrays(mode, 0, (int)count);
+    if (p_glDisableClientState) {
+        p_glDisableClientState(0x8074);
+        p_glDisableClientState(0x8076);
+        p_glDisableClientState(0x8075);
+        p_glDisableClientState(0x8078);
+    }
+    return 0;
+}
+
 int VFLANGLECall(uint32_t opcode, const void *params, uint32_t plen,
                  void *result, uint32_t *rlen) {
     if (!g_ready && VFLANGLEInit() != 0) return -1;
     if (opcode == VFL_OP_FLUSH) return 0;
+    if (opcode == VFL_OP_GL_IMMEDIATE)
+        return VFLANGLEImmediate((const uint8_t *)params, plen);
     if (opcode == VFL_OP_READ_PIXELS) {
         /* params: x,y,w,h (4 x int32)；result: RGBA8888 像素 */
         if (plen < 16 || !p_glReadPixels || !result || !rlen) return -2;
