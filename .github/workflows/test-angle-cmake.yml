@@ -40,3 +40,11 @@ jobs:
       - name: 验证产物
         run: |
           find angle/ios-arm64e/obj -name "*.dylib" -exec file {} \;
+      - name: 上传 ANGLE dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: angle-arm64e-dylib
+          path: |
+            angle/ios-arm64e/obj/libEGL.dylib
+            angle/ios-arm64e/obj/libGLESv2.dylib
+          if-no-files-found: error
