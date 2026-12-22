@@ -94,6 +94,7 @@ def patch_metal_probe(src):
     old = "    logf_(\"[vmmhook] loaded pid %d\", getpid());"
     new = """    logf_("[vmmhook] loaded pid %d", getpid());
     vfl_hook_logf = logf_;  // 让 VFL 模块复用 hook 日志
+    logf_("[vmmhook] VFL shared log pointer set=%d", vfl_hook_logf != 0);
     // VFL 渲染服务：启动 unix socket server（接收 guest GPU RPC）。
     {
         extern void VFLRenderServerStart(void);

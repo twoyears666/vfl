@@ -17,6 +17,7 @@
 
 #include "vfl_rpc_protocol.h"  /* 复用协议定义 */
 #include "VFLANGLEBackend.h"
+extern void (*vfl_hook_logf)(const char *fmt, ...);
 
 #define VFL_RENDER_SOCKET "/var/mobile/Media/VFL/run/render.sock"
 
@@ -50,6 +51,8 @@ static void handle_request(int client, const VFLRpcRequestHeader *req,
     uint8_t result[256];
     uint32_t rlen = 0;
 
+    if (vfl_hook_logf) vfl_hook_logf("[VFL render] opcode=0x%x plen=%u",
+                                      req->opcode, req->payload_len);
     switch (req->opcode) {
         case VFL_OP_PING:
             /* PONG：无返回值 */
