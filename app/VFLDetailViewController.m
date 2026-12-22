@@ -330,6 +330,7 @@
 	[self.stackView addArrangedSubview:[VFLUIKitFactory cardWithTitle:@"共享文件夹" rows:@[
 		[VFLUIKitFactory rowWithTitle:@"目录" control:shareButton],
 		clearShareButton,
+		[self gpuDriverButton],
 		shareNote,
 	]]];
 
@@ -505,6 +506,15 @@
 
 #pragma mark - 设置变更
 
+- (UIButton *)gpuDriverButton {
+	UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+	[button setTitle:@"安装 GPU 驱动（下次启动生效）" forState:UIControlStateNormal];
+	button.titleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+	[button addTarget:self action:@selector(installGpuDriverTapped)
+		 forControlEvents:UIControlEventTouchUpInside];
+	return button;
+}
+
 #pragma mark - 共享文件夹（virtiofs）
 
 - (void)chooseSharedFolderTapped {
@@ -522,6 +532,34 @@
 	self.definition.sharedFolderName = nil;
 	[self saveDefinition];
 	[self rebuildContent];  // 刷新卡片显示
+}
+
+- (void)installGpuDriverTapped {
+	if (self.definition.sharedFolderBookmark.length == 0) {
+		[VFLUIKitFactory presentAlertOn:self title:@"未选择共享文件夹"
+								 detail:@"请先用文件选择器选一个目录，再安装驱动。"];
+		return;
+	}
+	// 兼容两种状态：guest 停在 login → 先自动登录；已登录 → 前面的登录串被 shell 忽略。
+	NSString *script = @"\ntest\ntest1234\n"
+					   @"mkdir -p /mnt/vfl && mount -t virtiofs guest /mnt/vfl "
+					   @"&& sh /mnt/vfl/bin/install.sh --register\n";
+	NSData *data = [script dataUsingEncoding:NSUTF8StringEncoding];
+	NSError *error = nil;
+	VFLClient *client = [VFLClient connectWithError:&error];
+	if (client == nil) {
+		[VFLUIKitFactory presentAlertOn:self title:@"连接守护进程失败"
+								 detail:error.localizedDescription ?: @"vfl daemon 未运行"];
+		return;
+	}
+	[client sendRequest:@{
+		VFLKeyCmd: VFLCommandInput,
+		VFLKeyVM: self.definition.name ?: @"",
+		VFLKeyData: [data base64EncodedStringWithOptions:0],
+	} error:&error];
+	[client close];
+	[VFLUIKitFactory presentAlertOn:self title:@"已发送安装命令"
+								 detail:@"已注册开机自启服务；下次启动会自动挂载共享目录并安装驱动。"];
 }
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller

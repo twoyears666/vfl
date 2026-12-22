@@ -1,11 +1,37 @@
 #!/bin/sh
 # VFL GPU 驱动安装脚本（guest 侧，通过 virtiofs 共享目录执行）。
-# 用法：在 guest 里挂载共享目录后执行：
-#   mkdir -p /mnt/vfl && mount -t virtiofs guest /mnt/vfl
-#   sh /mnt/vfl/bin/install.sh
+# 两种用法：
+#   sh /mnt/vfl/bin/install.sh                 # 立即安装
+#   sh /mnt/vfl/bin/install.sh --register      # 注册开机自启（下次启动自动装）
 set -e
 SRC="${VFL_SHARE_MOUNT:-/mnt/vfl}"
 DEST="${VFL_INSTALL_DIR:-/opt/vfl}"
+
+# --register：写 systemd service 并 enable，用于"按按钮→下次启动自动装"
+if [ "$1" = "--register" ]; then
+	echo "[vfl-install] 注册开机自动安装服务"
+	cat > /etc/systemd/system/vfl-gpu.service <<'SERVICE'
+[Unit]
+Description=VFL GPU driver auto-install
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStartPre=/bin/mkdir -p /mnt/vfl
+ExecStartPre=/bin/mount -t virtiofs guest /mnt/vfl
+ExecStart=/bin/sh /mnt/vfl/bin/install.sh
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+SERVICE
+	systemctl daemon-reload 2>/dev/null || true
+	systemctl enable vfl-gpu.service 2>/dev/null || true
+	echo "[vfl-install] 已注册 vfl-gpu.service，下次启动自动安装"
+	exit 0
+fi
 
 echo "[vfl-install] 从 $SRC 安装 GPU 驱动到 $DEST"
 mkdir -p "$DEST/lib" "$DEST/bin" "$DEST/share/vulkan/icd.d"
@@ -19,12 +45,10 @@ else
 	echo "[vfl-install] 警告: 未找到 gcc，跳过编译" >&2
 fi
 
-# 安装启动器
 cp "$SRC/bin/vfl-run" "$DEST/bin/" 2>/dev/null || true
 chmod +x "$DEST/bin/vfl-run" 2>/dev/null || true
 ln -sf "$DEST/bin/vfl-run" /usr/local/bin/vfl-run 2>/dev/null || true
-
-# Vulkan ICD manifest
+mkdir -p "$DEST/share/vulkan/icd.d"
 cp "$SRC/share/vulkan/icd.d/vfl_icd.json" "$DEST/share/vulkan/icd.d/" 2>/dev/null || true
 
 echo "[vfl-install] 完成。用法: vfl-run <应用>"
