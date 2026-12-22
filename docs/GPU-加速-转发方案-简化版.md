@@ -145,3 +145,20 @@ EGL 1.5 init ok / READY (Metal backend)
 ```
 
 host 渲染引擎完全打通。下一步：guest libGL/VK override + 像素回传 + 全链路联调。
+
+## 像素回传验证成功（2026-12-22 最终闭环）
+
+host 侧完整渲染闭环实测通过：
+```
+RPC CREATE_CTX → 0
+RPC glClearColor(1,0,0,1) → 0
+RPC glClear(GL_COLOR_BUFFER_BIT) → 0
+RPC READ_PIXELS(0,0,4,4) → status=0, rlen=64
+  first pixel RGBA = [255, 0, 0, 255]  ← 纯红，颜色正确！
+VM 存活，无崩溃
+```
+证明：guest 命令 → vsock → App → unix socket → VMM hook → ANGLE → Metal 渲染
+→ glReadPixels → RPC 回传，全链路 host 端完全打通，渲染结果正确。
+
+**剩余**：guest 侧 libGL override（拦截 glXXX → RPC）+ Vulkan ICD + 像素贴回 guest 窗口，
+以及把 dylib 纳入 deb 打包（当前是手动安装到 /var/jb/var/mobile/Media/VFL/gpu/angle/）。
