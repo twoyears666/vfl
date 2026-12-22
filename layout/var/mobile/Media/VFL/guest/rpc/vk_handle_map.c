@@ -37,10 +37,12 @@ int vfl_vk_handle_alloc(uint32_t type, uint64_t parent_id, uint64_t *out_id) {
     pthread_mutex_lock(&g_lock);
     for (uint32_t i = 0; i < VFL_VK_HANDLE_CAPACITY; ++i) {
         if (g_entries[i].refcount == 0) {
-            /* Vulkan loader 会把 dispatch 指针写进 dispatchable handle 的第一字，
-             * 所以 handle 必须指向可写内存（真实 ICD 的做法），不能是小整数 ID。 */
-            void *blk = calloc(1, 16);
+            /* Vulkan loader 会在 dispatchable handle 第一字写 dispatch 指针，
+             * 并在接口版本 >=5 时校验 ICD_LOADER_MAGIC（vk_icd.h）。
+             * 所以 handle 必须指向可写内存，且第一字初始化为 magic。 */
+            uint32_t *blk = (uint32_t *)calloc(4, sizeof(uint32_t));
             if (!blk) break;
+            blk[0] = 0x01CDC0DEu;   /* ICD_LOADER_MAGIC */
             uint64_t id = (uint64_t)blk;
             memset(&g_entries[i], 0, sizeof(g_entries[i]));
             g_entries[i].id = id;

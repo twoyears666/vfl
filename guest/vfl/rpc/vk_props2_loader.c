@@ -10,8 +10,12 @@ int main(void) {
     VkResult (*pEnum)(VkInstance, uint32_t*, VkPhysicalDevice*) = dlsym(lib, "vkEnumeratePhysicalDevices");
     void (*pP2)(VkPhysicalDevice, VkPhysicalDeviceProperties2*) = dlsym(lib, "vkGetPhysicalDeviceProperties2");
     printf("syms %p %p %p\n", pCI, pEnum, pP2); fflush(stdout);
+    VkApplicationInfo app; memset(&app, 0, sizeof(app)); app.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+    app.apiVersion = 0x00403000u; /* 1.3 */
     VkInstanceCreateInfo ci; memset(&ci, 0, sizeof(ci)); ci.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
-    VkInstance inst; pCI(&ci, NULL, &inst);
+    ci.pApplicationInfo = &app;
+    VkInstance inst; VkResult ir = pCI(&ci, NULL, &inst);
+    printf("inst r=%d\n", (int)ir); fflush(stdout);
     uint32_t n=1; VkPhysicalDevice pd; pEnum(inst, &n, &pd);
     printf("pd=%llu\n", (unsigned long long)pd); fflush(stdout);
     VkPhysicalDeviceDrmPropertiesEXT drm; memset(&drm,0,sizeof(drm)); drm.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRM_PROPERTIES_EXT;

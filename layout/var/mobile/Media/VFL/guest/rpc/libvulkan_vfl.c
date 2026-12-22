@@ -242,7 +242,7 @@ void VKAPI vkGetPhysicalDeviceSparseImageFormatProperties(
 
 VkResult VKAPI vkEnumerateInstanceVersion(uint32_t *pApiVersion) {
     if (!pApiVersion) return VK_ERROR_OUT_OF_HOST_MEMORY;
-    *pApiVersion = VK_API_VERSION_1_0;
+    *pApiVersion = 0x00403000u;  /* VK_API_VERSION_1_3 */
     return VK_SUCCESS;
 }
 
@@ -775,8 +775,9 @@ void *vk_icdGetInstanceProcAddr(VkInstance instance, const char *pName) {
 __attribute__((visibility("default")))
 VkResult vk_icdNegotiateLoaderICDInterfaceVersion(uint32_t *pSupportedVersion) {
     if (!pSupportedVersion) return VK_ERROR_INITIALIZATION_FAILED;
-    /* P0 只实现 core 1.0 查询/对象创建，协商回低接口版本 */
-    if (*pSupportedVersion > 3) *pSupportedVersion = 3;
+    /* 完整兼容：协商最高接口版本 6，让 loader 直接转发 core 1.1+ 函数
+     * （如 vkGetPhysicalDeviceProperties2），而不是降级成 1.0 版本。 */
+    if (*pSupportedVersion > 5) *pSupportedVersion = 5;
     return VK_SUCCESS;
 }
 

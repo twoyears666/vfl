@@ -63,6 +63,7 @@ def parse_decl(e):
         'array': arr,
         'len': ln,
         'optional': e.get('optional'),
+        'values': e.get('values'),   # sType 常量名（pNext 表构建必需）
     }
 
 def collect(root):
@@ -110,6 +111,31 @@ def stype_values(root):
                 if n and val is not None:
                     try: vals[n] = int(val, 0)
                     except ValueError: pass
+    # 扩展 sType：vk.xml 用 extnumber + offset 而非 value。
+    # 规范公式：1000000000 + (extnumber - 1) * 1000 + offset
+    for ext in root.find('extensions'):
+        extnum = ext.get('number')
+        if not extnum:
+            continue
+        try:
+            base_ext = int(extnum)
+        except ValueError:
+            continue
+        for req in ext.findall('require'):
+            for v in req.findall('enum'):
+                if v.get('extends') != 'VkStructureType':
+                    continue
+                n = v.get('name'); off = v.get('offset')
+                if not n or off is None:
+                    continue
+                try:
+                    en = int(v.get('extnumber', str(base_ext)))
+                    val = 1000000000 + (en - 1) * 1000 + int(off)
+                    if v.get('dir') == '-':
+                        val = -val
+                    vals[n] = val
+                except ValueError:
+                    pass
     return vals
 
 # ---------------- 结构体 codec ----------------
