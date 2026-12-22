@@ -249,7 +249,7 @@ int VFLANGLECall(uint32_t opcode, const void *params, uint32_t plen,
             const int *r = (const int *)params;
             int x = r[0], y = r[1], w = r[2], h = r[3];
             uint32_t need = (uint32_t)(w * h * 4);
-            if (need > *rlen) return -3;  /* buffer 不够 */
+            if (need > 64 * 64 * 4) return -3;  /* 超过 render server result buffer 上限 */
             p_glReadPixels(x, y, w, h, 0x1908 /*GL_RGBA*/, 0x1401 /*GL_UNSIGNED_BYTE*/, result);
             *rlen = need;
             return 0;
