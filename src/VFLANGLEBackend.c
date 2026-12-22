@@ -12,6 +12,9 @@
 #include <string.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <fcntl.h>
+#include <sys/types.h>
+#include <unistd.h>
 
 /* EGL 类型（避免依赖 EGL 头文件） */
 typedef void *EGLDisplay;
@@ -69,21 +72,28 @@ static EGLSurface g_surface = EGL_NO_SURFACE;
 static int g_ready = 0;
 
 static void logf_(const char *fmt, ...) {
-    /* 写独立日志文件（VMM 的 stderr 不可见） */
-    FILE *f = fopen("/var/mobile/Media/VFL/angle-backend.log", "a");
-    if (!f) return;
+    /* 用 open/write 写独立日志（fopen/stdio 在 VMM 进程可能不可用） */
+    int fd = open("/var/mobile/Media/VFL/angle-backend.log",
+                  O_WRONLY | O_CREAT | O_APPEND, 0666);
+    if (fd < 0) return;
+    char buf[512];
     va_list ap;
     va_start(ap, fmt);
-    vfprintf(f, fmt, ap);
+    int n = vsnprintf(buf, sizeof(buf), fmt, ap);
     va_end(ap);
-    fputc('\n', f);
-    fclose(f);
+    if (n > 0) {
+        if (n >= (int)sizeof(buf)) n = (int)sizeof(buf) - 1;
+        buf[n] = '\n';
+        write(fd, buf, n + 1);
+    }
+    close(fd);
 }
 
 int VFLANGLEIsReady(void) { return g_ready; }
 
 int VFLANGLEInit(void) {
     if (g_ready) return 0;
+    logf_("[VFL ANGLE] VFLANGLEInit ENTER");
     g_angle = dlopen(ANGLE_DYLIB, RTLD_NOW | RTLD_GLOBAL);
     if (!g_angle) {
         logf_("[VFL ANGLE] dlopen failed: %s", dlerror());
