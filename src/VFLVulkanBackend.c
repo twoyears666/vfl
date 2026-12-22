@@ -348,8 +348,8 @@ static int op_enum_device_extensions(const uint8_t *p, uint32_t n,
         return VFL_VK_STATUS_NOT_IMPLEMENTED;
     uint32_t count = 0;
     p_vkEnumerateDeviceExtensionProperties(g_physical, NULL, &count, NULL);
-    if (count > 128) count = 128;
-    VkExtensionProperties props[128];
+    if (count > 256) count = 256;
+    VkExtensionProperties props[256];
     if (count > 0)
         p_vkEnumerateDeviceExtensionProperties(g_physical, NULL, &count, props);
     uint8_t *out = (uint8_t *)result;
