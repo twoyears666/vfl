@@ -516,6 +516,7 @@ static int op_read_pixels(const uint8_t *p, uint32_t n,
     memcpy(&rect, p + 8, sizeof(rect));
     uint64_t need = (uint64_t)rect.width * rect.height * 4;
     if (need > VFL_VK_RESULT_LIMIT) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
+    if (need > 640 * 480 * 4) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;  /* render server 缓冲上限 */
     /* TODO(P1): 用 VkCmdCopyImageToBuffer + vkMapMemory 把 host image 读回 result。
      * 需要额外加载 vkCreateBuffer/vkGetBufferMemoryRequirements/vkMapMemory 等函数指针。
      * P0 清屏验证可临时填充固定颜色，便于打通 guest→host→guest 回传链路。 */

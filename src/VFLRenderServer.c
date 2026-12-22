@@ -61,7 +61,9 @@ static void handle_request(int client, const VFLRpcRequestHeader *req,
         s_result_cap = s_result ? kNeedCap : 0;
     }
     uint8_t *result = s_result;
-    uint32_t rlen = 0;
+    /* rlen 既是输入（result 容量）也是输出（实际长度）：GL dispatch 用它当容量检查，
+     * VK 路径会直接覆盖成实际长度。 */
+    uint32_t rlen = s_result_cap;
 
     if (vfl_hook_logf) vfl_hook_logf("[VFL render] opcode=0x%x plen=%u",
                                       req->opcode, req->payload_len);
