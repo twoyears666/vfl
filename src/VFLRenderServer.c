@@ -16,6 +16,7 @@
 #include <stdint.h>
 
 #include "vfl_rpc_protocol.h"  /* 复用协议定义 */
+#include "VFLANGLEBackend.h"
 
 #define VFL_RENDER_SOCKET "/var/mobile/Media/VFL/run/render.sock"
 
@@ -54,14 +55,16 @@ static void handle_request(int client, const VFLRpcRequestHeader *req,
             /* PONG：无返回值 */
             break;
         case VFL_OP_CREATE_CTX:
-            /* TODO: 创建 ANGLE EGL context */
-            resp.status = -1;  /* 未实现 */
+            resp.status = VFLANGLEInit();
             break;
         case VFL_GL_CLEAR_COLOR:
         case VFL_GL_CLEAR:
         case VFL_GL_VIEWPORT:
-            /* TODO: 解包参数 + 调 ANGLE gl* 函数 */
-            resp.status = -1;
+        case VFL_GL_ENABLE:
+        case VFL_GL_DISABLE:
+        case VFL_OP_FLUSH:
+            resp.status = VFLANGLECall(req->opcode, params, req->payload_len,
+                                       result, &rlen);
             break;
         default:
             resp.status = -2;  /* 未知 opcode */

@@ -118,8 +118,6 @@ def patch_virgl_feature(src):
     // VFL GPU POC: 验证 VMM 进程 dlopen arm64e 库。
     {
         const char *libs[] = {
-            "/var/jb/var/mobile/Media/VFL/gpu/angle/libGLESv2.dylib",
-            "/var/jb/var/mobile/Media/VFL/gpu/angle/libEGL.dylib",
             "/var/jb/var/mobile/Media/VFL/gpu/epoxy/libepoxy.0.dylib",
             "/var/jb/var/mobile/Media/VFL/gpu/virgl/libvirglrenderer.1.dylib",
         };
