@@ -71,8 +71,22 @@ static EGLContext g_context = EGL_NO_CONTEXT;
 static EGLSurface g_surface = EGL_NO_SURFACE;
 static int g_ready = 0;
 
+/* hook 注入的共享日志函数（写 vmmhook.log） */
+extern void (*vfl_hook_logf)(const char *fmt, ...);
+
 static void logf_(const char *fmt, ...) {
-    /* 用 open/write 写独立日志（fopen/stdio 在 VMM 进程可能不可用） */
+    /* 优先用 hook 的日志（一定能写 vmmhook.log） */
+    if (vfl_hook_logf) {
+        va_list ap;
+        va_start(ap, fmt);
+        // 可变参数转发：直接用 vfprintf 风格不行，用简单方式——格式化后传
+        char buf[512];
+        vsnprintf(buf, sizeof(buf), fmt, ap);
+        va_end(ap);
+        vfl_hook_logf("%s", buf);
+        return;
+    }
+    /* 回退：open/write 写独立日志 */
     int fd = open("/var/mobile/Media/VFL/angle-backend.log",
                   O_WRONLY | O_CREAT | O_APPEND, 0666);
     if (fd < 0) return;

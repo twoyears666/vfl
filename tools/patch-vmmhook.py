@@ -17,6 +17,9 @@ def inject_vfl_functions(src):
     fn = """
 // VFL GPU POC: supportsVirgl 替换函数（返回 true 让 3D 命令通过检查）。
 uint64_t vfl_supports_virgl(void) { return 1; }
+
+// VFL 共享日志：backend/render server 通过它写 hook 日志（vmmhook.log）。
+void (*vfl_hook_logf)(const char *fmt, ...);
 """
     return src.replace("static void logf_(const char *fmt, ...);", "static void logf_(const char *fmt, ...);\n" + fn, 1)
 
@@ -90,6 +93,7 @@ def patch_metal_probe(src):
     """POC: 在 VMM hook constructor 里探测 Metal 设备，写日志。"""
     old = "    logf_(\"[vmmhook] loaded pid %d\", getpid());"
     new = """    logf_("[vmmhook] loaded pid %d", getpid());
+    vfl_hook_logf = logf_;  // 让 VFL 模块复用 hook 日志
     // VFL 渲染服务：启动 unix socket server（接收 guest GPU RPC）。
     {
         extern void VFLRenderServerStart(void);
