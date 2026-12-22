@@ -15,7 +15,7 @@ int vfl_vk_gen_call(uint32_t opcode, const void *params, uint32_t plen, void *re
 VkResult vkEnumerateDeviceLayerProperties(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkLayerProperties* pProperties) {
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
-    vfl_vk_w_u32(&w, 0);
+    { uint8_t _z[sizeof(*pPropertyCount)] = {0}; vfl_vk_w_bytes(&w, pPropertyCount ? (const void *)pPropertyCount : (const void *)_z, (uint32_t)sizeof(*pPropertyCount)); }
     { uint32_t _n = (uint32_t)((*pPropertyCount)); vfl_vk_w_u32(&w, _n); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkEnumerateDeviceLayerProperties, _buf, w.off, _res, &_rlen);
@@ -80,7 +80,7 @@ void vkGetDeviceMemoryCommitment(VkDevice device, VkDeviceMemory memory, VkDevic
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)device);
     vfl_vk_w_u64(&w, (uint64_t)memory);
-    vfl_vk_w_u32(&w, 0);
+    { uint8_t _z[sizeof(*pCommittedMemoryInBytes)] = {0}; vfl_vk_w_bytes(&w, pCommittedMemoryInBytes ? (const void *)pCommittedMemoryInBytes : (const void *)_z, (uint32_t)sizeof(*pCommittedMemoryInBytes)); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetDeviceMemoryCommitment, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
@@ -120,7 +120,7 @@ void vkGetImageSparseMemoryRequirements(VkDevice device, VkImage image, uint32_t
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)device);
     vfl_vk_w_u64(&w, (uint64_t)image);
-    vfl_vk_w_u32(&w, 0);
+    { uint8_t _z[sizeof(*pSparseMemoryRequirementCount)] = {0}; vfl_vk_w_bytes(&w, pSparseMemoryRequirementCount ? (const void *)pSparseMemoryRequirementCount : (const void *)_z, (uint32_t)sizeof(*pSparseMemoryRequirementCount)); }
     { uint32_t _n = (uint32_t)((*pSparseMemoryRequirementCount)); vfl_vk_w_u32(&w, _n); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetImageSparseMemoryRequirements, _buf, w.off, _res, &_rlen);
@@ -478,7 +478,7 @@ VkResult vkGetPipelineCacheData(VkDevice device, VkPipelineCache pipelineCache, 
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)device);
     vfl_vk_w_u64(&w, (uint64_t)pipelineCache);
-    vfl_vk_w_u32(&w, 0);
+    { uint8_t _z[sizeof(*pDataSize)] = {0}; vfl_vk_w_bytes(&w, pDataSize ? (const void *)pDataSize : (const void *)_z, (uint32_t)sizeof(*pDataSize)); }
     vfl_vk_w_u32(&w, 0);
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetPipelineCacheData, _buf, w.off, _res, &_rlen);
@@ -900,7 +900,7 @@ void vkCmdSetDepthBias(VkCommandBuffer commandBuffer, float depthBiasConstantFac
 void vkCmdSetBlendConstants(VkCommandBuffer commandBuffer, const float* blendConstants) {
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)commandBuffer);
-    vfl_vk_w_u32(&w, 0);
+    { uint8_t _z[sizeof(*blendConstants)] = {0}; vfl_vk_w_bytes(&w, blendConstants ? (const void *)blendConstants : (const void *)_z, (uint32_t)sizeof(*blendConstants)); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkCmdSetBlendConstants, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
@@ -1480,7 +1480,7 @@ VkResult vkGetPhysicalDeviceImageFormatProperties2(VkPhysicalDevice physicalDevi
 void vkGetPhysicalDeviceQueueFamilyProperties2(VkPhysicalDevice physicalDevice, uint32_t* pQueueFamilyPropertyCount, VkQueueFamilyProperties2* pQueueFamilyProperties) {
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
-    vfl_vk_w_u32(&w, 0);
+    { uint8_t _z[sizeof(*pQueueFamilyPropertyCount)] = {0}; vfl_vk_w_bytes(&w, pQueueFamilyPropertyCount ? (const void *)pQueueFamilyPropertyCount : (const void *)_z, (uint32_t)sizeof(*pQueueFamilyPropertyCount)); }
     { uint32_t _n = (uint32_t)((*pQueueFamilyPropertyCount)); vfl_vk_w_u32(&w, _n); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetPhysicalDeviceQueueFamilyProperties2, _buf, w.off, _res, &_rlen);
@@ -1509,7 +1509,7 @@ void vkGetPhysicalDeviceSparseImageFormatProperties2(VkPhysicalDevice physicalDe
     vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
     vfl_vk_w_u32(&w, pFormatInfo ? 1 : 0);
     if (pFormatInfo) vfl_vk_pack_VkPhysicalDeviceSparseImageFormatInfo2(&w, pFormatInfo);
-    vfl_vk_w_u32(&w, 0);
+    { uint8_t _z[sizeof(*pPropertyCount)] = {0}; vfl_vk_w_bytes(&w, pPropertyCount ? (const void *)pPropertyCount : (const void *)_z, (uint32_t)sizeof(*pPropertyCount)); }
     { uint32_t _n = (uint32_t)((*pPropertyCount)); vfl_vk_w_u32(&w, _n); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetPhysicalDeviceSparseImageFormatProperties2, _buf, w.off, _res, &_rlen);
@@ -1580,7 +1580,7 @@ void vkGetPhysicalDeviceExternalFenceProperties(VkPhysicalDevice physicalDevice,
 VkResult vkEnumeratePhysicalDeviceGroups(VkInstance instance, uint32_t* pPhysicalDeviceGroupCount, VkPhysicalDeviceGroupProperties* pPhysicalDeviceGroupProperties) {
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)instance);
-    vfl_vk_w_u32(&w, 0);
+    { uint8_t _z[sizeof(*pPhysicalDeviceGroupCount)] = {0}; vfl_vk_w_bytes(&w, pPhysicalDeviceGroupCount ? (const void *)pPhysicalDeviceGroupCount : (const void *)_z, (uint32_t)sizeof(*pPhysicalDeviceGroupCount)); }
     { uint32_t _n = (uint32_t)((*pPhysicalDeviceGroupCount)); vfl_vk_w_u32(&w, _n); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkEnumeratePhysicalDeviceGroups, _buf, w.off, _res, &_rlen);
@@ -1597,7 +1597,7 @@ void vkGetDeviceGroupPeerMemoryFeatures(VkDevice device, uint32_t heapIndex, uin
     vfl_vk_w_bytes(&w, &heapIndex, (uint32_t)sizeof(heapIndex));
     vfl_vk_w_bytes(&w, &localDeviceIndex, (uint32_t)sizeof(localDeviceIndex));
     vfl_vk_w_bytes(&w, &remoteDeviceIndex, (uint32_t)sizeof(remoteDeviceIndex));
-    vfl_vk_w_u32(&w, 0);
+    { uint8_t _z[sizeof(*pPeerMemoryFeatures)] = {0}; vfl_vk_w_bytes(&w, pPeerMemoryFeatures ? (const void *)pPeerMemoryFeatures : (const void *)_z, (uint32_t)sizeof(*pPeerMemoryFeatures)); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetDeviceGroupPeerMemoryFeatures, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
@@ -1735,7 +1735,7 @@ void vkGetImageSparseMemoryRequirements2(VkDevice device, const VkImageSparseMem
     vfl_vk_w_u64(&w, (uint64_t)device);
     vfl_vk_w_u32(&w, pInfo ? 1 : 0);
     if (pInfo) vfl_vk_pack_VkImageSparseMemoryRequirementsInfo2(&w, pInfo);
-    vfl_vk_w_u32(&w, 0);
+    { uint8_t _z[sizeof(*pSparseMemoryRequirementCount)] = {0}; vfl_vk_w_bytes(&w, pSparseMemoryRequirementCount ? (const void *)pSparseMemoryRequirementCount : (const void *)_z, (uint32_t)sizeof(*pSparseMemoryRequirementCount)); }
     { uint32_t _n = (uint32_t)((*pSparseMemoryRequirementCount)); vfl_vk_w_u32(&w, _n); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetImageSparseMemoryRequirements2, _buf, w.off, _res, &_rlen);
@@ -1781,7 +1781,7 @@ void vkGetDeviceImageSparseMemoryRequirements(VkDevice device, const VkDeviceIma
     vfl_vk_w_u64(&w, (uint64_t)device);
     vfl_vk_w_u32(&w, pInfo ? 1 : 0);
     if (pInfo) vfl_vk_pack_VkDeviceImageMemoryRequirements(&w, pInfo);
-    vfl_vk_w_u32(&w, 0);
+    { uint8_t _z[sizeof(*pSparseMemoryRequirementCount)] = {0}; vfl_vk_w_bytes(&w, pSparseMemoryRequirementCount ? (const void *)pSparseMemoryRequirementCount : (const void *)_z, (uint32_t)sizeof(*pSparseMemoryRequirementCount)); }
     { uint32_t _n = (uint32_t)((*pSparseMemoryRequirementCount)); vfl_vk_w_u32(&w, _n); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetDeviceImageSparseMemoryRequirements, _buf, w.off, _res, &_rlen);
@@ -1913,7 +1913,7 @@ VkResult vkGetSemaphoreCounterValue(VkDevice device, VkSemaphore semaphore, uint
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)device);
     vfl_vk_w_u64(&w, (uint64_t)semaphore);
-    vfl_vk_w_u32(&w, 0);
+    { uint8_t _z[sizeof(*pValue)] = {0}; vfl_vk_w_bytes(&w, pValue ? (const void *)pValue : (const void *)_z, (uint32_t)sizeof(*pValue)); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetSemaphoreCounterValue, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (VkResult)_st;
@@ -2018,7 +2018,7 @@ uint64_t vkGetDeviceMemoryOpaqueCaptureAddress(VkDevice device, const VkDeviceMe
 VkResult vkGetPhysicalDeviceToolProperties(VkPhysicalDevice physicalDevice, uint32_t* pToolCount, VkPhysicalDeviceToolProperties* pToolProperties) {
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
-    vfl_vk_w_u32(&w, 0);
+    { uint8_t _z[sizeof(*pToolCount)] = {0}; vfl_vk_w_bytes(&w, pToolCount ? (const void *)pToolCount : (const void *)_z, (uint32_t)sizeof(*pToolCount)); }
     { uint32_t _n = (uint32_t)((*pToolCount)); vfl_vk_w_u32(&w, _n); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetPhysicalDeviceToolProperties, _buf, w.off, _res, &_rlen);
@@ -2259,7 +2259,7 @@ void vkGetPrivateData(VkDevice device, VkObjectType objectType, uint64_t objectH
     vfl_vk_w_bytes(&w, &objectType, (uint32_t)sizeof(objectType));
     vfl_vk_w_bytes(&w, &objectHandle, (uint32_t)sizeof(objectHandle));
     vfl_vk_w_u64(&w, (uint64_t)privateDataSlot);
-    vfl_vk_w_u32(&w, 0);
+    { uint8_t _z[sizeof(*pData)] = {0}; vfl_vk_w_bytes(&w, pData ? (const void *)pData : (const void *)_z, (uint32_t)sizeof(*pData)); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetPrivateData, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;

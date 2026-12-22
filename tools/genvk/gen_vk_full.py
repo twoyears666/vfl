@@ -272,7 +272,9 @@ def gen_guest_cmd(cmd, structs, handles, handle_type):
                 L.append(f'    {{ uint32_t _n = (uint32_t)({le}); vfl_vk_w_u32(&w, _n); '
                          f'if (_n && {p["name"]}) vfl_vk_w_bytes(&w, {p["name"]}, _n * (uint32_t)sizeof(*{p["name"]})); }}')
             else:
-                L.append('    vfl_vk_w_u32(&w, 0);')
+                L.append(f'    {{ uint8_t _z[sizeof(*{p["name"]})] = {{0}}; vfl_vk_w_bytes(&w, '
+                         f'{p["name"]} ? (const void *){p["name"]} : (const void *)_z, '
+                         f'(uint32_t)sizeof(*{p["name"]})); }}')
         else:
             L.append('    vfl_vk_w_u32(&w, 0);')
     L.append('    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);')
@@ -354,8 +356,8 @@ def gen_host_cmd(cmd, structs, handles):
                 L.append(f'    if (_{p["name"]}_n) {{ {p["name"]} = malloc(_{p["name"]}_n * sizeof({p["base"]})); '
                          f'vfl_vk_r_bytes(r, {p["name"]}, _{p["name"]}_n * (uint32_t)sizeof({p["base"]})); }}')
             else:
-                L.append('    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; }')
-                L.append(f'    {p["base"]} *{p["name"]} = NULL;')
+                L.append(f'    {p["base"]} _{p["name"]}_v; vfl_vk_r_bytes(r, &_{p["name"]}_v, (uint32_t)sizeof(_{p["name"]}_v));')
+                L.append(f'    {p["base"]} *{p["name"]} = &_{p["name"]}_v;')
         else:
             L.append('    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; }')
             L.append(f'    {p["base"]} *{p["name"]} = NULL;')
