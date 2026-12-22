@@ -162,6 +162,7 @@ void VFLVkPatchDrmProps(void *pNext) {
             memcpy(cur + 32, &pmin, 8); /* primaryMinor */
             memcpy(cur + 40, &maj, 8);  /* renderMajor */
             memcpy(cur + 48, &rmin, 8); /* renderMinor */
+            if (vfl_hook_logf) vfl_hook_logf("[VFL VK] DRM props patched: %lld:%lld", (long long)maj, (long long)rmin);
             return;
         }
         void *nx = NULL;

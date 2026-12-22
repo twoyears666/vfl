@@ -475,6 +475,13 @@ def gen_host_cmd(cmd, structs, handles):
         L.append(f'    if ((int)_ret < 0) VFLVkLogError("{name}", (int)_ret);')
     # 特殊钩子：GetPhysicalDeviceProperties2 后补 guest virtio-gpu 的 DRM 信息
     if name == 'vkGetPhysicalDeviceProperties2':
+        # MoltenVK 可能改写 pNext 链，先保存再恢复后打补丁
+        s2 = '\n'.join(L)
+        s2 = s2.replace(
+            '    VkResult _ret = VK_SUCCESS;',
+            '    VkResult _ret = VK_SUCCESS;\n    void *_saved_pnext = pProperties.pNext;')
+        L = s2.split('\n')
+        L.append('    pProperties.pNext = _saved_pnext;')
         L.append('    VFLVkPatchDrmProps(pProperties.pNext);')
     L.append('    vfl_vk_w_u32(w, (uint32_t)_ret);')
     for p in params:
