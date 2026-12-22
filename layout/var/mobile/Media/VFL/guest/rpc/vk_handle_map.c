@@ -1,0 +1,133 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * guest Vulkan handle 表骨架实现（线性表 + 互斥锁；P2 换 hash）。
+ */
+#include "vk_handle_map.h"
+#include <pthread.h>
+#include <string.h>
+
+static VFLVkHandleEntry g_entries[VFL_VK_HANDLE_CAPACITY];
+static uint64_t g_serial = 1;
+static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
+
+void vfl_vk_handle_map_init(void) {
+    pthread_mutex_lock(&g_lock);
+    memset(g_entries, 0, sizeof(g_entries));
+    g_serial = 1;
+    pthread_mutex_unlock(&g_lock);
+}
+
+void vfl_vk_handle_map_shutdown(void) {
+    pthread_mutex_lock(&g_lock);
+    memset(g_entries, 0, sizeof(g_entries));
+    pthread_mutex_unlock(&g_lock);
+}
+
+static VFLVkHandleEntry *find_locked(uint64_t id) {
+    for (uint32_t i = 0; i < VFL_VK_HANDLE_CAPACITY; ++i) {
+        if (g_entries[i].id == id && g_entries[i].refcount != 0)
+            return &g_entries[i];
+    }
+    return NULL;
+}
+
+int vfl_vk_handle_alloc(uint32_t type, uint64_t parent_id, uint64_t *out_id) {
+    if (!out_id || type == 0 || type >= VFL_VK_HANDLE_LAST) return -1;
+    int rc = -1;
+    pthread_mutex_lock(&g_lock);
+    for (uint32_t i = 0; i < VFL_VK_HANDLE_CAPACITY; ++i) {
+        if (g_entries[i].refcount == 0) {
+            uint64_t serial = g_serial++;
+            uint64_t tag = ((uint64_t)VFL_VK_HANDLE_TAG_PREFIX << VFL_VK_HANDLE_TAG_SHIFT) |
+                           ((uint64_t)type << 40);
+            uint64_t id = tag | (serial & VFL_VK_HANDLE_ID_MASK);
+            memset(&g_entries[i], 0, sizeof(g_entries[i]));
+            g_entries[i].id = id;
+            g_entries[i].type = type;
+            g_entries[i].parent_id = parent_id;
+            g_entries[i].refcount = 1;
+            g_entries[i].host_valid = 0;
+            *out_id = id;
+            rc = 0;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&g_lock);
+    return rc;
+}
+
+int vfl_vk_handle_lookup(uint64_t id, uint32_t *type, uint64_t *parent_id) {
+    int rc = -1;
+    pthread_mutex_lock(&g_lock);
+    VFLVkHandleEntry *e = find_locked(id);
+    if (e) {
+        if (type) *type = e->type;
+        if (parent_id) *parent_id = e->parent_id;
+        rc = 0;
+    }
+    pthread_mutex_unlock(&g_lock);
+    return rc;
+}
+
+int vfl_vk_handle_mark_valid(uint64_t id) {
+    int rc = -1;
+    pthread_mutex_lock(&g_lock);
+    VFLVkHandleEntry *e = find_locked(id);
+    if (e) { e->host_valid = 1; rc = 0; }
+    pthread_mutex_unlock(&g_lock);
+    return rc;
+}
+
+int vfl_vk_handle_release(uint64_t id) {
+    int rc = -1;
+    pthread_mutex_lock(&g_lock);
+    VFLVkHandleEntry *e = find_locked(id);
+    if (e) {
+        if (e->refcount > 0 && --e->refcount == 0)
+            memset(e, 0, sizeof(*e));
+        rc = 0;
+    }
+    pthread_mutex_unlock(&g_lock);
+    return rc;
+}
+
+int vfl_vk_handle_release_tree(uint64_t root_id) {
+    if (!vfl_vk_handle_lookup(root_id, NULL, NULL)) return -1;
+    pthread_mutex_lock(&g_lock);
+    /* 先基于当前图求出闭包，再统一删除（避免删父后子找不到祖先）。 */
+    uint8_t marked[VFL_VK_HANDLE_CAPACITY];
+    memset(marked, 0, sizeof(marked));
+    for (uint32_t i = 0; i < VFL_VK_HANDLE_CAPACITY; ++i)
+        if (g_entries[i].id == root_id) marked[i] = 1;
+    int changed = 1;
+    while (changed) {
+        changed = 0;
+        for (uint32_t i = 0; i < VFL_VK_HANDLE_CAPACITY; ++i) {
+            if (!marked[i] || g_entries[i].refcount == 0) continue;
+            uint64_t pid = g_entries[i].parent_id;
+            for (uint32_t j = 0; j < VFL_VK_HANDLE_CAPACITY; ++j) {
+                if (marked[j] || g_entries[j].refcount == 0) continue;
+                if (g_entries[j].id == pid) { marked[j] = 1; changed = 1; }
+            }
+        }
+    }
+    /* 祖先方向：只删除 root 及其后代，不删除 root 的祖先。 */
+    for (uint32_t i = 0; i < VFL_VK_HANDLE_CAPACITY; ++i)
+        if (marked[i]) memset(&g_entries[i], 0, sizeof(g_entries[i]));
+    pthread_mutex_unlock(&g_lock);
+    return 0;
+}
+
+uint32_t vfl_vk_handle_type(uint64_t id) {
+    uint32_t type = 0;
+    (void)vfl_vk_handle_lookup(id, &type, NULL);
+    return type;
+}
+
+int vfl_vk_handle_is_valid(uint64_t id) {
+    int rc = -1;
+    pthread_mutex_lock(&g_lock);
+    VFLVkHandleEntry *e = find_locked(id);
+    if (e) rc = e->host_valid ? 1 : 0;
+    pthread_mutex_unlock(&g_lock);
+    return rc;
+}

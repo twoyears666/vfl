@@ -1,0 +1,90 @@
+#!/bin/sh
+# VFL GPU 加速启动器：检测环境 + 环境变量注入 + exec 游戏。
+# 兼容所有主流 Linux 发行版（不改系统文件）。
+set -e
+
+VFL_ROOT="${VFL_ROOT:-/opt/vfl}"
+MODE="auto"
+VERBOSE=0
+
+usage() {
+    cat <<USAGE
+用法: vfl-run [选项] <游戏命令> [参数...]
+  --gl       强制 GL 前端（LD_PRELOAD libGL_vfl.so）
+  --vulkan   强制 Vulkan 前端（VK_ICD_FILENAMES）
+  --auto     自动检测（默认）
+  -v         详细输出
+USAGE
+    exit 0
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --gl) MODE=gl; shift ;;
+        --vulkan) MODE=vulkan; shift ;;
+        --auto) MODE=auto; shift ;;
+        -v|--verbose) VERBOSE=1; shift ;;
+        -h|--help) usage ;;
+        *) break ;;
+    esac
+done
+
+[ $# -eq 0 ] && usage
+
+# 检测发行版/库路径
+detect_libdir() {
+    if command -v ldconfig >/dev/null 2>&1; then
+        libc=$(ldconfig -p 2>/dev/null | grep -m1 'libc\.so\.6' | awk '{print $NF}')
+        [ -n "$libc" ] && dirname "$libc" && return
+    fi
+    if [ -f /etc/os-release ]; then
+        . /etc/os-release
+        case "$ID" in
+            debian|ubuntu|linuxmint) echo /usr/lib/x86_64-linux-gnu ;;
+            fedora|rhel|centos|rocky|alma) echo /usr/lib64 ;;
+            arch|manjaro) echo /usr/lib ;;
+            *) echo /usr/lib ;;
+        esac
+        return
+    fi
+    echo /usr/lib
+}
+
+LIBDIR=$(detect_libdir)
+[ "$VERBOSE" = 1 ] && echo "[vfl-run] libdir=$LIBDIR mode=$MODE" >&2
+
+# 自动检测：游戏用 GL 还是 Vulkan（通过已加载库或命令名猜测）
+if [ "$MODE" = auto ]; then
+    case "$(basename "$1")" in
+        *vulkan*|*vk*) MODE=vulkan ;;
+        *) MODE=gl ;;
+    esac
+fi
+
+case "$MODE" in
+    gl)
+        # GL override：LD_PRELOAD 注入，不改系统 libGL
+        GL_OVERRIDE="$VFL_ROOT/lib/libGL_vfl.so"
+        if [ -f "$GL_OVERRIDE" ]; then
+            export LD_PRELOAD="$GL_OVERRIDE${LD_PRELOAD:+:$LD_PRELOAD}"
+            [ "$VERBOSE" = 1 ] && echo "[vfl-run] LD_PRELOAD=$GL_OVERRIDE" >&2
+        else
+            echo "[vfl-run] 警告: $GL_OVERRIDE 不存在" >&2
+        fi
+        ;;
+    vulkan)
+        # Vulkan ICD：标准环境变量，所有发行版通用
+        ICD="$VFL_ROOT/share/vulkan/icd.d/vfl_icd.json"
+        if [ -f "$ICD" ]; then
+            export VK_ICD_FILENAMES="$ICD${VK_ICD_FILENAMES:+:$VK_ICD_FILENAMES}"
+            [ "$VERBOSE" = 1 ] && echo "[vfl-run] VK_ICD_FILENAMES=$ICD" >&2
+        else
+            echo "[vfl-run] 警告: $ICD 不存在" >&2
+        fi
+        ;;
+esac
+
+# host 渲染服务地址（默认 vsock，可用环境变量覆盖）
+export VFL_RENDER_HOST="${VFL_RENDER_HOST:-vsock:2:6666}"
+
+exec "$@"
