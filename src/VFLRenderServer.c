@@ -48,7 +48,7 @@ static int write_full(int fd, const void *buf, size_t n) {
 static void handle_request(int client, const VFLRpcRequestHeader *req,
                            const void *params) {
     VFLRpcResponseHeader resp = { VFL_RPC_MAGIC, req->seq, req->opcode, 0, 0 };
-    uint8_t result[256];
+    uint8_t result[64 * 64 * 4];  /* 最大 64x64 RGBA */
     uint32_t rlen = 0;
 
     if (vfl_hook_logf) vfl_hook_logf("[VFL render] opcode=0x%x plen=%u",
@@ -66,6 +66,7 @@ static void handle_request(int client, const VFLRpcRequestHeader *req,
         case VFL_GL_ENABLE:
         case VFL_GL_DISABLE:
         case VFL_OP_FLUSH:
+        case VFL_OP_READ_PIXELS:
             resp.status = VFLANGLECall(req->opcode, params, req->payload_len,
                                        result, &rlen);
             break;

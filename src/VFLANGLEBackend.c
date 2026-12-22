@@ -65,6 +65,7 @@ static void (*p_glClear)(unsigned int);
 static void (*p_glViewport)(int, int, int, int);
 static void (*p_glEnable)(unsigned int);
 static void (*p_glDisable)(unsigned int);
+static void (*p_glReadPixels)(int, int, int, int, unsigned int, unsigned int, void *);
 
 static EGLDisplay g_display = EGL_NO_DISPLAY;
 static EGLContext g_context = EGL_NO_CONTEXT;
@@ -196,6 +197,7 @@ int VFLANGLEInit(void) {
     p_glViewport = (void *)dlsym(g_angle, "glViewport");
     p_glEnable = (void *)dlsym(g_angle, "glEnable");
     p_glDisable = (void *)dlsym(g_angle, "glDisable");
+    p_glReadPixels = (void *)dlsym(g_angle, "glReadPixels");
     logf_("[VFL ANGLE] GL syms: clearColor=%p clear=%p viewport=%p",
           p_glClearColor, p_glClear, p_glViewport);
 
@@ -206,7 +208,6 @@ int VFLANGLEInit(void) {
 
 int VFLANGLECall(uint32_t opcode, const void *params, uint32_t plen,
                  void *result, uint32_t *rlen) {
-    (void)result; (void)rlen;
     if (!g_ready && VFLANGLEInit() != 0) return -1;
     switch (opcode) {
         case VFL_GL_CLEAR_COLOR: {
@@ -242,6 +243,17 @@ int VFLANGLECall(uint32_t opcode, const void *params, uint32_t plen,
         }
         case VFL_OP_FLUSH:
             return 0;
+        case VFL_OP_READ_PIXELS: {
+            /* params: x,y,w,h (4 x int32)；result: RGBA8888 像素 */
+            if (plen < 16 || !p_glReadPixels || !result || !rlen) return -2;
+            const int *r = (const int *)params;
+            int x = r[0], y = r[1], w = r[2], h = r[3];
+            uint32_t need = (uint32_t)(w * h * 4);
+            if (need > *rlen) return -3;  /* buffer 不够 */
+            p_glReadPixels(x, y, w, h, 0x1908 /*GL_RGBA*/, 0x1401 /*GL_UNSIGNED_BYTE*/, result);
+            *rlen = need;
+            return 0;
+        }
         default:
             return -99;  /* 未实现 */
     }
