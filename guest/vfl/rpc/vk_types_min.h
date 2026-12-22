@@ -19,6 +19,11 @@ typedef int32_t  VkResult;
 typedef uint32_t VkBool32;
 typedef uint32_t VkFlags;
 typedef uint32_t VkSampleCountFlags;
+typedef uint32_t VkPipelineStageFlags;
+typedef uint32_t VkDependencyFlags;
+typedef uint32_t VkImageAspectFlags;
+typedef uint32_t VkMemoryPropertyFlags;
+typedef uint32_t VkMemoryHeapFlags;
 typedef uint64_t VkDeviceSize;
 
 typedef uint64_t VkInstance;

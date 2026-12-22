@@ -118,7 +118,6 @@ typedef enum VFLVkHandleType {
     VFL_VK_HANDLE_FENCE         = 10,
     VFL_VK_HANDLE_SEMAPHORE     = 11,
     VFL_VK_HANDLE_RENDER_PASS   = 12,
-    VFL_VK_HANDLE_FRAMEBOOK     = 13,  /* typo-compatible alias, see FRAMEBUFFER */
     VFL_VK_HANDLE_FRAMEBUFFER   = 13,
     VFL_VK_HANDLE_IMAGE_VIEW    = 14,
     VFL_VK_HANDLE_PIPELINE      = 15,

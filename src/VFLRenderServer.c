@@ -65,6 +65,24 @@ static void handle_request(int client, const VFLRpcRequestHeader *req,
         case VFL_GL_VIEWPORT:
         case VFL_GL_ENABLE:
         case VFL_GL_DISABLE:
+        /* glxgears 固定管线函数集 */
+        case VFL_GL_BEGIN:
+        case VFL_GL_END:
+        case VFL_GL_MATRIX_MODE:
+        case VFL_GL_LOAD_IDENTITY:
+        case VFL_GL_PUSH_MATRIX:
+        case VFL_GL_POP_MATRIX:
+        case VFL_GL_ROTATEF:
+        case VFL_GL_TRANSLATEF:
+        case VFL_GL_TRANSLATED:
+        case VFL_GL_VERTEX3F:
+        case VFL_GL_NORMAL3F:
+        case VFL_GL_SHADE_MODEL:
+        case VFL_GL_DRAW_BUFFER:
+        case VFL_GL_FRUSTUM:
+        case VFL_GL_LIGHTFV:
+        case VFL_GL_MATERIALFV:
+        case VFL_GL_GET_STRING:
         case VFL_OP_FLUSH:
         case VFL_OP_READ_PIXELS:
             resp.status = VFLANGLECall(req->opcode, params, req->payload_len,

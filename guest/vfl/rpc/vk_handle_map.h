@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
- * guest IC D 侧 Vulkan handle 映射（新增文件）。
+ * guest Vulkan ICD 侧 handle 映射（新增文件）。
  *
  * ICD 返回给 loader 的永远是类型化 64 位 ID，不是 host 指针。
  * loader 会包裹 dispatchable handle，所以 ID 必须稳定且可重复解包。

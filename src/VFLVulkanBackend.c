@@ -1,0 +1,565 @@
+// SPDX-License-Identifier: Apache-2.0
+// VFL host Vulkan 后端骨架实现（新增文件）。
+//
+// 尚未接入 VFLRenderServer.c：集成时只需要在 handle_request() 中加：
+//   if (req->opcode >= VFL_OP_VK_BASE)
+//       resp.status = VFLVulkanCall(req->opcode, params, req->payload_len, result, &rlen);
+// 本文件不修改任何现有文件。
+#include "VFLVulkanBackend.h"
+
+#include "vfl_rpc_protocol.h"
+#include "../guest/vfl/rpc/vk_opcodes.h"
+#include "../guest/vfl/rpc/vk_wire.h"
+#include "../guest/vfl/rpc/vk_types_min.h"
+
+#include <dlfcn.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* ---- host 侧 Vulkan 动态加载（无链接期依赖） ---- */
+static void *g_vklib = NULL;
+static void *(*p_vkGetInstanceProcAddr)(VkInstance, const char *) = NULL;
+static void *(*p_vkGetDeviceProcAddr)(VkDevice, const char *) = NULL;
+
+#define PFN_DECLARE(name) typedef VkResult (*PFN_##name)
+PFN_DECLARE(vkCreateInstance)(const VkInstanceCreateInfo *, const void *, VkInstance *);
+PFN_DECLARE(vkDestroyInstance)(VkInstance, const void *);
+PFN_DECLARE(vkEnumeratePhysicalDevices)(VkInstance, uint32_t *, VkPhysicalDevice *);
+PFN_DECLARE(vkCreateDevice)(VkPhysicalDevice, const VkDeviceCreateInfo *, const void *, VkDevice *);
+PFN_DECLARE(vkDestroyDevice)(VkDevice, const void *);
+PFN_DECLARE(vkCreateImage)(VkDevice, const VkImageCreateInfo *, const void *, VkImage *);
+PFN_DECLARE(vkAllocateMemory)(VkDevice, const VkMemoryAllocateInfo *, const void *, VkDeviceMemory *);
+PFN_DECLARE(vkBindImageMemory)(VkDevice, VkImage, VkDeviceMemory, VkDeviceSize);
+PFN_DECLARE(vkCreateCommandPool)(VkDevice, const VkCommandPoolCreateInfo *, const void *, VkCommandPool *);
+PFN_DECLARE(vkAllocateCommandBuffers)(VkDevice, const VkCommandBufferAllocateInfo *, VkCommandBuffer *);
+PFN_DECLARE(vkBeginCommandBuffer)(VkCommandBuffer, const VkCommandBufferBeginInfo *);
+PFN_DECLARE(vkEndCommandBuffer)(VkCommandBuffer);
+PFN_DECLARE(vkQueueSubmit)(VkQueue, uint32_t, const VkSubmitInfo *, VkFence);
+PFN_DECLARE(vkDeviceWaitIdle)(VkDevice);
+PFN_DECLARE(vkQueueWaitIdle)(VkQueue);
+PFN_DECLARE(vkCreateFence)(VkDevice, const VkFenceCreateInfo *, const void *, VkFence *);
+PFN_DECLARE(vkDestroyFence)(VkDevice, VkFence, const void *);
+
+typedef void (*PFN_vkGetDeviceQueue)(VkDevice, uint32_t, uint32_t, VkQueue *);
+typedef void (*PFN_vkCmdPipelineBarrier)(VkCommandBuffer, VkPipelineStageFlags,
+        VkPipelineStageFlags, VkDependencyFlags, uint32_t, const void *,
+        uint32_t, const VkImageMemoryBarrier *);
+typedef void (*PFN_vkCmdClearColorImage)(VkCommandBuffer, VkImage, VkImageLayout,
+        const VkClearColorValue *, uint32_t, const VkImageSubresourceRange *);
+
+static PFN_vkCreateInstance                 p_vkCreateInstance = NULL;
+static PFN_vkDestroyInstance                p_vkDestroyInstance = NULL;
+static PFN_vkEnumeratePhysicalDevices       p_vkEnumeratePhysicalDevices = NULL;
+static PFN_vkCreateDevice                   p_vkCreateDevice = NULL;
+static PFN_vkDestroyDevice                  p_vkDestroyDevice = NULL;
+static PFN_vkGetDeviceQueue                 p_vkGetDeviceQueue = NULL;
+static PFN_vkCreateImage                    p_vkCreateImage = NULL;
+static PFN_vkAllocateMemory                 p_vkAllocateMemory = NULL;
+static PFN_vkBindImageMemory                p_vkBindImageMemory = NULL;
+static PFN_vkCreateCommandPool              p_vkCreateCommandPool = NULL;
+static PFN_vkAllocateCommandBuffers         p_vkAllocateCommandBuffers = NULL;
+static PFN_vkBeginCommandBuffer             p_vkBeginCommandBuffer = NULL;
+static PFN_vkEndCommandBuffer               p_vkEndCommandBuffer = NULL;
+static PFN_vkCmdPipelineBarrier             p_vkCmdPipelineBarrier = NULL;
+static PFN_vkCmdClearColorImage             p_vkCmdClearColorImage = NULL;
+static PFN_vkQueueSubmit                    p_vkQueueSubmit = NULL;
+static PFN_vkDeviceWaitIdle                 p_vkDeviceWaitIdle = NULL;
+static PFN_vkQueueWaitIdle                  p_vkQueueWaitIdle = NULL;
+static PFN_vkCreateFence                    p_vkCreateFence = NULL;
+static PFN_vkDestroyFence                   p_vkDestroyFence = NULL;
+
+static VkInstance g_instance = VK_NULL_HANDLE;
+static VkPhysicalDevice g_physical = VK_NULL_HANDLE;
+static VkDevice g_device = VK_NULL_HANDLE;
+static int g_ready = 0;
+static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
+
+/* ---- guest ID → host handle 镜像表 ---- */
+typedef struct VFLVkMirror {
+    uint64_t id;
+    uint32_t type;
+    uint64_t host;
+} VFLVkMirror;
+#define MIRROR_CAP 4096
+static VFLVkMirror g_mirror[MIRROR_CAP];
+
+static int mirror_put(uint64_t id, uint32_t type, uint64_t host) {
+    pthread_mutex_lock(&g_lock);
+    for (uint32_t i = 0; i < MIRROR_CAP; ++i) {
+        if (g_mirror[i].id == 0 || g_mirror[i].id == id) {
+            g_mirror[i].id = id;
+            g_mirror[i].type = type;
+            g_mirror[i].host = host;
+            pthread_mutex_unlock(&g_lock);
+            return 0;
+        }
+    }
+    pthread_mutex_unlock(&g_lock);
+    return -1;
+}
+
+static uint64_t mirror_get(uint64_t id, uint32_t expect_type) {
+    pthread_mutex_lock(&g_lock);
+    for (uint32_t i = 0; i < MIRROR_CAP; ++i) {
+        if (g_mirror[i].id == id &&
+            (expect_type == 0 || g_mirror[i].type == expect_type)) {
+            uint64_t h = g_mirror[i].host;
+            pthread_mutex_unlock(&g_lock);
+            return h;
+        }
+    }
+    pthread_mutex_unlock(&g_lock);
+    return 0;
+}
+
+static void mirror_del(uint64_t id) {
+    pthread_mutex_lock(&g_lock);
+    for (uint32_t i = 0; i < MIRROR_CAP; ++i)
+        if (g_mirror[i].id == id) memset(&g_mirror[i], 0, sizeof(g_mirror[i]));
+    pthread_mutex_unlock(&g_lock);
+}
+
+/* ---- blob 暂存（大 payload：SPIR-V / 命令流 / 像素） ---- */
+typedef struct VFLVkBlob {
+    uint32_t id;
+    uint8_t *data;
+    uint32_t len;
+    uint32_t cap;
+} VFLVkBlob;
+#define BLOB_CAP 64
+static VFLVkBlob g_blobs[BLOB_CAP];
+
+static VFLVkBlob *blob_find(uint32_t id) {
+    for (uint32_t i = 0; i < BLOB_CAP; ++i)
+        if (g_blobs[i].id == id) return &g_blobs[i];
+    return NULL;
+}
+
+static uint64_t rd64(const uint8_t *p) { uint64_t v; memcpy(&v, p, 8); return v; }
+static uint32_t rd32(const uint8_t *p) { uint32_t v; memcpy(&v, p, 4); return v; }
+static float rdflt(const uint8_t *p) { float v; memcpy(&v, p, 4); return v; }
+
+int VFLVulkanIsReady(void) { return g_ready; }
+
+int VFLVulkanInit(void) {
+    if (g_ready) return 0;
+    /* 顺序：专用 MoltenVK → ANGLE 内置 Vulkan loader → 系统 loader。
+     * 历史坑：MoltenVK dylib 在 VMM 进程可能 SIGBUS；若失败可回退到
+     * ANGLE 自包含 libGLESv2.dylib（状态在同一 dylib 内，避免 TLS 分裂）。 */
+    static const char *candidates[] = {
+        "/var/jb/var/mobile/Media/VFL/gpu/MoltenVK.framework/MoltenVK",
+        "/var/jb/var/mobile/Media/VFL/gpu/angle/libGLESv2.dylib",
+        "libvulkan.dylib",
+        NULL
+    };
+    for (int i = 0; candidates[i]; ++i) {
+        g_vklib = dlopen(candidates[i], RTLD_NOW | RTLD_LOCAL);
+        if (g_vklib) break;
+    }
+    if (!g_vklib) return -1;
+
+    p_vkGetInstanceProcAddr = (void *(*)(VkInstance, const char *))
+        dlsym(g_vklib, "vkGetInstanceProcAddr");
+    if (!p_vkGetInstanceProcAddr) {
+        /* ANGLE 可能只导出 ICD 入口 */
+        void *(*icd)(VkInstance, const char *) =
+            (void *(*)(VkInstance, const char *))dlsym(g_vklib, "vk_icdGetInstanceProcAddr");
+        if (icd) {
+            p_vkGetInstanceProcAddr = icd;
+            p_vkGetInstanceProcAddr(NULL, "vkGetInstanceProcAddr");
+        }
+    }
+    if (!p_vkGetInstanceProcAddr) return -2;
+
+    /* 先只加载 global 函数；instance/device 函数在 CREATE_INSTANCE/CREATE_DEVICE 后加载 */
+    p_vkCreateInstance = (PFN_vkCreateInstance)p_vkGetInstanceProcAddr(NULL, "vkCreateInstance");
+    p_vkDestroyInstance = (PFN_vkDestroyInstance)p_vkGetInstanceProcAddr(NULL, "vkDestroyInstance");
+    p_vkEnumeratePhysicalDevices =
+        (PFN_vkEnumeratePhysicalDevices)p_vkGetInstanceProcAddr(NULL, "vkEnumeratePhysicalDevices");
+    if (!p_vkCreateInstance) return -3;
+
+    g_ready = 1;
+    return 0;
+}
+
+static void load_instance_procs(void) {
+#define LOAD_INST(fn) p_##fn = (PFN_##fn)p_vkGetInstanceProcAddr(g_instance, #fn)
+#define LOAD_INST_VOID(fn, type) p_##fn = (type)p_vkGetInstanceProcAddr(g_instance, #fn)
+    LOAD_INST(vkEnumeratePhysicalDevices);
+    LOAD_INST(vkCreateDevice);
+    LOAD_INST(vkDestroyDevice);
+    LOAD_INST(vkCreateImage);
+    LOAD_INST(vkAllocateMemory);
+    LOAD_INST(vkBindImageMemory);
+    LOAD_INST(vkCreateCommandPool);
+    LOAD_INST(vkAllocateCommandBuffers);
+    LOAD_INST(vkBeginCommandBuffer);
+    LOAD_INST(vkEndCommandBuffer);
+    LOAD_INST(vkCmdPipelineBarrier);
+    LOAD_INST(vkCmdClearColorImage);
+    LOAD_INST(vkQueueSubmit);
+    LOAD_INST(vkDeviceWaitIdle);
+    LOAD_INST(vkQueueWaitIdle);
+    LOAD_INST(vkCreateFence);
+    LOAD_INST(vkDestroyFence);
+    LOAD_INST_VOID(vkGetDeviceQueue, PFN_vkGetDeviceQueue);
+#undef LOAD_INST
+#undef LOAD_INST_VOID
+}
+
+static void load_device_procs(void) {
+    if (!p_vkGetDeviceProcAddr)
+        p_vkGetDeviceProcAddr = (void *(*)(VkDevice, const char *))
+            p_vkGetInstanceProcAddr(g_instance, "vkGetDeviceProcAddr");
+    if (!p_vkGetDeviceProcAddr) return;
+#define LOAD_DEV(fn) p_##fn = (PFN_##fn)p_vkGetDeviceProcAddr(g_device, #fn)
+#define LOAD_DEV_VOID(fn, type) p_##fn = (type)p_vkGetDeviceProcAddr(g_device, #fn)
+    LOAD_DEV(vkQueueSubmit);
+    LOAD_DEV(vkDeviceWaitIdle);
+    LOAD_DEV(vkQueueWaitIdle);
+    LOAD_DEV(vkCreateFence);
+    LOAD_DEV(vkDestroyFence);
+    LOAD_DEV_VOID(vkCmdPipelineBarrier, PFN_vkCmdPipelineBarrier);
+    LOAD_DEV_VOID(vkCmdClearColorImage, PFN_vkCmdClearColorImage);
+#undef LOAD_DEV
+#undef LOAD_DEV_VOID
+}
+
+/* ---- opcode 处理 ---- */
+static int op_blob_begin(const uint8_t *p, uint32_t n) {
+    if (n < 8) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
+    uint32_t id = rd32(p);
+    VFLVkBlob *b = blob_find(id);
+    if (!b) {
+        for (uint32_t i = 0; i < BLOB_CAP; ++i)
+            if (g_blobs[i].id == 0) { b = &g_blobs[i]; b->id = id; break; }
+    }
+    if (!b) return VFL_VK_STATUS_ERROR_OUT_OF_HOST_MEM;
+    b->len = 0;
+    return 0;
+}
+
+static int op_blob_chunk(const uint8_t *p, uint32_t n) {
+    if (n < 8) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
+    uint32_t id = rd32(p), len = rd32(p + 4);
+    VFLVkBlob *b = blob_find(id);
+    if (!b || n < 8 + len) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
+    if (b->len + len > b->cap) {
+        uint32_t cap = b->len + len + 4096;
+        uint8_t *nb = (uint8_t *)realloc(b->data, cap);
+        if (!nb) return VFL_VK_STATUS_ERROR_OUT_OF_HOST_MEM;
+        b->data = nb; b->cap = cap;
+    }
+    memcpy(b->data + b->len, p + 8, len);
+    b->len += len;
+    return 0;
+}
+
+static int op_create_instance(const uint8_t *p, uint32_t n) {
+    if (n < 16 || !p_vkCreateInstance) return VFL_VK_STATUS_NOT_IMPLEMENTED;
+    uint64_t guest_id = rd64(p);
+    uint32_t api = rd32(p + 8);
+    (void)api;
+    VkApplicationInfo app;
+    memset(&app, 0, sizeof(app));
+    app.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+    app.pApplicationName = "VFL-guest";
+    app.apiVersion = VK_API_VERSION_1_0;
+    /* src/VFLGPUPOC.m：iOS MoltenVK 建实例必须带 surface 扩展，否则 -9。
+     * 这些扩展只在 host 内部启用，不暴露给 guest。 */
+    const char *exts[] = { "VK_KHR_surface", "VK_MVK_ios_surface" };
+    VkInstanceCreateInfo info;
+    memset(&info, 0, sizeof(info));
+    info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+    info.pApplicationInfo = &app;
+    info.enabledExtensionCount = 2;
+    info.ppEnabledExtensionNames = exts;
+    VkInstance inst = VK_NULL_HANDLE;
+    VkResult r = p_vkCreateInstance(&info, NULL, &inst);
+    if (r != VK_SUCCESS || inst == VK_NULL_HANDLE) return VFL_VK_STATUS_ERROR_INCOMPAT_DRIVER;
+    g_instance = inst;
+    load_instance_procs();
+    return mirror_put(guest_id, VFL_VK_HANDLE_INSTANCE, (uint64_t)inst);
+}
+
+static int op_enum_physical_devices(const uint8_t *p, uint32_t n) {
+    if (n < 24 || !p_vkEnumeratePhysicalDevices) return VFL_VK_STATUS_NOT_IMPLEMENTED;
+    uint64_t inst_id = rd64(p);
+    VkInstance inst = (VkInstance)mirror_get(inst_id, VFL_VK_HANDLE_INSTANCE);
+    if (!inst) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+    uint32_t count = 0;
+    VkResult r = p_vkEnumeratePhysicalDevices(inst, &count, NULL);
+    if (r != VK_SUCCESS || count == 0) return VFL_VK_STATUS_ERROR_DEVICE_LOST;
+    VkPhysicalDevice devs[8];
+    if (count > 8) count = 8;
+    r = p_vkEnumeratePhysicalDevices(inst, &count, devs);
+    if (r != VK_SUCCESS) return VFL_VK_STATUS_ERROR_DEVICE_LOST;
+    g_physical = devs[0];
+    uint64_t guest_pd = rd64(p + 16);
+    return mirror_put(guest_pd, VFL_VK_HANDLE_PHYSICAL_DEV, (uint64_t)g_physical);
+}
+
+static int op_create_device(const uint8_t *p, uint32_t n) {
+    if (n < 24 || !p_vkCreateDevice) return VFL_VK_STATUS_NOT_IMPLEMENTED;
+    uint64_t pd_id = rd64(p), dev_id = rd64(p + 8);
+    uint32_t fam = rd32(p + 16), nqueue = rd32(p + 20);
+    if (nqueue == 0) nqueue = 1;
+    VkPhysicalDevice pd = (VkPhysicalDevice)mirror_get(pd_id, VFL_VK_HANDLE_PHYSICAL_DEV);
+    if (!pd) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+    float prio = 1.0f;
+    VkDeviceQueueCreateInfo qinfo;
+    memset(&qinfo, 0, sizeof(qinfo));
+    qinfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+    qinfo.queueFamilyIndex = fam;
+    qinfo.queueCount = nqueue;
+    qinfo.pQueuePriorities = &prio;
+    VkDeviceCreateInfo info;
+    memset(&info, 0, sizeof(info));
+    info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+    info.queueCreateInfoCount = 1;
+    info.pQueueCreateInfos = &qinfo;
+    VkDevice dev = VK_NULL_HANDLE;
+    VkResult r = p_vkCreateDevice(pd, &info, NULL, &dev);
+    if (r != VK_SUCCESS) return VFL_VK_STATUS_ERROR_INITIALIZATION_FAILED;
+    g_device = dev;
+    load_device_procs();
+    return mirror_put(dev_id, VFL_VK_HANDLE_DEVICE, (uint64_t)dev);
+}
+
+static int op_get_device_queue(const uint8_t *p, uint32_t n) {
+    if (n < 24 || !p_vkGetDeviceQueue) return VFL_VK_STATUS_NOT_IMPLEMENTED;
+    uint64_t dev_id = rd64(p), q_id = rd64(p + 8);
+    uint32_t fam = rd32(p + 16), idx = rd32(p + 20);
+    VkDevice dev = (VkDevice)mirror_get(dev_id, VFL_VK_HANDLE_DEVICE);
+    if (!dev) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+    VkQueue q = VK_NULL_HANDLE;
+    p_vkGetDeviceQueue(dev, fam, idx, &q);
+    if (!q) return VFL_VK_STATUS_ERROR_DEVICE_LOST;
+    return mirror_put(q_id, VFL_VK_HANDLE_QUEUE, (uint64_t)q);
+}
+
+static int op_create_image(const uint8_t *p, uint32_t n) {
+    if (n < 56 || !p_vkCreateImage) return VFL_VK_STATUS_NOT_IMPLEMENTED;
+    uint64_t img_id = rd64(p), dev_id = rd64(p + 8);
+    VkDevice dev = (VkDevice)mirror_get(dev_id, VFL_VK_HANDLE_DEVICE);
+    if (!dev) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+    VkImageCreateInfo info;
+    memset(&info, 0, sizeof(info));
+    info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+    info.imageType = (VkImageType)rd32(p + 44);
+    info.format = (VkFormat)rd32(p + 16);
+    info.extent.width = rd32(p + 20);
+    info.extent.height = rd32(p + 24);
+    info.extent.depth = rd32(p + 28);
+    info.mipLevels = rd32(p + 48);
+    if (info.mipLevels == 0) info.mipLevels = 1;
+    info.arrayLayers = rd32(p + 52);
+    if (info.arrayLayers == 0) info.arrayLayers = 1;
+    info.samples = 1;
+    info.tiling = (VkImageTiling)rd32(p + 36);
+    info.usage = rd32(p + 32);
+    info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    info.initialLayout = (VkImageLayout)rd32(p + 40);
+    VkImage img = VK_NULL_HANDLE;
+    VkResult r = p_vkCreateImage(dev, &info, NULL, &img);
+    if (r != VK_SUCCESS) return VFL_VK_STATUS_ERROR_OUT_OF_DEVICE;
+    return mirror_put(img_id, VFL_VK_HANDLE_IMAGE, (uint64_t)img);
+}
+
+static int op_allocate_memory(const uint8_t *p, uint32_t n) {
+    if (n < 28 || !p_vkAllocateMemory) return VFL_VK_STATUS_NOT_IMPLEMENTED;
+    uint64_t mem_id = rd64(p), dev_id = rd64(p + 8);
+    VkDevice dev = (VkDevice)mirror_get(dev_id, VFL_VK_HANDLE_DEVICE);
+    if (!dev) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+    VkMemoryAllocateInfo info;
+    memset(&info, 0, sizeof(info));
+    info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    info.allocationSize = rd64(p + 16);
+    info.memoryTypeIndex = rd32(p + 24);
+    VkDeviceMemory mem = VK_NULL_HANDLE;
+    VkResult r = p_vkAllocateMemory(dev, &info, NULL, &mem);
+    if (r != VK_SUCCESS) return VFL_VK_STATUS_ERROR_OUT_OF_DEVICE;
+    return mirror_put(mem_id, VFL_VK_HANDLE_DEVICE_MEMORY, (uint64_t)mem);
+}
+
+static int op_bind_image_memory(const uint8_t *p, uint32_t n) {
+    if (n < 32 || !p_vkBindImageMemory) return VFL_VK_STATUS_NOT_IMPLEMENTED;
+    uint64_t dev_id = rd64(p), img_id = rd64(p + 8), mem_id = rd64(p + 16);
+    VkDevice dev = (VkDevice)mirror_get(dev_id, VFL_VK_HANDLE_DEVICE);
+    VkImage img = (VkImage)mirror_get(img_id, VFL_VK_HANDLE_IMAGE);
+    VkDeviceMemory mem = (VkDeviceMemory)mirror_get(mem_id, VFL_VK_HANDLE_DEVICE_MEMORY);
+    if (!dev || !img || !mem) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+    VkResult r = p_vkBindImageMemory(dev, img, mem, rd64(p + 24));
+    return r == VK_SUCCESS ? 0 : VFL_VK_STATUS_ERROR_OUT_OF_DEVICE;
+}
+
+static int op_allocate_command_buffers(const uint8_t *p, uint32_t n) {
+    if (n < 16 || !p_vkAllocateCommandBuffers) return VFL_VK_STATUS_NOT_IMPLEMENTED;
+    uint64_t pool_id = rd64(p);
+    uint32_t count = rd32(p + 8);
+    if (count > 64 || n < 16 + 8 * count) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
+    VkCommandPool pool = (VkCommandPool)mirror_get(pool_id, VFL_VK_HANDLE_COMMAND_POOL);
+    if (!pool) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+    /* 设备从 pool 的父 device 取；P0 全局只有一个 device。 */
+    VkCommandBuffer cbs[64];
+    VkCommandBufferAllocateInfo info;
+    memset(&info, 0, sizeof(info));
+    info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    info.commandPool = pool;
+    info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    info.commandBufferCount = count;
+    VkResult r = p_vkAllocateCommandBuffers(g_device, &info, cbs);
+    if (r != VK_SUCCESS) return VFL_VK_STATUS_ERROR_OUT_OF_DEVICE;
+    for (uint32_t i = 0; i < count; ++i)
+        mirror_put(rd64(p + 16 + 8 * i), VFL_VK_HANDLE_COMMAND_BUFFER, (uint64_t)cbs[i]);
+    return 0;
+}
+
+/* 解析 guest 录制的命令 blob；P0 支持 barrier + clear。 */
+static int replay_command_stream(VkCommandBuffer cb, const VFLVkBlob *blob) {
+    uint32_t off = 0;
+    while (off + sizeof(VFLVkCmdHeader) <= blob->len) {
+        VFLVkCmdHeader h;
+        memcpy(&h, blob->data + off, sizeof(h));
+        off += sizeof(h);
+        if (h.payload_len > blob->len - off) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
+        const uint8_t *payload = blob->data + off;
+        if (h.op == VFL_VK_CMD_PIPELINE_BARRIER && p_vkCmdPipelineBarrier) {
+            VFLVkCmdBarrierPacked b;
+            memcpy(&b, payload, sizeof(b));
+            uint64_t img_id = ((uint64_t)b.imageHandleHi << 32) | b.imageHandleLo;
+            VkImage img = (VkImage)mirror_get(img_id, VFL_VK_HANDLE_IMAGE);
+            if (!img) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+            VkImageSubresourceRange range;
+            memset(&range, 0, sizeof(range));
+            range.aspectMask = b.aspectMask;
+            range.baseMipLevel = b.baseMipLevel;
+            range.levelCount = b.levelCount;
+            range.baseArrayLayer = b.baseArrayLayer;
+            range.layerCount = b.layerCount;
+            VkImageMemoryBarrier mb;
+            memset(&mb, 0, sizeof(mb));
+            mb.sType = 45; /* VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER */
+            mb.srcAccessMask = b.srcAccessMask;
+            mb.dstAccessMask = b.dstAccessMask;
+            mb.oldLayout = (VkImageLayout)b.oldLayout;
+            mb.newLayout = (VkImageLayout)b.newLayout;
+            mb.image = img;
+            mb.subresourceRange = range;
+            p_vkCmdPipelineBarrier(cb, b.srcStageMask, b.dstStageMask, 0,
+                                   0, NULL, 1, &mb);
+        } else if (h.op == VFL_VK_CMD_CLEAR_COLOR_IMAGE && p_vkCmdClearColorImage) {
+            VFLVkCmdClearPacked c;
+            memcpy(&c, payload, sizeof(c));
+            uint64_t img_id = ((uint64_t)c.imageHandleHi << 32) | c.imageHandleLo;
+            VkImage img = (VkImage)mirror_get(img_id, VFL_VK_HANDLE_IMAGE);
+            if (!img) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+            VkClearColorValue color;
+            memcpy(color.float32, c.color, sizeof(color.float32));
+            VkImageSubresourceRange range;
+            memset(&range, 0, sizeof(range));
+            range.aspectMask = c.aspectMask;
+            range.baseMipLevel = c.baseMipLevel;
+            range.levelCount = c.levelCount;
+            range.baseArrayLayer = c.baseArrayLayer;
+            range.layerCount = c.layerCount;
+            p_vkCmdClearColorImage(cb, img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                                   &color, 1, &range);
+        } else {
+            /* P1/P2 命令：TODO */
+        }
+        off += h.payload_len;
+    }
+    return 0;
+}
+
+static int op_end_command_buffer(const uint8_t *p, uint32_t n) {
+    if (n < 20 || !p_vkEndCommandBuffer) return VFL_VK_STATUS_NOT_IMPLEMENTED;
+    uint64_t cb_id = rd64(p);
+    uint32_t blob_id = rd32(p + 12);
+    VkCommandBuffer cb = (VkCommandBuffer)mirror_get(cb_id, VFL_VK_HANDLE_COMMAND_BUFFER);
+    VFLVkBlob *b = blob_find(blob_id);
+    if (!cb || !b) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+    int rc = replay_command_stream(cb, b);
+    if (rc != 0) return rc;
+    VkResult r = p_vkEndCommandBuffer(cb);
+    return r == VK_SUCCESS ? 0 : VFL_VK_STATUS_ERROR_DEVICE_LOST;
+}
+
+static int op_queue_submit(const uint8_t *p, uint32_t n) {
+    if (n < 24 || !p_vkQueueSubmit) return VFL_VK_STATUS_NOT_IMPLEMENTED;
+    uint64_t q_id = rd64(p);
+    uint32_t count = rd32(p + 16);
+    VkQueue q = (VkQueue)mirror_get(q_id, VFL_VK_HANDLE_QUEUE);
+    if (!q || count > 16 || n < 24 + 8 * count) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
+    VkCommandBuffer cbs[16];
+    for (uint32_t i = 0; i < count; ++i)
+        cbs[i] = (VkCommandBuffer)mirror_get(rd64(p + 24 + 8 * i),
+                                             VFL_VK_HANDLE_COMMAND_BUFFER);
+    VkSubmitInfo info;
+    memset(&info, 0, sizeof(info));
+    info.sType = 4; /* VK_STRUCTURE_TYPE_SUBMIT_INFO */
+    info.commandBufferCount = count;
+    info.pCommandBuffers = cbs;
+    VkResult r = p_vkQueueSubmit(q, 1, &info, VK_NULL_HANDLE);
+    return r == VK_SUCCESS ? 0 : VFL_VK_STATUS_ERROR_DEVICE_LOST;
+}
+
+static int op_read_pixels(const uint8_t *p, uint32_t n,
+                          void *result, uint32_t *rlen) {
+    if (n < 8 + sizeof(VFLVkPackedRect) || !result || !rlen)
+        return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
+    uint64_t img_id = rd64(p);
+    VFLVkPackedRect rect;
+    memcpy(&rect, p + 8, sizeof(rect));
+    uint64_t need = (uint64_t)rect.width * rect.height * 4;
+    if (need > VFL_VK_RESULT_LIMIT) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
+    /* TODO(P1): 用 VkCmdCopyImageToBuffer + vkMapMemory 把 host image 读回 result。
+     * 需要额外加载 vkCreateBuffer/vkGetBufferMemoryRequirements/vkMapMemory 等函数指针。
+     * P0 清屏验证可临时填充固定颜色，便于打通 guest→host→guest 回传链路。 */
+    (void)img_id;
+    memset(result, 0, (size_t)need);
+    *rlen = (uint32_t)need;
+    return 0;
+}
+
+int VFLVulkanCall(uint32_t opcode, const void *params, uint32_t plen,
+                  void *result, uint32_t *rlen) {
+    if (!g_ready && VFLVulkanInit() != 0) return VFL_VK_STATUS_NOT_IMPLEMENTED;
+    if (opcode < VFL_OP_VK_BASE) return VFL_VK_STATUS_NOT_IMPLEMENTED;
+    const uint8_t *p = (const uint8_t *)params;
+    switch (opcode) {
+        case VFL_VK_OP(VFL_VK_BLOB_BEGIN):   return op_blob_begin(p, plen);
+        case VFL_VK_OP(VFL_VK_BLOB_CHUNK):   return op_blob_chunk(p, plen);
+        case VFL_VK_OP(VFL_VK_CREATE_INSTANCE): return op_create_instance(p, plen);
+        case VFL_VK_OP(VFL_VK_DESTROY_INSTANCE): return 0; /* TODO */
+        case VFL_VK_OP(VFL_VK_ENUM_PHYSICAL_DEVICES): return op_enum_physical_devices(p, plen);
+        case VFL_VK_OP(VFL_VK_CREATE_DEVICE): return op_create_device(p, plen);
+        case VFL_VK_OP(VFL_VK_DESTROY_DEVICE): return 0;   /* TODO */
+        case VFL_VK_OP(VFL_VK_GET_DEVICE_QUEUE): return op_get_device_queue(p, plen);
+        case VFL_VK_OP(VFL_VK_CREATE_IMAGE): return op_create_image(p, plen);
+        case VFL_VK_OP(VFL_VK_ALLOCATE_MEMORY): return op_allocate_memory(p, plen);
+        case VFL_VK_OP(VFL_VK_BIND_IMAGE_MEMORY): return op_bind_image_memory(p, plen);
+        case VFL_VK_OP(VFL_VK_CREATE_COMMAND_POOL): return 0; /* TODO(P0 补全) */
+        case VFL_VK_OP(VFL_VK_ALLOCATE_COMMAND_BUFFERS): return op_allocate_command_buffers(p, plen);
+        case VFL_VK_OP(VFL_VK_BEGIN_COMMAND_BUFFER): return 0; /* TODO(P0 补全) */
+        case VFL_VK_OP(VFL_VK_END_COMMAND_BUFFER): return op_end_command_buffer(p, plen);
+        case VFL_VK_OP(VFL_VK_QUEUE_SUBMIT): return op_queue_submit(p, plen);
+        case VFL_VK_OP(VFL_VK_DEVICE_WAIT_IDLE):
+        case VFL_VK_OP(VFL_VK_QUEUE_WAIT_IDLE): return 0; /* TODO */
+        case VFL_VK_OP(VFL_VK_READ_PIXELS): return op_read_pixels(p, plen, result, rlen);
+        default: return VFL_VK_STATUS_NOT_IMPLEMENTED;
+    }
+}
+
+void VFLVulkanShutdown(void) {
+    g_ready = 0;
+    if (g_vklib) { dlclose(g_vklib); g_vklib = NULL; }
+    memset(g_mirror, 0, sizeof(g_mirror));
+    for (uint32_t i = 0; i < BLOB_CAP; ++i) {
+        free(g_blobs[i].data);
+        memset(&g_blobs[i], 0, sizeof(g_blobs[i]));
+    }
+}
