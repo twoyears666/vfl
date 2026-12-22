@@ -11,6 +11,7 @@
 #include <stdarg.h>
 #include <string.h>
 #include <stdint.h>
+#include <stdlib.h>
 
 /* EGL 类型（避免依赖 EGL 头文件） */
 typedef void *EGLDisplay;
@@ -46,7 +47,8 @@ typedef unsigned int EGLenum;
 #define ANGLE_DYLIB "/var/jb/var/mobile/Media/VFL/gpu/angle/libGLESv2.dylib"
 
 /* EGL/GL 函数指针 */
-static void *g_angle = NULL;
+static void *g_angle = NULL;   /* libGLESv2 (GL 符号) */
+static void *g_egl = NULL;     /* libEGL (EGL 入口点) */
 static EGLDisplay (*p_eglGetPlatformDisplayEXT)(EGLenum, void *, const EGLint *);
 static EGLBoolean (*p_eglInitialize)(EGLDisplay, EGLint *, EGLint *);
 static EGLBoolean (*p_eglChooseConfig)(EGLDisplay, const EGLint *, EGLConfig *, EGLint, EGLint *);
@@ -67,12 +69,15 @@ static EGLSurface g_surface = EGL_NO_SURFACE;
 static int g_ready = 0;
 
 static void logf_(const char *fmt, ...) {
-    /* 用 fprintf 到 stderr，VMM 日志由外部重定向 */
+    /* 写独立日志文件（VMM 的 stderr 不可见） */
+    FILE *f = fopen("/var/mobile/Media/VFL/angle-backend.log", "a");
+    if (!f) return;
     va_list ap;
     va_start(ap, fmt);
-    vfprintf(stderr, fmt, ap);
+    vfprintf(f, fmt, ap);
     va_end(ap);
-    fprintf(stderr, "\n");
+    fputc('\n', f);
+    fclose(f);
 }
 
 int VFLANGLEIsReady(void) { return g_ready; }
@@ -84,17 +89,24 @@ int VFLANGLEInit(void) {
         logf_("[VFL ANGLE] dlopen failed: %s", dlerror());
         return -1;
     }
-    logf_("[VFL ANGLE] dlopen ok: %p", g_angle);
+    logf_("[VFL ANGLE] dlopen libGLESv2 ok: %p", g_angle);
+    g_egl = dlopen("/var/jb/var/mobile/Media/VFL/gpu/angle/libEGL.dylib",
+                   RTLD_NOW | RTLD_GLOBAL);
+    if (!g_egl) {
+        logf_("[VFL ANGLE] dlopen libEGL failed: %s", dlerror());
+        return -1;
+    }
+    logf_("[VFL ANGLE] dlopen libEGL ok: %p", g_egl);
 
-    /* ANGLE 的 EGL 入口点都在 libGLESv2 里（libEGL 是 dispatch 库）。
+    /* EGL 入口点在 libEGL，GL 入口点在 libGLESv2。
      * dlsym 需要带下划线前缀（Mach-O C 符号）。 */
-    p_eglGetPlatformDisplayEXT = (void *)dlsym(g_angle, "_eglGetPlatformDisplayEXT");
-    p_eglInitialize = (void *)dlsym(g_angle, "_eglInitialize");
-    p_eglChooseConfig = (void *)dlsym(g_angle, "_eglChooseConfig");
-    p_eglCreatePbufferSurface = (void *)dlsym(g_angle, "_eglCreatePbufferSurface");
-    p_eglCreateContext = (void *)dlsym(g_angle, "_eglCreateContext");
-    p_eglMakeCurrent = (void *)dlsym(g_angle, "_eglMakeCurrent");
-    p_eglGetError = (void *)dlsym(g_angle, "_eglGetError");
+    p_eglGetPlatformDisplayEXT = (void *)dlsym(g_egl, "_eglGetPlatformDisplayEXT");
+    p_eglInitialize = (void *)dlsym(g_egl, "_eglInitialize");
+    p_eglChooseConfig = (void *)dlsym(g_egl, "_eglChooseConfig");
+    p_eglCreatePbufferSurface = (void *)dlsym(g_egl, "_eglCreatePbufferSurface");
+    p_eglCreateContext = (void *)dlsym(g_egl, "_eglCreateContext");
+    p_eglMakeCurrent = (void *)dlsym(g_egl, "_eglMakeCurrent");
+    p_eglGetError = (void *)dlsym(g_egl, "_eglGetError");
     logf_("[VFL ANGLE] EGL syms: getPlatform=%p init=%p choose=%p pbuffer=%p ctx=%p make=%p",
           p_eglGetPlatformDisplayEXT, p_eglInitialize, p_eglChooseConfig,
           p_eglCreatePbufferSurface, p_eglCreateContext, p_eglMakeCurrent);
@@ -103,7 +115,11 @@ int VFLANGLEInit(void) {
         return -2;
     }
 
-    /* Metal 平台 display（Pbuffer surface，离屏渲染，像素回传 guest）。 */
+    /* 强制 Metal 后端：ANGLE 默认走 Vulkan(MoltenVK)，而 MoltenVK 在此环境
+     * dlopen/初始化会 SIGBUS。设 ANGLE_DEFAULT_PLATFORM=metal 让 eglGetDisplay
+     * 选 Metal 后端。需要在 eglInitialize 之前设置。 */
+    setenv("ANGLE_DEFAULT_PLATFORM", "metal", 1);
+    /* 优先用 eglGetPlatformDisplayEXT(METAL)；失败则用 eglGetDisplay（配合环境变量）。 */
     const EGLint dpyAttribs[] = {
         EGL_PLATFORM_ANGLE_TYPE_ANGLE, EGL_PLATFORM_ANGLE_TYPE_METAL_ANGLE,
         EGL_NONE
@@ -112,7 +128,12 @@ int VFLANGLEInit(void) {
         g_display = p_eglGetPlatformDisplayEXT(EGL_PLATFORM_ANGLE_ANGLE,
                                                EGL_DEFAULT_DISPLAY, dpyAttribs);
     }
-    logf_("[VFL ANGLE] display=%p", g_display);
+    if (g_display == EGL_NO_DISPLAY) {
+        /* fallback: eglGetDisplay + ANGLE_DEFAULT_PLATFORM=metal */
+        EGLDisplay (*p_eglGetDisplay)(void *) = (void *)dlsym(g_egl, "_eglGetDisplay");
+        if (p_eglGetDisplay) g_display = p_eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    }
+    logf_("[VFL ANGLE] display=%p (ANGLE_DEFAULT_PLATFORM=metal)", g_display);
     if (g_display == EGL_NO_DISPLAY) return -3;
 
     EGLint major = 0, minor = 0;
@@ -211,5 +232,6 @@ int VFLANGLECall(uint32_t opcode, const void *params, uint32_t plen,
 
 void VFLANGLEShutdown(void) {
     g_ready = 0;
+    if (g_egl) { dlclose(g_egl); g_egl = NULL; }
     if (g_angle) { dlclose(g_angle); g_angle = NULL; }
 }
