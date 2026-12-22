@@ -153,12 +153,15 @@ void VFLVkPatchDrmProps(void *pNext) {
              * renderMajor=226 renderMinor=128 */
             uint32_t one = 1;
             int64_t maj = 226, pmin = 0, rmin = 128;
-            memcpy(cur + 8, &one, 4);   /* hasPrimary */
-            memcpy(cur + 12, &one, 4);  /* hasRender */
-            memcpy(cur + 16, &maj, 8);  /* primaryMajor */
-            memcpy(cur + 24, &pmin, 8); /* primaryMinor */
-            memcpy(cur + 32, &maj, 8);  /* renderMajor */
-            memcpy(cur + 40, &rmin, 8); /* renderMinor */
+            /* VkPhysicalDeviceDrmPropertiesEXT: sType@0 pNext@8
+             * hasPrimary@16 hasRender@20 primaryMajor@24 primaryMinor@32
+             * renderMajor@40 renderMinor@48 */
+            memcpy(cur + 16, &one, 4);  /* hasPrimary */
+            memcpy(cur + 20, &one, 4);  /* hasRender */
+            memcpy(cur + 24, &maj, 8);  /* primaryMajor */
+            memcpy(cur + 32, &pmin, 8); /* primaryMinor */
+            memcpy(cur + 40, &maj, 8);  /* renderMajor */
+            memcpy(cur + 48, &rmin, 8); /* renderMinor */
             return;
         }
         void *nx = NULL;
