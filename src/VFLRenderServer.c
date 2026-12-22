@@ -69,15 +69,16 @@ static void handle_request(int client, const VFLRpcRequestHeader *req,
                                       req->opcode, req->payload_len);
     /* 所有 GL opcode（≥ VFL_GL_OP_BASE）走生成的 dispatch；系统 opcode 单独处理。 */
     if (req->opcode == VFL_OP_PING) {
-        /* PONG：无返回值 */
+        rlen = 0;  /* PONG：无返回值 */
     } else if (req->opcode == VFL_OP_CREATE_CTX) {
         resp.status = VFLANGLEInit();
+        rlen = 0;
     } else if (req->opcode == VFL_OP_FLUSH || req->opcode == VFL_OP_READ_PIXELS ||
                (req->opcode >= VFL_GL_OP_BASE &&
                 req->opcode < VFL_GL_OP_BASE + gVFLGLDispatchCount)) {
         resp.status = VFLANGLECall(req->opcode, params, req->payload_len,
                                    result, &rlen);
-    } else if (req->opcode >= VFL_OP_VK_BASE && req->opcode < VFL_OP_VK_BASE + 0x1000) {
+    } else if (req->opcode >= VFL_OP_VK_BASE && req->opcode < VFL_OP_VK_BASE + 0x2000) {
         resp.status = VFLVulkanCall(req->opcode, params, req->payload_len,
                                     result, &rlen);
     } else {
