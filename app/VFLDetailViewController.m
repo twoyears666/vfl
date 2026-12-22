@@ -4,6 +4,7 @@
 #import "VFLDetailViewController.h"
 
 #import <math.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #import "VFLClient.h"
 #import "VFLProtocol.h"
@@ -12,7 +13,7 @@
 #import "VFLUIKitFactory.h"
 #import "VFLVMDefinition.h"
 
-@interface VFLDetailViewController ()
+@interface VFLDetailViewController () <UIDocumentPickerDelegate>
 
 @property (nonatomic, strong) UIScrollView *scrollView;
 @property (nonatomic, strong) UIStackView *stackView;
@@ -308,6 +309,30 @@
 
 	[self.stackView addArrangedSubview:[VFLUIKitFactory cardWithTitle:@"存储" rows:storageRows]];
 
+	// 共享文件夹（virtiofs）：用文件选择器选 iPad 上的目录，guest 里 mount -t virtiofs 挂载。
+	UIButton *shareButton = [UIButton buttonWithType:UIButtonTypeSystem];
+	NSString *shareTitle = definition.sharedFolderName.length > 0
+		? definition.sharedFolderName : @"选择文件夹…";
+	[shareButton setTitle:shareTitle forState:UIControlStateNormal];
+	shareButton.titleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+	[shareButton addTarget:self action:@selector(chooseSharedFolderTapped)
+			  forControlEvents:UIControlEventTouchUpInside];
+	UIButton *clearShareButton = [UIButton buttonWithType:UIButtonTypeSystem];
+	[clearShareButton setTitle:@"清除" forState:UIControlStateNormal];
+	[clearShareButton addTarget:self action:@selector(clearSharedFolderTapped)
+				 forControlEvents:UIControlEventTouchUpInside];
+	UILabel *shareNote = [[UILabel alloc] init];
+	shareNote.text = @"选中的目录通过 virtiofs 只读共享给客户机（tag: guest）。"
+					  @"客户机内执行: mkdir -p /mnt/vfl && mount -t virtiofs guest /mnt/vfl";
+	shareNote.numberOfLines = 0;
+	shareNote.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+	shareNote.textColor = UIColor.secondaryLabelColor;
+	[self.stackView addArrangedSubview:[VFLUIKitFactory cardWithTitle:@"共享文件夹" rows:@[
+		[VFLUIKitFactory rowWithTitle:@"目录" control:shareButton],
+		clearShareButton,
+		shareNote,
+	]]];
+
 	// 显示
 	UIButton *displayButton = [UIButton buttonWithType:UIButtonTypeSystem];
 	[displayButton setTitle:[NSString stringWithFormat:@"%lu 台", (unsigned long)definition.displayCount]
@@ -479,6 +504,50 @@
 }
 
 #pragma mark - 设置变更
+
+#pragma mark - 共享文件夹（virtiofs）
+
+- (void)chooseSharedFolderTapped {
+	// UTTypeFolder 让 picker 只选目录；asCopy:NO 保留原目录（bookmark 指向它）。
+	UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
+		initForOpeningContentTypes:@[ UTTypeFolder ] asCopy:NO];
+	picker.delegate = self;
+	picker.allowsMultipleSelection = NO;
+	picker.modalPresentationStyle = UIModalPresentationFormSheet;
+	[self presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)clearSharedFolderTapped {
+	self.definition.sharedFolderBookmark = nil;
+	self.definition.sharedFolderName = nil;
+	[self saveDefinition];
+	[self rebuildContent];  // 刷新卡片显示
+}
+
+- (void)documentPicker:(UIDocumentPickerViewController *)controller
+	didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+	NSURL *folderURL = urls.firstObject;
+	if (folderURL == nil) return;
+	NSError *error = nil;
+	// bookmark 持久化目录引用（VFL no-sandbox，不需要 security scope）。
+	NSData *bookmark = [folderURL bookmarkDataWithOptions:0
+						 includingResourceValuesForKeys:nil
+										  relativeToURL:nil
+												  error:&error];
+	if (bookmark.length == 0) {
+		[VFLUIKitFactory presentAlertOn:self title:@"选择共享文件夹失败"
+								 detail:error.localizedDescription ?: @"无法保存目录引用"];
+		return;
+	}
+	self.definition.sharedFolderBookmark = bookmark;
+	self.definition.sharedFolderName = folderURL.lastPathComponent ?: folderURL.path;
+	[self saveDefinition];
+	[self rebuildContent];
+}
+
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
+	// 用户取消，什么都不做
+}
 
 - (void)saveDefinition {
 	NSError *error = nil;

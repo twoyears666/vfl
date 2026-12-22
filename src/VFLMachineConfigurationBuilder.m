@@ -32,6 +32,68 @@ static VZVirtualMachineConfiguration *VFLConfigurationFail(NSError **error,
 	return nil;
 }
 
+/// 创建 virtiofs 共享目录设备（运行时 API，不链接 VZ headers）。
+/// 把 hostPath 共享给 guest，tag 由调用方指定（Linux 用 "guest"，guest 里
+/// `mount -t virtiofs guest /mnt/vfl` 挂载）。返回 nil 表示当前 VZ 不支持或创建失败。
+/// 注意：VZSharedDirectory 的真实 selector 是 initWithURL:readOnly:（无 error 参数），
+/// initWithURL:readOnly:error: 是磁盘附件的，别混用。
+/// 从 bookmark resolve 出目录 URL。VFL 是 no-sandbox（VMOI 同款），
+/// iOS 上不需要 security-scope，用普通 bookmark（options=0）即可。
+static NSURL *VFLResolveSharedFolderBookmark(NSData *bookmark, NSError **outError) {
+	if (bookmark.length == 0) return nil;
+	BOOL stale = NO;
+	NSURL *url = [NSURL URLByResolvingBookmarkData:bookmark
+										options:0
+								  relativeToURL:nil
+							bookmarkDataIsStale:&stale
+										  error:outError];
+	return url;
+}
+
+static id VFLSharedDirectoryDevice(NSURL *url, NSString *tag, BOOL readOnly,
+                                   NSError **outError) {
+	Class sharedDirCls = NSClassFromString(@"VZSharedDirectory");
+	Class singleShareCls = NSClassFromString(@"VZSingleDirectoryShare");
+	Class fsDevCls = NSClassFromString(@"VZVirtioFileSystemDeviceConfiguration");
+	if (sharedDirCls == nil || singleShareCls == nil || fsDevCls == nil) {
+		NSLog(@"[VFL share] VZ 共享目录类不可用（iOS 版本不支持）");
+		return nil;
+	}
+	if (url == nil) return nil;
+	NSString *hostPath = url.path;
+	BOOL isDir = NO;
+	if (![[NSFileManager defaultManager] fileExistsAtPath:hostPath isDirectory:&isDir] || !isDir) {
+		if (outError) *outError = VFLError(VFLErrorCodeInvalidResourceLimit,
+										  @"共享目录不存在或不是目录: %@", hostPath);
+		return nil;
+	}
+
+	// VZSharedDirectory initWithURL:readOnly: —— 返回 id，无 error 参数。
+	id directory = ((id (*)(id, SEL, NSURL *, BOOL))objc_msgSend)(
+		[sharedDirCls alloc], NSSelectorFromString(@"initWithURL:readOnly:"), url, readOnly);
+	if (directory == nil) return nil;
+
+	// VZSingleDirectoryShare initWithDirectory:
+	id share = ((id (*)(id, SEL, id))objc_msgSend)(
+		[singleShareCls alloc], NSSelectorFromString(@"initWithDirectory:"), directory);
+	if (share == nil) return nil;
+
+	// VZVirtioFileSystemDeviceConfiguration initWithTag: —— tag 空或 >36 字节会抛异常。
+	__block id device = nil;
+	@try {
+		device = ((id (*)(id, SEL, id))objc_msgSend)(
+			[fsDevCls alloc], NSSelectorFromString(@"initWithTag:"), tag);
+	} @catch (NSException *e) {
+		if (outError) *outError = VFLError(VFLErrorCodeInvalidResourceLimit,
+										  @"共享目录 tag 无效: %@", e.reason);
+		return nil;
+	}
+	if (device == nil) return nil;
+	((void (*)(id, SEL, id))objc_msgSend)(device, NSSelectorFromString(@"setShare:"), share);
+	NSLog(@"[VFL share] virtiofs 设备就绪: path=%@ tag=%@ readonly=%d", hostPath, tag, readOnly);
+	return device;
+}
+
 @implementation VFLMachineConfigurationBuilder
 
 + (nullable VZVirtualMachineConfiguration *)configurationWithDefinition:(VFLVMDefinition *)definition
@@ -193,6 +255,22 @@ static VZVirtualMachineConfiguration *VFLConfigurationFail(NSError **error,
 		if (vsock != nil) {
 			[configuration setValue:@[ vsock ] forKey:@"socketDevices"];
 			NSLog(@"[VFL] virtio-vsock device configured for GPU rendering");
+		}
+	}
+
+	// 共享目录（virtiofs）：把 guest 工具目录送进 VM，供驱动安装脚本使用。
+	// 运行时检查类是否存在，iOS 版本不支持时静默跳过（不影响 VM 启动）。
+	if (definition.sharedFolderBookmark.length > 0) {
+		NSError *shareError = nil;
+		NSURL *folderURL = VFLResolveSharedFolderBookmark(definition.sharedFolderBookmark, &shareError);
+		id fsDevice = folderURL != nil
+			? VFLSharedDirectoryDevice(folderURL, @"guest", YES, &shareError) : nil;
+		if (fsDevice != nil) {
+			[configuration setValue:@[ fsDevice ] forKey:@"directorySharingDevices"];
+			NSLog(@"[VFL] virtiofs shared folder configured: %@ (tag=guest)",
+				  definition.sharedFolderName ?: folderURL.path);
+		} else {
+			NSLog(@"[VFL] virtiofs shared folder failed: %@", shareError.localizedDescription);
 		}
 	}
 

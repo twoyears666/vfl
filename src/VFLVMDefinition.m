@@ -120,6 +120,7 @@ NSString *VFLSocketPath(void) {
 		_memoryMB = 2048;
 		_cpuCount = 2;
 		_displayCount = 1;
+		// sharedFolderBookmark / sharedFolderName 默认 nil（未启用共享目录）
 		_firstBoot = YES;
 		// EFI 已移除；新对象与旧 JSON 一律按内核直启处理。
 		// 保留 bootMode 字段只为兼容已保存的 JSON，不再有 EFI 行为。
@@ -172,6 +173,11 @@ NSString *VFLSocketPath(void) {
 	definition.commandLine = VFLJSONValue(source[@"commandLine"], NSString.class) ?: @"";
 	definition.distroIdentifier = VFLJSONValue(source[@"distro"], NSString.class) ?: @"linux";
 	definition.networkEnabled = [VFLJSONValue(source[@"network"], NSNumber.class) boolValue];
+	// bookmark 是 base64 字符串（NSData 无法直接进 JSON）
+	NSString *bookmarkBase64 = VFLJSONValue(source[@"sharedFolderBookmark"], NSString.class);
+	definition.sharedFolderBookmark = bookmarkBase64.length > 0
+		? [[NSData alloc] initWithBase64EncodedString:bookmarkBase64 options:0] : nil;
+	definition.sharedFolderName = VFLJSONValue(source[@"sharedFolderName"], NSString.class);
 	definition.macAddress = VFLJSONValue(source[@"mac"], NSString.class) ?: @"";
 	definition.displayCount = [VFLJSONValue(source[@"displays"], NSNumber.class) unsignedIntegerValue] ?: 1;
 	NSNumber *firstBoot = VFLJSONValue(source[@"firstBoot"], NSNumber.class);
@@ -209,6 +215,9 @@ NSString *VFLSocketPath(void) {
 		@"commandLine": self.commandLine ?: @"",
 		@"distro": self.distroIdentifier ?: @"linux",
 		@"network": @(self.networkEnabled),
+		@"sharedFolderBookmark": self.sharedFolderBookmark.length > 0
+			? [self.sharedFolderBookmark base64EncodedStringWithOptions:0] : @"",
+		@"sharedFolderName": self.sharedFolderName ?: @"",
 		@"mac": self.macAddress ?: @"",
 		@"displays": @(self.displayCount),
 		@"firstBoot": @(self.firstBoot),
