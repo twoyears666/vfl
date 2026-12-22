@@ -8,8 +8,8 @@
 #include "VFLVulkanBackend.h"
 
 #include "vfl_rpc_protocol.h"
-#include "VFLVKGenDispatch.h"
-#include "vk_gen_opcodes.h"
+#include "../guest/vfl/rpc/VFLVKGenDispatch.h"
+#include "../guest/vfl/rpc/vk_gen_opcodes.h"
 #include "../guest/vfl/rpc/vk_opcodes.h"
 #include "../guest/vfl/rpc/vk_wire.h"
 #include "../guest/vfl/rpc/vk_types_min.h"
