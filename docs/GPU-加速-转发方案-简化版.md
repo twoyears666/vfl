@@ -77,3 +77,26 @@ GET_CAPS/RESOURCE_CREATE/TRANSFER_GET/TRANSFER_PUT/SUBMIT_CMD 等）。
 违反"跨发行版通用"目标（每个发行版/Mesa 版本要重编）。
 
 **所以 vtest 不适合通用方案**。回到"代码生成完整 GL ABI 转发"路线。
+
+## ANGLE CMake arm64e 构建成功（2026-12-22 关键突破）
+
+**放弃 gn 构建**（产物是 LLVM bitcode，Xcode 工具链链不了），改用 fork 的 CMake 构建系统：
+- fork: `twoyears666/angle`（基于 `aaaapai/angle` develop 分支）
+- 修了 20+ 个 CMake iOS 构建 bug（详见 fork commit 历史）
+
+**产物**：真正的 Mach-O arm64e dylib（非 bitcode）：
+- `libEGL.dylib` (16KB, dispatch 库)
+- `libGLESv2.dylib` (16MB, 实际实现)
+
+**VMM 进程 dlopen 验证（0.4.6 实测）**：
+```
+VFL dlopen libGLESv2.dylib -> 0x308000007869d0 err=    ✅
+VFL dlopen libEGL.dylib -> 0x55000000787600 err=        ✅
+```
+ANGLE dylib 在 VMM 进程里能加载，无 SIGBUS（MoltenVK 就是这里崩的）。
+符号导出正常（`_glClear` N_EXT value=0x403c）。
+
+**路径注意**：dylib 必须放在 `/var/jb/var/mobile/Media/VFL/gpu/angle/`（rootless 真实路径），
+不是 `/var/mobile/...`（那是另一处）。
+
+下一步：host render server 调 EGL/Metal 初始化。
