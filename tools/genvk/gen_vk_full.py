@@ -182,12 +182,15 @@ def gen_struct_codec(name, members, structs, handles):
     L.append('}')
     L.append('')
     L.append(f'static void vfl_vk_unpack_{name}(VflVkReader *r, {name} *s) {{')
+    has_pnext = any(m['name'] == 'pNext' for m in members)
+    if has_pnext:
+        L.append('    void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);')
     L.append(f'    vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));')
     for m in members:
         if m['stars'] == 0:
             continue
         if m['name'] == 'pNext':
-            L.append('    s->pNext = vfl_vk_unpack_pnext(r);')
+            L.append('    s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);')
             continue
         base = m['base']
         if base == 'char' and m['stars'] >= 2:
@@ -605,7 +608,7 @@ def main():
     cf.write('#include "vk_marshal.h"\n#include "vulkan_core.h"\n\n')
     cf.write('/* pNext 链 */\n')
     cf.write('static void vfl_vk_pack_pnext(VflVkWriter *w, const void *pnext);\n')
-    cf.write('static void *vfl_vk_unpack_pnext(VflVkReader *r);\n\n')
+    cf.write('static void *vfl_vk_unpack_pnext(VflVkReader *r, void *orig);\n\n')
     # pNext 表：有 sType 的结构体
     sv = stype_values(root)
     table = []
@@ -645,17 +648,22 @@ def main():
     cf.write('        vfl_vk_w_u32(w, st); info->pack(w, cur);\n')
     cf.write('        memcpy(&cur, cur + 8, 8);\n')
     cf.write('    }\n}\n')
-    cf.write('static void *vfl_vk_unpack_pnext(VflVkReader *r) {\n')
+    cf.write('static void *vfl_vk_unpack_pnext(VflVkReader *r, void *orig) {\n')
     cf.write('    uint32_t n; vfl_vk_r_u32(r, &n);\n')
     cf.write('    if (n > 32) n = 32;\n')
     cf.write('    void *head = NULL, **tail = &head;\n')
+    cf.write('    uint8_t *cur_orig = (uint8_t *)orig;\n')
     cf.write('    for (uint32_t i = 0; i < n; ++i) {\n')
     cf.write('        uint32_t st; vfl_vk_r_u32(r, &st);\n')
     cf.write('        const VflVkStructInfo *info = vfl_vk_struct_find(st);\n')
     cf.write('        if (!info) return head;\n')
-    cf.write('        void *s = calloc(1, info->size);\n')
+    cf.write('        /* 写回调用方提供的链节点，保持指针不变；无原节点时才分配 */\n')
+    cf.write('        void *s = NULL;\n')
+    cf.write('        if (cur_orig) { uint32_t ost; memcpy(&ost, cur_orig, 4); if (ost == st) s = cur_orig; }\n')
+    cf.write('        if (!s) s = calloc(1, info->size);\n')
     cf.write('        info->unpack(r, s);\n')
     cf.write('        *tail = s; tail = (void **)((uint8_t *)s + 8);\n')
+    cf.write('        if (cur_orig) memcpy(&cur_orig, cur_orig + 8, 8);\n')
     cf.write('    }\n    return head;\n}\n')
     cf.close()
 

@@ -1469,7 +1469,9 @@ static void vfl_vk_disp_vkGetPhysicalDeviceProperties2(VflVkReader *r, VflVkWrit
     if (_pProperties_present) vfl_vk_unpack_VkPhysicalDeviceProperties2(r, &pProperties);
     void *_fn = VFLVkGenLookup("vkGetPhysicalDeviceProperties2");
     VkResult _ret = VK_SUCCESS;
+    void *_saved_pnext = pProperties.pNext;
     if (_fn) ((void(*)(VkPhysicalDevice, VkPhysicalDeviceProperties2*))_fn)(physicalDevice, &pProperties); else VFLVkLogMissing("vkGetPhysicalDeviceProperties2");
+    pProperties.pNext = _saved_pnext;
     VFLVkPatchDrmProps(pProperties.pNext);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 1); vfl_vk_pack_VkPhysicalDeviceProperties2(w, &pProperties);
