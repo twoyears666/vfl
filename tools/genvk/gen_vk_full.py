@@ -489,6 +489,27 @@ def main():
             if m['base'] in structs and m['base'] not in reach:
                 work.append(m['base'])
     structs = {k: v for k, v in structs.items() if k in reach}
+    # pNext 链里的结构体（VkPhysicalDeviceVulkan12Features 等）不在参数可达集里，
+    # 把 vulkan_core.h 里定义的结构体也加入 codec / pNext 表。
+    header_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
+                               'guest', 'vfl', 'rpc', 'vulkan_core.h')
+    if os.path.exists(header_path):
+        ht = open(header_path, errors='ignore').read()
+        all_structs, _, _ = collect(root)
+        added = 0
+        for sn, members in all_structs.items():
+            if sn in structs or sn not in ht:
+                continue
+            ok = True
+            for m in members:
+                b = m['base']
+                if b in all_structs and b not in ht:
+                    ok = False
+                    break
+            if ok:
+                structs[sn] = members
+                added += 1
+        print(f'pNext table: +{added} header-defined structs')
     # 排除 libvulkan_vfl.c 里已经手写实现的函数（避免重复符号）
     hand = set()
     hw_path = os.path.join(os.path.dirname(__file__), '..', '..',
