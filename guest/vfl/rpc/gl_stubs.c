@@ -3876,22 +3876,6 @@ void glReadBuffer(GLenum src) {
     if (real) real(src);
 }
 
-void glReadPixels(GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, GLvoid * pixels) {
-    GL_STUB_ENTER(glReadPixels);
-    GL_STUB_PARAM(x);
-    GL_STUB_PARAM(y);
-    GL_STUB_PARAM(width);
-    GL_STUB_PARAM(height);
-    GL_STUB_PARAM(format);
-    GL_STUB_PARAM(type);
-    GL_STUB_PARAM_PTR(pixels, 0);
-    if (GL_STUB_RPC() == 0) return;
-    typedef void (*_fn)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, GLvoid*);
-    static _fn real = NULL;
-    if (!real) real = (_fn)dlsym(RTLD_NEXT, "glReadPixels");
-    if (real) real(x, y, width, height, format, type, pixels);
-}
-
 void glRectd(GLdouble x1, GLdouble y1, GLdouble x2, GLdouble y2) {
     GL_STUB_ENTER(glRectd);
     GL_STUB_PARAM(x1);

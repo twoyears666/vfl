@@ -126,6 +126,21 @@ static void mirror_del(uint64_t id) {
 }
 
 /* 生成代码用的镜像查询 / 函数查找 */
+/* 渲染错误日志：缺失函数只记一次，错误码每次都记 */
+void VFLVkLogMissing(const char *name) {
+    static const char *logged[128];
+    static int count = 0;
+    if (!name) return;
+    for (int i = 0; i < count; ++i)
+        if (strcmp(logged[i], name) == 0) return;
+    if (count < 128) logged[count++] = name;
+    if (vfl_hook_logf) vfl_hook_logf("[VFL VK] missing: %s", name);
+}
+
+void VFLVkLogError(const char *name, int result) {
+    if (vfl_hook_logf) vfl_hook_logf("[VFL VK] %s failed: %d", name, result);
+}
+
 uint64_t VFLVkMirrorGet(uint64_t id) { return mirror_get(id, 0); }
 
 void *VFLVkGenLookup(const char *name) {

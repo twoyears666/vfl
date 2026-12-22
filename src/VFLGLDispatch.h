@@ -42,6 +42,8 @@ extern const uint32_t gVFLGLDispatchCount;
 
 void *VFLGLLookup(const char *name);
 void VFLSetResult(const void *data, uint32_t size);
+/* ANGLE 没有的 GL 函数（或 lookup 失败）——记一次日志，避免刷屏 */
+void VFLGLLogMissing(const char *name);
 void VFLSetString(const char *s);
 #define VFL_SET_RESULT(p, sz) VFLSetResult((p), (sz))
 #define VFL_SET_STRING(s) VFLSetString(s)

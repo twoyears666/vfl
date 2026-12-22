@@ -9,7 +9,7 @@ static void disp_glAccum(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &op, sizeof(op));
     GLfloat value;
     VFL_READ_SCALAR(rd, &value, sizeof(value));
-    if (fn_glAccum) fn_glAccum(op, value);
+    if (fn_glAccum) fn_glAccum(op, value); else VFLGLLogMissing("glAccum");
 }
 
 /* glActiveTexture */
@@ -18,7 +18,7 @@ static void disp_glActiveTexture(VFLStubReader *rd) {
     if (!fn_glActiveTexture) fn_glActiveTexture = (void(*)(GLenum))VFLGLLookup("glActiveTexture");
     GLenum texture;
     VFL_READ_SCALAR(rd, &texture, sizeof(texture));
-    if (fn_glActiveTexture) fn_glActiveTexture(texture);
+    if (fn_glActiveTexture) fn_glActiveTexture(texture); else VFLGLLogMissing("glActiveTexture");
 }
 
 /* glAlphaFunc */
@@ -29,7 +29,7 @@ static void disp_glAlphaFunc(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &func, sizeof(func));
     GLfloat ref;
     VFL_READ_SCALAR(rd, &ref, sizeof(ref));
-    if (fn_glAlphaFunc) fn_glAlphaFunc(func, ref);
+    if (fn_glAlphaFunc) fn_glAlphaFunc(func, ref); else VFLGLLogMissing("glAlphaFunc");
 }
 
 /* glAreTexturesResident */
@@ -42,7 +42,7 @@ static void disp_glAreTexturesResident(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&textures);
     GLboolean *residences = NULL;
     VFL_READ_PTR(rd, (void**)&residences);
-    if (fn_glAreTexturesResident) { GLboolean _r = fn_glAreTexturesResident(n, textures, residences); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glAreTexturesResident) { GLboolean _r = fn_glAreTexturesResident(n, textures, residences); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glAreTexturesResident");
 }
 
 /* glArrayElement */
@@ -51,7 +51,7 @@ static void disp_glArrayElement(VFLStubReader *rd) {
     if (!fn_glArrayElement) fn_glArrayElement = (void(*)(GLint))VFLGLLookup("glArrayElement");
     GLint i;
     VFL_READ_SCALAR(rd, &i, sizeof(i));
-    if (fn_glArrayElement) fn_glArrayElement(i);
+    if (fn_glArrayElement) fn_glArrayElement(i); else VFLGLLogMissing("glArrayElement");
 }
 
 /* glAttachShader */
@@ -62,7 +62,7 @@ static void disp_glAttachShader(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &program, sizeof(program));
     GLuint shader;
     VFL_READ_SCALAR(rd, &shader, sizeof(shader));
-    if (fn_glAttachShader) fn_glAttachShader(program, shader);
+    if (fn_glAttachShader) fn_glAttachShader(program, shader); else VFLGLLogMissing("glAttachShader");
 }
 
 /* glBeginConditionalRender */
@@ -73,7 +73,7 @@ static void disp_glBeginConditionalRender(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &id, sizeof(id));
     GLenum mode;
     VFL_READ_SCALAR(rd, &mode, sizeof(mode));
-    if (fn_glBeginConditionalRender) fn_glBeginConditionalRender(id, mode);
+    if (fn_glBeginConditionalRender) fn_glBeginConditionalRender(id, mode); else VFLGLLogMissing("glBeginConditionalRender");
 }
 
 /* glBeginQuery */
@@ -84,7 +84,7 @@ static void disp_glBeginQuery(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &target, sizeof(target));
     GLuint id;
     VFL_READ_SCALAR(rd, &id, sizeof(id));
-    if (fn_glBeginQuery) fn_glBeginQuery(target, id);
+    if (fn_glBeginQuery) fn_glBeginQuery(target, id); else VFLGLLogMissing("glBeginQuery");
 }
 
 /* glBeginTransformFeedback */
@@ -93,7 +93,7 @@ static void disp_glBeginTransformFeedback(VFLStubReader *rd) {
     if (!fn_glBeginTransformFeedback) fn_glBeginTransformFeedback = (void(*)(GLenum))VFLGLLookup("glBeginTransformFeedback");
     GLenum primitiveMode;
     VFL_READ_SCALAR(rd, &primitiveMode, sizeof(primitiveMode));
-    if (fn_glBeginTransformFeedback) fn_glBeginTransformFeedback(primitiveMode);
+    if (fn_glBeginTransformFeedback) fn_glBeginTransformFeedback(primitiveMode); else VFLGLLogMissing("glBeginTransformFeedback");
 }
 
 /* glBindAttribLocation */
@@ -106,7 +106,7 @@ static void disp_glBindAttribLocation(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLchar *name = NULL;
     VFL_READ_PTR(rd, (void**)&name);
-    if (fn_glBindAttribLocation) fn_glBindAttribLocation(program, index, name);
+    if (fn_glBindAttribLocation) fn_glBindAttribLocation(program, index, name); else VFLGLLogMissing("glBindAttribLocation");
 }
 
 /* glBindBuffer */
@@ -117,7 +117,7 @@ static void disp_glBindBuffer(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &target, sizeof(target));
     GLuint buffer;
     VFL_READ_SCALAR(rd, &buffer, sizeof(buffer));
-    if (fn_glBindBuffer) fn_glBindBuffer(target, buffer);
+    if (fn_glBindBuffer) fn_glBindBuffer(target, buffer); else VFLGLLogMissing("glBindBuffer");
 }
 
 /* glBindBufferBase */
@@ -130,7 +130,7 @@ static void disp_glBindBufferBase(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLuint buffer;
     VFL_READ_SCALAR(rd, &buffer, sizeof(buffer));
-    if (fn_glBindBufferBase) fn_glBindBufferBase(target, index, buffer);
+    if (fn_glBindBufferBase) fn_glBindBufferBase(target, index, buffer); else VFLGLLogMissing("glBindBufferBase");
 }
 
 /* glBindBufferRange */
@@ -147,7 +147,7 @@ static void disp_glBindBufferRange(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &offset, sizeof(offset));
     GLsizeiptr size;
     VFL_READ_SCALAR(rd, &size, sizeof(size));
-    if (fn_glBindBufferRange) fn_glBindBufferRange(target, index, buffer, offset, size);
+    if (fn_glBindBufferRange) fn_glBindBufferRange(target, index, buffer, offset, size); else VFLGLLogMissing("glBindBufferRange");
 }
 
 /* glBindFragDataLocation */
@@ -160,7 +160,7 @@ static void disp_glBindFragDataLocation(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &color, sizeof(color));
     GLchar *name = NULL;
     VFL_READ_PTR(rd, (void**)&name);
-    if (fn_glBindFragDataLocation) fn_glBindFragDataLocation(program, color, name);
+    if (fn_glBindFragDataLocation) fn_glBindFragDataLocation(program, color, name); else VFLGLLogMissing("glBindFragDataLocation");
 }
 
 /* glBindFramebuffer */
@@ -171,7 +171,7 @@ static void disp_glBindFramebuffer(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &target, sizeof(target));
     GLuint framebuffer;
     VFL_READ_SCALAR(rd, &framebuffer, sizeof(framebuffer));
-    if (fn_glBindFramebuffer) fn_glBindFramebuffer(target, framebuffer);
+    if (fn_glBindFramebuffer) fn_glBindFramebuffer(target, framebuffer); else VFLGLLogMissing("glBindFramebuffer");
 }
 
 /* glBindRenderbuffer */
@@ -182,7 +182,7 @@ static void disp_glBindRenderbuffer(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &target, sizeof(target));
     GLuint renderbuffer;
     VFL_READ_SCALAR(rd, &renderbuffer, sizeof(renderbuffer));
-    if (fn_glBindRenderbuffer) fn_glBindRenderbuffer(target, renderbuffer);
+    if (fn_glBindRenderbuffer) fn_glBindRenderbuffer(target, renderbuffer); else VFLGLLogMissing("glBindRenderbuffer");
 }
 
 /* glBindTexture */
@@ -193,7 +193,7 @@ static void disp_glBindTexture(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &target, sizeof(target));
     GLuint texture;
     VFL_READ_SCALAR(rd, &texture, sizeof(texture));
-    if (fn_glBindTexture) fn_glBindTexture(target, texture);
+    if (fn_glBindTexture) fn_glBindTexture(target, texture); else VFLGLLogMissing("glBindTexture");
 }
 
 /* glBindVertexArray */
@@ -202,7 +202,7 @@ static void disp_glBindVertexArray(VFLStubReader *rd) {
     if (!fn_glBindVertexArray) fn_glBindVertexArray = (void(*)(GLuint))VFLGLLookup("glBindVertexArray");
     GLuint array;
     VFL_READ_SCALAR(rd, &array, sizeof(array));
-    if (fn_glBindVertexArray) fn_glBindVertexArray(array);
+    if (fn_glBindVertexArray) fn_glBindVertexArray(array); else VFLGLLogMissing("glBindVertexArray");
 }
 
 /* glBitmap */
@@ -223,7 +223,7 @@ static void disp_glBitmap(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &ymove, sizeof(ymove));
     GLubyte *bitmap = NULL;
     VFL_READ_PTR(rd, (void**)&bitmap);
-    if (fn_glBitmap) fn_glBitmap(width, height, xorig, yorig, xmove, ymove, bitmap);
+    if (fn_glBitmap) fn_glBitmap(width, height, xorig, yorig, xmove, ymove, bitmap); else VFLGLLogMissing("glBitmap");
 }
 
 /* glBlendColor */
@@ -238,7 +238,7 @@ static void disp_glBlendColor(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &blue, sizeof(blue));
     GLfloat alpha;
     VFL_READ_SCALAR(rd, &alpha, sizeof(alpha));
-    if (fn_glBlendColor) fn_glBlendColor(red, green, blue, alpha);
+    if (fn_glBlendColor) fn_glBlendColor(red, green, blue, alpha); else VFLGLLogMissing("glBlendColor");
 }
 
 /* glBlendEquation */
@@ -247,7 +247,7 @@ static void disp_glBlendEquation(VFLStubReader *rd) {
     if (!fn_glBlendEquation) fn_glBlendEquation = (void(*)(GLenum))VFLGLLookup("glBlendEquation");
     GLenum mode;
     VFL_READ_SCALAR(rd, &mode, sizeof(mode));
-    if (fn_glBlendEquation) fn_glBlendEquation(mode);
+    if (fn_glBlendEquation) fn_glBlendEquation(mode); else VFLGLLogMissing("glBlendEquation");
 }
 
 /* glBlendEquationSeparate */
@@ -258,7 +258,7 @@ static void disp_glBlendEquationSeparate(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &modeRGB, sizeof(modeRGB));
     GLenum modeAlpha;
     VFL_READ_SCALAR(rd, &modeAlpha, sizeof(modeAlpha));
-    if (fn_glBlendEquationSeparate) fn_glBlendEquationSeparate(modeRGB, modeAlpha);
+    if (fn_glBlendEquationSeparate) fn_glBlendEquationSeparate(modeRGB, modeAlpha); else VFLGLLogMissing("glBlendEquationSeparate");
 }
 
 /* glBlendFunc */
@@ -269,7 +269,7 @@ static void disp_glBlendFunc(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &sfactor, sizeof(sfactor));
     GLenum dfactor;
     VFL_READ_SCALAR(rd, &dfactor, sizeof(dfactor));
-    if (fn_glBlendFunc) fn_glBlendFunc(sfactor, dfactor);
+    if (fn_glBlendFunc) fn_glBlendFunc(sfactor, dfactor); else VFLGLLogMissing("glBlendFunc");
 }
 
 /* glBlendFuncSeparate */
@@ -284,7 +284,7 @@ static void disp_glBlendFuncSeparate(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &sfactorAlpha, sizeof(sfactorAlpha));
     GLenum dfactorAlpha;
     VFL_READ_SCALAR(rd, &dfactorAlpha, sizeof(dfactorAlpha));
-    if (fn_glBlendFuncSeparate) fn_glBlendFuncSeparate(sfactorRGB, dfactorRGB, sfactorAlpha, dfactorAlpha);
+    if (fn_glBlendFuncSeparate) fn_glBlendFuncSeparate(sfactorRGB, dfactorRGB, sfactorAlpha, dfactorAlpha); else VFLGLLogMissing("glBlendFuncSeparate");
 }
 
 /* glBlitFramebuffer */
@@ -311,7 +311,7 @@ static void disp_glBlitFramebuffer(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &mask, sizeof(mask));
     GLenum filter;
     VFL_READ_SCALAR(rd, &filter, sizeof(filter));
-    if (fn_glBlitFramebuffer) fn_glBlitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter);
+    if (fn_glBlitFramebuffer) fn_glBlitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter); else VFLGLLogMissing("glBlitFramebuffer");
 }
 
 /* glBufferData */
@@ -326,7 +326,7 @@ static void disp_glBufferData(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&data);
     GLenum usage;
     VFL_READ_SCALAR(rd, &usage, sizeof(usage));
-    if (fn_glBufferData) fn_glBufferData(target, size, data, usage);
+    if (fn_glBufferData) fn_glBufferData(target, size, data, usage); else VFLGLLogMissing("glBufferData");
 }
 
 /* glBufferSubData */
@@ -341,7 +341,7 @@ static void disp_glBufferSubData(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &size, sizeof(size));
     GLvoid *data = NULL;
     VFL_READ_PTR(rd, (void**)&data);
-    if (fn_glBufferSubData) fn_glBufferSubData(target, offset, size, data);
+    if (fn_glBufferSubData) fn_glBufferSubData(target, offset, size, data); else VFLGLLogMissing("glBufferSubData");
 }
 
 /* glCallList */
@@ -350,7 +350,7 @@ static void disp_glCallList(VFLStubReader *rd) {
     if (!fn_glCallList) fn_glCallList = (void(*)(GLuint))VFLGLLookup("glCallList");
     GLuint list;
     VFL_READ_SCALAR(rd, &list, sizeof(list));
-    if (fn_glCallList) fn_glCallList(list);
+    if (fn_glCallList) fn_glCallList(list); else VFLGLLogMissing("glCallList");
 }
 
 /* glCallLists */
@@ -363,7 +363,7 @@ static void disp_glCallLists(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &type, sizeof(type));
     GLvoid *lists = NULL;
     VFL_READ_PTR(rd, (void**)&lists);
-    if (fn_glCallLists) fn_glCallLists(n, type, lists);
+    if (fn_glCallLists) fn_glCallLists(n, type, lists); else VFLGLLogMissing("glCallLists");
 }
 
 /* glCheckFramebufferStatus */
@@ -372,7 +372,7 @@ static void disp_glCheckFramebufferStatus(VFLStubReader *rd) {
     if (!fn_glCheckFramebufferStatus) fn_glCheckFramebufferStatus = (GLenum(*)(GLenum))VFLGLLookup("glCheckFramebufferStatus");
     GLenum target;
     VFL_READ_SCALAR(rd, &target, sizeof(target));
-    if (fn_glCheckFramebufferStatus) { GLenum _r = fn_glCheckFramebufferStatus(target); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glCheckFramebufferStatus) { GLenum _r = fn_glCheckFramebufferStatus(target); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glCheckFramebufferStatus");
 }
 
 /* glClampColor */
@@ -383,7 +383,7 @@ static void disp_glClampColor(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &target, sizeof(target));
     GLenum clamp;
     VFL_READ_SCALAR(rd, &clamp, sizeof(clamp));
-    if (fn_glClampColor) fn_glClampColor(target, clamp);
+    if (fn_glClampColor) fn_glClampColor(target, clamp); else VFLGLLogMissing("glClampColor");
 }
 
 /* glClear */
@@ -392,7 +392,7 @@ static void disp_glClear(VFLStubReader *rd) {
     if (!fn_glClear) fn_glClear = (void(*)(GLbitfield))VFLGLLookup("glClear");
     GLbitfield mask;
     VFL_READ_SCALAR(rd, &mask, sizeof(mask));
-    if (fn_glClear) fn_glClear(mask);
+    if (fn_glClear) fn_glClear(mask); else VFLGLLogMissing("glClear");
 }
 
 /* glClearAccum */
@@ -407,7 +407,7 @@ static void disp_glClearAccum(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &blue, sizeof(blue));
     GLfloat alpha;
     VFL_READ_SCALAR(rd, &alpha, sizeof(alpha));
-    if (fn_glClearAccum) fn_glClearAccum(red, green, blue, alpha);
+    if (fn_glClearAccum) fn_glClearAccum(red, green, blue, alpha); else VFLGLLogMissing("glClearAccum");
 }
 
 /* glClearBufferfi */
@@ -422,7 +422,7 @@ static void disp_glClearBufferfi(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &depth, sizeof(depth));
     GLint stencil;
     VFL_READ_SCALAR(rd, &stencil, sizeof(stencil));
-    if (fn_glClearBufferfi) fn_glClearBufferfi(buffer, drawbuffer, depth, stencil);
+    if (fn_glClearBufferfi) fn_glClearBufferfi(buffer, drawbuffer, depth, stencil); else VFLGLLogMissing("glClearBufferfi");
 }
 
 /* glClearBufferfv */
@@ -435,7 +435,7 @@ static void disp_glClearBufferfv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &drawbuffer, sizeof(drawbuffer));
     GLfloat *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glClearBufferfv) fn_glClearBufferfv(buffer, drawbuffer, value);
+    if (fn_glClearBufferfv) fn_glClearBufferfv(buffer, drawbuffer, value); else VFLGLLogMissing("glClearBufferfv");
 }
 
 /* glClearBufferiv */
@@ -448,7 +448,7 @@ static void disp_glClearBufferiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &drawbuffer, sizeof(drawbuffer));
     GLint *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glClearBufferiv) fn_glClearBufferiv(buffer, drawbuffer, value);
+    if (fn_glClearBufferiv) fn_glClearBufferiv(buffer, drawbuffer, value); else VFLGLLogMissing("glClearBufferiv");
 }
 
 /* glClearBufferuiv */
@@ -461,7 +461,7 @@ static void disp_glClearBufferuiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &drawbuffer, sizeof(drawbuffer));
     GLuint *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glClearBufferuiv) fn_glClearBufferuiv(buffer, drawbuffer, value);
+    if (fn_glClearBufferuiv) fn_glClearBufferuiv(buffer, drawbuffer, value); else VFLGLLogMissing("glClearBufferuiv");
 }
 
 /* glClearColor */
@@ -476,7 +476,7 @@ static void disp_glClearColor(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &blue, sizeof(blue));
     GLfloat alpha;
     VFL_READ_SCALAR(rd, &alpha, sizeof(alpha));
-    if (fn_glClearColor) fn_glClearColor(red, green, blue, alpha);
+    if (fn_glClearColor) fn_glClearColor(red, green, blue, alpha); else VFLGLLogMissing("glClearColor");
 }
 
 /* glClearDepth */
@@ -485,7 +485,7 @@ static void disp_glClearDepth(VFLStubReader *rd) {
     if (!fn_glClearDepth) fn_glClearDepth = (void(*)(GLdouble))VFLGLLookup("glClearDepth");
     GLdouble depth;
     VFL_READ_SCALAR(rd, &depth, sizeof(depth));
-    if (fn_glClearDepth) fn_glClearDepth(depth);
+    if (fn_glClearDepth) fn_glClearDepth(depth); else VFLGLLogMissing("glClearDepth");
 }
 
 /* glClearIndex */
@@ -494,7 +494,7 @@ static void disp_glClearIndex(VFLStubReader *rd) {
     if (!fn_glClearIndex) fn_glClearIndex = (void(*)(GLfloat))VFLGLLookup("glClearIndex");
     GLfloat c;
     VFL_READ_SCALAR(rd, &c, sizeof(c));
-    if (fn_glClearIndex) fn_glClearIndex(c);
+    if (fn_glClearIndex) fn_glClearIndex(c); else VFLGLLogMissing("glClearIndex");
 }
 
 /* glClearStencil */
@@ -503,7 +503,7 @@ static void disp_glClearStencil(VFLStubReader *rd) {
     if (!fn_glClearStencil) fn_glClearStencil = (void(*)(GLint))VFLGLLookup("glClearStencil");
     GLint s;
     VFL_READ_SCALAR(rd, &s, sizeof(s));
-    if (fn_glClearStencil) fn_glClearStencil(s);
+    if (fn_glClearStencil) fn_glClearStencil(s); else VFLGLLogMissing("glClearStencil");
 }
 
 /* glClientActiveTexture */
@@ -512,7 +512,7 @@ static void disp_glClientActiveTexture(VFLStubReader *rd) {
     if (!fn_glClientActiveTexture) fn_glClientActiveTexture = (void(*)(GLenum))VFLGLLookup("glClientActiveTexture");
     GLenum texture;
     VFL_READ_SCALAR(rd, &texture, sizeof(texture));
-    if (fn_glClientActiveTexture) fn_glClientActiveTexture(texture);
+    if (fn_glClientActiveTexture) fn_glClientActiveTexture(texture); else VFLGLLogMissing("glClientActiveTexture");
 }
 
 /* glClientWaitSync */
@@ -525,7 +525,7 @@ static void disp_glClientWaitSync(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &flags, sizeof(flags));
     GLuint64 timeout;
     VFL_READ_SCALAR(rd, &timeout, sizeof(timeout));
-    if (fn_glClientWaitSync) { GLenum _r = fn_glClientWaitSync(sync, flags, timeout); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glClientWaitSync) { GLenum _r = fn_glClientWaitSync(sync, flags, timeout); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glClientWaitSync");
 }
 
 /* glClipPlane */
@@ -536,7 +536,7 @@ static void disp_glClipPlane(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &plane, sizeof(plane));
     GLdouble *equation = NULL;
     VFL_READ_PTR(rd, (void**)&equation);
-    if (fn_glClipPlane) fn_glClipPlane(plane, equation);
+    if (fn_glClipPlane) fn_glClipPlane(plane, equation); else VFLGLLogMissing("glClipPlane");
 }
 
 /* glColorMask */
@@ -551,7 +551,7 @@ static void disp_glColorMask(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &blue, sizeof(blue));
     GLboolean alpha;
     VFL_READ_SCALAR(rd, &alpha, sizeof(alpha));
-    if (fn_glColorMask) fn_glColorMask(red, green, blue, alpha);
+    if (fn_glColorMask) fn_glColorMask(red, green, blue, alpha); else VFLGLLogMissing("glColorMask");
 }
 
 /* glColorMaski */
@@ -568,7 +568,7 @@ static void disp_glColorMaski(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &b, sizeof(b));
     GLboolean a;
     VFL_READ_SCALAR(rd, &a, sizeof(a));
-    if (fn_glColorMaski) fn_glColorMaski(index, r, g, b, a);
+    if (fn_glColorMaski) fn_glColorMaski(index, r, g, b, a); else VFLGLLogMissing("glColorMaski");
 }
 
 /* glColorMaterial */
@@ -579,7 +579,7 @@ static void disp_glColorMaterial(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &face, sizeof(face));
     GLenum mode;
     VFL_READ_SCALAR(rd, &mode, sizeof(mode));
-    if (fn_glColorMaterial) fn_glColorMaterial(face, mode);
+    if (fn_glColorMaterial) fn_glColorMaterial(face, mode); else VFLGLLogMissing("glColorMaterial");
 }
 
 /* glColorPointer */
@@ -594,7 +594,7 @@ static void disp_glColorPointer(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &stride, sizeof(stride));
     GLvoid *pointer = NULL;
     VFL_READ_PTR(rd, (void**)&pointer);
-    if (fn_glColorPointer) fn_glColorPointer(size, type, stride, pointer);
+    if (fn_glColorPointer) fn_glColorPointer(size, type, stride, pointer); else VFLGLLogMissing("glColorPointer");
 }
 
 /* glCompileShader */
@@ -603,7 +603,7 @@ static void disp_glCompileShader(VFLStubReader *rd) {
     if (!fn_glCompileShader) fn_glCompileShader = (void(*)(GLuint))VFLGLLookup("glCompileShader");
     GLuint shader;
     VFL_READ_SCALAR(rd, &shader, sizeof(shader));
-    if (fn_glCompileShader) fn_glCompileShader(shader);
+    if (fn_glCompileShader) fn_glCompileShader(shader); else VFLGLLogMissing("glCompileShader");
 }
 
 /* glCompressedTexImage1D */
@@ -624,7 +624,7 @@ static void disp_glCompressedTexImage1D(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &imageSize, sizeof(imageSize));
     GLvoid *data = NULL;
     VFL_READ_PTR(rd, (void**)&data);
-    if (fn_glCompressedTexImage1D) fn_glCompressedTexImage1D(target, level, internalformat, width, border, imageSize, data);
+    if (fn_glCompressedTexImage1D) fn_glCompressedTexImage1D(target, level, internalformat, width, border, imageSize, data); else VFLGLLogMissing("glCompressedTexImage1D");
 }
 
 /* glCompressedTexImage2D */
@@ -647,7 +647,7 @@ static void disp_glCompressedTexImage2D(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &imageSize, sizeof(imageSize));
     GLvoid *data = NULL;
     VFL_READ_PTR(rd, (void**)&data);
-    if (fn_glCompressedTexImage2D) fn_glCompressedTexImage2D(target, level, internalformat, width, height, border, imageSize, data);
+    if (fn_glCompressedTexImage2D) fn_glCompressedTexImage2D(target, level, internalformat, width, height, border, imageSize, data); else VFLGLLogMissing("glCompressedTexImage2D");
 }
 
 /* glCompressedTexImage3D */
@@ -672,7 +672,7 @@ static void disp_glCompressedTexImage3D(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &imageSize, sizeof(imageSize));
     GLvoid *data = NULL;
     VFL_READ_PTR(rd, (void**)&data);
-    if (fn_glCompressedTexImage3D) fn_glCompressedTexImage3D(target, level, internalformat, width, height, depth, border, imageSize, data);
+    if (fn_glCompressedTexImage3D) fn_glCompressedTexImage3D(target, level, internalformat, width, height, depth, border, imageSize, data); else VFLGLLogMissing("glCompressedTexImage3D");
 }
 
 /* glCompressedTexSubImage1D */
@@ -693,7 +693,7 @@ static void disp_glCompressedTexSubImage1D(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &imageSize, sizeof(imageSize));
     GLvoid *data = NULL;
     VFL_READ_PTR(rd, (void**)&data);
-    if (fn_glCompressedTexSubImage1D) fn_glCompressedTexSubImage1D(target, level, xoffset, width, format, imageSize, data);
+    if (fn_glCompressedTexSubImage1D) fn_glCompressedTexSubImage1D(target, level, xoffset, width, format, imageSize, data); else VFLGLLogMissing("glCompressedTexSubImage1D");
 }
 
 /* glCompressedTexSubImage2D */
@@ -718,7 +718,7 @@ static void disp_glCompressedTexSubImage2D(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &imageSize, sizeof(imageSize));
     GLvoid *data = NULL;
     VFL_READ_PTR(rd, (void**)&data);
-    if (fn_glCompressedTexSubImage2D) fn_glCompressedTexSubImage2D(target, level, xoffset, yoffset, width, height, format, imageSize, data);
+    if (fn_glCompressedTexSubImage2D) fn_glCompressedTexSubImage2D(target, level, xoffset, yoffset, width, height, format, imageSize, data); else VFLGLLogMissing("glCompressedTexSubImage2D");
 }
 
 /* glCompressedTexSubImage3D */
@@ -747,7 +747,7 @@ static void disp_glCompressedTexSubImage3D(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &imageSize, sizeof(imageSize));
     GLvoid *data = NULL;
     VFL_READ_PTR(rd, (void**)&data);
-    if (fn_glCompressedTexSubImage3D) fn_glCompressedTexSubImage3D(target, level, xoffset, yoffset, zoffset, width, height, depth, format, imageSize, data);
+    if (fn_glCompressedTexSubImage3D) fn_glCompressedTexSubImage3D(target, level, xoffset, yoffset, zoffset, width, height, depth, format, imageSize, data); else VFLGLLogMissing("glCompressedTexSubImage3D");
 }
 
 /* glCopyBufferSubData */
@@ -764,7 +764,7 @@ static void disp_glCopyBufferSubData(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &writeOffset, sizeof(writeOffset));
     GLsizeiptr size;
     VFL_READ_SCALAR(rd, &size, sizeof(size));
-    if (fn_glCopyBufferSubData) fn_glCopyBufferSubData(readTarget, writeTarget, readOffset, writeOffset, size);
+    if (fn_glCopyBufferSubData) fn_glCopyBufferSubData(readTarget, writeTarget, readOffset, writeOffset, size); else VFLGLLogMissing("glCopyBufferSubData");
 }
 
 /* glCopyPixels */
@@ -781,7 +781,7 @@ static void disp_glCopyPixels(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &height, sizeof(height));
     GLenum type;
     VFL_READ_SCALAR(rd, &type, sizeof(type));
-    if (fn_glCopyPixels) fn_glCopyPixels(x, y, width, height, type);
+    if (fn_glCopyPixels) fn_glCopyPixels(x, y, width, height, type); else VFLGLLogMissing("glCopyPixels");
 }
 
 /* glCopyTexImage1D */
@@ -802,7 +802,7 @@ static void disp_glCopyTexImage1D(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &width, sizeof(width));
     GLint border;
     VFL_READ_SCALAR(rd, &border, sizeof(border));
-    if (fn_glCopyTexImage1D) fn_glCopyTexImage1D(target, level, internalformat, x, y, width, border);
+    if (fn_glCopyTexImage1D) fn_glCopyTexImage1D(target, level, internalformat, x, y, width, border); else VFLGLLogMissing("glCopyTexImage1D");
 }
 
 /* glCopyTexImage2D */
@@ -825,7 +825,7 @@ static void disp_glCopyTexImage2D(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &height, sizeof(height));
     GLint border;
     VFL_READ_SCALAR(rd, &border, sizeof(border));
-    if (fn_glCopyTexImage2D) fn_glCopyTexImage2D(target, level, internalformat, x, y, width, height, border);
+    if (fn_glCopyTexImage2D) fn_glCopyTexImage2D(target, level, internalformat, x, y, width, height, border); else VFLGLLogMissing("glCopyTexImage2D");
 }
 
 /* glCopyTexSubImage1D */
@@ -844,7 +844,7 @@ static void disp_glCopyTexSubImage1D(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &y, sizeof(y));
     GLsizei width;
     VFL_READ_SCALAR(rd, &width, sizeof(width));
-    if (fn_glCopyTexSubImage1D) fn_glCopyTexSubImage1D(target, level, xoffset, x, y, width);
+    if (fn_glCopyTexSubImage1D) fn_glCopyTexSubImage1D(target, level, xoffset, x, y, width); else VFLGLLogMissing("glCopyTexSubImage1D");
 }
 
 /* glCopyTexSubImage2D */
@@ -867,7 +867,7 @@ static void disp_glCopyTexSubImage2D(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &width, sizeof(width));
     GLsizei height;
     VFL_READ_SCALAR(rd, &height, sizeof(height));
-    if (fn_glCopyTexSubImage2D) fn_glCopyTexSubImage2D(target, level, xoffset, yoffset, x, y, width, height);
+    if (fn_glCopyTexSubImage2D) fn_glCopyTexSubImage2D(target, level, xoffset, yoffset, x, y, width, height); else VFLGLLogMissing("glCopyTexSubImage2D");
 }
 
 /* glCopyTexSubImage3D */
@@ -892,14 +892,14 @@ static void disp_glCopyTexSubImage3D(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &width, sizeof(width));
     GLsizei height;
     VFL_READ_SCALAR(rd, &height, sizeof(height));
-    if (fn_glCopyTexSubImage3D) fn_glCopyTexSubImage3D(target, level, xoffset, yoffset, zoffset, x, y, width, height);
+    if (fn_glCopyTexSubImage3D) fn_glCopyTexSubImage3D(target, level, xoffset, yoffset, zoffset, x, y, width, height); else VFLGLLogMissing("glCopyTexSubImage3D");
 }
 
 /* glCreateProgram */
 static GLuint (*fn_glCreateProgram)(void);
 static void disp_glCreateProgram(VFLStubReader *rd) {
     if (!fn_glCreateProgram) fn_glCreateProgram = (GLuint(*)(void))VFLGLLookup("glCreateProgram");
-    if (fn_glCreateProgram) { GLuint _r = fn_glCreateProgram(); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glCreateProgram) { GLuint _r = fn_glCreateProgram(); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glCreateProgram");
 }
 
 /* glCreateShader */
@@ -908,7 +908,7 @@ static void disp_glCreateShader(VFLStubReader *rd) {
     if (!fn_glCreateShader) fn_glCreateShader = (GLuint(*)(GLenum))VFLGLLookup("glCreateShader");
     GLenum type;
     VFL_READ_SCALAR(rd, &type, sizeof(type));
-    if (fn_glCreateShader) { GLuint _r = fn_glCreateShader(type); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glCreateShader) { GLuint _r = fn_glCreateShader(type); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glCreateShader");
 }
 
 /* glCullFace */
@@ -917,7 +917,7 @@ static void disp_glCullFace(VFLStubReader *rd) {
     if (!fn_glCullFace) fn_glCullFace = (void(*)(GLenum))VFLGLLookup("glCullFace");
     GLenum mode;
     VFL_READ_SCALAR(rd, &mode, sizeof(mode));
-    if (fn_glCullFace) fn_glCullFace(mode);
+    if (fn_glCullFace) fn_glCullFace(mode); else VFLGLLogMissing("glCullFace");
 }
 
 /* glDeleteBuffers */
@@ -928,7 +928,7 @@ static void disp_glDeleteBuffers(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &n, sizeof(n));
     GLuint *buffers = NULL;
     VFL_READ_PTR(rd, (void**)&buffers);
-    if (fn_glDeleteBuffers) fn_glDeleteBuffers(n, buffers);
+    if (fn_glDeleteBuffers) fn_glDeleteBuffers(n, buffers); else VFLGLLogMissing("glDeleteBuffers");
 }
 
 /* glDeleteFramebuffers */
@@ -939,7 +939,7 @@ static void disp_glDeleteFramebuffers(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &n, sizeof(n));
     GLuint *framebuffers = NULL;
     VFL_READ_PTR(rd, (void**)&framebuffers);
-    if (fn_glDeleteFramebuffers) fn_glDeleteFramebuffers(n, framebuffers);
+    if (fn_glDeleteFramebuffers) fn_glDeleteFramebuffers(n, framebuffers); else VFLGLLogMissing("glDeleteFramebuffers");
 }
 
 /* glDeleteLists */
@@ -950,7 +950,7 @@ static void disp_glDeleteLists(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &list, sizeof(list));
     GLsizei range;
     VFL_READ_SCALAR(rd, &range, sizeof(range));
-    if (fn_glDeleteLists) fn_glDeleteLists(list, range);
+    if (fn_glDeleteLists) fn_glDeleteLists(list, range); else VFLGLLogMissing("glDeleteLists");
 }
 
 /* glDeleteProgram */
@@ -959,7 +959,7 @@ static void disp_glDeleteProgram(VFLStubReader *rd) {
     if (!fn_glDeleteProgram) fn_glDeleteProgram = (void(*)(GLuint))VFLGLLookup("glDeleteProgram");
     GLuint program;
     VFL_READ_SCALAR(rd, &program, sizeof(program));
-    if (fn_glDeleteProgram) fn_glDeleteProgram(program);
+    if (fn_glDeleteProgram) fn_glDeleteProgram(program); else VFLGLLogMissing("glDeleteProgram");
 }
 
 /* glDeleteQueries */
@@ -970,7 +970,7 @@ static void disp_glDeleteQueries(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &n, sizeof(n));
     GLuint *ids = NULL;
     VFL_READ_PTR(rd, (void**)&ids);
-    if (fn_glDeleteQueries) fn_glDeleteQueries(n, ids);
+    if (fn_glDeleteQueries) fn_glDeleteQueries(n, ids); else VFLGLLogMissing("glDeleteQueries");
 }
 
 /* glDeleteRenderbuffers */
@@ -981,7 +981,7 @@ static void disp_glDeleteRenderbuffers(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &n, sizeof(n));
     GLuint *renderbuffers = NULL;
     VFL_READ_PTR(rd, (void**)&renderbuffers);
-    if (fn_glDeleteRenderbuffers) fn_glDeleteRenderbuffers(n, renderbuffers);
+    if (fn_glDeleteRenderbuffers) fn_glDeleteRenderbuffers(n, renderbuffers); else VFLGLLogMissing("glDeleteRenderbuffers");
 }
 
 /* glDeleteShader */
@@ -990,7 +990,7 @@ static void disp_glDeleteShader(VFLStubReader *rd) {
     if (!fn_glDeleteShader) fn_glDeleteShader = (void(*)(GLuint))VFLGLLookup("glDeleteShader");
     GLuint shader;
     VFL_READ_SCALAR(rd, &shader, sizeof(shader));
-    if (fn_glDeleteShader) fn_glDeleteShader(shader);
+    if (fn_glDeleteShader) fn_glDeleteShader(shader); else VFLGLLogMissing("glDeleteShader");
 }
 
 /* glDeleteSync */
@@ -999,7 +999,7 @@ static void disp_glDeleteSync(VFLStubReader *rd) {
     if (!fn_glDeleteSync) fn_glDeleteSync = (void(*)(GLsync))VFLGLLookup("glDeleteSync");
     GLsync sync;
     VFL_READ_SCALAR(rd, &sync, sizeof(sync));
-    if (fn_glDeleteSync) fn_glDeleteSync(sync);
+    if (fn_glDeleteSync) fn_glDeleteSync(sync); else VFLGLLogMissing("glDeleteSync");
 }
 
 /* glDeleteTextures */
@@ -1010,7 +1010,7 @@ static void disp_glDeleteTextures(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &n, sizeof(n));
     GLuint *textures = NULL;
     VFL_READ_PTR(rd, (void**)&textures);
-    if (fn_glDeleteTextures) fn_glDeleteTextures(n, textures);
+    if (fn_glDeleteTextures) fn_glDeleteTextures(n, textures); else VFLGLLogMissing("glDeleteTextures");
 }
 
 /* glDeleteVertexArrays */
@@ -1021,7 +1021,7 @@ static void disp_glDeleteVertexArrays(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &n, sizeof(n));
     GLuint *arrays = NULL;
     VFL_READ_PTR(rd, (void**)&arrays);
-    if (fn_glDeleteVertexArrays) fn_glDeleteVertexArrays(n, arrays);
+    if (fn_glDeleteVertexArrays) fn_glDeleteVertexArrays(n, arrays); else VFLGLLogMissing("glDeleteVertexArrays");
 }
 
 /* glDepthFunc */
@@ -1030,7 +1030,7 @@ static void disp_glDepthFunc(VFLStubReader *rd) {
     if (!fn_glDepthFunc) fn_glDepthFunc = (void(*)(GLenum))VFLGLLookup("glDepthFunc");
     GLenum func;
     VFL_READ_SCALAR(rd, &func, sizeof(func));
-    if (fn_glDepthFunc) fn_glDepthFunc(func);
+    if (fn_glDepthFunc) fn_glDepthFunc(func); else VFLGLLogMissing("glDepthFunc");
 }
 
 /* glDepthMask */
@@ -1039,7 +1039,7 @@ static void disp_glDepthMask(VFLStubReader *rd) {
     if (!fn_glDepthMask) fn_glDepthMask = (void(*)(GLboolean))VFLGLLookup("glDepthMask");
     GLboolean flag;
     VFL_READ_SCALAR(rd, &flag, sizeof(flag));
-    if (fn_glDepthMask) fn_glDepthMask(flag);
+    if (fn_glDepthMask) fn_glDepthMask(flag); else VFLGLLogMissing("glDepthMask");
 }
 
 /* glDepthRange */
@@ -1050,7 +1050,7 @@ static void disp_glDepthRange(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &n, sizeof(n));
     GLdouble f;
     VFL_READ_SCALAR(rd, &f, sizeof(f));
-    if (fn_glDepthRange) fn_glDepthRange(n, f);
+    if (fn_glDepthRange) fn_glDepthRange(n, f); else VFLGLLogMissing("glDepthRange");
 }
 
 /* glDetachShader */
@@ -1061,7 +1061,7 @@ static void disp_glDetachShader(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &program, sizeof(program));
     GLuint shader;
     VFL_READ_SCALAR(rd, &shader, sizeof(shader));
-    if (fn_glDetachShader) fn_glDetachShader(program, shader);
+    if (fn_glDetachShader) fn_glDetachShader(program, shader); else VFLGLLogMissing("glDetachShader");
 }
 
 /* glDisable */
@@ -1070,7 +1070,7 @@ static void disp_glDisable(VFLStubReader *rd) {
     if (!fn_glDisable) fn_glDisable = (void(*)(GLenum))VFLGLLookup("glDisable");
     GLenum cap;
     VFL_READ_SCALAR(rd, &cap, sizeof(cap));
-    if (fn_glDisable) fn_glDisable(cap);
+    if (fn_glDisable) fn_glDisable(cap); else VFLGLLogMissing("glDisable");
 }
 
 /* glDisableClientState */
@@ -1079,7 +1079,7 @@ static void disp_glDisableClientState(VFLStubReader *rd) {
     if (!fn_glDisableClientState) fn_glDisableClientState = (void(*)(GLenum))VFLGLLookup("glDisableClientState");
     GLenum array;
     VFL_READ_SCALAR(rd, &array, sizeof(array));
-    if (fn_glDisableClientState) fn_glDisableClientState(array);
+    if (fn_glDisableClientState) fn_glDisableClientState(array); else VFLGLLogMissing("glDisableClientState");
 }
 
 /* glDisableVertexAttribArray */
@@ -1088,7 +1088,7 @@ static void disp_glDisableVertexAttribArray(VFLStubReader *rd) {
     if (!fn_glDisableVertexAttribArray) fn_glDisableVertexAttribArray = (void(*)(GLuint))VFLGLLookup("glDisableVertexAttribArray");
     GLuint index;
     VFL_READ_SCALAR(rd, &index, sizeof(index));
-    if (fn_glDisableVertexAttribArray) fn_glDisableVertexAttribArray(index);
+    if (fn_glDisableVertexAttribArray) fn_glDisableVertexAttribArray(index); else VFLGLLogMissing("glDisableVertexAttribArray");
 }
 
 /* glDisablei */
@@ -1099,7 +1099,7 @@ static void disp_glDisablei(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &target, sizeof(target));
     GLuint index;
     VFL_READ_SCALAR(rd, &index, sizeof(index));
-    if (fn_glDisablei) fn_glDisablei(target, index);
+    if (fn_glDisablei) fn_glDisablei(target, index); else VFLGLLogMissing("glDisablei");
 }
 
 /* glDrawArrays */
@@ -1112,7 +1112,7 @@ static void disp_glDrawArrays(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &first, sizeof(first));
     GLsizei count;
     VFL_READ_SCALAR(rd, &count, sizeof(count));
-    if (fn_glDrawArrays) fn_glDrawArrays(mode, first, count);
+    if (fn_glDrawArrays) fn_glDrawArrays(mode, first, count); else VFLGLLogMissing("glDrawArrays");
 }
 
 /* glDrawArraysInstanced */
@@ -1127,7 +1127,7 @@ static void disp_glDrawArraysInstanced(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &count, sizeof(count));
     GLsizei instancecount;
     VFL_READ_SCALAR(rd, &instancecount, sizeof(instancecount));
-    if (fn_glDrawArraysInstanced) fn_glDrawArraysInstanced(mode, first, count, instancecount);
+    if (fn_glDrawArraysInstanced) fn_glDrawArraysInstanced(mode, first, count, instancecount); else VFLGLLogMissing("glDrawArraysInstanced");
 }
 
 /* glDrawBuffer */
@@ -1136,7 +1136,7 @@ static void disp_glDrawBuffer(VFLStubReader *rd) {
     if (!fn_glDrawBuffer) fn_glDrawBuffer = (void(*)(GLenum))VFLGLLookup("glDrawBuffer");
     GLenum buf;
     VFL_READ_SCALAR(rd, &buf, sizeof(buf));
-    if (fn_glDrawBuffer) fn_glDrawBuffer(buf);
+    if (fn_glDrawBuffer) fn_glDrawBuffer(buf); else VFLGLLogMissing("glDrawBuffer");
 }
 
 /* glDrawBuffers */
@@ -1147,7 +1147,7 @@ static void disp_glDrawBuffers(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &n, sizeof(n));
     GLenum *bufs = NULL;
     VFL_READ_PTR(rd, (void**)&bufs);
-    if (fn_glDrawBuffers) fn_glDrawBuffers(n, bufs);
+    if (fn_glDrawBuffers) fn_glDrawBuffers(n, bufs); else VFLGLLogMissing("glDrawBuffers");
 }
 
 /* glDrawElements */
@@ -1162,7 +1162,7 @@ static void disp_glDrawElements(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &type, sizeof(type));
     GLvoid *indices = NULL;
     VFL_READ_PTR(rd, (void**)&indices);
-    if (fn_glDrawElements) fn_glDrawElements(mode, count, type, indices);
+    if (fn_glDrawElements) fn_glDrawElements(mode, count, type, indices); else VFLGLLogMissing("glDrawElements");
 }
 
 /* glDrawElementsBaseVertex */
@@ -1179,7 +1179,7 @@ static void disp_glDrawElementsBaseVertex(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&indices);
     GLint basevertex;
     VFL_READ_SCALAR(rd, &basevertex, sizeof(basevertex));
-    if (fn_glDrawElementsBaseVertex) fn_glDrawElementsBaseVertex(mode, count, type, indices, basevertex);
+    if (fn_glDrawElementsBaseVertex) fn_glDrawElementsBaseVertex(mode, count, type, indices, basevertex); else VFLGLLogMissing("glDrawElementsBaseVertex");
 }
 
 /* glDrawElementsInstanced */
@@ -1196,7 +1196,7 @@ static void disp_glDrawElementsInstanced(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&indices);
     GLsizei instancecount;
     VFL_READ_SCALAR(rd, &instancecount, sizeof(instancecount));
-    if (fn_glDrawElementsInstanced) fn_glDrawElementsInstanced(mode, count, type, indices, instancecount);
+    if (fn_glDrawElementsInstanced) fn_glDrawElementsInstanced(mode, count, type, indices, instancecount); else VFLGLLogMissing("glDrawElementsInstanced");
 }
 
 /* glDrawElementsInstancedBaseVertex */
@@ -1215,7 +1215,7 @@ static void disp_glDrawElementsInstancedBaseVertex(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &instancecount, sizeof(instancecount));
     GLint basevertex;
     VFL_READ_SCALAR(rd, &basevertex, sizeof(basevertex));
-    if (fn_glDrawElementsInstancedBaseVertex) fn_glDrawElementsInstancedBaseVertex(mode, count, type, indices, instancecount, basevertex);
+    if (fn_glDrawElementsInstancedBaseVertex) fn_glDrawElementsInstancedBaseVertex(mode, count, type, indices, instancecount, basevertex); else VFLGLLogMissing("glDrawElementsInstancedBaseVertex");
 }
 
 /* glDrawPixels */
@@ -1232,7 +1232,7 @@ static void disp_glDrawPixels(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &type, sizeof(type));
     GLvoid *pixels = NULL;
     VFL_READ_PTR(rd, (void**)&pixels);
-    if (fn_glDrawPixels) fn_glDrawPixels(width, height, format, type, pixels);
+    if (fn_glDrawPixels) fn_glDrawPixels(width, height, format, type, pixels); else VFLGLLogMissing("glDrawPixels");
 }
 
 /* glDrawRangeElements */
@@ -1251,7 +1251,7 @@ static void disp_glDrawRangeElements(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &type, sizeof(type));
     GLvoid *indices = NULL;
     VFL_READ_PTR(rd, (void**)&indices);
-    if (fn_glDrawRangeElements) fn_glDrawRangeElements(mode, start, end, count, type, indices);
+    if (fn_glDrawRangeElements) fn_glDrawRangeElements(mode, start, end, count, type, indices); else VFLGLLogMissing("glDrawRangeElements");
 }
 
 /* glDrawRangeElementsBaseVertex */
@@ -1272,7 +1272,7 @@ static void disp_glDrawRangeElementsBaseVertex(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&indices);
     GLint basevertex;
     VFL_READ_SCALAR(rd, &basevertex, sizeof(basevertex));
-    if (fn_glDrawRangeElementsBaseVertex) fn_glDrawRangeElementsBaseVertex(mode, start, end, count, type, indices, basevertex);
+    if (fn_glDrawRangeElementsBaseVertex) fn_glDrawRangeElementsBaseVertex(mode, start, end, count, type, indices, basevertex); else VFLGLLogMissing("glDrawRangeElementsBaseVertex");
 }
 
 /* glEdgeFlagPointer */
@@ -1283,7 +1283,7 @@ static void disp_glEdgeFlagPointer(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &stride, sizeof(stride));
     GLvoid *pointer = NULL;
     VFL_READ_PTR(rd, (void**)&pointer);
-    if (fn_glEdgeFlagPointer) fn_glEdgeFlagPointer(stride, pointer);
+    if (fn_glEdgeFlagPointer) fn_glEdgeFlagPointer(stride, pointer); else VFLGLLogMissing("glEdgeFlagPointer");
 }
 
 /* glEnable */
@@ -1292,7 +1292,7 @@ static void disp_glEnable(VFLStubReader *rd) {
     if (!fn_glEnable) fn_glEnable = (void(*)(GLenum))VFLGLLookup("glEnable");
     GLenum cap;
     VFL_READ_SCALAR(rd, &cap, sizeof(cap));
-    if (fn_glEnable) fn_glEnable(cap);
+    if (fn_glEnable) fn_glEnable(cap); else VFLGLLogMissing("glEnable");
 }
 
 /* glEnableClientState */
@@ -1301,7 +1301,7 @@ static void disp_glEnableClientState(VFLStubReader *rd) {
     if (!fn_glEnableClientState) fn_glEnableClientState = (void(*)(GLenum))VFLGLLookup("glEnableClientState");
     GLenum array;
     VFL_READ_SCALAR(rd, &array, sizeof(array));
-    if (fn_glEnableClientState) fn_glEnableClientState(array);
+    if (fn_glEnableClientState) fn_glEnableClientState(array); else VFLGLLogMissing("glEnableClientState");
 }
 
 /* glEnableVertexAttribArray */
@@ -1310,7 +1310,7 @@ static void disp_glEnableVertexAttribArray(VFLStubReader *rd) {
     if (!fn_glEnableVertexAttribArray) fn_glEnableVertexAttribArray = (void(*)(GLuint))VFLGLLookup("glEnableVertexAttribArray");
     GLuint index;
     VFL_READ_SCALAR(rd, &index, sizeof(index));
-    if (fn_glEnableVertexAttribArray) fn_glEnableVertexAttribArray(index);
+    if (fn_glEnableVertexAttribArray) fn_glEnableVertexAttribArray(index); else VFLGLLogMissing("glEnableVertexAttribArray");
 }
 
 /* glEnablei */
@@ -1321,21 +1321,21 @@ static void disp_glEnablei(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &target, sizeof(target));
     GLuint index;
     VFL_READ_SCALAR(rd, &index, sizeof(index));
-    if (fn_glEnablei) fn_glEnablei(target, index);
+    if (fn_glEnablei) fn_glEnablei(target, index); else VFLGLLogMissing("glEnablei");
 }
 
 /* glEndConditionalRender */
 static void (*fn_glEndConditionalRender)(void);
 static void disp_glEndConditionalRender(VFLStubReader *rd) {
     if (!fn_glEndConditionalRender) fn_glEndConditionalRender = (void(*)(void))VFLGLLookup("glEndConditionalRender");
-    if (fn_glEndConditionalRender) fn_glEndConditionalRender();
+    if (fn_glEndConditionalRender) fn_glEndConditionalRender(); else VFLGLLogMissing("glEndConditionalRender");
 }
 
 /* glEndList */
 static void (*fn_glEndList)(void);
 static void disp_glEndList(VFLStubReader *rd) {
     if (!fn_glEndList) fn_glEndList = (void(*)(void))VFLGLLookup("glEndList");
-    if (fn_glEndList) fn_glEndList();
+    if (fn_glEndList) fn_glEndList(); else VFLGLLogMissing("glEndList");
 }
 
 /* glEndQuery */
@@ -1344,14 +1344,14 @@ static void disp_glEndQuery(VFLStubReader *rd) {
     if (!fn_glEndQuery) fn_glEndQuery = (void(*)(GLenum))VFLGLLookup("glEndQuery");
     GLenum target;
     VFL_READ_SCALAR(rd, &target, sizeof(target));
-    if (fn_glEndQuery) fn_glEndQuery(target);
+    if (fn_glEndQuery) fn_glEndQuery(target); else VFLGLLogMissing("glEndQuery");
 }
 
 /* glEndTransformFeedback */
 static void (*fn_glEndTransformFeedback)(void);
 static void disp_glEndTransformFeedback(VFLStubReader *rd) {
     if (!fn_glEndTransformFeedback) fn_glEndTransformFeedback = (void(*)(void))VFLGLLookup("glEndTransformFeedback");
-    if (fn_glEndTransformFeedback) fn_glEndTransformFeedback();
+    if (fn_glEndTransformFeedback) fn_glEndTransformFeedback(); else VFLGLLogMissing("glEndTransformFeedback");
 }
 
 /* glEvalCoord1d */
@@ -1360,7 +1360,7 @@ static void disp_glEvalCoord1d(VFLStubReader *rd) {
     if (!fn_glEvalCoord1d) fn_glEvalCoord1d = (void(*)(GLdouble))VFLGLLookup("glEvalCoord1d");
     GLdouble u;
     VFL_READ_SCALAR(rd, &u, sizeof(u));
-    if (fn_glEvalCoord1d) fn_glEvalCoord1d(u);
+    if (fn_glEvalCoord1d) fn_glEvalCoord1d(u); else VFLGLLogMissing("glEvalCoord1d");
 }
 
 /* glEvalCoord1dv */
@@ -1369,7 +1369,7 @@ static void disp_glEvalCoord1dv(VFLStubReader *rd) {
     if (!fn_glEvalCoord1dv) fn_glEvalCoord1dv = (void(*)(GLdouble*))VFLGLLookup("glEvalCoord1dv");
     GLdouble *u = NULL;
     VFL_READ_PTR(rd, (void**)&u);
-    if (fn_glEvalCoord1dv) fn_glEvalCoord1dv(u);
+    if (fn_glEvalCoord1dv) fn_glEvalCoord1dv(u); else VFLGLLogMissing("glEvalCoord1dv");
 }
 
 /* glEvalCoord1f */
@@ -1378,7 +1378,7 @@ static void disp_glEvalCoord1f(VFLStubReader *rd) {
     if (!fn_glEvalCoord1f) fn_glEvalCoord1f = (void(*)(GLfloat))VFLGLLookup("glEvalCoord1f");
     GLfloat u;
     VFL_READ_SCALAR(rd, &u, sizeof(u));
-    if (fn_glEvalCoord1f) fn_glEvalCoord1f(u);
+    if (fn_glEvalCoord1f) fn_glEvalCoord1f(u); else VFLGLLogMissing("glEvalCoord1f");
 }
 
 /* glEvalCoord1fv */
@@ -1387,7 +1387,7 @@ static void disp_glEvalCoord1fv(VFLStubReader *rd) {
     if (!fn_glEvalCoord1fv) fn_glEvalCoord1fv = (void(*)(GLfloat*))VFLGLLookup("glEvalCoord1fv");
     GLfloat *u = NULL;
     VFL_READ_PTR(rd, (void**)&u);
-    if (fn_glEvalCoord1fv) fn_glEvalCoord1fv(u);
+    if (fn_glEvalCoord1fv) fn_glEvalCoord1fv(u); else VFLGLLogMissing("glEvalCoord1fv");
 }
 
 /* glEvalCoord2d */
@@ -1398,7 +1398,7 @@ static void disp_glEvalCoord2d(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &u, sizeof(u));
     GLdouble v;
     VFL_READ_SCALAR(rd, &v, sizeof(v));
-    if (fn_glEvalCoord2d) fn_glEvalCoord2d(u, v);
+    if (fn_glEvalCoord2d) fn_glEvalCoord2d(u, v); else VFLGLLogMissing("glEvalCoord2d");
 }
 
 /* glEvalCoord2dv */
@@ -1407,7 +1407,7 @@ static void disp_glEvalCoord2dv(VFLStubReader *rd) {
     if (!fn_glEvalCoord2dv) fn_glEvalCoord2dv = (void(*)(GLdouble*))VFLGLLookup("glEvalCoord2dv");
     GLdouble *u = NULL;
     VFL_READ_PTR(rd, (void**)&u);
-    if (fn_glEvalCoord2dv) fn_glEvalCoord2dv(u);
+    if (fn_glEvalCoord2dv) fn_glEvalCoord2dv(u); else VFLGLLogMissing("glEvalCoord2dv");
 }
 
 /* glEvalCoord2f */
@@ -1418,7 +1418,7 @@ static void disp_glEvalCoord2f(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &u, sizeof(u));
     GLfloat v;
     VFL_READ_SCALAR(rd, &v, sizeof(v));
-    if (fn_glEvalCoord2f) fn_glEvalCoord2f(u, v);
+    if (fn_glEvalCoord2f) fn_glEvalCoord2f(u, v); else VFLGLLogMissing("glEvalCoord2f");
 }
 
 /* glEvalCoord2fv */
@@ -1427,7 +1427,7 @@ static void disp_glEvalCoord2fv(VFLStubReader *rd) {
     if (!fn_glEvalCoord2fv) fn_glEvalCoord2fv = (void(*)(GLfloat*))VFLGLLookup("glEvalCoord2fv");
     GLfloat *u = NULL;
     VFL_READ_PTR(rd, (void**)&u);
-    if (fn_glEvalCoord2fv) fn_glEvalCoord2fv(u);
+    if (fn_glEvalCoord2fv) fn_glEvalCoord2fv(u); else VFLGLLogMissing("glEvalCoord2fv");
 }
 
 /* glEvalMesh1 */
@@ -1440,7 +1440,7 @@ static void disp_glEvalMesh1(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &i1, sizeof(i1));
     GLint i2;
     VFL_READ_SCALAR(rd, &i2, sizeof(i2));
-    if (fn_glEvalMesh1) fn_glEvalMesh1(mode, i1, i2);
+    if (fn_glEvalMesh1) fn_glEvalMesh1(mode, i1, i2); else VFLGLLogMissing("glEvalMesh1");
 }
 
 /* glEvalMesh2 */
@@ -1457,7 +1457,7 @@ static void disp_glEvalMesh2(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &j1, sizeof(j1));
     GLint j2;
     VFL_READ_SCALAR(rd, &j2, sizeof(j2));
-    if (fn_glEvalMesh2) fn_glEvalMesh2(mode, i1, i2, j1, j2);
+    if (fn_glEvalMesh2) fn_glEvalMesh2(mode, i1, i2, j1, j2); else VFLGLLogMissing("glEvalMesh2");
 }
 
 /* glEvalPoint1 */
@@ -1466,7 +1466,7 @@ static void disp_glEvalPoint1(VFLStubReader *rd) {
     if (!fn_glEvalPoint1) fn_glEvalPoint1 = (void(*)(GLint))VFLGLLookup("glEvalPoint1");
     GLint i;
     VFL_READ_SCALAR(rd, &i, sizeof(i));
-    if (fn_glEvalPoint1) fn_glEvalPoint1(i);
+    if (fn_glEvalPoint1) fn_glEvalPoint1(i); else VFLGLLogMissing("glEvalPoint1");
 }
 
 /* glEvalPoint2 */
@@ -1477,7 +1477,7 @@ static void disp_glEvalPoint2(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &i, sizeof(i));
     GLint j;
     VFL_READ_SCALAR(rd, &j, sizeof(j));
-    if (fn_glEvalPoint2) fn_glEvalPoint2(i, j);
+    if (fn_glEvalPoint2) fn_glEvalPoint2(i, j); else VFLGLLogMissing("glEvalPoint2");
 }
 
 /* glFeedbackBuffer */
@@ -1490,7 +1490,7 @@ static void disp_glFeedbackBuffer(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &type, sizeof(type));
     GLfloat *buffer = NULL;
     VFL_READ_PTR(rd, (void**)&buffer);
-    if (fn_glFeedbackBuffer) fn_glFeedbackBuffer(size, type, buffer);
+    if (fn_glFeedbackBuffer) fn_glFeedbackBuffer(size, type, buffer); else VFLGLLogMissing("glFeedbackBuffer");
 }
 
 /* glFenceSync */
@@ -1501,21 +1501,21 @@ static void disp_glFenceSync(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &condition, sizeof(condition));
     GLbitfield flags;
     VFL_READ_SCALAR(rd, &flags, sizeof(flags));
-    if (fn_glFenceSync) { GLsync _r = fn_glFenceSync(condition, flags); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glFenceSync) { GLsync _r = fn_glFenceSync(condition, flags); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glFenceSync");
 }
 
 /* glFinish */
 static void (*fn_glFinish)(void);
 static void disp_glFinish(VFLStubReader *rd) {
     if (!fn_glFinish) fn_glFinish = (void(*)(void))VFLGLLookup("glFinish");
-    if (fn_glFinish) fn_glFinish();
+    if (fn_glFinish) fn_glFinish(); else VFLGLLogMissing("glFinish");
 }
 
 /* glFlush */
 static void (*fn_glFlush)(void);
 static void disp_glFlush(VFLStubReader *rd) {
     if (!fn_glFlush) fn_glFlush = (void(*)(void))VFLGLLookup("glFlush");
-    if (fn_glFlush) fn_glFlush();
+    if (fn_glFlush) fn_glFlush(); else VFLGLLogMissing("glFlush");
 }
 
 /* glFlushMappedBufferRange */
@@ -1528,7 +1528,7 @@ static void disp_glFlushMappedBufferRange(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &offset, sizeof(offset));
     GLsizeiptr length;
     VFL_READ_SCALAR(rd, &length, sizeof(length));
-    if (fn_glFlushMappedBufferRange) fn_glFlushMappedBufferRange(target, offset, length);
+    if (fn_glFlushMappedBufferRange) fn_glFlushMappedBufferRange(target, offset, length); else VFLGLLogMissing("glFlushMappedBufferRange");
 }
 
 /* glFogCoordPointer */
@@ -1541,7 +1541,7 @@ static void disp_glFogCoordPointer(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &stride, sizeof(stride));
     GLvoid *pointer = NULL;
     VFL_READ_PTR(rd, (void**)&pointer);
-    if (fn_glFogCoordPointer) fn_glFogCoordPointer(type, stride, pointer);
+    if (fn_glFogCoordPointer) fn_glFogCoordPointer(type, stride, pointer); else VFLGLLogMissing("glFogCoordPointer");
 }
 
 /* glFogf */
@@ -1552,7 +1552,7 @@ static void disp_glFogf(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glFogf) fn_glFogf(pname, param);
+    if (fn_glFogf) fn_glFogf(pname, param); else VFLGLLogMissing("glFogf");
 }
 
 /* glFogfv */
@@ -1563,7 +1563,7 @@ static void disp_glFogfv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glFogfv) fn_glFogfv(pname, params);
+    if (fn_glFogfv) fn_glFogfv(pname, params); else VFLGLLogMissing("glFogfv");
 }
 
 /* glFogi */
@@ -1574,7 +1574,7 @@ static void disp_glFogi(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glFogi) fn_glFogi(pname, param);
+    if (fn_glFogi) fn_glFogi(pname, param); else VFLGLLogMissing("glFogi");
 }
 
 /* glFogiv */
@@ -1585,7 +1585,7 @@ static void disp_glFogiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glFogiv) fn_glFogiv(pname, params);
+    if (fn_glFogiv) fn_glFogiv(pname, params); else VFLGLLogMissing("glFogiv");
 }
 
 /* glFramebufferRenderbuffer */
@@ -1600,7 +1600,7 @@ static void disp_glFramebufferRenderbuffer(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &renderbuffertarget, sizeof(renderbuffertarget));
     GLuint renderbuffer;
     VFL_READ_SCALAR(rd, &renderbuffer, sizeof(renderbuffer));
-    if (fn_glFramebufferRenderbuffer) fn_glFramebufferRenderbuffer(target, attachment, renderbuffertarget, renderbuffer);
+    if (fn_glFramebufferRenderbuffer) fn_glFramebufferRenderbuffer(target, attachment, renderbuffertarget, renderbuffer); else VFLGLLogMissing("glFramebufferRenderbuffer");
 }
 
 /* glFramebufferTexture */
@@ -1615,7 +1615,7 @@ static void disp_glFramebufferTexture(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &texture, sizeof(texture));
     GLint level;
     VFL_READ_SCALAR(rd, &level, sizeof(level));
-    if (fn_glFramebufferTexture) fn_glFramebufferTexture(target, attachment, texture, level);
+    if (fn_glFramebufferTexture) fn_glFramebufferTexture(target, attachment, texture, level); else VFLGLLogMissing("glFramebufferTexture");
 }
 
 /* glFramebufferTexture1D */
@@ -1632,7 +1632,7 @@ static void disp_glFramebufferTexture1D(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &texture, sizeof(texture));
     GLint level;
     VFL_READ_SCALAR(rd, &level, sizeof(level));
-    if (fn_glFramebufferTexture1D) fn_glFramebufferTexture1D(target, attachment, textarget, texture, level);
+    if (fn_glFramebufferTexture1D) fn_glFramebufferTexture1D(target, attachment, textarget, texture, level); else VFLGLLogMissing("glFramebufferTexture1D");
 }
 
 /* glFramebufferTexture2D */
@@ -1649,7 +1649,7 @@ static void disp_glFramebufferTexture2D(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &texture, sizeof(texture));
     GLint level;
     VFL_READ_SCALAR(rd, &level, sizeof(level));
-    if (fn_glFramebufferTexture2D) fn_glFramebufferTexture2D(target, attachment, textarget, texture, level);
+    if (fn_glFramebufferTexture2D) fn_glFramebufferTexture2D(target, attachment, textarget, texture, level); else VFLGLLogMissing("glFramebufferTexture2D");
 }
 
 /* glFramebufferTexture3D */
@@ -1668,7 +1668,7 @@ static void disp_glFramebufferTexture3D(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &level, sizeof(level));
     GLint zoffset;
     VFL_READ_SCALAR(rd, &zoffset, sizeof(zoffset));
-    if (fn_glFramebufferTexture3D) fn_glFramebufferTexture3D(target, attachment, textarget, texture, level, zoffset);
+    if (fn_glFramebufferTexture3D) fn_glFramebufferTexture3D(target, attachment, textarget, texture, level, zoffset); else VFLGLLogMissing("glFramebufferTexture3D");
 }
 
 /* glFramebufferTextureLayer */
@@ -1685,7 +1685,7 @@ static void disp_glFramebufferTextureLayer(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &level, sizeof(level));
     GLint layer;
     VFL_READ_SCALAR(rd, &layer, sizeof(layer));
-    if (fn_glFramebufferTextureLayer) fn_glFramebufferTextureLayer(target, attachment, texture, level, layer);
+    if (fn_glFramebufferTextureLayer) fn_glFramebufferTextureLayer(target, attachment, texture, level, layer); else VFLGLLogMissing("glFramebufferTextureLayer");
 }
 
 /* glFrontFace */
@@ -1694,7 +1694,7 @@ static void disp_glFrontFace(VFLStubReader *rd) {
     if (!fn_glFrontFace) fn_glFrontFace = (void(*)(GLenum))VFLGLLookup("glFrontFace");
     GLenum mode;
     VFL_READ_SCALAR(rd, &mode, sizeof(mode));
-    if (fn_glFrontFace) fn_glFrontFace(mode);
+    if (fn_glFrontFace) fn_glFrontFace(mode); else VFLGLLogMissing("glFrontFace");
 }
 
 /* glFrustum */
@@ -1713,7 +1713,7 @@ static void disp_glFrustum(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &zNear, sizeof(zNear));
     GLdouble zFar;
     VFL_READ_SCALAR(rd, &zFar, sizeof(zFar));
-    if (fn_glFrustum) fn_glFrustum(left, right, bottom, top, zNear, zFar);
+    if (fn_glFrustum) fn_glFrustum(left, right, bottom, top, zNear, zFar); else VFLGLLogMissing("glFrustum");
 }
 
 /* glGenBuffers */
@@ -1724,7 +1724,7 @@ static void disp_glGenBuffers(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &n, sizeof(n));
     GLuint *buffers = NULL;
     VFL_READ_PTR(rd, (void**)&buffers);
-    if (fn_glGenBuffers) fn_glGenBuffers(n, buffers);
+    if (fn_glGenBuffers) fn_glGenBuffers(n, buffers); else VFLGLLogMissing("glGenBuffers");
 }
 
 /* glGenFramebuffers */
@@ -1735,7 +1735,7 @@ static void disp_glGenFramebuffers(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &n, sizeof(n));
     GLuint *framebuffers = NULL;
     VFL_READ_PTR(rd, (void**)&framebuffers);
-    if (fn_glGenFramebuffers) fn_glGenFramebuffers(n, framebuffers);
+    if (fn_glGenFramebuffers) fn_glGenFramebuffers(n, framebuffers); else VFLGLLogMissing("glGenFramebuffers");
 }
 
 /* glGenLists */
@@ -1744,7 +1744,7 @@ static void disp_glGenLists(VFLStubReader *rd) {
     if (!fn_glGenLists) fn_glGenLists = (GLuint(*)(GLsizei))VFLGLLookup("glGenLists");
     GLsizei range;
     VFL_READ_SCALAR(rd, &range, sizeof(range));
-    if (fn_glGenLists) { GLuint _r = fn_glGenLists(range); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glGenLists) { GLuint _r = fn_glGenLists(range); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glGenLists");
 }
 
 /* glGenQueries */
@@ -1755,7 +1755,7 @@ static void disp_glGenQueries(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &n, sizeof(n));
     GLuint *ids = NULL;
     VFL_READ_PTR(rd, (void**)&ids);
-    if (fn_glGenQueries) fn_glGenQueries(n, ids);
+    if (fn_glGenQueries) fn_glGenQueries(n, ids); else VFLGLLogMissing("glGenQueries");
 }
 
 /* glGenRenderbuffers */
@@ -1766,7 +1766,7 @@ static void disp_glGenRenderbuffers(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &n, sizeof(n));
     GLuint *renderbuffers = NULL;
     VFL_READ_PTR(rd, (void**)&renderbuffers);
-    if (fn_glGenRenderbuffers) fn_glGenRenderbuffers(n, renderbuffers);
+    if (fn_glGenRenderbuffers) fn_glGenRenderbuffers(n, renderbuffers); else VFLGLLogMissing("glGenRenderbuffers");
 }
 
 /* glGenTextures */
@@ -1777,7 +1777,7 @@ static void disp_glGenTextures(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &n, sizeof(n));
     GLuint *textures = NULL;
     VFL_READ_PTR(rd, (void**)&textures);
-    if (fn_glGenTextures) fn_glGenTextures(n, textures);
+    if (fn_glGenTextures) fn_glGenTextures(n, textures); else VFLGLLogMissing("glGenTextures");
 }
 
 /* glGenVertexArrays */
@@ -1788,7 +1788,7 @@ static void disp_glGenVertexArrays(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &n, sizeof(n));
     GLuint *arrays = NULL;
     VFL_READ_PTR(rd, (void**)&arrays);
-    if (fn_glGenVertexArrays) fn_glGenVertexArrays(n, arrays);
+    if (fn_glGenVertexArrays) fn_glGenVertexArrays(n, arrays); else VFLGLLogMissing("glGenVertexArrays");
 }
 
 /* glGenerateMipmap */
@@ -1797,7 +1797,7 @@ static void disp_glGenerateMipmap(VFLStubReader *rd) {
     if (!fn_glGenerateMipmap) fn_glGenerateMipmap = (void(*)(GLenum))VFLGLLookup("glGenerateMipmap");
     GLenum target;
     VFL_READ_SCALAR(rd, &target, sizeof(target));
-    if (fn_glGenerateMipmap) fn_glGenerateMipmap(target);
+    if (fn_glGenerateMipmap) fn_glGenerateMipmap(target); else VFLGLLogMissing("glGenerateMipmap");
 }
 
 /* glGetActiveAttrib */
@@ -1818,7 +1818,7 @@ static void disp_glGetActiveAttrib(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&type);
     GLchar *name = NULL;
     VFL_READ_PTR(rd, (void**)&name);
-    if (fn_glGetActiveAttrib) fn_glGetActiveAttrib(program, index, bufSize, length, size, type, name);
+    if (fn_glGetActiveAttrib) fn_glGetActiveAttrib(program, index, bufSize, length, size, type, name); else VFLGLLogMissing("glGetActiveAttrib");
 }
 
 /* glGetActiveUniform */
@@ -1839,7 +1839,7 @@ static void disp_glGetActiveUniform(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&type);
     GLchar *name = NULL;
     VFL_READ_PTR(rd, (void**)&name);
-    if (fn_glGetActiveUniform) fn_glGetActiveUniform(program, index, bufSize, length, size, type, name);
+    if (fn_glGetActiveUniform) fn_glGetActiveUniform(program, index, bufSize, length, size, type, name); else VFLGLLogMissing("glGetActiveUniform");
 }
 
 /* glGetActiveUniformBlockName */
@@ -1856,7 +1856,7 @@ static void disp_glGetActiveUniformBlockName(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&length);
     GLchar *uniformBlockName = NULL;
     VFL_READ_PTR(rd, (void**)&uniformBlockName);
-    if (fn_glGetActiveUniformBlockName) fn_glGetActiveUniformBlockName(program, uniformBlockIndex, bufSize, length, uniformBlockName);
+    if (fn_glGetActiveUniformBlockName) fn_glGetActiveUniformBlockName(program, uniformBlockIndex, bufSize, length, uniformBlockName); else VFLGLLogMissing("glGetActiveUniformBlockName");
 }
 
 /* glGetActiveUniformBlockiv */
@@ -1871,7 +1871,7 @@ static void disp_glGetActiveUniformBlockiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetActiveUniformBlockiv) fn_glGetActiveUniformBlockiv(program, uniformBlockIndex, pname, params);
+    if (fn_glGetActiveUniformBlockiv) fn_glGetActiveUniformBlockiv(program, uniformBlockIndex, pname, params); else VFLGLLogMissing("glGetActiveUniformBlockiv");
 }
 
 /* glGetActiveUniformName */
@@ -1888,7 +1888,7 @@ static void disp_glGetActiveUniformName(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&length);
     GLchar *uniformName = NULL;
     VFL_READ_PTR(rd, (void**)&uniformName);
-    if (fn_glGetActiveUniformName) fn_glGetActiveUniformName(program, uniformIndex, bufSize, length, uniformName);
+    if (fn_glGetActiveUniformName) fn_glGetActiveUniformName(program, uniformIndex, bufSize, length, uniformName); else VFLGLLogMissing("glGetActiveUniformName");
 }
 
 /* glGetActiveUniformsiv */
@@ -1905,7 +1905,7 @@ static void disp_glGetActiveUniformsiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetActiveUniformsiv) fn_glGetActiveUniformsiv(program, uniformCount, uniformIndices, pname, params);
+    if (fn_glGetActiveUniformsiv) fn_glGetActiveUniformsiv(program, uniformCount, uniformIndices, pname, params); else VFLGLLogMissing("glGetActiveUniformsiv");
 }
 
 /* glGetAttachedShaders */
@@ -1920,7 +1920,7 @@ static void disp_glGetAttachedShaders(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&count);
     GLuint *shaders = NULL;
     VFL_READ_PTR(rd, (void**)&shaders);
-    if (fn_glGetAttachedShaders) fn_glGetAttachedShaders(program, maxCount, count, shaders);
+    if (fn_glGetAttachedShaders) fn_glGetAttachedShaders(program, maxCount, count, shaders); else VFLGLLogMissing("glGetAttachedShaders");
 }
 
 /* glGetAttribLocation */
@@ -1931,7 +1931,7 @@ static void disp_glGetAttribLocation(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &program, sizeof(program));
     GLchar *name = NULL;
     VFL_READ_PTR(rd, (void**)&name);
-    if (fn_glGetAttribLocation) { GLint _r = fn_glGetAttribLocation(program, name); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glGetAttribLocation) { GLint _r = fn_glGetAttribLocation(program, name); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glGetAttribLocation");
 }
 
 /* glGetBooleani_v */
@@ -1944,7 +1944,7 @@ static void disp_glGetBooleani_v(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLboolean *data = NULL;
     VFL_READ_PTR(rd, (void**)&data);
-    if (fn_glGetBooleani_v) fn_glGetBooleani_v(target, index, data);
+    if (fn_glGetBooleani_v) fn_glGetBooleani_v(target, index, data); else VFLGLLogMissing("glGetBooleani_v");
 }
 
 /* glGetBooleanv */
@@ -1955,7 +1955,7 @@ static void disp_glGetBooleanv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLboolean *data = NULL;
     VFL_READ_PTR(rd, (void**)&data);
-    if (fn_glGetBooleanv) fn_glGetBooleanv(pname, data);
+    if (fn_glGetBooleanv) fn_glGetBooleanv(pname, data); else VFLGLLogMissing("glGetBooleanv");
 }
 
 /* glGetBufferParameteri64v */
@@ -1968,7 +1968,7 @@ static void disp_glGetBufferParameteri64v(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint64 *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetBufferParameteri64v) fn_glGetBufferParameteri64v(target, pname, params);
+    if (fn_glGetBufferParameteri64v) fn_glGetBufferParameteri64v(target, pname, params); else VFLGLLogMissing("glGetBufferParameteri64v");
 }
 
 /* glGetBufferParameteriv */
@@ -1981,7 +1981,7 @@ static void disp_glGetBufferParameteriv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetBufferParameteriv) fn_glGetBufferParameteriv(target, pname, params);
+    if (fn_glGetBufferParameteriv) fn_glGetBufferParameteriv(target, pname, params); else VFLGLLogMissing("glGetBufferParameteriv");
 }
 
 /* glGetBufferPointerv */
@@ -1994,7 +1994,7 @@ static void disp_glGetBufferPointerv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLvoid *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetBufferPointerv) fn_glGetBufferPointerv(target, pname, params);
+    if (fn_glGetBufferPointerv) fn_glGetBufferPointerv(target, pname, params); else VFLGLLogMissing("glGetBufferPointerv");
 }
 
 /* glGetBufferSubData */
@@ -2009,7 +2009,7 @@ static void disp_glGetBufferSubData(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &size, sizeof(size));
     GLvoid *data = NULL;
     VFL_READ_PTR(rd, (void**)&data);
-    if (fn_glGetBufferSubData) fn_glGetBufferSubData(target, offset, size, data);
+    if (fn_glGetBufferSubData) fn_glGetBufferSubData(target, offset, size, data); else VFLGLLogMissing("glGetBufferSubData");
 }
 
 /* glGetClipPlane */
@@ -2020,7 +2020,7 @@ static void disp_glGetClipPlane(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &plane, sizeof(plane));
     GLdouble *equation = NULL;
     VFL_READ_PTR(rd, (void**)&equation);
-    if (fn_glGetClipPlane) fn_glGetClipPlane(plane, equation);
+    if (fn_glGetClipPlane) fn_glGetClipPlane(plane, equation); else VFLGLLogMissing("glGetClipPlane");
 }
 
 /* glGetCompressedTexImage */
@@ -2033,7 +2033,7 @@ static void disp_glGetCompressedTexImage(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &level, sizeof(level));
     GLvoid *img = NULL;
     VFL_READ_PTR(rd, (void**)&img);
-    if (fn_glGetCompressedTexImage) fn_glGetCompressedTexImage(target, level, img);
+    if (fn_glGetCompressedTexImage) fn_glGetCompressedTexImage(target, level, img); else VFLGLLogMissing("glGetCompressedTexImage");
 }
 
 /* glGetDoublev */
@@ -2044,14 +2044,14 @@ static void disp_glGetDoublev(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLdouble *data = NULL;
     VFL_READ_PTR(rd, (void**)&data);
-    if (fn_glGetDoublev) fn_glGetDoublev(pname, data);
+    if (fn_glGetDoublev) fn_glGetDoublev(pname, data); else VFLGLLogMissing("glGetDoublev");
 }
 
 /* glGetError */
 static GLenum (*fn_glGetError)(void);
 static void disp_glGetError(VFLStubReader *rd) {
     if (!fn_glGetError) fn_glGetError = (GLenum(*)(void))VFLGLLookup("glGetError");
-    if (fn_glGetError) { GLenum _r = fn_glGetError(); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glGetError) { GLenum _r = fn_glGetError(); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glGetError");
 }
 
 /* glGetFloatv */
@@ -2062,7 +2062,7 @@ static void disp_glGetFloatv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat *data = NULL;
     VFL_READ_PTR(rd, (void**)&data);
-    if (fn_glGetFloatv) fn_glGetFloatv(pname, data);
+    if (fn_glGetFloatv) fn_glGetFloatv(pname, data); else VFLGLLogMissing("glGetFloatv");
 }
 
 /* glGetFragDataLocation */
@@ -2073,7 +2073,7 @@ static void disp_glGetFragDataLocation(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &program, sizeof(program));
     GLchar *name = NULL;
     VFL_READ_PTR(rd, (void**)&name);
-    if (fn_glGetFragDataLocation) { GLint _r = fn_glGetFragDataLocation(program, name); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glGetFragDataLocation) { GLint _r = fn_glGetFragDataLocation(program, name); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glGetFragDataLocation");
 }
 
 /* glGetFramebufferAttachmentParameteriv */
@@ -2088,7 +2088,7 @@ static void disp_glGetFramebufferAttachmentParameteriv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetFramebufferAttachmentParameteriv) fn_glGetFramebufferAttachmentParameteriv(target, attachment, pname, params);
+    if (fn_glGetFramebufferAttachmentParameteriv) fn_glGetFramebufferAttachmentParameteriv(target, attachment, pname, params); else VFLGLLogMissing("glGetFramebufferAttachmentParameteriv");
 }
 
 /* glGetInteger64i_v */
@@ -2101,7 +2101,7 @@ static void disp_glGetInteger64i_v(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLint64 *data = NULL;
     VFL_READ_PTR(rd, (void**)&data);
-    if (fn_glGetInteger64i_v) fn_glGetInteger64i_v(target, index, data);
+    if (fn_glGetInteger64i_v) fn_glGetInteger64i_v(target, index, data); else VFLGLLogMissing("glGetInteger64i_v");
 }
 
 /* glGetInteger64v */
@@ -2112,7 +2112,7 @@ static void disp_glGetInteger64v(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint64 *data = NULL;
     VFL_READ_PTR(rd, (void**)&data);
-    if (fn_glGetInteger64v) fn_glGetInteger64v(pname, data);
+    if (fn_glGetInteger64v) fn_glGetInteger64v(pname, data); else VFLGLLogMissing("glGetInteger64v");
 }
 
 /* glGetIntegeri_v */
@@ -2125,7 +2125,7 @@ static void disp_glGetIntegeri_v(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLint *data = NULL;
     VFL_READ_PTR(rd, (void**)&data);
-    if (fn_glGetIntegeri_v) fn_glGetIntegeri_v(target, index, data);
+    if (fn_glGetIntegeri_v) fn_glGetIntegeri_v(target, index, data); else VFLGLLogMissing("glGetIntegeri_v");
 }
 
 /* glGetIntegerv */
@@ -2136,7 +2136,7 @@ static void disp_glGetIntegerv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *data = NULL;
     VFL_READ_PTR(rd, (void**)&data);
-    if (fn_glGetIntegerv) fn_glGetIntegerv(pname, data);
+    if (fn_glGetIntegerv) fn_glGetIntegerv(pname, data); else VFLGLLogMissing("glGetIntegerv");
 }
 
 /* glGetLightfv */
@@ -2149,7 +2149,7 @@ static void disp_glGetLightfv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetLightfv) fn_glGetLightfv(light, pname, params);
+    if (fn_glGetLightfv) fn_glGetLightfv(light, pname, params); else VFLGLLogMissing("glGetLightfv");
 }
 
 /* glGetLightiv */
@@ -2162,7 +2162,7 @@ static void disp_glGetLightiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetLightiv) fn_glGetLightiv(light, pname, params);
+    if (fn_glGetLightiv) fn_glGetLightiv(light, pname, params); else VFLGLLogMissing("glGetLightiv");
 }
 
 /* glGetMapdv */
@@ -2175,7 +2175,7 @@ static void disp_glGetMapdv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &query, sizeof(query));
     GLdouble *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glGetMapdv) fn_glGetMapdv(target, query, v);
+    if (fn_glGetMapdv) fn_glGetMapdv(target, query, v); else VFLGLLogMissing("glGetMapdv");
 }
 
 /* glGetMapfv */
@@ -2188,7 +2188,7 @@ static void disp_glGetMapfv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &query, sizeof(query));
     GLfloat *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glGetMapfv) fn_glGetMapfv(target, query, v);
+    if (fn_glGetMapfv) fn_glGetMapfv(target, query, v); else VFLGLLogMissing("glGetMapfv");
 }
 
 /* glGetMapiv */
@@ -2201,7 +2201,7 @@ static void disp_glGetMapiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &query, sizeof(query));
     GLint *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glGetMapiv) fn_glGetMapiv(target, query, v);
+    if (fn_glGetMapiv) fn_glGetMapiv(target, query, v); else VFLGLLogMissing("glGetMapiv");
 }
 
 /* glGetMaterialfv */
@@ -2214,7 +2214,7 @@ static void disp_glGetMaterialfv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetMaterialfv) fn_glGetMaterialfv(face, pname, params);
+    if (fn_glGetMaterialfv) fn_glGetMaterialfv(face, pname, params); else VFLGLLogMissing("glGetMaterialfv");
 }
 
 /* glGetMaterialiv */
@@ -2227,7 +2227,7 @@ static void disp_glGetMaterialiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetMaterialiv) fn_glGetMaterialiv(face, pname, params);
+    if (fn_glGetMaterialiv) fn_glGetMaterialiv(face, pname, params); else VFLGLLogMissing("glGetMaterialiv");
 }
 
 /* glGetMultisamplefv */
@@ -2240,7 +2240,7 @@ static void disp_glGetMultisamplefv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLfloat *val = NULL;
     VFL_READ_PTR(rd, (void**)&val);
-    if (fn_glGetMultisamplefv) fn_glGetMultisamplefv(pname, index, val);
+    if (fn_glGetMultisamplefv) fn_glGetMultisamplefv(pname, index, val); else VFLGLLogMissing("glGetMultisamplefv");
 }
 
 /* glGetPixelMapfv */
@@ -2251,7 +2251,7 @@ static void disp_glGetPixelMapfv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &map, sizeof(map));
     GLfloat *values = NULL;
     VFL_READ_PTR(rd, (void**)&values);
-    if (fn_glGetPixelMapfv) fn_glGetPixelMapfv(map, values);
+    if (fn_glGetPixelMapfv) fn_glGetPixelMapfv(map, values); else VFLGLLogMissing("glGetPixelMapfv");
 }
 
 /* glGetPixelMapuiv */
@@ -2262,7 +2262,7 @@ static void disp_glGetPixelMapuiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &map, sizeof(map));
     GLuint *values = NULL;
     VFL_READ_PTR(rd, (void**)&values);
-    if (fn_glGetPixelMapuiv) fn_glGetPixelMapuiv(map, values);
+    if (fn_glGetPixelMapuiv) fn_glGetPixelMapuiv(map, values); else VFLGLLogMissing("glGetPixelMapuiv");
 }
 
 /* glGetPixelMapusv */
@@ -2273,7 +2273,7 @@ static void disp_glGetPixelMapusv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &map, sizeof(map));
     GLushort *values = NULL;
     VFL_READ_PTR(rd, (void**)&values);
-    if (fn_glGetPixelMapusv) fn_glGetPixelMapusv(map, values);
+    if (fn_glGetPixelMapusv) fn_glGetPixelMapusv(map, values); else VFLGLLogMissing("glGetPixelMapusv");
 }
 
 /* glGetPointerv */
@@ -2284,7 +2284,7 @@ static void disp_glGetPointerv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLvoid *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetPointerv) fn_glGetPointerv(pname, params);
+    if (fn_glGetPointerv) fn_glGetPointerv(pname, params); else VFLGLLogMissing("glGetPointerv");
 }
 
 /* glGetPolygonStipple */
@@ -2293,7 +2293,7 @@ static void disp_glGetPolygonStipple(VFLStubReader *rd) {
     if (!fn_glGetPolygonStipple) fn_glGetPolygonStipple = (void(*)(GLubyte*))VFLGLLookup("glGetPolygonStipple");
     GLubyte *mask = NULL;
     VFL_READ_PTR(rd, (void**)&mask);
-    if (fn_glGetPolygonStipple) fn_glGetPolygonStipple(mask);
+    if (fn_glGetPolygonStipple) fn_glGetPolygonStipple(mask); else VFLGLLogMissing("glGetPolygonStipple");
 }
 
 /* glGetProgramInfoLog */
@@ -2308,7 +2308,7 @@ static void disp_glGetProgramInfoLog(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&length);
     GLchar *infoLog = NULL;
     VFL_READ_PTR(rd, (void**)&infoLog);
-    if (fn_glGetProgramInfoLog) fn_glGetProgramInfoLog(program, bufSize, length, infoLog);
+    if (fn_glGetProgramInfoLog) fn_glGetProgramInfoLog(program, bufSize, length, infoLog); else VFLGLLogMissing("glGetProgramInfoLog");
 }
 
 /* glGetProgramiv */
@@ -2321,7 +2321,7 @@ static void disp_glGetProgramiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetProgramiv) fn_glGetProgramiv(program, pname, params);
+    if (fn_glGetProgramiv) fn_glGetProgramiv(program, pname, params); else VFLGLLogMissing("glGetProgramiv");
 }
 
 /* glGetQueryObjectiv */
@@ -2334,7 +2334,7 @@ static void disp_glGetQueryObjectiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetQueryObjectiv) fn_glGetQueryObjectiv(id, pname, params);
+    if (fn_glGetQueryObjectiv) fn_glGetQueryObjectiv(id, pname, params); else VFLGLLogMissing("glGetQueryObjectiv");
 }
 
 /* glGetQueryObjectuiv */
@@ -2347,7 +2347,7 @@ static void disp_glGetQueryObjectuiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLuint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetQueryObjectuiv) fn_glGetQueryObjectuiv(id, pname, params);
+    if (fn_glGetQueryObjectuiv) fn_glGetQueryObjectuiv(id, pname, params); else VFLGLLogMissing("glGetQueryObjectuiv");
 }
 
 /* glGetQueryiv */
@@ -2360,7 +2360,7 @@ static void disp_glGetQueryiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetQueryiv) fn_glGetQueryiv(target, pname, params);
+    if (fn_glGetQueryiv) fn_glGetQueryiv(target, pname, params); else VFLGLLogMissing("glGetQueryiv");
 }
 
 /* glGetRenderbufferParameteriv */
@@ -2373,7 +2373,7 @@ static void disp_glGetRenderbufferParameteriv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetRenderbufferParameteriv) fn_glGetRenderbufferParameteriv(target, pname, params);
+    if (fn_glGetRenderbufferParameteriv) fn_glGetRenderbufferParameteriv(target, pname, params); else VFLGLLogMissing("glGetRenderbufferParameteriv");
 }
 
 /* glGetShaderInfoLog */
@@ -2388,7 +2388,7 @@ static void disp_glGetShaderInfoLog(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&length);
     GLchar *infoLog = NULL;
     VFL_READ_PTR(rd, (void**)&infoLog);
-    if (fn_glGetShaderInfoLog) fn_glGetShaderInfoLog(shader, bufSize, length, infoLog);
+    if (fn_glGetShaderInfoLog) fn_glGetShaderInfoLog(shader, bufSize, length, infoLog); else VFLGLLogMissing("glGetShaderInfoLog");
 }
 
 /* glGetShaderSource */
@@ -2403,7 +2403,7 @@ static void disp_glGetShaderSource(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&length);
     GLchar *source = NULL;
     VFL_READ_PTR(rd, (void**)&source);
-    if (fn_glGetShaderSource) fn_glGetShaderSource(shader, bufSize, length, source);
+    if (fn_glGetShaderSource) fn_glGetShaderSource(shader, bufSize, length, source); else VFLGLLogMissing("glGetShaderSource");
 }
 
 /* glGetShaderiv */
@@ -2416,7 +2416,7 @@ static void disp_glGetShaderiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetShaderiv) fn_glGetShaderiv(shader, pname, params);
+    if (fn_glGetShaderiv) fn_glGetShaderiv(shader, pname, params); else VFLGLLogMissing("glGetShaderiv");
 }
 
 /* glGetString */
@@ -2425,7 +2425,7 @@ static void disp_glGetString(VFLStubReader *rd) {
     if (!fn_glGetString) fn_glGetString = (const GLubyte *(*)(GLenum))VFLGLLookup("glGetString");
     GLenum name;
     VFL_READ_SCALAR(rd, &name, sizeof(name));
-    if (fn_glGetString) { const GLubyte * _r = fn_glGetString(name); if (_r) VFL_SET_STRING((const char*)_r); }
+    if (fn_glGetString) { const GLubyte * _r = fn_glGetString(name); if (_r) VFL_SET_STRING((const char*)_r); } else VFLGLLogMissing("glGetString");
 }
 
 /* glGetStringi */
@@ -2436,7 +2436,7 @@ static void disp_glGetStringi(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &name, sizeof(name));
     GLuint index;
     VFL_READ_SCALAR(rd, &index, sizeof(index));
-    if (fn_glGetStringi) { const GLubyte * _r = fn_glGetStringi(name, index); if (_r) VFL_SET_STRING((const char*)_r); }
+    if (fn_glGetStringi) { const GLubyte * _r = fn_glGetStringi(name, index); if (_r) VFL_SET_STRING((const char*)_r); } else VFLGLLogMissing("glGetStringi");
 }
 
 /* glGetSynciv */
@@ -2453,7 +2453,7 @@ static void disp_glGetSynciv(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&length);
     GLint *values = NULL;
     VFL_READ_PTR(rd, (void**)&values);
-    if (fn_glGetSynciv) fn_glGetSynciv(sync, pname, count, length, values);
+    if (fn_glGetSynciv) fn_glGetSynciv(sync, pname, count, length, values); else VFLGLLogMissing("glGetSynciv");
 }
 
 /* glGetTexEnvfv */
@@ -2466,7 +2466,7 @@ static void disp_glGetTexEnvfv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetTexEnvfv) fn_glGetTexEnvfv(target, pname, params);
+    if (fn_glGetTexEnvfv) fn_glGetTexEnvfv(target, pname, params); else VFLGLLogMissing("glGetTexEnvfv");
 }
 
 /* glGetTexEnviv */
@@ -2479,7 +2479,7 @@ static void disp_glGetTexEnviv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetTexEnviv) fn_glGetTexEnviv(target, pname, params);
+    if (fn_glGetTexEnviv) fn_glGetTexEnviv(target, pname, params); else VFLGLLogMissing("glGetTexEnviv");
 }
 
 /* glGetTexGendv */
@@ -2492,7 +2492,7 @@ static void disp_glGetTexGendv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLdouble *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetTexGendv) fn_glGetTexGendv(coord, pname, params);
+    if (fn_glGetTexGendv) fn_glGetTexGendv(coord, pname, params); else VFLGLLogMissing("glGetTexGendv");
 }
 
 /* glGetTexGenfv */
@@ -2505,7 +2505,7 @@ static void disp_glGetTexGenfv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetTexGenfv) fn_glGetTexGenfv(coord, pname, params);
+    if (fn_glGetTexGenfv) fn_glGetTexGenfv(coord, pname, params); else VFLGLLogMissing("glGetTexGenfv");
 }
 
 /* glGetTexGeniv */
@@ -2518,7 +2518,7 @@ static void disp_glGetTexGeniv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetTexGeniv) fn_glGetTexGeniv(coord, pname, params);
+    if (fn_glGetTexGeniv) fn_glGetTexGeniv(coord, pname, params); else VFLGLLogMissing("glGetTexGeniv");
 }
 
 /* glGetTexImage */
@@ -2535,7 +2535,7 @@ static void disp_glGetTexImage(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &type, sizeof(type));
     GLvoid *pixels = NULL;
     VFL_READ_PTR(rd, (void**)&pixels);
-    if (fn_glGetTexImage) fn_glGetTexImage(target, level, format, type, pixels);
+    if (fn_glGetTexImage) fn_glGetTexImage(target, level, format, type, pixels); else VFLGLLogMissing("glGetTexImage");
 }
 
 /* glGetTexLevelParameterfv */
@@ -2550,7 +2550,7 @@ static void disp_glGetTexLevelParameterfv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetTexLevelParameterfv) fn_glGetTexLevelParameterfv(target, level, pname, params);
+    if (fn_glGetTexLevelParameterfv) fn_glGetTexLevelParameterfv(target, level, pname, params); else VFLGLLogMissing("glGetTexLevelParameterfv");
 }
 
 /* glGetTexLevelParameteriv */
@@ -2565,7 +2565,7 @@ static void disp_glGetTexLevelParameteriv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetTexLevelParameteriv) fn_glGetTexLevelParameteriv(target, level, pname, params);
+    if (fn_glGetTexLevelParameteriv) fn_glGetTexLevelParameteriv(target, level, pname, params); else VFLGLLogMissing("glGetTexLevelParameteriv");
 }
 
 /* glGetTexParameterIiv */
@@ -2578,7 +2578,7 @@ static void disp_glGetTexParameterIiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetTexParameterIiv) fn_glGetTexParameterIiv(target, pname, params);
+    if (fn_glGetTexParameterIiv) fn_glGetTexParameterIiv(target, pname, params); else VFLGLLogMissing("glGetTexParameterIiv");
 }
 
 /* glGetTexParameterIuiv */
@@ -2591,7 +2591,7 @@ static void disp_glGetTexParameterIuiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLuint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetTexParameterIuiv) fn_glGetTexParameterIuiv(target, pname, params);
+    if (fn_glGetTexParameterIuiv) fn_glGetTexParameterIuiv(target, pname, params); else VFLGLLogMissing("glGetTexParameterIuiv");
 }
 
 /* glGetTexParameterfv */
@@ -2604,7 +2604,7 @@ static void disp_glGetTexParameterfv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetTexParameterfv) fn_glGetTexParameterfv(target, pname, params);
+    if (fn_glGetTexParameterfv) fn_glGetTexParameterfv(target, pname, params); else VFLGLLogMissing("glGetTexParameterfv");
 }
 
 /* glGetTexParameteriv */
@@ -2617,7 +2617,7 @@ static void disp_glGetTexParameteriv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetTexParameteriv) fn_glGetTexParameteriv(target, pname, params);
+    if (fn_glGetTexParameteriv) fn_glGetTexParameteriv(target, pname, params); else VFLGLLogMissing("glGetTexParameteriv");
 }
 
 /* glGetTransformFeedbackVarying */
@@ -2638,7 +2638,7 @@ static void disp_glGetTransformFeedbackVarying(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&type);
     GLchar *name = NULL;
     VFL_READ_PTR(rd, (void**)&name);
-    if (fn_glGetTransformFeedbackVarying) fn_glGetTransformFeedbackVarying(program, index, bufSize, length, size, type, name);
+    if (fn_glGetTransformFeedbackVarying) fn_glGetTransformFeedbackVarying(program, index, bufSize, length, size, type, name); else VFLGLLogMissing("glGetTransformFeedbackVarying");
 }
 
 /* glGetUniformBlockIndex */
@@ -2649,7 +2649,7 @@ static void disp_glGetUniformBlockIndex(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &program, sizeof(program));
     GLchar *uniformBlockName = NULL;
     VFL_READ_PTR(rd, (void**)&uniformBlockName);
-    if (fn_glGetUniformBlockIndex) { GLuint _r = fn_glGetUniformBlockIndex(program, uniformBlockName); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glGetUniformBlockIndex) { GLuint _r = fn_glGetUniformBlockIndex(program, uniformBlockName); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glGetUniformBlockIndex");
 }
 
 /* glGetUniformIndices */
@@ -2664,7 +2664,7 @@ static void disp_glGetUniformIndices(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&uniformNames);
     GLuint *uniformIndices = NULL;
     VFL_READ_PTR(rd, (void**)&uniformIndices);
-    if (fn_glGetUniformIndices) fn_glGetUniformIndices(program, uniformCount, uniformNames, uniformIndices);
+    if (fn_glGetUniformIndices) fn_glGetUniformIndices(program, uniformCount, uniformNames, uniformIndices); else VFLGLLogMissing("glGetUniformIndices");
 }
 
 /* glGetUniformLocation */
@@ -2675,7 +2675,7 @@ static void disp_glGetUniformLocation(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &program, sizeof(program));
     GLchar *name = NULL;
     VFL_READ_PTR(rd, (void**)&name);
-    if (fn_glGetUniformLocation) { GLint _r = fn_glGetUniformLocation(program, name); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glGetUniformLocation) { GLint _r = fn_glGetUniformLocation(program, name); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glGetUniformLocation");
 }
 
 /* glGetUniformfv */
@@ -2688,7 +2688,7 @@ static void disp_glGetUniformfv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &location, sizeof(location));
     GLfloat *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetUniformfv) fn_glGetUniformfv(program, location, params);
+    if (fn_glGetUniformfv) fn_glGetUniformfv(program, location, params); else VFLGLLogMissing("glGetUniformfv");
 }
 
 /* glGetUniformiv */
@@ -2701,7 +2701,7 @@ static void disp_glGetUniformiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &location, sizeof(location));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetUniformiv) fn_glGetUniformiv(program, location, params);
+    if (fn_glGetUniformiv) fn_glGetUniformiv(program, location, params); else VFLGLLogMissing("glGetUniformiv");
 }
 
 /* glGetUniformuiv */
@@ -2714,7 +2714,7 @@ static void disp_glGetUniformuiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &location, sizeof(location));
     GLuint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetUniformuiv) fn_glGetUniformuiv(program, location, params);
+    if (fn_glGetUniformuiv) fn_glGetUniformuiv(program, location, params); else VFLGLLogMissing("glGetUniformuiv");
 }
 
 /* glGetVertexAttribIiv */
@@ -2727,7 +2727,7 @@ static void disp_glGetVertexAttribIiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetVertexAttribIiv) fn_glGetVertexAttribIiv(index, pname, params);
+    if (fn_glGetVertexAttribIiv) fn_glGetVertexAttribIiv(index, pname, params); else VFLGLLogMissing("glGetVertexAttribIiv");
 }
 
 /* glGetVertexAttribIuiv */
@@ -2740,7 +2740,7 @@ static void disp_glGetVertexAttribIuiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLuint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetVertexAttribIuiv) fn_glGetVertexAttribIuiv(index, pname, params);
+    if (fn_glGetVertexAttribIuiv) fn_glGetVertexAttribIuiv(index, pname, params); else VFLGLLogMissing("glGetVertexAttribIuiv");
 }
 
 /* glGetVertexAttribPointerv */
@@ -2753,7 +2753,7 @@ static void disp_glGetVertexAttribPointerv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLvoid *pointer = NULL;
     VFL_READ_PTR(rd, (void**)&pointer);
-    if (fn_glGetVertexAttribPointerv) fn_glGetVertexAttribPointerv(index, pname, pointer);
+    if (fn_glGetVertexAttribPointerv) fn_glGetVertexAttribPointerv(index, pname, pointer); else VFLGLLogMissing("glGetVertexAttribPointerv");
 }
 
 /* glGetVertexAttribdv */
@@ -2766,7 +2766,7 @@ static void disp_glGetVertexAttribdv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLdouble *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetVertexAttribdv) fn_glGetVertexAttribdv(index, pname, params);
+    if (fn_glGetVertexAttribdv) fn_glGetVertexAttribdv(index, pname, params); else VFLGLLogMissing("glGetVertexAttribdv");
 }
 
 /* glGetVertexAttribfv */
@@ -2779,7 +2779,7 @@ static void disp_glGetVertexAttribfv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetVertexAttribfv) fn_glGetVertexAttribfv(index, pname, params);
+    if (fn_glGetVertexAttribfv) fn_glGetVertexAttribfv(index, pname, params); else VFLGLLogMissing("glGetVertexAttribfv");
 }
 
 /* glGetVertexAttribiv */
@@ -2792,7 +2792,7 @@ static void disp_glGetVertexAttribiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glGetVertexAttribiv) fn_glGetVertexAttribiv(index, pname, params);
+    if (fn_glGetVertexAttribiv) fn_glGetVertexAttribiv(index, pname, params); else VFLGLLogMissing("glGetVertexAttribiv");
 }
 
 /* glHint */
@@ -2803,7 +2803,7 @@ static void disp_glHint(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &target, sizeof(target));
     GLenum mode;
     VFL_READ_SCALAR(rd, &mode, sizeof(mode));
-    if (fn_glHint) fn_glHint(target, mode);
+    if (fn_glHint) fn_glHint(target, mode); else VFLGLLogMissing("glHint");
 }
 
 /* glIndexMask */
@@ -2812,7 +2812,7 @@ static void disp_glIndexMask(VFLStubReader *rd) {
     if (!fn_glIndexMask) fn_glIndexMask = (void(*)(GLuint))VFLGLLookup("glIndexMask");
     GLuint mask;
     VFL_READ_SCALAR(rd, &mask, sizeof(mask));
-    if (fn_glIndexMask) fn_glIndexMask(mask);
+    if (fn_glIndexMask) fn_glIndexMask(mask); else VFLGLLogMissing("glIndexMask");
 }
 
 /* glIndexPointer */
@@ -2825,14 +2825,14 @@ static void disp_glIndexPointer(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &stride, sizeof(stride));
     GLvoid *pointer = NULL;
     VFL_READ_PTR(rd, (void**)&pointer);
-    if (fn_glIndexPointer) fn_glIndexPointer(type, stride, pointer);
+    if (fn_glIndexPointer) fn_glIndexPointer(type, stride, pointer); else VFLGLLogMissing("glIndexPointer");
 }
 
 /* glInitNames */
 static void (*fn_glInitNames)(void);
 static void disp_glInitNames(VFLStubReader *rd) {
     if (!fn_glInitNames) fn_glInitNames = (void(*)(void))VFLGLLookup("glInitNames");
-    if (fn_glInitNames) fn_glInitNames();
+    if (fn_glInitNames) fn_glInitNames(); else VFLGLLogMissing("glInitNames");
 }
 
 /* glInterleavedArrays */
@@ -2845,7 +2845,7 @@ static void disp_glInterleavedArrays(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &stride, sizeof(stride));
     GLvoid *pointer = NULL;
     VFL_READ_PTR(rd, (void**)&pointer);
-    if (fn_glInterleavedArrays) fn_glInterleavedArrays(format, stride, pointer);
+    if (fn_glInterleavedArrays) fn_glInterleavedArrays(format, stride, pointer); else VFLGLLogMissing("glInterleavedArrays");
 }
 
 /* glIsBuffer */
@@ -2854,7 +2854,7 @@ static void disp_glIsBuffer(VFLStubReader *rd) {
     if (!fn_glIsBuffer) fn_glIsBuffer = (GLboolean(*)(GLuint))VFLGLLookup("glIsBuffer");
     GLuint buffer;
     VFL_READ_SCALAR(rd, &buffer, sizeof(buffer));
-    if (fn_glIsBuffer) { GLboolean _r = fn_glIsBuffer(buffer); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glIsBuffer) { GLboolean _r = fn_glIsBuffer(buffer); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glIsBuffer");
 }
 
 /* glIsEnabled */
@@ -2863,7 +2863,7 @@ static void disp_glIsEnabled(VFLStubReader *rd) {
     if (!fn_glIsEnabled) fn_glIsEnabled = (GLboolean(*)(GLenum))VFLGLLookup("glIsEnabled");
     GLenum cap;
     VFL_READ_SCALAR(rd, &cap, sizeof(cap));
-    if (fn_glIsEnabled) { GLboolean _r = fn_glIsEnabled(cap); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glIsEnabled) { GLboolean _r = fn_glIsEnabled(cap); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glIsEnabled");
 }
 
 /* glIsEnabledi */
@@ -2874,7 +2874,7 @@ static void disp_glIsEnabledi(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &target, sizeof(target));
     GLuint index;
     VFL_READ_SCALAR(rd, &index, sizeof(index));
-    if (fn_glIsEnabledi) { GLboolean _r = fn_glIsEnabledi(target, index); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glIsEnabledi) { GLboolean _r = fn_glIsEnabledi(target, index); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glIsEnabledi");
 }
 
 /* glIsFramebuffer */
@@ -2883,7 +2883,7 @@ static void disp_glIsFramebuffer(VFLStubReader *rd) {
     if (!fn_glIsFramebuffer) fn_glIsFramebuffer = (GLboolean(*)(GLuint))VFLGLLookup("glIsFramebuffer");
     GLuint framebuffer;
     VFL_READ_SCALAR(rd, &framebuffer, sizeof(framebuffer));
-    if (fn_glIsFramebuffer) { GLboolean _r = fn_glIsFramebuffer(framebuffer); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glIsFramebuffer) { GLboolean _r = fn_glIsFramebuffer(framebuffer); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glIsFramebuffer");
 }
 
 /* glIsList */
@@ -2892,7 +2892,7 @@ static void disp_glIsList(VFLStubReader *rd) {
     if (!fn_glIsList) fn_glIsList = (GLboolean(*)(GLuint))VFLGLLookup("glIsList");
     GLuint list;
     VFL_READ_SCALAR(rd, &list, sizeof(list));
-    if (fn_glIsList) { GLboolean _r = fn_glIsList(list); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glIsList) { GLboolean _r = fn_glIsList(list); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glIsList");
 }
 
 /* glIsProgram */
@@ -2901,7 +2901,7 @@ static void disp_glIsProgram(VFLStubReader *rd) {
     if (!fn_glIsProgram) fn_glIsProgram = (GLboolean(*)(GLuint))VFLGLLookup("glIsProgram");
     GLuint program;
     VFL_READ_SCALAR(rd, &program, sizeof(program));
-    if (fn_glIsProgram) { GLboolean _r = fn_glIsProgram(program); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glIsProgram) { GLboolean _r = fn_glIsProgram(program); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glIsProgram");
 }
 
 /* glIsQuery */
@@ -2910,7 +2910,7 @@ static void disp_glIsQuery(VFLStubReader *rd) {
     if (!fn_glIsQuery) fn_glIsQuery = (GLboolean(*)(GLuint))VFLGLLookup("glIsQuery");
     GLuint id;
     VFL_READ_SCALAR(rd, &id, sizeof(id));
-    if (fn_glIsQuery) { GLboolean _r = fn_glIsQuery(id); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glIsQuery) { GLboolean _r = fn_glIsQuery(id); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glIsQuery");
 }
 
 /* glIsRenderbuffer */
@@ -2919,7 +2919,7 @@ static void disp_glIsRenderbuffer(VFLStubReader *rd) {
     if (!fn_glIsRenderbuffer) fn_glIsRenderbuffer = (GLboolean(*)(GLuint))VFLGLLookup("glIsRenderbuffer");
     GLuint renderbuffer;
     VFL_READ_SCALAR(rd, &renderbuffer, sizeof(renderbuffer));
-    if (fn_glIsRenderbuffer) { GLboolean _r = fn_glIsRenderbuffer(renderbuffer); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glIsRenderbuffer) { GLboolean _r = fn_glIsRenderbuffer(renderbuffer); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glIsRenderbuffer");
 }
 
 /* glIsShader */
@@ -2928,7 +2928,7 @@ static void disp_glIsShader(VFLStubReader *rd) {
     if (!fn_glIsShader) fn_glIsShader = (GLboolean(*)(GLuint))VFLGLLookup("glIsShader");
     GLuint shader;
     VFL_READ_SCALAR(rd, &shader, sizeof(shader));
-    if (fn_glIsShader) { GLboolean _r = fn_glIsShader(shader); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glIsShader) { GLboolean _r = fn_glIsShader(shader); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glIsShader");
 }
 
 /* glIsSync */
@@ -2937,7 +2937,7 @@ static void disp_glIsSync(VFLStubReader *rd) {
     if (!fn_glIsSync) fn_glIsSync = (GLboolean(*)(GLsync))VFLGLLookup("glIsSync");
     GLsync sync;
     VFL_READ_SCALAR(rd, &sync, sizeof(sync));
-    if (fn_glIsSync) { GLboolean _r = fn_glIsSync(sync); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glIsSync) { GLboolean _r = fn_glIsSync(sync); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glIsSync");
 }
 
 /* glIsTexture */
@@ -2946,7 +2946,7 @@ static void disp_glIsTexture(VFLStubReader *rd) {
     if (!fn_glIsTexture) fn_glIsTexture = (GLboolean(*)(GLuint))VFLGLLookup("glIsTexture");
     GLuint texture;
     VFL_READ_SCALAR(rd, &texture, sizeof(texture));
-    if (fn_glIsTexture) { GLboolean _r = fn_glIsTexture(texture); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glIsTexture) { GLboolean _r = fn_glIsTexture(texture); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glIsTexture");
 }
 
 /* glIsVertexArray */
@@ -2955,7 +2955,7 @@ static void disp_glIsVertexArray(VFLStubReader *rd) {
     if (!fn_glIsVertexArray) fn_glIsVertexArray = (GLboolean(*)(GLuint))VFLGLLookup("glIsVertexArray");
     GLuint array;
     VFL_READ_SCALAR(rd, &array, sizeof(array));
-    if (fn_glIsVertexArray) { GLboolean _r = fn_glIsVertexArray(array); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glIsVertexArray) { GLboolean _r = fn_glIsVertexArray(array); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glIsVertexArray");
 }
 
 /* glLightModelf */
@@ -2966,7 +2966,7 @@ static void disp_glLightModelf(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glLightModelf) fn_glLightModelf(pname, param);
+    if (fn_glLightModelf) fn_glLightModelf(pname, param); else VFLGLLogMissing("glLightModelf");
 }
 
 /* glLightModelfv */
@@ -2977,7 +2977,7 @@ static void disp_glLightModelfv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glLightModelfv) fn_glLightModelfv(pname, params);
+    if (fn_glLightModelfv) fn_glLightModelfv(pname, params); else VFLGLLogMissing("glLightModelfv");
 }
 
 /* glLightModeli */
@@ -2988,7 +2988,7 @@ static void disp_glLightModeli(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glLightModeli) fn_glLightModeli(pname, param);
+    if (fn_glLightModeli) fn_glLightModeli(pname, param); else VFLGLLogMissing("glLightModeli");
 }
 
 /* glLightModeliv */
@@ -2999,7 +2999,7 @@ static void disp_glLightModeliv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glLightModeliv) fn_glLightModeliv(pname, params);
+    if (fn_glLightModeliv) fn_glLightModeliv(pname, params); else VFLGLLogMissing("glLightModeliv");
 }
 
 /* glLightf */
@@ -3012,7 +3012,7 @@ static void disp_glLightf(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glLightf) fn_glLightf(light, pname, param);
+    if (fn_glLightf) fn_glLightf(light, pname, param); else VFLGLLogMissing("glLightf");
 }
 
 /* glLightfv */
@@ -3025,7 +3025,7 @@ static void disp_glLightfv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glLightfv) fn_glLightfv(light, pname, params);
+    if (fn_glLightfv) fn_glLightfv(light, pname, params); else VFLGLLogMissing("glLightfv");
 }
 
 /* glLighti */
@@ -3038,7 +3038,7 @@ static void disp_glLighti(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glLighti) fn_glLighti(light, pname, param);
+    if (fn_glLighti) fn_glLighti(light, pname, param); else VFLGLLogMissing("glLighti");
 }
 
 /* glLightiv */
@@ -3051,7 +3051,7 @@ static void disp_glLightiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glLightiv) fn_glLightiv(light, pname, params);
+    if (fn_glLightiv) fn_glLightiv(light, pname, params); else VFLGLLogMissing("glLightiv");
 }
 
 /* glLineStipple */
@@ -3062,7 +3062,7 @@ static void disp_glLineStipple(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &factor, sizeof(factor));
     GLushort pattern;
     VFL_READ_SCALAR(rd, &pattern, sizeof(pattern));
-    if (fn_glLineStipple) fn_glLineStipple(factor, pattern);
+    if (fn_glLineStipple) fn_glLineStipple(factor, pattern); else VFLGLLogMissing("glLineStipple");
 }
 
 /* glLineWidth */
@@ -3071,7 +3071,7 @@ static void disp_glLineWidth(VFLStubReader *rd) {
     if (!fn_glLineWidth) fn_glLineWidth = (void(*)(GLfloat))VFLGLLookup("glLineWidth");
     GLfloat width;
     VFL_READ_SCALAR(rd, &width, sizeof(width));
-    if (fn_glLineWidth) fn_glLineWidth(width);
+    if (fn_glLineWidth) fn_glLineWidth(width); else VFLGLLogMissing("glLineWidth");
 }
 
 /* glLinkProgram */
@@ -3080,7 +3080,7 @@ static void disp_glLinkProgram(VFLStubReader *rd) {
     if (!fn_glLinkProgram) fn_glLinkProgram = (void(*)(GLuint))VFLGLLookup("glLinkProgram");
     GLuint program;
     VFL_READ_SCALAR(rd, &program, sizeof(program));
-    if (fn_glLinkProgram) fn_glLinkProgram(program);
+    if (fn_glLinkProgram) fn_glLinkProgram(program); else VFLGLLogMissing("glLinkProgram");
 }
 
 /* glListBase */
@@ -3089,14 +3089,14 @@ static void disp_glListBase(VFLStubReader *rd) {
     if (!fn_glListBase) fn_glListBase = (void(*)(GLuint))VFLGLLookup("glListBase");
     GLuint base;
     VFL_READ_SCALAR(rd, &base, sizeof(base));
-    if (fn_glListBase) fn_glListBase(base);
+    if (fn_glListBase) fn_glListBase(base); else VFLGLLogMissing("glListBase");
 }
 
 /* glLoadIdentity */
 static void (*fn_glLoadIdentity)(void);
 static void disp_glLoadIdentity(VFLStubReader *rd) {
     if (!fn_glLoadIdentity) fn_glLoadIdentity = (void(*)(void))VFLGLLookup("glLoadIdentity");
-    if (fn_glLoadIdentity) fn_glLoadIdentity();
+    if (fn_glLoadIdentity) fn_glLoadIdentity(); else VFLGLLogMissing("glLoadIdentity");
 }
 
 /* glLoadMatrixd */
@@ -3105,7 +3105,7 @@ static void disp_glLoadMatrixd(VFLStubReader *rd) {
     if (!fn_glLoadMatrixd) fn_glLoadMatrixd = (void(*)(GLdouble*))VFLGLLookup("glLoadMatrixd");
     GLdouble *m = NULL;
     VFL_READ_PTR(rd, (void**)&m);
-    if (fn_glLoadMatrixd) fn_glLoadMatrixd(m);
+    if (fn_glLoadMatrixd) fn_glLoadMatrixd(m); else VFLGLLogMissing("glLoadMatrixd");
 }
 
 /* glLoadMatrixf */
@@ -3114,7 +3114,7 @@ static void disp_glLoadMatrixf(VFLStubReader *rd) {
     if (!fn_glLoadMatrixf) fn_glLoadMatrixf = (void(*)(GLfloat*))VFLGLLookup("glLoadMatrixf");
     GLfloat *m = NULL;
     VFL_READ_PTR(rd, (void**)&m);
-    if (fn_glLoadMatrixf) fn_glLoadMatrixf(m);
+    if (fn_glLoadMatrixf) fn_glLoadMatrixf(m); else VFLGLLogMissing("glLoadMatrixf");
 }
 
 /* glLoadName */
@@ -3123,7 +3123,7 @@ static void disp_glLoadName(VFLStubReader *rd) {
     if (!fn_glLoadName) fn_glLoadName = (void(*)(GLuint))VFLGLLookup("glLoadName");
     GLuint name;
     VFL_READ_SCALAR(rd, &name, sizeof(name));
-    if (fn_glLoadName) fn_glLoadName(name);
+    if (fn_glLoadName) fn_glLoadName(name); else VFLGLLogMissing("glLoadName");
 }
 
 /* glLoadTransposeMatrixd */
@@ -3132,7 +3132,7 @@ static void disp_glLoadTransposeMatrixd(VFLStubReader *rd) {
     if (!fn_glLoadTransposeMatrixd) fn_glLoadTransposeMatrixd = (void(*)(GLdouble*))VFLGLLookup("glLoadTransposeMatrixd");
     GLdouble *m = NULL;
     VFL_READ_PTR(rd, (void**)&m);
-    if (fn_glLoadTransposeMatrixd) fn_glLoadTransposeMatrixd(m);
+    if (fn_glLoadTransposeMatrixd) fn_glLoadTransposeMatrixd(m); else VFLGLLogMissing("glLoadTransposeMatrixd");
 }
 
 /* glLoadTransposeMatrixf */
@@ -3141,7 +3141,7 @@ static void disp_glLoadTransposeMatrixf(VFLStubReader *rd) {
     if (!fn_glLoadTransposeMatrixf) fn_glLoadTransposeMatrixf = (void(*)(GLfloat*))VFLGLLookup("glLoadTransposeMatrixf");
     GLfloat *m = NULL;
     VFL_READ_PTR(rd, (void**)&m);
-    if (fn_glLoadTransposeMatrixf) fn_glLoadTransposeMatrixf(m);
+    if (fn_glLoadTransposeMatrixf) fn_glLoadTransposeMatrixf(m); else VFLGLLogMissing("glLoadTransposeMatrixf");
 }
 
 /* glLogicOp */
@@ -3150,7 +3150,7 @@ static void disp_glLogicOp(VFLStubReader *rd) {
     if (!fn_glLogicOp) fn_glLogicOp = (void(*)(GLenum))VFLGLLookup("glLogicOp");
     GLenum opcode;
     VFL_READ_SCALAR(rd, &opcode, sizeof(opcode));
-    if (fn_glLogicOp) fn_glLogicOp(opcode);
+    if (fn_glLogicOp) fn_glLogicOp(opcode); else VFLGLLogMissing("glLogicOp");
 }
 
 /* glMap1d */
@@ -3169,7 +3169,7 @@ static void disp_glMap1d(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &order, sizeof(order));
     GLdouble *points = NULL;
     VFL_READ_PTR(rd, (void**)&points);
-    if (fn_glMap1d) fn_glMap1d(target, u1, u2, stride, order, points);
+    if (fn_glMap1d) fn_glMap1d(target, u1, u2, stride, order, points); else VFLGLLogMissing("glMap1d");
 }
 
 /* glMap1f */
@@ -3188,7 +3188,7 @@ static void disp_glMap1f(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &order, sizeof(order));
     GLfloat *points = NULL;
     VFL_READ_PTR(rd, (void**)&points);
-    if (fn_glMap1f) fn_glMap1f(target, u1, u2, stride, order, points);
+    if (fn_glMap1f) fn_glMap1f(target, u1, u2, stride, order, points); else VFLGLLogMissing("glMap1f");
 }
 
 /* glMap2d */
@@ -3215,7 +3215,7 @@ static void disp_glMap2d(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &vorder, sizeof(vorder));
     GLdouble *points = NULL;
     VFL_READ_PTR(rd, (void**)&points);
-    if (fn_glMap2d) fn_glMap2d(target, u1, u2, ustride, uorder, v1, v2, vstride, vorder, points);
+    if (fn_glMap2d) fn_glMap2d(target, u1, u2, ustride, uorder, v1, v2, vstride, vorder, points); else VFLGLLogMissing("glMap2d");
 }
 
 /* glMap2f */
@@ -3242,7 +3242,7 @@ static void disp_glMap2f(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &vorder, sizeof(vorder));
     GLfloat *points = NULL;
     VFL_READ_PTR(rd, (void**)&points);
-    if (fn_glMap2f) fn_glMap2f(target, u1, u2, ustride, uorder, v1, v2, vstride, vorder, points);
+    if (fn_glMap2f) fn_glMap2f(target, u1, u2, ustride, uorder, v1, v2, vstride, vorder, points); else VFLGLLogMissing("glMap2f");
 }
 
 /* glMapBuffer */
@@ -3253,7 +3253,7 @@ static void disp_glMapBuffer(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &target, sizeof(target));
     GLenum access;
     VFL_READ_SCALAR(rd, &access, sizeof(access));
-    if (fn_glMapBuffer) { void * _r = fn_glMapBuffer(target, access); if (_r) VFL_SET_STRING((const char*)_r); }
+    if (fn_glMapBuffer) { void * _r = fn_glMapBuffer(target, access); if (_r) VFL_SET_STRING((const char*)_r); } else VFLGLLogMissing("glMapBuffer");
 }
 
 /* glMapBufferRange */
@@ -3268,7 +3268,7 @@ static void disp_glMapBufferRange(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &length, sizeof(length));
     GLbitfield access;
     VFL_READ_SCALAR(rd, &access, sizeof(access));
-    if (fn_glMapBufferRange) { void * _r = fn_glMapBufferRange(target, offset, length, access); if (_r) VFL_SET_STRING((const char*)_r); }
+    if (fn_glMapBufferRange) { void * _r = fn_glMapBufferRange(target, offset, length, access); if (_r) VFL_SET_STRING((const char*)_r); } else VFLGLLogMissing("glMapBufferRange");
 }
 
 /* glMapGrid1d */
@@ -3281,7 +3281,7 @@ static void disp_glMapGrid1d(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &u1, sizeof(u1));
     GLdouble u2;
     VFL_READ_SCALAR(rd, &u2, sizeof(u2));
-    if (fn_glMapGrid1d) fn_glMapGrid1d(un, u1, u2);
+    if (fn_glMapGrid1d) fn_glMapGrid1d(un, u1, u2); else VFLGLLogMissing("glMapGrid1d");
 }
 
 /* glMapGrid1f */
@@ -3294,7 +3294,7 @@ static void disp_glMapGrid1f(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &u1, sizeof(u1));
     GLfloat u2;
     VFL_READ_SCALAR(rd, &u2, sizeof(u2));
-    if (fn_glMapGrid1f) fn_glMapGrid1f(un, u1, u2);
+    if (fn_glMapGrid1f) fn_glMapGrid1f(un, u1, u2); else VFLGLLogMissing("glMapGrid1f");
 }
 
 /* glMapGrid2d */
@@ -3313,7 +3313,7 @@ static void disp_glMapGrid2d(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &v1, sizeof(v1));
     GLdouble v2;
     VFL_READ_SCALAR(rd, &v2, sizeof(v2));
-    if (fn_glMapGrid2d) fn_glMapGrid2d(un, u1, u2, vn, v1, v2);
+    if (fn_glMapGrid2d) fn_glMapGrid2d(un, u1, u2, vn, v1, v2); else VFLGLLogMissing("glMapGrid2d");
 }
 
 /* glMapGrid2f */
@@ -3332,7 +3332,7 @@ static void disp_glMapGrid2f(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &v1, sizeof(v1));
     GLfloat v2;
     VFL_READ_SCALAR(rd, &v2, sizeof(v2));
-    if (fn_glMapGrid2f) fn_glMapGrid2f(un, u1, u2, vn, v1, v2);
+    if (fn_glMapGrid2f) fn_glMapGrid2f(un, u1, u2, vn, v1, v2); else VFLGLLogMissing("glMapGrid2f");
 }
 
 /* glMaterialf */
@@ -3345,7 +3345,7 @@ static void disp_glMaterialf(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glMaterialf) fn_glMaterialf(face, pname, param);
+    if (fn_glMaterialf) fn_glMaterialf(face, pname, param); else VFLGLLogMissing("glMaterialf");
 }
 
 /* glMaterialfv */
@@ -3358,7 +3358,7 @@ static void disp_glMaterialfv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glMaterialfv) fn_glMaterialfv(face, pname, params);
+    if (fn_glMaterialfv) fn_glMaterialfv(face, pname, params); else VFLGLLogMissing("glMaterialfv");
 }
 
 /* glMateriali */
@@ -3371,7 +3371,7 @@ static void disp_glMateriali(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glMateriali) fn_glMateriali(face, pname, param);
+    if (fn_glMateriali) fn_glMateriali(face, pname, param); else VFLGLLogMissing("glMateriali");
 }
 
 /* glMaterialiv */
@@ -3384,7 +3384,7 @@ static void disp_glMaterialiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glMaterialiv) fn_glMaterialiv(face, pname, params);
+    if (fn_glMaterialiv) fn_glMaterialiv(face, pname, params); else VFLGLLogMissing("glMaterialiv");
 }
 
 /* glMatrixMode */
@@ -3393,7 +3393,7 @@ static void disp_glMatrixMode(VFLStubReader *rd) {
     if (!fn_glMatrixMode) fn_glMatrixMode = (void(*)(GLenum))VFLGLLookup("glMatrixMode");
     GLenum mode;
     VFL_READ_SCALAR(rd, &mode, sizeof(mode));
-    if (fn_glMatrixMode) fn_glMatrixMode(mode);
+    if (fn_glMatrixMode) fn_glMatrixMode(mode); else VFLGLLogMissing("glMatrixMode");
 }
 
 /* glMultMatrixd */
@@ -3402,7 +3402,7 @@ static void disp_glMultMatrixd(VFLStubReader *rd) {
     if (!fn_glMultMatrixd) fn_glMultMatrixd = (void(*)(GLdouble*))VFLGLLookup("glMultMatrixd");
     GLdouble *m = NULL;
     VFL_READ_PTR(rd, (void**)&m);
-    if (fn_glMultMatrixd) fn_glMultMatrixd(m);
+    if (fn_glMultMatrixd) fn_glMultMatrixd(m); else VFLGLLogMissing("glMultMatrixd");
 }
 
 /* glMultMatrixf */
@@ -3411,7 +3411,7 @@ static void disp_glMultMatrixf(VFLStubReader *rd) {
     if (!fn_glMultMatrixf) fn_glMultMatrixf = (void(*)(GLfloat*))VFLGLLookup("glMultMatrixf");
     GLfloat *m = NULL;
     VFL_READ_PTR(rd, (void**)&m);
-    if (fn_glMultMatrixf) fn_glMultMatrixf(m);
+    if (fn_glMultMatrixf) fn_glMultMatrixf(m); else VFLGLLogMissing("glMultMatrixf");
 }
 
 /* glMultTransposeMatrixd */
@@ -3420,7 +3420,7 @@ static void disp_glMultTransposeMatrixd(VFLStubReader *rd) {
     if (!fn_glMultTransposeMatrixd) fn_glMultTransposeMatrixd = (void(*)(GLdouble*))VFLGLLookup("glMultTransposeMatrixd");
     GLdouble *m = NULL;
     VFL_READ_PTR(rd, (void**)&m);
-    if (fn_glMultTransposeMatrixd) fn_glMultTransposeMatrixd(m);
+    if (fn_glMultTransposeMatrixd) fn_glMultTransposeMatrixd(m); else VFLGLLogMissing("glMultTransposeMatrixd");
 }
 
 /* glMultTransposeMatrixf */
@@ -3429,7 +3429,7 @@ static void disp_glMultTransposeMatrixf(VFLStubReader *rd) {
     if (!fn_glMultTransposeMatrixf) fn_glMultTransposeMatrixf = (void(*)(GLfloat*))VFLGLLookup("glMultTransposeMatrixf");
     GLfloat *m = NULL;
     VFL_READ_PTR(rd, (void**)&m);
-    if (fn_glMultTransposeMatrixf) fn_glMultTransposeMatrixf(m);
+    if (fn_glMultTransposeMatrixf) fn_glMultTransposeMatrixf(m); else VFLGLLogMissing("glMultTransposeMatrixf");
 }
 
 /* glMultiDrawArrays */
@@ -3444,7 +3444,7 @@ static void disp_glMultiDrawArrays(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&count);
     GLsizei drawcount;
     VFL_READ_SCALAR(rd, &drawcount, sizeof(drawcount));
-    if (fn_glMultiDrawArrays) fn_glMultiDrawArrays(mode, first, count, drawcount);
+    if (fn_glMultiDrawArrays) fn_glMultiDrawArrays(mode, first, count, drawcount); else VFLGLLogMissing("glMultiDrawArrays");
 }
 
 /* glMultiDrawElements */
@@ -3461,7 +3461,7 @@ static void disp_glMultiDrawElements(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&indices);
     GLsizei drawcount;
     VFL_READ_SCALAR(rd, &drawcount, sizeof(drawcount));
-    if (fn_glMultiDrawElements) fn_glMultiDrawElements(mode, count, type, indices, drawcount);
+    if (fn_glMultiDrawElements) fn_glMultiDrawElements(mode, count, type, indices, drawcount); else VFLGLLogMissing("glMultiDrawElements");
 }
 
 /* glMultiDrawElementsBaseVertex */
@@ -3480,7 +3480,7 @@ static void disp_glMultiDrawElementsBaseVertex(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &drawcount, sizeof(drawcount));
     GLint *basevertex = NULL;
     VFL_READ_PTR(rd, (void**)&basevertex);
-    if (fn_glMultiDrawElementsBaseVertex) fn_glMultiDrawElementsBaseVertex(mode, count, type, indices, drawcount, basevertex);
+    if (fn_glMultiDrawElementsBaseVertex) fn_glMultiDrawElementsBaseVertex(mode, count, type, indices, drawcount, basevertex); else VFLGLLogMissing("glMultiDrawElementsBaseVertex");
 }
 
 /* glNewList */
@@ -3491,7 +3491,7 @@ static void disp_glNewList(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &list, sizeof(list));
     GLenum mode;
     VFL_READ_SCALAR(rd, &mode, sizeof(mode));
-    if (fn_glNewList) fn_glNewList(list, mode);
+    if (fn_glNewList) fn_glNewList(list, mode); else VFLGLLogMissing("glNewList");
 }
 
 /* glNormalPointer */
@@ -3504,7 +3504,7 @@ static void disp_glNormalPointer(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &stride, sizeof(stride));
     GLvoid *pointer = NULL;
     VFL_READ_PTR(rd, (void**)&pointer);
-    if (fn_glNormalPointer) fn_glNormalPointer(type, stride, pointer);
+    if (fn_glNormalPointer) fn_glNormalPointer(type, stride, pointer); else VFLGLLogMissing("glNormalPointer");
 }
 
 /* glOrtho */
@@ -3523,7 +3523,7 @@ static void disp_glOrtho(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &zNear, sizeof(zNear));
     GLdouble zFar;
     VFL_READ_SCALAR(rd, &zFar, sizeof(zFar));
-    if (fn_glOrtho) fn_glOrtho(left, right, bottom, top, zNear, zFar);
+    if (fn_glOrtho) fn_glOrtho(left, right, bottom, top, zNear, zFar); else VFLGLLogMissing("glOrtho");
 }
 
 /* glPassThrough */
@@ -3532,7 +3532,7 @@ static void disp_glPassThrough(VFLStubReader *rd) {
     if (!fn_glPassThrough) fn_glPassThrough = (void(*)(GLfloat))VFLGLLookup("glPassThrough");
     GLfloat token;
     VFL_READ_SCALAR(rd, &token, sizeof(token));
-    if (fn_glPassThrough) fn_glPassThrough(token);
+    if (fn_glPassThrough) fn_glPassThrough(token); else VFLGLLogMissing("glPassThrough");
 }
 
 /* glPixelMapfv */
@@ -3545,7 +3545,7 @@ static void disp_glPixelMapfv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &mapsize, sizeof(mapsize));
     GLfloat *values = NULL;
     VFL_READ_PTR(rd, (void**)&values);
-    if (fn_glPixelMapfv) fn_glPixelMapfv(map, mapsize, values);
+    if (fn_glPixelMapfv) fn_glPixelMapfv(map, mapsize, values); else VFLGLLogMissing("glPixelMapfv");
 }
 
 /* glPixelMapuiv */
@@ -3558,7 +3558,7 @@ static void disp_glPixelMapuiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &mapsize, sizeof(mapsize));
     GLuint *values = NULL;
     VFL_READ_PTR(rd, (void**)&values);
-    if (fn_glPixelMapuiv) fn_glPixelMapuiv(map, mapsize, values);
+    if (fn_glPixelMapuiv) fn_glPixelMapuiv(map, mapsize, values); else VFLGLLogMissing("glPixelMapuiv");
 }
 
 /* glPixelMapusv */
@@ -3571,7 +3571,7 @@ static void disp_glPixelMapusv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &mapsize, sizeof(mapsize));
     GLushort *values = NULL;
     VFL_READ_PTR(rd, (void**)&values);
-    if (fn_glPixelMapusv) fn_glPixelMapusv(map, mapsize, values);
+    if (fn_glPixelMapusv) fn_glPixelMapusv(map, mapsize, values); else VFLGLLogMissing("glPixelMapusv");
 }
 
 /* glPixelStoref */
@@ -3582,7 +3582,7 @@ static void disp_glPixelStoref(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glPixelStoref) fn_glPixelStoref(pname, param);
+    if (fn_glPixelStoref) fn_glPixelStoref(pname, param); else VFLGLLogMissing("glPixelStoref");
 }
 
 /* glPixelStorei */
@@ -3593,7 +3593,7 @@ static void disp_glPixelStorei(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glPixelStorei) fn_glPixelStorei(pname, param);
+    if (fn_glPixelStorei) fn_glPixelStorei(pname, param); else VFLGLLogMissing("glPixelStorei");
 }
 
 /* glPixelTransferf */
@@ -3604,7 +3604,7 @@ static void disp_glPixelTransferf(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glPixelTransferf) fn_glPixelTransferf(pname, param);
+    if (fn_glPixelTransferf) fn_glPixelTransferf(pname, param); else VFLGLLogMissing("glPixelTransferf");
 }
 
 /* glPixelTransferi */
@@ -3615,7 +3615,7 @@ static void disp_glPixelTransferi(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glPixelTransferi) fn_glPixelTransferi(pname, param);
+    if (fn_glPixelTransferi) fn_glPixelTransferi(pname, param); else VFLGLLogMissing("glPixelTransferi");
 }
 
 /* glPixelZoom */
@@ -3626,7 +3626,7 @@ static void disp_glPixelZoom(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &xfactor, sizeof(xfactor));
     GLfloat yfactor;
     VFL_READ_SCALAR(rd, &yfactor, sizeof(yfactor));
-    if (fn_glPixelZoom) fn_glPixelZoom(xfactor, yfactor);
+    if (fn_glPixelZoom) fn_glPixelZoom(xfactor, yfactor); else VFLGLLogMissing("glPixelZoom");
 }
 
 /* glPointParameterf */
@@ -3637,7 +3637,7 @@ static void disp_glPointParameterf(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glPointParameterf) fn_glPointParameterf(pname, param);
+    if (fn_glPointParameterf) fn_glPointParameterf(pname, param); else VFLGLLogMissing("glPointParameterf");
 }
 
 /* glPointParameterfv */
@@ -3648,7 +3648,7 @@ static void disp_glPointParameterfv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glPointParameterfv) fn_glPointParameterfv(pname, params);
+    if (fn_glPointParameterfv) fn_glPointParameterfv(pname, params); else VFLGLLogMissing("glPointParameterfv");
 }
 
 /* glPointParameteri */
@@ -3659,7 +3659,7 @@ static void disp_glPointParameteri(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glPointParameteri) fn_glPointParameteri(pname, param);
+    if (fn_glPointParameteri) fn_glPointParameteri(pname, param); else VFLGLLogMissing("glPointParameteri");
 }
 
 /* glPointParameteriv */
@@ -3670,7 +3670,7 @@ static void disp_glPointParameteriv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glPointParameteriv) fn_glPointParameteriv(pname, params);
+    if (fn_glPointParameteriv) fn_glPointParameteriv(pname, params); else VFLGLLogMissing("glPointParameteriv");
 }
 
 /* glPointSize */
@@ -3679,7 +3679,7 @@ static void disp_glPointSize(VFLStubReader *rd) {
     if (!fn_glPointSize) fn_glPointSize = (void(*)(GLfloat))VFLGLLookup("glPointSize");
     GLfloat size;
     VFL_READ_SCALAR(rd, &size, sizeof(size));
-    if (fn_glPointSize) fn_glPointSize(size);
+    if (fn_glPointSize) fn_glPointSize(size); else VFLGLLogMissing("glPointSize");
 }
 
 /* glPolygonMode */
@@ -3690,7 +3690,7 @@ static void disp_glPolygonMode(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &face, sizeof(face));
     GLenum mode;
     VFL_READ_SCALAR(rd, &mode, sizeof(mode));
-    if (fn_glPolygonMode) fn_glPolygonMode(face, mode);
+    if (fn_glPolygonMode) fn_glPolygonMode(face, mode); else VFLGLLogMissing("glPolygonMode");
 }
 
 /* glPolygonOffset */
@@ -3701,7 +3701,7 @@ static void disp_glPolygonOffset(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &factor, sizeof(factor));
     GLfloat units;
     VFL_READ_SCALAR(rd, &units, sizeof(units));
-    if (fn_glPolygonOffset) fn_glPolygonOffset(factor, units);
+    if (fn_glPolygonOffset) fn_glPolygonOffset(factor, units); else VFLGLLogMissing("glPolygonOffset");
 }
 
 /* glPolygonStipple */
@@ -3710,35 +3710,35 @@ static void disp_glPolygonStipple(VFLStubReader *rd) {
     if (!fn_glPolygonStipple) fn_glPolygonStipple = (void(*)(GLubyte*))VFLGLLookup("glPolygonStipple");
     GLubyte *mask = NULL;
     VFL_READ_PTR(rd, (void**)&mask);
-    if (fn_glPolygonStipple) fn_glPolygonStipple(mask);
+    if (fn_glPolygonStipple) fn_glPolygonStipple(mask); else VFLGLLogMissing("glPolygonStipple");
 }
 
 /* glPopAttrib */
 static void (*fn_glPopAttrib)(void);
 static void disp_glPopAttrib(VFLStubReader *rd) {
     if (!fn_glPopAttrib) fn_glPopAttrib = (void(*)(void))VFLGLLookup("glPopAttrib");
-    if (fn_glPopAttrib) fn_glPopAttrib();
+    if (fn_glPopAttrib) fn_glPopAttrib(); else VFLGLLogMissing("glPopAttrib");
 }
 
 /* glPopClientAttrib */
 static void (*fn_glPopClientAttrib)(void);
 static void disp_glPopClientAttrib(VFLStubReader *rd) {
     if (!fn_glPopClientAttrib) fn_glPopClientAttrib = (void(*)(void))VFLGLLookup("glPopClientAttrib");
-    if (fn_glPopClientAttrib) fn_glPopClientAttrib();
+    if (fn_glPopClientAttrib) fn_glPopClientAttrib(); else VFLGLLogMissing("glPopClientAttrib");
 }
 
 /* glPopMatrix */
 static void (*fn_glPopMatrix)(void);
 static void disp_glPopMatrix(VFLStubReader *rd) {
     if (!fn_glPopMatrix) fn_glPopMatrix = (void(*)(void))VFLGLLookup("glPopMatrix");
-    if (fn_glPopMatrix) fn_glPopMatrix();
+    if (fn_glPopMatrix) fn_glPopMatrix(); else VFLGLLogMissing("glPopMatrix");
 }
 
 /* glPopName */
 static void (*fn_glPopName)(void);
 static void disp_glPopName(VFLStubReader *rd) {
     if (!fn_glPopName) fn_glPopName = (void(*)(void))VFLGLLookup("glPopName");
-    if (fn_glPopName) fn_glPopName();
+    if (fn_glPopName) fn_glPopName(); else VFLGLLogMissing("glPopName");
 }
 
 /* glPrimitiveRestartIndex */
@@ -3747,7 +3747,7 @@ static void disp_glPrimitiveRestartIndex(VFLStubReader *rd) {
     if (!fn_glPrimitiveRestartIndex) fn_glPrimitiveRestartIndex = (void(*)(GLuint))VFLGLLookup("glPrimitiveRestartIndex");
     GLuint index;
     VFL_READ_SCALAR(rd, &index, sizeof(index));
-    if (fn_glPrimitiveRestartIndex) fn_glPrimitiveRestartIndex(index);
+    if (fn_glPrimitiveRestartIndex) fn_glPrimitiveRestartIndex(index); else VFLGLLogMissing("glPrimitiveRestartIndex");
 }
 
 /* glPrioritizeTextures */
@@ -3760,7 +3760,7 @@ static void disp_glPrioritizeTextures(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&textures);
     GLfloat *priorities = NULL;
     VFL_READ_PTR(rd, (void**)&priorities);
-    if (fn_glPrioritizeTextures) fn_glPrioritizeTextures(n, textures, priorities);
+    if (fn_glPrioritizeTextures) fn_glPrioritizeTextures(n, textures, priorities); else VFLGLLogMissing("glPrioritizeTextures");
 }
 
 /* glProvokingVertex */
@@ -3769,7 +3769,7 @@ static void disp_glProvokingVertex(VFLStubReader *rd) {
     if (!fn_glProvokingVertex) fn_glProvokingVertex = (void(*)(GLenum))VFLGLLookup("glProvokingVertex");
     GLenum mode;
     VFL_READ_SCALAR(rd, &mode, sizeof(mode));
-    if (fn_glProvokingVertex) fn_glProvokingVertex(mode);
+    if (fn_glProvokingVertex) fn_glProvokingVertex(mode); else VFLGLLogMissing("glProvokingVertex");
 }
 
 /* glPushAttrib */
@@ -3778,7 +3778,7 @@ static void disp_glPushAttrib(VFLStubReader *rd) {
     if (!fn_glPushAttrib) fn_glPushAttrib = (void(*)(GLbitfield))VFLGLLookup("glPushAttrib");
     GLbitfield mask;
     VFL_READ_SCALAR(rd, &mask, sizeof(mask));
-    if (fn_glPushAttrib) fn_glPushAttrib(mask);
+    if (fn_glPushAttrib) fn_glPushAttrib(mask); else VFLGLLogMissing("glPushAttrib");
 }
 
 /* glPushClientAttrib */
@@ -3787,14 +3787,14 @@ static void disp_glPushClientAttrib(VFLStubReader *rd) {
     if (!fn_glPushClientAttrib) fn_glPushClientAttrib = (void(*)(GLbitfield))VFLGLLookup("glPushClientAttrib");
     GLbitfield mask;
     VFL_READ_SCALAR(rd, &mask, sizeof(mask));
-    if (fn_glPushClientAttrib) fn_glPushClientAttrib(mask);
+    if (fn_glPushClientAttrib) fn_glPushClientAttrib(mask); else VFLGLLogMissing("glPushClientAttrib");
 }
 
 /* glPushMatrix */
 static void (*fn_glPushMatrix)(void);
 static void disp_glPushMatrix(VFLStubReader *rd) {
     if (!fn_glPushMatrix) fn_glPushMatrix = (void(*)(void))VFLGLLookup("glPushMatrix");
-    if (fn_glPushMatrix) fn_glPushMatrix();
+    if (fn_glPushMatrix) fn_glPushMatrix(); else VFLGLLogMissing("glPushMatrix");
 }
 
 /* glPushName */
@@ -3803,7 +3803,7 @@ static void disp_glPushName(VFLStubReader *rd) {
     if (!fn_glPushName) fn_glPushName = (void(*)(GLuint))VFLGLLookup("glPushName");
     GLuint name;
     VFL_READ_SCALAR(rd, &name, sizeof(name));
-    if (fn_glPushName) fn_glPushName(name);
+    if (fn_glPushName) fn_glPushName(name); else VFLGLLogMissing("glPushName");
 }
 
 /* glRasterPos2d */
@@ -3814,7 +3814,7 @@ static void disp_glRasterPos2d(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &x, sizeof(x));
     GLdouble y;
     VFL_READ_SCALAR(rd, &y, sizeof(y));
-    if (fn_glRasterPos2d) fn_glRasterPos2d(x, y);
+    if (fn_glRasterPos2d) fn_glRasterPos2d(x, y); else VFLGLLogMissing("glRasterPos2d");
 }
 
 /* glRasterPos2dv */
@@ -3823,7 +3823,7 @@ static void disp_glRasterPos2dv(VFLStubReader *rd) {
     if (!fn_glRasterPos2dv) fn_glRasterPos2dv = (void(*)(GLdouble*))VFLGLLookup("glRasterPos2dv");
     GLdouble *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glRasterPos2dv) fn_glRasterPos2dv(v);
+    if (fn_glRasterPos2dv) fn_glRasterPos2dv(v); else VFLGLLogMissing("glRasterPos2dv");
 }
 
 /* glRasterPos2f */
@@ -3834,7 +3834,7 @@ static void disp_glRasterPos2f(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &x, sizeof(x));
     GLfloat y;
     VFL_READ_SCALAR(rd, &y, sizeof(y));
-    if (fn_glRasterPos2f) fn_glRasterPos2f(x, y);
+    if (fn_glRasterPos2f) fn_glRasterPos2f(x, y); else VFLGLLogMissing("glRasterPos2f");
 }
 
 /* glRasterPos2fv */
@@ -3843,7 +3843,7 @@ static void disp_glRasterPos2fv(VFLStubReader *rd) {
     if (!fn_glRasterPos2fv) fn_glRasterPos2fv = (void(*)(GLfloat*))VFLGLLookup("glRasterPos2fv");
     GLfloat *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glRasterPos2fv) fn_glRasterPos2fv(v);
+    if (fn_glRasterPos2fv) fn_glRasterPos2fv(v); else VFLGLLogMissing("glRasterPos2fv");
 }
 
 /* glRasterPos2i */
@@ -3854,7 +3854,7 @@ static void disp_glRasterPos2i(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &x, sizeof(x));
     GLint y;
     VFL_READ_SCALAR(rd, &y, sizeof(y));
-    if (fn_glRasterPos2i) fn_glRasterPos2i(x, y);
+    if (fn_glRasterPos2i) fn_glRasterPos2i(x, y); else VFLGLLogMissing("glRasterPos2i");
 }
 
 /* glRasterPos2iv */
@@ -3863,7 +3863,7 @@ static void disp_glRasterPos2iv(VFLStubReader *rd) {
     if (!fn_glRasterPos2iv) fn_glRasterPos2iv = (void(*)(GLint*))VFLGLLookup("glRasterPos2iv");
     GLint *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glRasterPos2iv) fn_glRasterPos2iv(v);
+    if (fn_glRasterPos2iv) fn_glRasterPos2iv(v); else VFLGLLogMissing("glRasterPos2iv");
 }
 
 /* glRasterPos2s */
@@ -3874,7 +3874,7 @@ static void disp_glRasterPos2s(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &x, sizeof(x));
     GLshort y;
     VFL_READ_SCALAR(rd, &y, sizeof(y));
-    if (fn_glRasterPos2s) fn_glRasterPos2s(x, y);
+    if (fn_glRasterPos2s) fn_glRasterPos2s(x, y); else VFLGLLogMissing("glRasterPos2s");
 }
 
 /* glRasterPos2sv */
@@ -3883,7 +3883,7 @@ static void disp_glRasterPos2sv(VFLStubReader *rd) {
     if (!fn_glRasterPos2sv) fn_glRasterPos2sv = (void(*)(GLshort*))VFLGLLookup("glRasterPos2sv");
     GLshort *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glRasterPos2sv) fn_glRasterPos2sv(v);
+    if (fn_glRasterPos2sv) fn_glRasterPos2sv(v); else VFLGLLogMissing("glRasterPos2sv");
 }
 
 /* glRasterPos3d */
@@ -3896,7 +3896,7 @@ static void disp_glRasterPos3d(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &y, sizeof(y));
     GLdouble z;
     VFL_READ_SCALAR(rd, &z, sizeof(z));
-    if (fn_glRasterPos3d) fn_glRasterPos3d(x, y, z);
+    if (fn_glRasterPos3d) fn_glRasterPos3d(x, y, z); else VFLGLLogMissing("glRasterPos3d");
 }
 
 /* glRasterPos3dv */
@@ -3905,7 +3905,7 @@ static void disp_glRasterPos3dv(VFLStubReader *rd) {
     if (!fn_glRasterPos3dv) fn_glRasterPos3dv = (void(*)(GLdouble*))VFLGLLookup("glRasterPos3dv");
     GLdouble *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glRasterPos3dv) fn_glRasterPos3dv(v);
+    if (fn_glRasterPos3dv) fn_glRasterPos3dv(v); else VFLGLLogMissing("glRasterPos3dv");
 }
 
 /* glRasterPos3f */
@@ -3918,7 +3918,7 @@ static void disp_glRasterPos3f(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &y, sizeof(y));
     GLfloat z;
     VFL_READ_SCALAR(rd, &z, sizeof(z));
-    if (fn_glRasterPos3f) fn_glRasterPos3f(x, y, z);
+    if (fn_glRasterPos3f) fn_glRasterPos3f(x, y, z); else VFLGLLogMissing("glRasterPos3f");
 }
 
 /* glRasterPos3fv */
@@ -3927,7 +3927,7 @@ static void disp_glRasterPos3fv(VFLStubReader *rd) {
     if (!fn_glRasterPos3fv) fn_glRasterPos3fv = (void(*)(GLfloat*))VFLGLLookup("glRasterPos3fv");
     GLfloat *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glRasterPos3fv) fn_glRasterPos3fv(v);
+    if (fn_glRasterPos3fv) fn_glRasterPos3fv(v); else VFLGLLogMissing("glRasterPos3fv");
 }
 
 /* glRasterPos3i */
@@ -3940,7 +3940,7 @@ static void disp_glRasterPos3i(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &y, sizeof(y));
     GLint z;
     VFL_READ_SCALAR(rd, &z, sizeof(z));
-    if (fn_glRasterPos3i) fn_glRasterPos3i(x, y, z);
+    if (fn_glRasterPos3i) fn_glRasterPos3i(x, y, z); else VFLGLLogMissing("glRasterPos3i");
 }
 
 /* glRasterPos3iv */
@@ -3949,7 +3949,7 @@ static void disp_glRasterPos3iv(VFLStubReader *rd) {
     if (!fn_glRasterPos3iv) fn_glRasterPos3iv = (void(*)(GLint*))VFLGLLookup("glRasterPos3iv");
     GLint *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glRasterPos3iv) fn_glRasterPos3iv(v);
+    if (fn_glRasterPos3iv) fn_glRasterPos3iv(v); else VFLGLLogMissing("glRasterPos3iv");
 }
 
 /* glRasterPos3s */
@@ -3962,7 +3962,7 @@ static void disp_glRasterPos3s(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &y, sizeof(y));
     GLshort z;
     VFL_READ_SCALAR(rd, &z, sizeof(z));
-    if (fn_glRasterPos3s) fn_glRasterPos3s(x, y, z);
+    if (fn_glRasterPos3s) fn_glRasterPos3s(x, y, z); else VFLGLLogMissing("glRasterPos3s");
 }
 
 /* glRasterPos3sv */
@@ -3971,7 +3971,7 @@ static void disp_glRasterPos3sv(VFLStubReader *rd) {
     if (!fn_glRasterPos3sv) fn_glRasterPos3sv = (void(*)(GLshort*))VFLGLLookup("glRasterPos3sv");
     GLshort *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glRasterPos3sv) fn_glRasterPos3sv(v);
+    if (fn_glRasterPos3sv) fn_glRasterPos3sv(v); else VFLGLLogMissing("glRasterPos3sv");
 }
 
 /* glRasterPos4d */
@@ -3986,7 +3986,7 @@ static void disp_glRasterPos4d(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &z, sizeof(z));
     GLdouble w;
     VFL_READ_SCALAR(rd, &w, sizeof(w));
-    if (fn_glRasterPos4d) fn_glRasterPos4d(x, y, z, w);
+    if (fn_glRasterPos4d) fn_glRasterPos4d(x, y, z, w); else VFLGLLogMissing("glRasterPos4d");
 }
 
 /* glRasterPos4dv */
@@ -3995,7 +3995,7 @@ static void disp_glRasterPos4dv(VFLStubReader *rd) {
     if (!fn_glRasterPos4dv) fn_glRasterPos4dv = (void(*)(GLdouble*))VFLGLLookup("glRasterPos4dv");
     GLdouble *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glRasterPos4dv) fn_glRasterPos4dv(v);
+    if (fn_glRasterPos4dv) fn_glRasterPos4dv(v); else VFLGLLogMissing("glRasterPos4dv");
 }
 
 /* glRasterPos4f */
@@ -4010,7 +4010,7 @@ static void disp_glRasterPos4f(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &z, sizeof(z));
     GLfloat w;
     VFL_READ_SCALAR(rd, &w, sizeof(w));
-    if (fn_glRasterPos4f) fn_glRasterPos4f(x, y, z, w);
+    if (fn_glRasterPos4f) fn_glRasterPos4f(x, y, z, w); else VFLGLLogMissing("glRasterPos4f");
 }
 
 /* glRasterPos4fv */
@@ -4019,7 +4019,7 @@ static void disp_glRasterPos4fv(VFLStubReader *rd) {
     if (!fn_glRasterPos4fv) fn_glRasterPos4fv = (void(*)(GLfloat*))VFLGLLookup("glRasterPos4fv");
     GLfloat *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glRasterPos4fv) fn_glRasterPos4fv(v);
+    if (fn_glRasterPos4fv) fn_glRasterPos4fv(v); else VFLGLLogMissing("glRasterPos4fv");
 }
 
 /* glRasterPos4i */
@@ -4034,7 +4034,7 @@ static void disp_glRasterPos4i(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &z, sizeof(z));
     GLint w;
     VFL_READ_SCALAR(rd, &w, sizeof(w));
-    if (fn_glRasterPos4i) fn_glRasterPos4i(x, y, z, w);
+    if (fn_glRasterPos4i) fn_glRasterPos4i(x, y, z, w); else VFLGLLogMissing("glRasterPos4i");
 }
 
 /* glRasterPos4iv */
@@ -4043,7 +4043,7 @@ static void disp_glRasterPos4iv(VFLStubReader *rd) {
     if (!fn_glRasterPos4iv) fn_glRasterPos4iv = (void(*)(GLint*))VFLGLLookup("glRasterPos4iv");
     GLint *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glRasterPos4iv) fn_glRasterPos4iv(v);
+    if (fn_glRasterPos4iv) fn_glRasterPos4iv(v); else VFLGLLogMissing("glRasterPos4iv");
 }
 
 /* glRasterPos4s */
@@ -4058,7 +4058,7 @@ static void disp_glRasterPos4s(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &z, sizeof(z));
     GLshort w;
     VFL_READ_SCALAR(rd, &w, sizeof(w));
-    if (fn_glRasterPos4s) fn_glRasterPos4s(x, y, z, w);
+    if (fn_glRasterPos4s) fn_glRasterPos4s(x, y, z, w); else VFLGLLogMissing("glRasterPos4s");
 }
 
 /* glRasterPos4sv */
@@ -4067,7 +4067,7 @@ static void disp_glRasterPos4sv(VFLStubReader *rd) {
     if (!fn_glRasterPos4sv) fn_glRasterPos4sv = (void(*)(GLshort*))VFLGLLookup("glRasterPos4sv");
     GLshort *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glRasterPos4sv) fn_glRasterPos4sv(v);
+    if (fn_glRasterPos4sv) fn_glRasterPos4sv(v); else VFLGLLogMissing("glRasterPos4sv");
 }
 
 /* glReadBuffer */
@@ -4076,28 +4076,7 @@ static void disp_glReadBuffer(VFLStubReader *rd) {
     if (!fn_glReadBuffer) fn_glReadBuffer = (void(*)(GLenum))VFLGLLookup("glReadBuffer");
     GLenum src;
     VFL_READ_SCALAR(rd, &src, sizeof(src));
-    if (fn_glReadBuffer) fn_glReadBuffer(src);
-}
-
-/* glReadPixels */
-static void (*fn_glReadPixels)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, GLvoid*);
-static void disp_glReadPixels(VFLStubReader *rd) {
-    if (!fn_glReadPixels) fn_glReadPixels = (void(*)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, GLvoid*))VFLGLLookup("glReadPixels");
-    GLint x;
-    VFL_READ_SCALAR(rd, &x, sizeof(x));
-    GLint y;
-    VFL_READ_SCALAR(rd, &y, sizeof(y));
-    GLsizei width;
-    VFL_READ_SCALAR(rd, &width, sizeof(width));
-    GLsizei height;
-    VFL_READ_SCALAR(rd, &height, sizeof(height));
-    GLenum format;
-    VFL_READ_SCALAR(rd, &format, sizeof(format));
-    GLenum type;
-    VFL_READ_SCALAR(rd, &type, sizeof(type));
-    GLvoid *pixels = NULL;
-    VFL_READ_PTR(rd, (void**)&pixels);
-    if (fn_glReadPixels) fn_glReadPixels(x, y, width, height, format, type, pixels);
+    if (fn_glReadBuffer) fn_glReadBuffer(src); else VFLGLLogMissing("glReadBuffer");
 }
 
 /* glRectd */
@@ -4112,7 +4091,7 @@ static void disp_glRectd(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &x2, sizeof(x2));
     GLdouble y2;
     VFL_READ_SCALAR(rd, &y2, sizeof(y2));
-    if (fn_glRectd) fn_glRectd(x1, y1, x2, y2);
+    if (fn_glRectd) fn_glRectd(x1, y1, x2, y2); else VFLGLLogMissing("glRectd");
 }
 
 /* glRectdv */
@@ -4123,7 +4102,7 @@ static void disp_glRectdv(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&v1);
     GLdouble *v2 = NULL;
     VFL_READ_PTR(rd, (void**)&v2);
-    if (fn_glRectdv) fn_glRectdv(v1, v2);
+    if (fn_glRectdv) fn_glRectdv(v1, v2); else VFLGLLogMissing("glRectdv");
 }
 
 /* glRectf */
@@ -4138,7 +4117,7 @@ static void disp_glRectf(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &x2, sizeof(x2));
     GLfloat y2;
     VFL_READ_SCALAR(rd, &y2, sizeof(y2));
-    if (fn_glRectf) fn_glRectf(x1, y1, x2, y2);
+    if (fn_glRectf) fn_glRectf(x1, y1, x2, y2); else VFLGLLogMissing("glRectf");
 }
 
 /* glRectfv */
@@ -4149,7 +4128,7 @@ static void disp_glRectfv(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&v1);
     GLfloat *v2 = NULL;
     VFL_READ_PTR(rd, (void**)&v2);
-    if (fn_glRectfv) fn_glRectfv(v1, v2);
+    if (fn_glRectfv) fn_glRectfv(v1, v2); else VFLGLLogMissing("glRectfv");
 }
 
 /* glRecti */
@@ -4164,7 +4143,7 @@ static void disp_glRecti(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &x2, sizeof(x2));
     GLint y2;
     VFL_READ_SCALAR(rd, &y2, sizeof(y2));
-    if (fn_glRecti) fn_glRecti(x1, y1, x2, y2);
+    if (fn_glRecti) fn_glRecti(x1, y1, x2, y2); else VFLGLLogMissing("glRecti");
 }
 
 /* glRectiv */
@@ -4175,7 +4154,7 @@ static void disp_glRectiv(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&v1);
     GLint *v2 = NULL;
     VFL_READ_PTR(rd, (void**)&v2);
-    if (fn_glRectiv) fn_glRectiv(v1, v2);
+    if (fn_glRectiv) fn_glRectiv(v1, v2); else VFLGLLogMissing("glRectiv");
 }
 
 /* glRects */
@@ -4190,7 +4169,7 @@ static void disp_glRects(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &x2, sizeof(x2));
     GLshort y2;
     VFL_READ_SCALAR(rd, &y2, sizeof(y2));
-    if (fn_glRects) fn_glRects(x1, y1, x2, y2);
+    if (fn_glRects) fn_glRects(x1, y1, x2, y2); else VFLGLLogMissing("glRects");
 }
 
 /* glRectsv */
@@ -4201,7 +4180,7 @@ static void disp_glRectsv(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&v1);
     GLshort *v2 = NULL;
     VFL_READ_PTR(rd, (void**)&v2);
-    if (fn_glRectsv) fn_glRectsv(v1, v2);
+    if (fn_glRectsv) fn_glRectsv(v1, v2); else VFLGLLogMissing("glRectsv");
 }
 
 /* glRenderMode */
@@ -4210,7 +4189,7 @@ static void disp_glRenderMode(VFLStubReader *rd) {
     if (!fn_glRenderMode) fn_glRenderMode = (GLint(*)(GLenum))VFLGLLookup("glRenderMode");
     GLenum mode;
     VFL_READ_SCALAR(rd, &mode, sizeof(mode));
-    if (fn_glRenderMode) { GLint _r = fn_glRenderMode(mode); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glRenderMode) { GLint _r = fn_glRenderMode(mode); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glRenderMode");
 }
 
 /* glRenderbufferStorage */
@@ -4225,7 +4204,7 @@ static void disp_glRenderbufferStorage(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &width, sizeof(width));
     GLsizei height;
     VFL_READ_SCALAR(rd, &height, sizeof(height));
-    if (fn_glRenderbufferStorage) fn_glRenderbufferStorage(target, internalformat, width, height);
+    if (fn_glRenderbufferStorage) fn_glRenderbufferStorage(target, internalformat, width, height); else VFLGLLogMissing("glRenderbufferStorage");
 }
 
 /* glRenderbufferStorageMultisample */
@@ -4242,7 +4221,7 @@ static void disp_glRenderbufferStorageMultisample(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &width, sizeof(width));
     GLsizei height;
     VFL_READ_SCALAR(rd, &height, sizeof(height));
-    if (fn_glRenderbufferStorageMultisample) fn_glRenderbufferStorageMultisample(target, samples, internalformat, width, height);
+    if (fn_glRenderbufferStorageMultisample) fn_glRenderbufferStorageMultisample(target, samples, internalformat, width, height); else VFLGLLogMissing("glRenderbufferStorageMultisample");
 }
 
 /* glRotated */
@@ -4257,7 +4236,7 @@ static void disp_glRotated(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &y, sizeof(y));
     GLdouble z;
     VFL_READ_SCALAR(rd, &z, sizeof(z));
-    if (fn_glRotated) fn_glRotated(angle, x, y, z);
+    if (fn_glRotated) fn_glRotated(angle, x, y, z); else VFLGLLogMissing("glRotated");
 }
 
 /* glRotatef */
@@ -4272,7 +4251,7 @@ static void disp_glRotatef(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &y, sizeof(y));
     GLfloat z;
     VFL_READ_SCALAR(rd, &z, sizeof(z));
-    if (fn_glRotatef) fn_glRotatef(angle, x, y, z);
+    if (fn_glRotatef) fn_glRotatef(angle, x, y, z); else VFLGLLogMissing("glRotatef");
 }
 
 /* glSampleCoverage */
@@ -4283,7 +4262,7 @@ static void disp_glSampleCoverage(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &value, sizeof(value));
     GLboolean invert;
     VFL_READ_SCALAR(rd, &invert, sizeof(invert));
-    if (fn_glSampleCoverage) fn_glSampleCoverage(value, invert);
+    if (fn_glSampleCoverage) fn_glSampleCoverage(value, invert); else VFLGLLogMissing("glSampleCoverage");
 }
 
 /* glSampleMaski */
@@ -4294,7 +4273,7 @@ static void disp_glSampleMaski(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &maskNumber, sizeof(maskNumber));
     GLbitfield mask;
     VFL_READ_SCALAR(rd, &mask, sizeof(mask));
-    if (fn_glSampleMaski) fn_glSampleMaski(maskNumber, mask);
+    if (fn_glSampleMaski) fn_glSampleMaski(maskNumber, mask); else VFLGLLogMissing("glSampleMaski");
 }
 
 /* glScaled */
@@ -4307,7 +4286,7 @@ static void disp_glScaled(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &y, sizeof(y));
     GLdouble z;
     VFL_READ_SCALAR(rd, &z, sizeof(z));
-    if (fn_glScaled) fn_glScaled(x, y, z);
+    if (fn_glScaled) fn_glScaled(x, y, z); else VFLGLLogMissing("glScaled");
 }
 
 /* glScalef */
@@ -4320,7 +4299,7 @@ static void disp_glScalef(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &y, sizeof(y));
     GLfloat z;
     VFL_READ_SCALAR(rd, &z, sizeof(z));
-    if (fn_glScalef) fn_glScalef(x, y, z);
+    if (fn_glScalef) fn_glScalef(x, y, z); else VFLGLLogMissing("glScalef");
 }
 
 /* glScissor */
@@ -4335,7 +4314,7 @@ static void disp_glScissor(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &width, sizeof(width));
     GLsizei height;
     VFL_READ_SCALAR(rd, &height, sizeof(height));
-    if (fn_glScissor) fn_glScissor(x, y, width, height);
+    if (fn_glScissor) fn_glScissor(x, y, width, height); else VFLGLLogMissing("glScissor");
 }
 
 /* glSecondaryColorPointer */
@@ -4350,7 +4329,7 @@ static void disp_glSecondaryColorPointer(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &stride, sizeof(stride));
     GLvoid *pointer = NULL;
     VFL_READ_PTR(rd, (void**)&pointer);
-    if (fn_glSecondaryColorPointer) fn_glSecondaryColorPointer(size, type, stride, pointer);
+    if (fn_glSecondaryColorPointer) fn_glSecondaryColorPointer(size, type, stride, pointer); else VFLGLLogMissing("glSecondaryColorPointer");
 }
 
 /* glSelectBuffer */
@@ -4361,7 +4340,7 @@ static void disp_glSelectBuffer(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &size, sizeof(size));
     GLuint *buffer = NULL;
     VFL_READ_PTR(rd, (void**)&buffer);
-    if (fn_glSelectBuffer) fn_glSelectBuffer(size, buffer);
+    if (fn_glSelectBuffer) fn_glSelectBuffer(size, buffer); else VFLGLLogMissing("glSelectBuffer");
 }
 
 /* glShadeModel */
@@ -4370,7 +4349,7 @@ static void disp_glShadeModel(VFLStubReader *rd) {
     if (!fn_glShadeModel) fn_glShadeModel = (void(*)(GLenum))VFLGLLookup("glShadeModel");
     GLenum mode;
     VFL_READ_SCALAR(rd, &mode, sizeof(mode));
-    if (fn_glShadeModel) fn_glShadeModel(mode);
+    if (fn_glShadeModel) fn_glShadeModel(mode); else VFLGLLogMissing("glShadeModel");
 }
 
 /* glShaderSource */
@@ -4385,7 +4364,7 @@ static void disp_glShaderSource(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&string);
     GLint *length = NULL;
     VFL_READ_PTR(rd, (void**)&length);
-    if (fn_glShaderSource) fn_glShaderSource(shader, count, string, length);
+    if (fn_glShaderSource) fn_glShaderSource(shader, count, string, length); else VFLGLLogMissing("glShaderSource");
 }
 
 /* glStencilFunc */
@@ -4398,7 +4377,7 @@ static void disp_glStencilFunc(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &ref, sizeof(ref));
     GLuint mask;
     VFL_READ_SCALAR(rd, &mask, sizeof(mask));
-    if (fn_glStencilFunc) fn_glStencilFunc(func, ref, mask);
+    if (fn_glStencilFunc) fn_glStencilFunc(func, ref, mask); else VFLGLLogMissing("glStencilFunc");
 }
 
 /* glStencilFuncSeparate */
@@ -4413,7 +4392,7 @@ static void disp_glStencilFuncSeparate(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &ref, sizeof(ref));
     GLuint mask;
     VFL_READ_SCALAR(rd, &mask, sizeof(mask));
-    if (fn_glStencilFuncSeparate) fn_glStencilFuncSeparate(face, func, ref, mask);
+    if (fn_glStencilFuncSeparate) fn_glStencilFuncSeparate(face, func, ref, mask); else VFLGLLogMissing("glStencilFuncSeparate");
 }
 
 /* glStencilMask */
@@ -4422,7 +4401,7 @@ static void disp_glStencilMask(VFLStubReader *rd) {
     if (!fn_glStencilMask) fn_glStencilMask = (void(*)(GLuint))VFLGLLookup("glStencilMask");
     GLuint mask;
     VFL_READ_SCALAR(rd, &mask, sizeof(mask));
-    if (fn_glStencilMask) fn_glStencilMask(mask);
+    if (fn_glStencilMask) fn_glStencilMask(mask); else VFLGLLogMissing("glStencilMask");
 }
 
 /* glStencilMaskSeparate */
@@ -4433,7 +4412,7 @@ static void disp_glStencilMaskSeparate(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &face, sizeof(face));
     GLuint mask;
     VFL_READ_SCALAR(rd, &mask, sizeof(mask));
-    if (fn_glStencilMaskSeparate) fn_glStencilMaskSeparate(face, mask);
+    if (fn_glStencilMaskSeparate) fn_glStencilMaskSeparate(face, mask); else VFLGLLogMissing("glStencilMaskSeparate");
 }
 
 /* glStencilOp */
@@ -4446,7 +4425,7 @@ static void disp_glStencilOp(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &zfail, sizeof(zfail));
     GLenum zpass;
     VFL_READ_SCALAR(rd, &zpass, sizeof(zpass));
-    if (fn_glStencilOp) fn_glStencilOp(fail, zfail, zpass);
+    if (fn_glStencilOp) fn_glStencilOp(fail, zfail, zpass); else VFLGLLogMissing("glStencilOp");
 }
 
 /* glStencilOpSeparate */
@@ -4461,7 +4440,7 @@ static void disp_glStencilOpSeparate(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &dpfail, sizeof(dpfail));
     GLenum dppass;
     VFL_READ_SCALAR(rd, &dppass, sizeof(dppass));
-    if (fn_glStencilOpSeparate) fn_glStencilOpSeparate(face, sfail, dpfail, dppass);
+    if (fn_glStencilOpSeparate) fn_glStencilOpSeparate(face, sfail, dpfail, dppass); else VFLGLLogMissing("glStencilOpSeparate");
 }
 
 /* glTexBuffer */
@@ -4474,7 +4453,7 @@ static void disp_glTexBuffer(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &internalformat, sizeof(internalformat));
     GLuint buffer;
     VFL_READ_SCALAR(rd, &buffer, sizeof(buffer));
-    if (fn_glTexBuffer) fn_glTexBuffer(target, internalformat, buffer);
+    if (fn_glTexBuffer) fn_glTexBuffer(target, internalformat, buffer); else VFLGLLogMissing("glTexBuffer");
 }
 
 /* glTexCoordPointer */
@@ -4489,7 +4468,7 @@ static void disp_glTexCoordPointer(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &stride, sizeof(stride));
     GLvoid *pointer = NULL;
     VFL_READ_PTR(rd, (void**)&pointer);
-    if (fn_glTexCoordPointer) fn_glTexCoordPointer(size, type, stride, pointer);
+    if (fn_glTexCoordPointer) fn_glTexCoordPointer(size, type, stride, pointer); else VFLGLLogMissing("glTexCoordPointer");
 }
 
 /* glTexEnvf */
@@ -4502,7 +4481,7 @@ static void disp_glTexEnvf(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glTexEnvf) fn_glTexEnvf(target, pname, param);
+    if (fn_glTexEnvf) fn_glTexEnvf(target, pname, param); else VFLGLLogMissing("glTexEnvf");
 }
 
 /* glTexEnvfv */
@@ -4515,7 +4494,7 @@ static void disp_glTexEnvfv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glTexEnvfv) fn_glTexEnvfv(target, pname, params);
+    if (fn_glTexEnvfv) fn_glTexEnvfv(target, pname, params); else VFLGLLogMissing("glTexEnvfv");
 }
 
 /* glTexEnvi */
@@ -4528,7 +4507,7 @@ static void disp_glTexEnvi(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glTexEnvi) fn_glTexEnvi(target, pname, param);
+    if (fn_glTexEnvi) fn_glTexEnvi(target, pname, param); else VFLGLLogMissing("glTexEnvi");
 }
 
 /* glTexEnviv */
@@ -4541,7 +4520,7 @@ static void disp_glTexEnviv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glTexEnviv) fn_glTexEnviv(target, pname, params);
+    if (fn_glTexEnviv) fn_glTexEnviv(target, pname, params); else VFLGLLogMissing("glTexEnviv");
 }
 
 /* glTexGend */
@@ -4554,7 +4533,7 @@ static void disp_glTexGend(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLdouble param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glTexGend) fn_glTexGend(coord, pname, param);
+    if (fn_glTexGend) fn_glTexGend(coord, pname, param); else VFLGLLogMissing("glTexGend");
 }
 
 /* glTexGendv */
@@ -4567,7 +4546,7 @@ static void disp_glTexGendv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLdouble *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glTexGendv) fn_glTexGendv(coord, pname, params);
+    if (fn_glTexGendv) fn_glTexGendv(coord, pname, params); else VFLGLLogMissing("glTexGendv");
 }
 
 /* glTexGenf */
@@ -4580,7 +4559,7 @@ static void disp_glTexGenf(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glTexGenf) fn_glTexGenf(coord, pname, param);
+    if (fn_glTexGenf) fn_glTexGenf(coord, pname, param); else VFLGLLogMissing("glTexGenf");
 }
 
 /* glTexGenfv */
@@ -4593,7 +4572,7 @@ static void disp_glTexGenfv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glTexGenfv) fn_glTexGenfv(coord, pname, params);
+    if (fn_glTexGenfv) fn_glTexGenfv(coord, pname, params); else VFLGLLogMissing("glTexGenfv");
 }
 
 /* glTexGeni */
@@ -4606,7 +4585,7 @@ static void disp_glTexGeni(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glTexGeni) fn_glTexGeni(coord, pname, param);
+    if (fn_glTexGeni) fn_glTexGeni(coord, pname, param); else VFLGLLogMissing("glTexGeni");
 }
 
 /* glTexGeniv */
@@ -4619,7 +4598,7 @@ static void disp_glTexGeniv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glTexGeniv) fn_glTexGeniv(coord, pname, params);
+    if (fn_glTexGeniv) fn_glTexGeniv(coord, pname, params); else VFLGLLogMissing("glTexGeniv");
 }
 
 /* glTexImage1D */
@@ -4642,7 +4621,7 @@ static void disp_glTexImage1D(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &type, sizeof(type));
     GLvoid *pixels = NULL;
     VFL_READ_PTR(rd, (void**)&pixels);
-    if (fn_glTexImage1D) fn_glTexImage1D(target, level, internalformat, width, border, format, type, pixels);
+    if (fn_glTexImage1D) fn_glTexImage1D(target, level, internalformat, width, border, format, type, pixels); else VFLGLLogMissing("glTexImage1D");
 }
 
 /* glTexImage2D */
@@ -4667,7 +4646,7 @@ static void disp_glTexImage2D(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &type, sizeof(type));
     GLvoid *pixels = NULL;
     VFL_READ_PTR(rd, (void**)&pixels);
-    if (fn_glTexImage2D) fn_glTexImage2D(target, level, internalformat, width, height, border, format, type, pixels);
+    if (fn_glTexImage2D) fn_glTexImage2D(target, level, internalformat, width, height, border, format, type, pixels); else VFLGLLogMissing("glTexImage2D");
 }
 
 /* glTexImage2DMultisample */
@@ -4686,7 +4665,7 @@ static void disp_glTexImage2DMultisample(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &height, sizeof(height));
     GLboolean fixedsamplelocations;
     VFL_READ_SCALAR(rd, &fixedsamplelocations, sizeof(fixedsamplelocations));
-    if (fn_glTexImage2DMultisample) fn_glTexImage2DMultisample(target, samples, internalformat, width, height, fixedsamplelocations);
+    if (fn_glTexImage2DMultisample) fn_glTexImage2DMultisample(target, samples, internalformat, width, height, fixedsamplelocations); else VFLGLLogMissing("glTexImage2DMultisample");
 }
 
 /* glTexImage3D */
@@ -4713,7 +4692,7 @@ static void disp_glTexImage3D(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &type, sizeof(type));
     GLvoid *pixels = NULL;
     VFL_READ_PTR(rd, (void**)&pixels);
-    if (fn_glTexImage3D) fn_glTexImage3D(target, level, internalformat, width, height, depth, border, format, type, pixels);
+    if (fn_glTexImage3D) fn_glTexImage3D(target, level, internalformat, width, height, depth, border, format, type, pixels); else VFLGLLogMissing("glTexImage3D");
 }
 
 /* glTexImage3DMultisample */
@@ -4734,7 +4713,7 @@ static void disp_glTexImage3DMultisample(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &depth, sizeof(depth));
     GLboolean fixedsamplelocations;
     VFL_READ_SCALAR(rd, &fixedsamplelocations, sizeof(fixedsamplelocations));
-    if (fn_glTexImage3DMultisample) fn_glTexImage3DMultisample(target, samples, internalformat, width, height, depth, fixedsamplelocations);
+    if (fn_glTexImage3DMultisample) fn_glTexImage3DMultisample(target, samples, internalformat, width, height, depth, fixedsamplelocations); else VFLGLLogMissing("glTexImage3DMultisample");
 }
 
 /* glTexParameterIiv */
@@ -4747,7 +4726,7 @@ static void disp_glTexParameterIiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glTexParameterIiv) fn_glTexParameterIiv(target, pname, params);
+    if (fn_glTexParameterIiv) fn_glTexParameterIiv(target, pname, params); else VFLGLLogMissing("glTexParameterIiv");
 }
 
 /* glTexParameterIuiv */
@@ -4760,7 +4739,7 @@ static void disp_glTexParameterIuiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLuint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glTexParameterIuiv) fn_glTexParameterIuiv(target, pname, params);
+    if (fn_glTexParameterIuiv) fn_glTexParameterIuiv(target, pname, params); else VFLGLLogMissing("glTexParameterIuiv");
 }
 
 /* glTexParameterf */
@@ -4773,7 +4752,7 @@ static void disp_glTexParameterf(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glTexParameterf) fn_glTexParameterf(target, pname, param);
+    if (fn_glTexParameterf) fn_glTexParameterf(target, pname, param); else VFLGLLogMissing("glTexParameterf");
 }
 
 /* glTexParameterfv */
@@ -4786,7 +4765,7 @@ static void disp_glTexParameterfv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLfloat *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glTexParameterfv) fn_glTexParameterfv(target, pname, params);
+    if (fn_glTexParameterfv) fn_glTexParameterfv(target, pname, params); else VFLGLLogMissing("glTexParameterfv");
 }
 
 /* glTexParameteri */
@@ -4799,7 +4778,7 @@ static void disp_glTexParameteri(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint param;
     VFL_READ_SCALAR(rd, &param, sizeof(param));
-    if (fn_glTexParameteri) fn_glTexParameteri(target, pname, param);
+    if (fn_glTexParameteri) fn_glTexParameteri(target, pname, param); else VFLGLLogMissing("glTexParameteri");
 }
 
 /* glTexParameteriv */
@@ -4812,7 +4791,7 @@ static void disp_glTexParameteriv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &pname, sizeof(pname));
     GLint *params = NULL;
     VFL_READ_PTR(rd, (void**)&params);
-    if (fn_glTexParameteriv) fn_glTexParameteriv(target, pname, params);
+    if (fn_glTexParameteriv) fn_glTexParameteriv(target, pname, params); else VFLGLLogMissing("glTexParameteriv");
 }
 
 /* glTexSubImage1D */
@@ -4833,7 +4812,7 @@ static void disp_glTexSubImage1D(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &type, sizeof(type));
     GLvoid *pixels = NULL;
     VFL_READ_PTR(rd, (void**)&pixels);
-    if (fn_glTexSubImage1D) fn_glTexSubImage1D(target, level, xoffset, width, format, type, pixels);
+    if (fn_glTexSubImage1D) fn_glTexSubImage1D(target, level, xoffset, width, format, type, pixels); else VFLGLLogMissing("glTexSubImage1D");
 }
 
 /* glTexSubImage2D */
@@ -4858,7 +4837,7 @@ static void disp_glTexSubImage2D(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &type, sizeof(type));
     GLvoid *pixels = NULL;
     VFL_READ_PTR(rd, (void**)&pixels);
-    if (fn_glTexSubImage2D) fn_glTexSubImage2D(target, level, xoffset, yoffset, width, height, format, type, pixels);
+    if (fn_glTexSubImage2D) fn_glTexSubImage2D(target, level, xoffset, yoffset, width, height, format, type, pixels); else VFLGLLogMissing("glTexSubImage2D");
 }
 
 /* glTexSubImage3D */
@@ -4887,7 +4866,7 @@ static void disp_glTexSubImage3D(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &type, sizeof(type));
     GLvoid *pixels = NULL;
     VFL_READ_PTR(rd, (void**)&pixels);
-    if (fn_glTexSubImage3D) fn_glTexSubImage3D(target, level, xoffset, yoffset, zoffset, width, height, depth, format, type, pixels);
+    if (fn_glTexSubImage3D) fn_glTexSubImage3D(target, level, xoffset, yoffset, zoffset, width, height, depth, format, type, pixels); else VFLGLLogMissing("glTexSubImage3D");
 }
 
 /* glTransformFeedbackVaryings */
@@ -4902,7 +4881,7 @@ static void disp_glTransformFeedbackVaryings(VFLStubReader *rd) {
     VFL_READ_PTR(rd, (void**)&varyings);
     GLenum bufferMode;
     VFL_READ_SCALAR(rd, &bufferMode, sizeof(bufferMode));
-    if (fn_glTransformFeedbackVaryings) fn_glTransformFeedbackVaryings(program, count, varyings, bufferMode);
+    if (fn_glTransformFeedbackVaryings) fn_glTransformFeedbackVaryings(program, count, varyings, bufferMode); else VFLGLLogMissing("glTransformFeedbackVaryings");
 }
 
 /* glTranslated */
@@ -4915,7 +4894,7 @@ static void disp_glTranslated(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &y, sizeof(y));
     GLdouble z;
     VFL_READ_SCALAR(rd, &z, sizeof(z));
-    if (fn_glTranslated) fn_glTranslated(x, y, z);
+    if (fn_glTranslated) fn_glTranslated(x, y, z); else VFLGLLogMissing("glTranslated");
 }
 
 /* glTranslatef */
@@ -4928,7 +4907,7 @@ static void disp_glTranslatef(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &y, sizeof(y));
     GLfloat z;
     VFL_READ_SCALAR(rd, &z, sizeof(z));
-    if (fn_glTranslatef) fn_glTranslatef(x, y, z);
+    if (fn_glTranslatef) fn_glTranslatef(x, y, z); else VFLGLLogMissing("glTranslatef");
 }
 
 /* glUniform1f */
@@ -4939,7 +4918,7 @@ static void disp_glUniform1f(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &location, sizeof(location));
     GLfloat v0;
     VFL_READ_SCALAR(rd, &v0, sizeof(v0));
-    if (fn_glUniform1f) fn_glUniform1f(location, v0);
+    if (fn_glUniform1f) fn_glUniform1f(location, v0); else VFLGLLogMissing("glUniform1f");
 }
 
 /* glUniform1fv */
@@ -4952,7 +4931,7 @@ static void disp_glUniform1fv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &count, sizeof(count));
     GLfloat *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniform1fv) fn_glUniform1fv(location, count, value);
+    if (fn_glUniform1fv) fn_glUniform1fv(location, count, value); else VFLGLLogMissing("glUniform1fv");
 }
 
 /* glUniform1i */
@@ -4963,7 +4942,7 @@ static void disp_glUniform1i(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &location, sizeof(location));
     GLint v0;
     VFL_READ_SCALAR(rd, &v0, sizeof(v0));
-    if (fn_glUniform1i) fn_glUniform1i(location, v0);
+    if (fn_glUniform1i) fn_glUniform1i(location, v0); else VFLGLLogMissing("glUniform1i");
 }
 
 /* glUniform1iv */
@@ -4976,7 +4955,7 @@ static void disp_glUniform1iv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &count, sizeof(count));
     GLint *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniform1iv) fn_glUniform1iv(location, count, value);
+    if (fn_glUniform1iv) fn_glUniform1iv(location, count, value); else VFLGLLogMissing("glUniform1iv");
 }
 
 /* glUniform1ui */
@@ -4987,7 +4966,7 @@ static void disp_glUniform1ui(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &location, sizeof(location));
     GLuint v0;
     VFL_READ_SCALAR(rd, &v0, sizeof(v0));
-    if (fn_glUniform1ui) fn_glUniform1ui(location, v0);
+    if (fn_glUniform1ui) fn_glUniform1ui(location, v0); else VFLGLLogMissing("glUniform1ui");
 }
 
 /* glUniform1uiv */
@@ -5000,7 +4979,7 @@ static void disp_glUniform1uiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &count, sizeof(count));
     GLuint *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniform1uiv) fn_glUniform1uiv(location, count, value);
+    if (fn_glUniform1uiv) fn_glUniform1uiv(location, count, value); else VFLGLLogMissing("glUniform1uiv");
 }
 
 /* glUniform2f */
@@ -5013,7 +4992,7 @@ static void disp_glUniform2f(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &v0, sizeof(v0));
     GLfloat v1;
     VFL_READ_SCALAR(rd, &v1, sizeof(v1));
-    if (fn_glUniform2f) fn_glUniform2f(location, v0, v1);
+    if (fn_glUniform2f) fn_glUniform2f(location, v0, v1); else VFLGLLogMissing("glUniform2f");
 }
 
 /* glUniform2fv */
@@ -5026,7 +5005,7 @@ static void disp_glUniform2fv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &count, sizeof(count));
     GLfloat *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniform2fv) fn_glUniform2fv(location, count, value);
+    if (fn_glUniform2fv) fn_glUniform2fv(location, count, value); else VFLGLLogMissing("glUniform2fv");
 }
 
 /* glUniform2i */
@@ -5039,7 +5018,7 @@ static void disp_glUniform2i(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &v0, sizeof(v0));
     GLint v1;
     VFL_READ_SCALAR(rd, &v1, sizeof(v1));
-    if (fn_glUniform2i) fn_glUniform2i(location, v0, v1);
+    if (fn_glUniform2i) fn_glUniform2i(location, v0, v1); else VFLGLLogMissing("glUniform2i");
 }
 
 /* glUniform2iv */
@@ -5052,7 +5031,7 @@ static void disp_glUniform2iv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &count, sizeof(count));
     GLint *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniform2iv) fn_glUniform2iv(location, count, value);
+    if (fn_glUniform2iv) fn_glUniform2iv(location, count, value); else VFLGLLogMissing("glUniform2iv");
 }
 
 /* glUniform2ui */
@@ -5065,7 +5044,7 @@ static void disp_glUniform2ui(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &v0, sizeof(v0));
     GLuint v1;
     VFL_READ_SCALAR(rd, &v1, sizeof(v1));
-    if (fn_glUniform2ui) fn_glUniform2ui(location, v0, v1);
+    if (fn_glUniform2ui) fn_glUniform2ui(location, v0, v1); else VFLGLLogMissing("glUniform2ui");
 }
 
 /* glUniform2uiv */
@@ -5078,7 +5057,7 @@ static void disp_glUniform2uiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &count, sizeof(count));
     GLuint *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniform2uiv) fn_glUniform2uiv(location, count, value);
+    if (fn_glUniform2uiv) fn_glUniform2uiv(location, count, value); else VFLGLLogMissing("glUniform2uiv");
 }
 
 /* glUniform3f */
@@ -5093,7 +5072,7 @@ static void disp_glUniform3f(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &v1, sizeof(v1));
     GLfloat v2;
     VFL_READ_SCALAR(rd, &v2, sizeof(v2));
-    if (fn_glUniform3f) fn_glUniform3f(location, v0, v1, v2);
+    if (fn_glUniform3f) fn_glUniform3f(location, v0, v1, v2); else VFLGLLogMissing("glUniform3f");
 }
 
 /* glUniform3fv */
@@ -5106,7 +5085,7 @@ static void disp_glUniform3fv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &count, sizeof(count));
     GLfloat *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniform3fv) fn_glUniform3fv(location, count, value);
+    if (fn_glUniform3fv) fn_glUniform3fv(location, count, value); else VFLGLLogMissing("glUniform3fv");
 }
 
 /* glUniform3i */
@@ -5121,7 +5100,7 @@ static void disp_glUniform3i(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &v1, sizeof(v1));
     GLint v2;
     VFL_READ_SCALAR(rd, &v2, sizeof(v2));
-    if (fn_glUniform3i) fn_glUniform3i(location, v0, v1, v2);
+    if (fn_glUniform3i) fn_glUniform3i(location, v0, v1, v2); else VFLGLLogMissing("glUniform3i");
 }
 
 /* glUniform3iv */
@@ -5134,7 +5113,7 @@ static void disp_glUniform3iv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &count, sizeof(count));
     GLint *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniform3iv) fn_glUniform3iv(location, count, value);
+    if (fn_glUniform3iv) fn_glUniform3iv(location, count, value); else VFLGLLogMissing("glUniform3iv");
 }
 
 /* glUniform3ui */
@@ -5149,7 +5128,7 @@ static void disp_glUniform3ui(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &v1, sizeof(v1));
     GLuint v2;
     VFL_READ_SCALAR(rd, &v2, sizeof(v2));
-    if (fn_glUniform3ui) fn_glUniform3ui(location, v0, v1, v2);
+    if (fn_glUniform3ui) fn_glUniform3ui(location, v0, v1, v2); else VFLGLLogMissing("glUniform3ui");
 }
 
 /* glUniform3uiv */
@@ -5162,7 +5141,7 @@ static void disp_glUniform3uiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &count, sizeof(count));
     GLuint *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniform3uiv) fn_glUniform3uiv(location, count, value);
+    if (fn_glUniform3uiv) fn_glUniform3uiv(location, count, value); else VFLGLLogMissing("glUniform3uiv");
 }
 
 /* glUniform4f */
@@ -5179,7 +5158,7 @@ static void disp_glUniform4f(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &v2, sizeof(v2));
     GLfloat v3;
     VFL_READ_SCALAR(rd, &v3, sizeof(v3));
-    if (fn_glUniform4f) fn_glUniform4f(location, v0, v1, v2, v3);
+    if (fn_glUniform4f) fn_glUniform4f(location, v0, v1, v2, v3); else VFLGLLogMissing("glUniform4f");
 }
 
 /* glUniform4fv */
@@ -5192,7 +5171,7 @@ static void disp_glUniform4fv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &count, sizeof(count));
     GLfloat *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniform4fv) fn_glUniform4fv(location, count, value);
+    if (fn_glUniform4fv) fn_glUniform4fv(location, count, value); else VFLGLLogMissing("glUniform4fv");
 }
 
 /* glUniform4i */
@@ -5209,7 +5188,7 @@ static void disp_glUniform4i(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &v2, sizeof(v2));
     GLint v3;
     VFL_READ_SCALAR(rd, &v3, sizeof(v3));
-    if (fn_glUniform4i) fn_glUniform4i(location, v0, v1, v2, v3);
+    if (fn_glUniform4i) fn_glUniform4i(location, v0, v1, v2, v3); else VFLGLLogMissing("glUniform4i");
 }
 
 /* glUniform4iv */
@@ -5222,7 +5201,7 @@ static void disp_glUniform4iv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &count, sizeof(count));
     GLint *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniform4iv) fn_glUniform4iv(location, count, value);
+    if (fn_glUniform4iv) fn_glUniform4iv(location, count, value); else VFLGLLogMissing("glUniform4iv");
 }
 
 /* glUniform4ui */
@@ -5239,7 +5218,7 @@ static void disp_glUniform4ui(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &v2, sizeof(v2));
     GLuint v3;
     VFL_READ_SCALAR(rd, &v3, sizeof(v3));
-    if (fn_glUniform4ui) fn_glUniform4ui(location, v0, v1, v2, v3);
+    if (fn_glUniform4ui) fn_glUniform4ui(location, v0, v1, v2, v3); else VFLGLLogMissing("glUniform4ui");
 }
 
 /* glUniform4uiv */
@@ -5252,7 +5231,7 @@ static void disp_glUniform4uiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &count, sizeof(count));
     GLuint *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniform4uiv) fn_glUniform4uiv(location, count, value);
+    if (fn_glUniform4uiv) fn_glUniform4uiv(location, count, value); else VFLGLLogMissing("glUniform4uiv");
 }
 
 /* glUniformBlockBinding */
@@ -5265,7 +5244,7 @@ static void disp_glUniformBlockBinding(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &uniformBlockIndex, sizeof(uniformBlockIndex));
     GLuint uniformBlockBinding;
     VFL_READ_SCALAR(rd, &uniformBlockBinding, sizeof(uniformBlockBinding));
-    if (fn_glUniformBlockBinding) fn_glUniformBlockBinding(program, uniformBlockIndex, uniformBlockBinding);
+    if (fn_glUniformBlockBinding) fn_glUniformBlockBinding(program, uniformBlockIndex, uniformBlockBinding); else VFLGLLogMissing("glUniformBlockBinding");
 }
 
 /* glUniformMatrix2fv */
@@ -5280,7 +5259,7 @@ static void disp_glUniformMatrix2fv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &transpose, sizeof(transpose));
     GLfloat *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniformMatrix2fv) fn_glUniformMatrix2fv(location, count, transpose, value);
+    if (fn_glUniformMatrix2fv) fn_glUniformMatrix2fv(location, count, transpose, value); else VFLGLLogMissing("glUniformMatrix2fv");
 }
 
 /* glUniformMatrix2x3fv */
@@ -5295,7 +5274,7 @@ static void disp_glUniformMatrix2x3fv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &transpose, sizeof(transpose));
     GLfloat *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniformMatrix2x3fv) fn_glUniformMatrix2x3fv(location, count, transpose, value);
+    if (fn_glUniformMatrix2x3fv) fn_glUniformMatrix2x3fv(location, count, transpose, value); else VFLGLLogMissing("glUniformMatrix2x3fv");
 }
 
 /* glUniformMatrix2x4fv */
@@ -5310,7 +5289,7 @@ static void disp_glUniformMatrix2x4fv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &transpose, sizeof(transpose));
     GLfloat *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniformMatrix2x4fv) fn_glUniformMatrix2x4fv(location, count, transpose, value);
+    if (fn_glUniformMatrix2x4fv) fn_glUniformMatrix2x4fv(location, count, transpose, value); else VFLGLLogMissing("glUniformMatrix2x4fv");
 }
 
 /* glUniformMatrix3fv */
@@ -5325,7 +5304,7 @@ static void disp_glUniformMatrix3fv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &transpose, sizeof(transpose));
     GLfloat *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniformMatrix3fv) fn_glUniformMatrix3fv(location, count, transpose, value);
+    if (fn_glUniformMatrix3fv) fn_glUniformMatrix3fv(location, count, transpose, value); else VFLGLLogMissing("glUniformMatrix3fv");
 }
 
 /* glUniformMatrix3x2fv */
@@ -5340,7 +5319,7 @@ static void disp_glUniformMatrix3x2fv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &transpose, sizeof(transpose));
     GLfloat *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniformMatrix3x2fv) fn_glUniformMatrix3x2fv(location, count, transpose, value);
+    if (fn_glUniformMatrix3x2fv) fn_glUniformMatrix3x2fv(location, count, transpose, value); else VFLGLLogMissing("glUniformMatrix3x2fv");
 }
 
 /* glUniformMatrix3x4fv */
@@ -5355,7 +5334,7 @@ static void disp_glUniformMatrix3x4fv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &transpose, sizeof(transpose));
     GLfloat *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniformMatrix3x4fv) fn_glUniformMatrix3x4fv(location, count, transpose, value);
+    if (fn_glUniformMatrix3x4fv) fn_glUniformMatrix3x4fv(location, count, transpose, value); else VFLGLLogMissing("glUniformMatrix3x4fv");
 }
 
 /* glUniformMatrix4fv */
@@ -5370,7 +5349,7 @@ static void disp_glUniformMatrix4fv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &transpose, sizeof(transpose));
     GLfloat *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniformMatrix4fv) fn_glUniformMatrix4fv(location, count, transpose, value);
+    if (fn_glUniformMatrix4fv) fn_glUniformMatrix4fv(location, count, transpose, value); else VFLGLLogMissing("glUniformMatrix4fv");
 }
 
 /* glUniformMatrix4x2fv */
@@ -5385,7 +5364,7 @@ static void disp_glUniformMatrix4x2fv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &transpose, sizeof(transpose));
     GLfloat *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniformMatrix4x2fv) fn_glUniformMatrix4x2fv(location, count, transpose, value);
+    if (fn_glUniformMatrix4x2fv) fn_glUniformMatrix4x2fv(location, count, transpose, value); else VFLGLLogMissing("glUniformMatrix4x2fv");
 }
 
 /* glUniformMatrix4x3fv */
@@ -5400,7 +5379,7 @@ static void disp_glUniformMatrix4x3fv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &transpose, sizeof(transpose));
     GLfloat *value = NULL;
     VFL_READ_PTR(rd, (void**)&value);
-    if (fn_glUniformMatrix4x3fv) fn_glUniformMatrix4x3fv(location, count, transpose, value);
+    if (fn_glUniformMatrix4x3fv) fn_glUniformMatrix4x3fv(location, count, transpose, value); else VFLGLLogMissing("glUniformMatrix4x3fv");
 }
 
 /* glUnmapBuffer */
@@ -5409,7 +5388,7 @@ static void disp_glUnmapBuffer(VFLStubReader *rd) {
     if (!fn_glUnmapBuffer) fn_glUnmapBuffer = (GLboolean(*)(GLenum))VFLGLLookup("glUnmapBuffer");
     GLenum target;
     VFL_READ_SCALAR(rd, &target, sizeof(target));
-    if (fn_glUnmapBuffer) { GLboolean _r = fn_glUnmapBuffer(target); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glUnmapBuffer) { GLboolean _r = fn_glUnmapBuffer(target); VFL_SET_RESULT(&_r, sizeof(_r)); } else VFLGLLogMissing("glUnmapBuffer");
 }
 
 /* glUseProgram */
@@ -5418,7 +5397,7 @@ static void disp_glUseProgram(VFLStubReader *rd) {
     if (!fn_glUseProgram) fn_glUseProgram = (void(*)(GLuint))VFLGLLookup("glUseProgram");
     GLuint program;
     VFL_READ_SCALAR(rd, &program, sizeof(program));
-    if (fn_glUseProgram) fn_glUseProgram(program);
+    if (fn_glUseProgram) fn_glUseProgram(program); else VFLGLLogMissing("glUseProgram");
 }
 
 /* glValidateProgram */
@@ -5427,7 +5406,7 @@ static void disp_glValidateProgram(VFLStubReader *rd) {
     if (!fn_glValidateProgram) fn_glValidateProgram = (void(*)(GLuint))VFLGLLookup("glValidateProgram");
     GLuint program;
     VFL_READ_SCALAR(rd, &program, sizeof(program));
-    if (fn_glValidateProgram) fn_glValidateProgram(program);
+    if (fn_glValidateProgram) fn_glValidateProgram(program); else VFLGLLogMissing("glValidateProgram");
 }
 
 /* glVertexAttrib1d */
@@ -5438,7 +5417,7 @@ static void disp_glVertexAttrib1d(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLdouble x;
     VFL_READ_SCALAR(rd, &x, sizeof(x));
-    if (fn_glVertexAttrib1d) fn_glVertexAttrib1d(index, x);
+    if (fn_glVertexAttrib1d) fn_glVertexAttrib1d(index, x); else VFLGLLogMissing("glVertexAttrib1d");
 }
 
 /* glVertexAttrib1dv */
@@ -5449,7 +5428,7 @@ static void disp_glVertexAttrib1dv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLdouble *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib1dv) fn_glVertexAttrib1dv(index, v);
+    if (fn_glVertexAttrib1dv) fn_glVertexAttrib1dv(index, v); else VFLGLLogMissing("glVertexAttrib1dv");
 }
 
 /* glVertexAttrib1f */
@@ -5460,7 +5439,7 @@ static void disp_glVertexAttrib1f(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLfloat x;
     VFL_READ_SCALAR(rd, &x, sizeof(x));
-    if (fn_glVertexAttrib1f) fn_glVertexAttrib1f(index, x);
+    if (fn_glVertexAttrib1f) fn_glVertexAttrib1f(index, x); else VFLGLLogMissing("glVertexAttrib1f");
 }
 
 /* glVertexAttrib1fv */
@@ -5471,7 +5450,7 @@ static void disp_glVertexAttrib1fv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLfloat *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib1fv) fn_glVertexAttrib1fv(index, v);
+    if (fn_glVertexAttrib1fv) fn_glVertexAttrib1fv(index, v); else VFLGLLogMissing("glVertexAttrib1fv");
 }
 
 /* glVertexAttrib1s */
@@ -5482,7 +5461,7 @@ static void disp_glVertexAttrib1s(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLshort x;
     VFL_READ_SCALAR(rd, &x, sizeof(x));
-    if (fn_glVertexAttrib1s) fn_glVertexAttrib1s(index, x);
+    if (fn_glVertexAttrib1s) fn_glVertexAttrib1s(index, x); else VFLGLLogMissing("glVertexAttrib1s");
 }
 
 /* glVertexAttrib1sv */
@@ -5493,7 +5472,7 @@ static void disp_glVertexAttrib1sv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLshort *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib1sv) fn_glVertexAttrib1sv(index, v);
+    if (fn_glVertexAttrib1sv) fn_glVertexAttrib1sv(index, v); else VFLGLLogMissing("glVertexAttrib1sv");
 }
 
 /* glVertexAttrib2d */
@@ -5506,7 +5485,7 @@ static void disp_glVertexAttrib2d(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &x, sizeof(x));
     GLdouble y;
     VFL_READ_SCALAR(rd, &y, sizeof(y));
-    if (fn_glVertexAttrib2d) fn_glVertexAttrib2d(index, x, y);
+    if (fn_glVertexAttrib2d) fn_glVertexAttrib2d(index, x, y); else VFLGLLogMissing("glVertexAttrib2d");
 }
 
 /* glVertexAttrib2dv */
@@ -5517,7 +5496,7 @@ static void disp_glVertexAttrib2dv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLdouble *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib2dv) fn_glVertexAttrib2dv(index, v);
+    if (fn_glVertexAttrib2dv) fn_glVertexAttrib2dv(index, v); else VFLGLLogMissing("glVertexAttrib2dv");
 }
 
 /* glVertexAttrib2f */
@@ -5530,7 +5509,7 @@ static void disp_glVertexAttrib2f(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &x, sizeof(x));
     GLfloat y;
     VFL_READ_SCALAR(rd, &y, sizeof(y));
-    if (fn_glVertexAttrib2f) fn_glVertexAttrib2f(index, x, y);
+    if (fn_glVertexAttrib2f) fn_glVertexAttrib2f(index, x, y); else VFLGLLogMissing("glVertexAttrib2f");
 }
 
 /* glVertexAttrib2fv */
@@ -5541,7 +5520,7 @@ static void disp_glVertexAttrib2fv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLfloat *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib2fv) fn_glVertexAttrib2fv(index, v);
+    if (fn_glVertexAttrib2fv) fn_glVertexAttrib2fv(index, v); else VFLGLLogMissing("glVertexAttrib2fv");
 }
 
 /* glVertexAttrib2s */
@@ -5554,7 +5533,7 @@ static void disp_glVertexAttrib2s(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &x, sizeof(x));
     GLshort y;
     VFL_READ_SCALAR(rd, &y, sizeof(y));
-    if (fn_glVertexAttrib2s) fn_glVertexAttrib2s(index, x, y);
+    if (fn_glVertexAttrib2s) fn_glVertexAttrib2s(index, x, y); else VFLGLLogMissing("glVertexAttrib2s");
 }
 
 /* glVertexAttrib2sv */
@@ -5565,7 +5544,7 @@ static void disp_glVertexAttrib2sv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLshort *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib2sv) fn_glVertexAttrib2sv(index, v);
+    if (fn_glVertexAttrib2sv) fn_glVertexAttrib2sv(index, v); else VFLGLLogMissing("glVertexAttrib2sv");
 }
 
 /* glVertexAttrib3d */
@@ -5580,7 +5559,7 @@ static void disp_glVertexAttrib3d(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &y, sizeof(y));
     GLdouble z;
     VFL_READ_SCALAR(rd, &z, sizeof(z));
-    if (fn_glVertexAttrib3d) fn_glVertexAttrib3d(index, x, y, z);
+    if (fn_glVertexAttrib3d) fn_glVertexAttrib3d(index, x, y, z); else VFLGLLogMissing("glVertexAttrib3d");
 }
 
 /* glVertexAttrib3dv */
@@ -5591,7 +5570,7 @@ static void disp_glVertexAttrib3dv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLdouble *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib3dv) fn_glVertexAttrib3dv(index, v);
+    if (fn_glVertexAttrib3dv) fn_glVertexAttrib3dv(index, v); else VFLGLLogMissing("glVertexAttrib3dv");
 }
 
 /* glVertexAttrib3f */
@@ -5606,7 +5585,7 @@ static void disp_glVertexAttrib3f(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &y, sizeof(y));
     GLfloat z;
     VFL_READ_SCALAR(rd, &z, sizeof(z));
-    if (fn_glVertexAttrib3f) fn_glVertexAttrib3f(index, x, y, z);
+    if (fn_glVertexAttrib3f) fn_glVertexAttrib3f(index, x, y, z); else VFLGLLogMissing("glVertexAttrib3f");
 }
 
 /* glVertexAttrib3fv */
@@ -5617,7 +5596,7 @@ static void disp_glVertexAttrib3fv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLfloat *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib3fv) fn_glVertexAttrib3fv(index, v);
+    if (fn_glVertexAttrib3fv) fn_glVertexAttrib3fv(index, v); else VFLGLLogMissing("glVertexAttrib3fv");
 }
 
 /* glVertexAttrib3s */
@@ -5632,7 +5611,7 @@ static void disp_glVertexAttrib3s(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &y, sizeof(y));
     GLshort z;
     VFL_READ_SCALAR(rd, &z, sizeof(z));
-    if (fn_glVertexAttrib3s) fn_glVertexAttrib3s(index, x, y, z);
+    if (fn_glVertexAttrib3s) fn_glVertexAttrib3s(index, x, y, z); else VFLGLLogMissing("glVertexAttrib3s");
 }
 
 /* glVertexAttrib3sv */
@@ -5643,7 +5622,7 @@ static void disp_glVertexAttrib3sv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLshort *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib3sv) fn_glVertexAttrib3sv(index, v);
+    if (fn_glVertexAttrib3sv) fn_glVertexAttrib3sv(index, v); else VFLGLLogMissing("glVertexAttrib3sv");
 }
 
 /* glVertexAttrib4Nbv */
@@ -5654,7 +5633,7 @@ static void disp_glVertexAttrib4Nbv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLbyte *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib4Nbv) fn_glVertexAttrib4Nbv(index, v);
+    if (fn_glVertexAttrib4Nbv) fn_glVertexAttrib4Nbv(index, v); else VFLGLLogMissing("glVertexAttrib4Nbv");
 }
 
 /* glVertexAttrib4Niv */
@@ -5665,7 +5644,7 @@ static void disp_glVertexAttrib4Niv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLint *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib4Niv) fn_glVertexAttrib4Niv(index, v);
+    if (fn_glVertexAttrib4Niv) fn_glVertexAttrib4Niv(index, v); else VFLGLLogMissing("glVertexAttrib4Niv");
 }
 
 /* glVertexAttrib4Nsv */
@@ -5676,7 +5655,7 @@ static void disp_glVertexAttrib4Nsv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLshort *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib4Nsv) fn_glVertexAttrib4Nsv(index, v);
+    if (fn_glVertexAttrib4Nsv) fn_glVertexAttrib4Nsv(index, v); else VFLGLLogMissing("glVertexAttrib4Nsv");
 }
 
 /* glVertexAttrib4Nub */
@@ -5693,7 +5672,7 @@ static void disp_glVertexAttrib4Nub(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &z, sizeof(z));
     GLubyte w;
     VFL_READ_SCALAR(rd, &w, sizeof(w));
-    if (fn_glVertexAttrib4Nub) fn_glVertexAttrib4Nub(index, x, y, z, w);
+    if (fn_glVertexAttrib4Nub) fn_glVertexAttrib4Nub(index, x, y, z, w); else VFLGLLogMissing("glVertexAttrib4Nub");
 }
 
 /* glVertexAttrib4Nubv */
@@ -5704,7 +5683,7 @@ static void disp_glVertexAttrib4Nubv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLubyte *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib4Nubv) fn_glVertexAttrib4Nubv(index, v);
+    if (fn_glVertexAttrib4Nubv) fn_glVertexAttrib4Nubv(index, v); else VFLGLLogMissing("glVertexAttrib4Nubv");
 }
 
 /* glVertexAttrib4Nuiv */
@@ -5715,7 +5694,7 @@ static void disp_glVertexAttrib4Nuiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLuint *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib4Nuiv) fn_glVertexAttrib4Nuiv(index, v);
+    if (fn_glVertexAttrib4Nuiv) fn_glVertexAttrib4Nuiv(index, v); else VFLGLLogMissing("glVertexAttrib4Nuiv");
 }
 
 /* glVertexAttrib4Nusv */
@@ -5726,7 +5705,7 @@ static void disp_glVertexAttrib4Nusv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLushort *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib4Nusv) fn_glVertexAttrib4Nusv(index, v);
+    if (fn_glVertexAttrib4Nusv) fn_glVertexAttrib4Nusv(index, v); else VFLGLLogMissing("glVertexAttrib4Nusv");
 }
 
 /* glVertexAttrib4bv */
@@ -5737,7 +5716,7 @@ static void disp_glVertexAttrib4bv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLbyte *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib4bv) fn_glVertexAttrib4bv(index, v);
+    if (fn_glVertexAttrib4bv) fn_glVertexAttrib4bv(index, v); else VFLGLLogMissing("glVertexAttrib4bv");
 }
 
 /* glVertexAttrib4d */
@@ -5754,7 +5733,7 @@ static void disp_glVertexAttrib4d(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &z, sizeof(z));
     GLdouble w;
     VFL_READ_SCALAR(rd, &w, sizeof(w));
-    if (fn_glVertexAttrib4d) fn_glVertexAttrib4d(index, x, y, z, w);
+    if (fn_glVertexAttrib4d) fn_glVertexAttrib4d(index, x, y, z, w); else VFLGLLogMissing("glVertexAttrib4d");
 }
 
 /* glVertexAttrib4dv */
@@ -5765,7 +5744,7 @@ static void disp_glVertexAttrib4dv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLdouble *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib4dv) fn_glVertexAttrib4dv(index, v);
+    if (fn_glVertexAttrib4dv) fn_glVertexAttrib4dv(index, v); else VFLGLLogMissing("glVertexAttrib4dv");
 }
 
 /* glVertexAttrib4f */
@@ -5782,7 +5761,7 @@ static void disp_glVertexAttrib4f(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &z, sizeof(z));
     GLfloat w;
     VFL_READ_SCALAR(rd, &w, sizeof(w));
-    if (fn_glVertexAttrib4f) fn_glVertexAttrib4f(index, x, y, z, w);
+    if (fn_glVertexAttrib4f) fn_glVertexAttrib4f(index, x, y, z, w); else VFLGLLogMissing("glVertexAttrib4f");
 }
 
 /* glVertexAttrib4fv */
@@ -5793,7 +5772,7 @@ static void disp_glVertexAttrib4fv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLfloat *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib4fv) fn_glVertexAttrib4fv(index, v);
+    if (fn_glVertexAttrib4fv) fn_glVertexAttrib4fv(index, v); else VFLGLLogMissing("glVertexAttrib4fv");
 }
 
 /* glVertexAttrib4iv */
@@ -5804,7 +5783,7 @@ static void disp_glVertexAttrib4iv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLint *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib4iv) fn_glVertexAttrib4iv(index, v);
+    if (fn_glVertexAttrib4iv) fn_glVertexAttrib4iv(index, v); else VFLGLLogMissing("glVertexAttrib4iv");
 }
 
 /* glVertexAttrib4s */
@@ -5821,7 +5800,7 @@ static void disp_glVertexAttrib4s(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &z, sizeof(z));
     GLshort w;
     VFL_READ_SCALAR(rd, &w, sizeof(w));
-    if (fn_glVertexAttrib4s) fn_glVertexAttrib4s(index, x, y, z, w);
+    if (fn_glVertexAttrib4s) fn_glVertexAttrib4s(index, x, y, z, w); else VFLGLLogMissing("glVertexAttrib4s");
 }
 
 /* glVertexAttrib4sv */
@@ -5832,7 +5811,7 @@ static void disp_glVertexAttrib4sv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLshort *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib4sv) fn_glVertexAttrib4sv(index, v);
+    if (fn_glVertexAttrib4sv) fn_glVertexAttrib4sv(index, v); else VFLGLLogMissing("glVertexAttrib4sv");
 }
 
 /* glVertexAttrib4ubv */
@@ -5843,7 +5822,7 @@ static void disp_glVertexAttrib4ubv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLubyte *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib4ubv) fn_glVertexAttrib4ubv(index, v);
+    if (fn_glVertexAttrib4ubv) fn_glVertexAttrib4ubv(index, v); else VFLGLLogMissing("glVertexAttrib4ubv");
 }
 
 /* glVertexAttrib4uiv */
@@ -5854,7 +5833,7 @@ static void disp_glVertexAttrib4uiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLuint *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib4uiv) fn_glVertexAttrib4uiv(index, v);
+    if (fn_glVertexAttrib4uiv) fn_glVertexAttrib4uiv(index, v); else VFLGLLogMissing("glVertexAttrib4uiv");
 }
 
 /* glVertexAttrib4usv */
@@ -5865,7 +5844,7 @@ static void disp_glVertexAttrib4usv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLushort *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttrib4usv) fn_glVertexAttrib4usv(index, v);
+    if (fn_glVertexAttrib4usv) fn_glVertexAttrib4usv(index, v); else VFLGLLogMissing("glVertexAttrib4usv");
 }
 
 /* glVertexAttribI1i */
@@ -5876,7 +5855,7 @@ static void disp_glVertexAttribI1i(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLint x;
     VFL_READ_SCALAR(rd, &x, sizeof(x));
-    if (fn_glVertexAttribI1i) fn_glVertexAttribI1i(index, x);
+    if (fn_glVertexAttribI1i) fn_glVertexAttribI1i(index, x); else VFLGLLogMissing("glVertexAttribI1i");
 }
 
 /* glVertexAttribI1iv */
@@ -5887,7 +5866,7 @@ static void disp_glVertexAttribI1iv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLint *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttribI1iv) fn_glVertexAttribI1iv(index, v);
+    if (fn_glVertexAttribI1iv) fn_glVertexAttribI1iv(index, v); else VFLGLLogMissing("glVertexAttribI1iv");
 }
 
 /* glVertexAttribI1ui */
@@ -5898,7 +5877,7 @@ static void disp_glVertexAttribI1ui(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLuint x;
     VFL_READ_SCALAR(rd, &x, sizeof(x));
-    if (fn_glVertexAttribI1ui) fn_glVertexAttribI1ui(index, x);
+    if (fn_glVertexAttribI1ui) fn_glVertexAttribI1ui(index, x); else VFLGLLogMissing("glVertexAttribI1ui");
 }
 
 /* glVertexAttribI1uiv */
@@ -5909,7 +5888,7 @@ static void disp_glVertexAttribI1uiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLuint *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttribI1uiv) fn_glVertexAttribI1uiv(index, v);
+    if (fn_glVertexAttribI1uiv) fn_glVertexAttribI1uiv(index, v); else VFLGLLogMissing("glVertexAttribI1uiv");
 }
 
 /* glVertexAttribI2i */
@@ -5922,7 +5901,7 @@ static void disp_glVertexAttribI2i(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &x, sizeof(x));
     GLint y;
     VFL_READ_SCALAR(rd, &y, sizeof(y));
-    if (fn_glVertexAttribI2i) fn_glVertexAttribI2i(index, x, y);
+    if (fn_glVertexAttribI2i) fn_glVertexAttribI2i(index, x, y); else VFLGLLogMissing("glVertexAttribI2i");
 }
 
 /* glVertexAttribI2iv */
@@ -5933,7 +5912,7 @@ static void disp_glVertexAttribI2iv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLint *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttribI2iv) fn_glVertexAttribI2iv(index, v);
+    if (fn_glVertexAttribI2iv) fn_glVertexAttribI2iv(index, v); else VFLGLLogMissing("glVertexAttribI2iv");
 }
 
 /* glVertexAttribI2ui */
@@ -5946,7 +5925,7 @@ static void disp_glVertexAttribI2ui(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &x, sizeof(x));
     GLuint y;
     VFL_READ_SCALAR(rd, &y, sizeof(y));
-    if (fn_glVertexAttribI2ui) fn_glVertexAttribI2ui(index, x, y);
+    if (fn_glVertexAttribI2ui) fn_glVertexAttribI2ui(index, x, y); else VFLGLLogMissing("glVertexAttribI2ui");
 }
 
 /* glVertexAttribI2uiv */
@@ -5957,7 +5936,7 @@ static void disp_glVertexAttribI2uiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLuint *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttribI2uiv) fn_glVertexAttribI2uiv(index, v);
+    if (fn_glVertexAttribI2uiv) fn_glVertexAttribI2uiv(index, v); else VFLGLLogMissing("glVertexAttribI2uiv");
 }
 
 /* glVertexAttribI3i */
@@ -5972,7 +5951,7 @@ static void disp_glVertexAttribI3i(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &y, sizeof(y));
     GLint z;
     VFL_READ_SCALAR(rd, &z, sizeof(z));
-    if (fn_glVertexAttribI3i) fn_glVertexAttribI3i(index, x, y, z);
+    if (fn_glVertexAttribI3i) fn_glVertexAttribI3i(index, x, y, z); else VFLGLLogMissing("glVertexAttribI3i");
 }
 
 /* glVertexAttribI3iv */
@@ -5983,7 +5962,7 @@ static void disp_glVertexAttribI3iv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLint *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttribI3iv) fn_glVertexAttribI3iv(index, v);
+    if (fn_glVertexAttribI3iv) fn_glVertexAttribI3iv(index, v); else VFLGLLogMissing("glVertexAttribI3iv");
 }
 
 /* glVertexAttribI3ui */
@@ -5998,7 +5977,7 @@ static void disp_glVertexAttribI3ui(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &y, sizeof(y));
     GLuint z;
     VFL_READ_SCALAR(rd, &z, sizeof(z));
-    if (fn_glVertexAttribI3ui) fn_glVertexAttribI3ui(index, x, y, z);
+    if (fn_glVertexAttribI3ui) fn_glVertexAttribI3ui(index, x, y, z); else VFLGLLogMissing("glVertexAttribI3ui");
 }
 
 /* glVertexAttribI3uiv */
@@ -6009,7 +5988,7 @@ static void disp_glVertexAttribI3uiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLuint *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttribI3uiv) fn_glVertexAttribI3uiv(index, v);
+    if (fn_glVertexAttribI3uiv) fn_glVertexAttribI3uiv(index, v); else VFLGLLogMissing("glVertexAttribI3uiv");
 }
 
 /* glVertexAttribI4bv */
@@ -6020,7 +5999,7 @@ static void disp_glVertexAttribI4bv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLbyte *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttribI4bv) fn_glVertexAttribI4bv(index, v);
+    if (fn_glVertexAttribI4bv) fn_glVertexAttribI4bv(index, v); else VFLGLLogMissing("glVertexAttribI4bv");
 }
 
 /* glVertexAttribI4i */
@@ -6037,7 +6016,7 @@ static void disp_glVertexAttribI4i(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &z, sizeof(z));
     GLint w;
     VFL_READ_SCALAR(rd, &w, sizeof(w));
-    if (fn_glVertexAttribI4i) fn_glVertexAttribI4i(index, x, y, z, w);
+    if (fn_glVertexAttribI4i) fn_glVertexAttribI4i(index, x, y, z, w); else VFLGLLogMissing("glVertexAttribI4i");
 }
 
 /* glVertexAttribI4iv */
@@ -6048,7 +6027,7 @@ static void disp_glVertexAttribI4iv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLint *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttribI4iv) fn_glVertexAttribI4iv(index, v);
+    if (fn_glVertexAttribI4iv) fn_glVertexAttribI4iv(index, v); else VFLGLLogMissing("glVertexAttribI4iv");
 }
 
 /* glVertexAttribI4sv */
@@ -6059,7 +6038,7 @@ static void disp_glVertexAttribI4sv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLshort *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttribI4sv) fn_glVertexAttribI4sv(index, v);
+    if (fn_glVertexAttribI4sv) fn_glVertexAttribI4sv(index, v); else VFLGLLogMissing("glVertexAttribI4sv");
 }
 
 /* glVertexAttribI4ubv */
@@ -6070,7 +6049,7 @@ static void disp_glVertexAttribI4ubv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLubyte *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttribI4ubv) fn_glVertexAttribI4ubv(index, v);
+    if (fn_glVertexAttribI4ubv) fn_glVertexAttribI4ubv(index, v); else VFLGLLogMissing("glVertexAttribI4ubv");
 }
 
 /* glVertexAttribI4ui */
@@ -6087,7 +6066,7 @@ static void disp_glVertexAttribI4ui(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &z, sizeof(z));
     GLuint w;
     VFL_READ_SCALAR(rd, &w, sizeof(w));
-    if (fn_glVertexAttribI4ui) fn_glVertexAttribI4ui(index, x, y, z, w);
+    if (fn_glVertexAttribI4ui) fn_glVertexAttribI4ui(index, x, y, z, w); else VFLGLLogMissing("glVertexAttribI4ui");
 }
 
 /* glVertexAttribI4uiv */
@@ -6098,7 +6077,7 @@ static void disp_glVertexAttribI4uiv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLuint *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttribI4uiv) fn_glVertexAttribI4uiv(index, v);
+    if (fn_glVertexAttribI4uiv) fn_glVertexAttribI4uiv(index, v); else VFLGLLogMissing("glVertexAttribI4uiv");
 }
 
 /* glVertexAttribI4usv */
@@ -6109,7 +6088,7 @@ static void disp_glVertexAttribI4usv(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &index, sizeof(index));
     GLushort *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glVertexAttribI4usv) fn_glVertexAttribI4usv(index, v);
+    if (fn_glVertexAttribI4usv) fn_glVertexAttribI4usv(index, v); else VFLGLLogMissing("glVertexAttribI4usv");
 }
 
 /* glVertexAttribIPointer */
@@ -6126,7 +6105,7 @@ static void disp_glVertexAttribIPointer(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &stride, sizeof(stride));
     GLvoid *pointer = NULL;
     VFL_READ_PTR(rd, (void**)&pointer);
-    if (fn_glVertexAttribIPointer) fn_glVertexAttribIPointer(index, size, type, stride, pointer);
+    if (fn_glVertexAttribIPointer) fn_glVertexAttribIPointer(index, size, type, stride, pointer); else VFLGLLogMissing("glVertexAttribIPointer");
 }
 
 /* glVertexAttribPointer */
@@ -6145,7 +6124,7 @@ static void disp_glVertexAttribPointer(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &stride, sizeof(stride));
     GLvoid *pointer = NULL;
     VFL_READ_PTR(rd, (void**)&pointer);
-    if (fn_glVertexAttribPointer) fn_glVertexAttribPointer(index, size, type, normalized, stride, pointer);
+    if (fn_glVertexAttribPointer) fn_glVertexAttribPointer(index, size, type, normalized, stride, pointer); else VFLGLLogMissing("glVertexAttribPointer");
 }
 
 /* glVertexPointer */
@@ -6160,7 +6139,7 @@ static void disp_glVertexPointer(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &stride, sizeof(stride));
     GLvoid *pointer = NULL;
     VFL_READ_PTR(rd, (void**)&pointer);
-    if (fn_glVertexPointer) fn_glVertexPointer(size, type, stride, pointer);
+    if (fn_glVertexPointer) fn_glVertexPointer(size, type, stride, pointer); else VFLGLLogMissing("glVertexPointer");
 }
 
 /* glViewport */
@@ -6175,7 +6154,7 @@ static void disp_glViewport(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &width, sizeof(width));
     GLsizei height;
     VFL_READ_SCALAR(rd, &height, sizeof(height));
-    if (fn_glViewport) fn_glViewport(x, y, width, height);
+    if (fn_glViewport) fn_glViewport(x, y, width, height); else VFLGLLogMissing("glViewport");
 }
 
 /* glWaitSync */
@@ -6188,7 +6167,7 @@ static void disp_glWaitSync(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &flags, sizeof(flags));
     GLuint64 timeout;
     VFL_READ_SCALAR(rd, &timeout, sizeof(timeout));
-    if (fn_glWaitSync) fn_glWaitSync(sync, flags, timeout);
+    if (fn_glWaitSync) fn_glWaitSync(sync, flags, timeout); else VFLGLLogMissing("glWaitSync");
 }
 
 /* glWindowPos2d */
@@ -6199,7 +6178,7 @@ static void disp_glWindowPos2d(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &x, sizeof(x));
     GLdouble y;
     VFL_READ_SCALAR(rd, &y, sizeof(y));
-    if (fn_glWindowPos2d) fn_glWindowPos2d(x, y);
+    if (fn_glWindowPos2d) fn_glWindowPos2d(x, y); else VFLGLLogMissing("glWindowPos2d");
 }
 
 /* glWindowPos2dv */
@@ -6208,7 +6187,7 @@ static void disp_glWindowPos2dv(VFLStubReader *rd) {
     if (!fn_glWindowPos2dv) fn_glWindowPos2dv = (void(*)(GLdouble*))VFLGLLookup("glWindowPos2dv");
     GLdouble *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glWindowPos2dv) fn_glWindowPos2dv(v);
+    if (fn_glWindowPos2dv) fn_glWindowPos2dv(v); else VFLGLLogMissing("glWindowPos2dv");
 }
 
 /* glWindowPos2f */
@@ -6219,7 +6198,7 @@ static void disp_glWindowPos2f(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &x, sizeof(x));
     GLfloat y;
     VFL_READ_SCALAR(rd, &y, sizeof(y));
-    if (fn_glWindowPos2f) fn_glWindowPos2f(x, y);
+    if (fn_glWindowPos2f) fn_glWindowPos2f(x, y); else VFLGLLogMissing("glWindowPos2f");
 }
 
 /* glWindowPos2fv */
@@ -6228,7 +6207,7 @@ static void disp_glWindowPos2fv(VFLStubReader *rd) {
     if (!fn_glWindowPos2fv) fn_glWindowPos2fv = (void(*)(GLfloat*))VFLGLLookup("glWindowPos2fv");
     GLfloat *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glWindowPos2fv) fn_glWindowPos2fv(v);
+    if (fn_glWindowPos2fv) fn_glWindowPos2fv(v); else VFLGLLogMissing("glWindowPos2fv");
 }
 
 /* glWindowPos2i */
@@ -6239,7 +6218,7 @@ static void disp_glWindowPos2i(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &x, sizeof(x));
     GLint y;
     VFL_READ_SCALAR(rd, &y, sizeof(y));
-    if (fn_glWindowPos2i) fn_glWindowPos2i(x, y);
+    if (fn_glWindowPos2i) fn_glWindowPos2i(x, y); else VFLGLLogMissing("glWindowPos2i");
 }
 
 /* glWindowPos2iv */
@@ -6248,7 +6227,7 @@ static void disp_glWindowPos2iv(VFLStubReader *rd) {
     if (!fn_glWindowPos2iv) fn_glWindowPos2iv = (void(*)(GLint*))VFLGLLookup("glWindowPos2iv");
     GLint *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glWindowPos2iv) fn_glWindowPos2iv(v);
+    if (fn_glWindowPos2iv) fn_glWindowPos2iv(v); else VFLGLLogMissing("glWindowPos2iv");
 }
 
 /* glWindowPos2s */
@@ -6259,7 +6238,7 @@ static void disp_glWindowPos2s(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &x, sizeof(x));
     GLshort y;
     VFL_READ_SCALAR(rd, &y, sizeof(y));
-    if (fn_glWindowPos2s) fn_glWindowPos2s(x, y);
+    if (fn_glWindowPos2s) fn_glWindowPos2s(x, y); else VFLGLLogMissing("glWindowPos2s");
 }
 
 /* glWindowPos2sv */
@@ -6268,7 +6247,7 @@ static void disp_glWindowPos2sv(VFLStubReader *rd) {
     if (!fn_glWindowPos2sv) fn_glWindowPos2sv = (void(*)(GLshort*))VFLGLLookup("glWindowPos2sv");
     GLshort *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glWindowPos2sv) fn_glWindowPos2sv(v);
+    if (fn_glWindowPos2sv) fn_glWindowPos2sv(v); else VFLGLLogMissing("glWindowPos2sv");
 }
 
 /* glWindowPos3d */
@@ -6281,7 +6260,7 @@ static void disp_glWindowPos3d(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &y, sizeof(y));
     GLdouble z;
     VFL_READ_SCALAR(rd, &z, sizeof(z));
-    if (fn_glWindowPos3d) fn_glWindowPos3d(x, y, z);
+    if (fn_glWindowPos3d) fn_glWindowPos3d(x, y, z); else VFLGLLogMissing("glWindowPos3d");
 }
 
 /* glWindowPos3dv */
@@ -6290,7 +6269,7 @@ static void disp_glWindowPos3dv(VFLStubReader *rd) {
     if (!fn_glWindowPos3dv) fn_glWindowPos3dv = (void(*)(GLdouble*))VFLGLLookup("glWindowPos3dv");
     GLdouble *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glWindowPos3dv) fn_glWindowPos3dv(v);
+    if (fn_glWindowPos3dv) fn_glWindowPos3dv(v); else VFLGLLogMissing("glWindowPos3dv");
 }
 
 /* glWindowPos3f */
@@ -6303,7 +6282,7 @@ static void disp_glWindowPos3f(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &y, sizeof(y));
     GLfloat z;
     VFL_READ_SCALAR(rd, &z, sizeof(z));
-    if (fn_glWindowPos3f) fn_glWindowPos3f(x, y, z);
+    if (fn_glWindowPos3f) fn_glWindowPos3f(x, y, z); else VFLGLLogMissing("glWindowPos3f");
 }
 
 /* glWindowPos3fv */
@@ -6312,7 +6291,7 @@ static void disp_glWindowPos3fv(VFLStubReader *rd) {
     if (!fn_glWindowPos3fv) fn_glWindowPos3fv = (void(*)(GLfloat*))VFLGLLookup("glWindowPos3fv");
     GLfloat *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glWindowPos3fv) fn_glWindowPos3fv(v);
+    if (fn_glWindowPos3fv) fn_glWindowPos3fv(v); else VFLGLLogMissing("glWindowPos3fv");
 }
 
 /* glWindowPos3i */
@@ -6325,7 +6304,7 @@ static void disp_glWindowPos3i(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &y, sizeof(y));
     GLint z;
     VFL_READ_SCALAR(rd, &z, sizeof(z));
-    if (fn_glWindowPos3i) fn_glWindowPos3i(x, y, z);
+    if (fn_glWindowPos3i) fn_glWindowPos3i(x, y, z); else VFLGLLogMissing("glWindowPos3i");
 }
 
 /* glWindowPos3iv */
@@ -6334,7 +6313,7 @@ static void disp_glWindowPos3iv(VFLStubReader *rd) {
     if (!fn_glWindowPos3iv) fn_glWindowPos3iv = (void(*)(GLint*))VFLGLLookup("glWindowPos3iv");
     GLint *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glWindowPos3iv) fn_glWindowPos3iv(v);
+    if (fn_glWindowPos3iv) fn_glWindowPos3iv(v); else VFLGLLogMissing("glWindowPos3iv");
 }
 
 /* glWindowPos3s */
@@ -6347,7 +6326,7 @@ static void disp_glWindowPos3s(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &y, sizeof(y));
     GLshort z;
     VFL_READ_SCALAR(rd, &z, sizeof(z));
-    if (fn_glWindowPos3s) fn_glWindowPos3s(x, y, z);
+    if (fn_glWindowPos3s) fn_glWindowPos3s(x, y, z); else VFLGLLogMissing("glWindowPos3s");
 }
 
 /* glWindowPos3sv */
@@ -6356,7 +6335,7 @@ static void disp_glWindowPos3sv(VFLStubReader *rd) {
     if (!fn_glWindowPos3sv) fn_glWindowPos3sv = (void(*)(GLshort*))VFLGLLookup("glWindowPos3sv");
     GLshort *v = NULL;
     VFL_READ_PTR(rd, (void**)&v);
-    if (fn_glWindowPos3sv) fn_glWindowPos3sv(v);
+    if (fn_glWindowPos3sv) fn_glWindowPos3sv(v); else VFLGLLogMissing("glWindowPos3sv");
 }
 
 const VFLGLDispatchFn gVFLGLDispatch[] = {
@@ -6690,7 +6669,6 @@ const VFLGLDispatchFn gVFLGLDispatch[] = {
     disp_glRasterPos4s,
     disp_glRasterPos4sv,
     disp_glReadBuffer,
-    disp_glReadPixels,
     disp_glRectd,
     disp_glRectdv,
     disp_glRectf,
@@ -6863,4 +6841,4 @@ const VFLGLDispatchFn gVFLGLDispatch[] = {
     disp_glWindowPos3s,
     disp_glWindowPos3sv,
 };
-const uint32_t gVFLGLDispatchCount = 502;
+const uint32_t gVFLGLDispatchCount = 501;

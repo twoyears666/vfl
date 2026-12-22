@@ -379,11 +379,15 @@ def gen_host_cmd(cmd, structs, handles):
         else:
             callargs.append(p['name'])
     ftypes = ', '.join(ctype(p) for p in params) or 'void'
+    L.append(f'    void *_fn = VFLVkGenLookup("{name}");')
     if ret != 'void':
-        L.append(f'    {ret} _ret = (({ret}(*)({ftypes}))VFLVkGenLookup("{name}"))({", ".join(callargs)});')
+        L.append(f'    {ret} _ret = VK_ERROR_INITIALIZATION_FAILED;')
+        L.append(f'    if (_fn) _ret = (({ret}(*)({ftypes}))_fn)({", ".join(callargs)}); else VFLVkLogMissing("{name}");')
     else:
         L.append('    VkResult _ret = VK_SUCCESS;')
-        L.append(f'    ((void(*)({ftypes}))VFLVkGenLookup("{name}"))({", ".join(callargs)});')
+        L.append(f'    if (_fn) ((void(*)({ftypes}))_fn)({", ".join(callargs)}); else VFLVkLogMissing("{name}");')
+    if ret == 'VkResult':
+        L.append(f'    if ((int)_ret < 0) VFLVkLogError("{name}", (int)_ret);')
     L.append('    vfl_vk_w_u32(w, (uint32_t)_ret);')
     for p in params:
         if p['stars'] == 0 or p['const']:
@@ -543,7 +547,9 @@ def main():
     hd.write('#include "vk_marshal.h"\n#include "vulkan_core.h"\n#include "vfl_rpc_protocol.h"\n#include "vk_gen_opcodes.h"\n#include "vk_gen_handles.h"\n')
     hd.write('#include "vk_gen_codec.c"\n\n')
     hd.write('uint64_t VFLVkMirrorGet(uint64_t id);\n')
-    hd.write('void *VFLVkGenLookup(const char *name);\n\n')
+    hd.write('void *VFLVkGenLookup(const char *name);\n')
+    hd.write('void VFLVkLogMissing(const char *name);\n')
+    hd.write('void VFLVkLogError(const char *name, int result);\n\n')
     for c in cmds:
         hd.write(gen_host_cmd(c, structs, handles))
     hd.write('typedef void (*VFLVkGenDispFn)(VflVkReader *, VflVkWriter *);\n')

@@ -318,6 +318,17 @@ static int VFLANGLEImmediate(const uint8_t *p, uint32_t plen) {
     return 0;
 }
 
+/* ANGLE 没有的 GL 函数：每个名字只记一次，避免刷屏 */
+void VFLGLLogMissing(const char *name) {
+    static const char *logged[128];
+    static int count = 0;
+    if (!name) return;
+    for (int i = 0; i < count; ++i)
+        if (strcmp(logged[i], name) == 0) return;
+    if (count < 128) logged[count++] = name;
+    logf_("[VFL GL] missing in ANGLE: %s", name);
+}
+
 int VFLANGLECall(uint32_t opcode, const void *params, uint32_t plen,
                  void *result, uint32_t *rlen) {
     if (!g_ready && VFLANGLEInit() != 0) return -1;

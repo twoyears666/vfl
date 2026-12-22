@@ -155,11 +155,11 @@ def gen_host(cmd, idx):
             L.append(f'    VFL_READ_SCALAR(rd, &{p["name"]}, sizeof({p["name"]}));')
     call = f'fn_{name}({", ".join(p["name"] for p in params)})'
     if rt == 'void':
-        L.append(f'    if (fn_{name}) {call};')
+        L.append(f'    if (fn_{name}) {call}; else VFLGLLogMissing("{name}");')
     elif '*' in rt:
-        L.append(f'    if (fn_{name}) {{ {rt} _r = {call}; if (_r) VFL_SET_STRING((const char*)_r); }}')
+        L.append(f'    if (fn_{name}) {{ {rt} _r = {call}; if (_r) VFL_SET_STRING((const char*)_r); }} else VFLGLLogMissing("{name}");')
     else:
-        L.append(f'    if (fn_{name}) {{ {rt} _r = {call}; VFL_SET_RESULT(&_r, sizeof(_r)); }}')
+        L.append(f'    if (fn_{name}) {{ {rt} _r = {call}; VFL_SET_RESULT(&_r, sizeof(_r)); }} else VFLGLLogMissing("{name}");')
     L.append('}')
     return '\n'.join(L)
 
@@ -177,9 +177,11 @@ def main():
         r'|FogCoord(?:d|f)v?|SecondaryColor3(?:b|d|f|i|s|ub|ui|us)v?)$')
     def is_immediate(name):
         return name in ('glBegin', 'glEnd') or bool(IMM_RE.match(name))
+    # glReadPixels 由 libGL_vfl.c 手写（走 VFL_OP_READ_PIXELS 专用 opcode）
     cmds = [c for c in root.find('commands')
             if c.find('proto/name').text in core
-            and not is_immediate(c.find('proto/name').text)]
+            and not is_immediate(c.find('proto/name').text)
+            and c.find('proto/name').text != 'glReadPixels']
     print(f'core GL functions: {len(cmds)}')
 
     hdr = open(os.path.join(outdir, 'gl_opcodes.h'), 'w')
