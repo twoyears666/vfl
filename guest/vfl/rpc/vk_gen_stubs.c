@@ -16,15 +16,14 @@ VkResult vkEnumerateDeviceLayerProperties(VkPhysicalDevice physicalDevice, uint3
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
     vfl_vk_w_u32(&w, 0);
-    vfl_vk_w_u32(&w, pProperties ? 1 : 0);
-    if (pProperties) vfl_vk_pack_VkLayerProperties(&w, pProperties);
+    { uint32_t _n = (uint32_t)((*pPropertyCount)); vfl_vk_w_u32(&w, _n); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkEnumerateDeviceLayerProperties, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (VkResult)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
     if (pPropertyCount) vfl_vk_r_bytes(&r, pPropertyCount, (uint32_t)sizeof(*pPropertyCount));
-    { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pProperties) vfl_vk_unpack_VkLayerProperties(&r, pProperties); }
+    { uint32_t _n; vfl_vk_r_u32(&r, &_n); if (pProperties) for (uint32_t _i = 0; _i < _n && _i < (uint32_t)((*pPropertyCount)); ++_i) vfl_vk_unpack_VkLayerProperties(&r, &pProperties[_i]); }
     return (VkResult)_ret;
 }
 VkResult vkMapMemory(VkDevice device, VkDeviceMemory memory, VkDeviceSize offset, VkDeviceSize size, VkMemoryMapFlags flags, void** ppData) {
@@ -57,8 +56,7 @@ VkResult vkFlushMappedMemoryRanges(VkDevice device, uint32_t memoryRangeCount, c
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)device);
     vfl_vk_w_bytes(&w, &memoryRangeCount, (uint32_t)sizeof(memoryRangeCount));
-    vfl_vk_w_u32(&w, pMemoryRanges ? 1 : 0);
-    if (pMemoryRanges) vfl_vk_pack_VkMappedMemoryRange(&w, pMemoryRanges);
+    { uint32_t _n = (uint32_t)(memoryRangeCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pMemoryRanges) vfl_vk_pack_VkMappedMemoryRange(&w, &pMemoryRanges[_i]); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkFlushMappedMemoryRanges, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (VkResult)_st;
@@ -70,8 +68,7 @@ VkResult vkInvalidateMappedMemoryRanges(VkDevice device, uint32_t memoryRangeCou
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)device);
     vfl_vk_w_bytes(&w, &memoryRangeCount, (uint32_t)sizeof(memoryRangeCount));
-    vfl_vk_w_u32(&w, pMemoryRanges ? 1 : 0);
-    if (pMemoryRanges) vfl_vk_pack_VkMappedMemoryRange(&w, pMemoryRanges);
+    { uint32_t _n = (uint32_t)(memoryRangeCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pMemoryRanges) vfl_vk_pack_VkMappedMemoryRange(&w, &pMemoryRanges[_i]); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkInvalidateMappedMemoryRanges, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (VkResult)_st;
@@ -124,23 +121,21 @@ void vkGetImageSparseMemoryRequirements(VkDevice device, VkImage image, uint32_t
     vfl_vk_w_u64(&w, (uint64_t)device);
     vfl_vk_w_u64(&w, (uint64_t)image);
     vfl_vk_w_u32(&w, 0);
-    vfl_vk_w_u32(&w, pSparseMemoryRequirements ? 1 : 0);
-    if (pSparseMemoryRequirements) vfl_vk_pack_VkSparseImageMemoryRequirements(&w, pSparseMemoryRequirements);
+    { uint32_t _n = (uint32_t)((*pSparseMemoryRequirementCount)); vfl_vk_w_u32(&w, _n); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetImageSparseMemoryRequirements, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
     if (pSparseMemoryRequirementCount) vfl_vk_r_bytes(&r, pSparseMemoryRequirementCount, (uint32_t)sizeof(*pSparseMemoryRequirementCount));
-    { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pSparseMemoryRequirements) vfl_vk_unpack_VkSparseImageMemoryRequirements(&r, pSparseMemoryRequirements); }
+    { uint32_t _n; vfl_vk_r_u32(&r, &_n); if (pSparseMemoryRequirements) for (uint32_t _i = 0; _i < _n && _i < (uint32_t)((*pSparseMemoryRequirementCount)); ++_i) vfl_vk_unpack_VkSparseImageMemoryRequirements(&r, &pSparseMemoryRequirements[_i]); }
     (void)_ret;
 }
 VkResult vkQueueBindSparse(VkQueue queue, uint32_t bindInfoCount, const VkBindSparseInfo* pBindInfo, VkFence fence) {
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)queue);
     vfl_vk_w_bytes(&w, &bindInfoCount, (uint32_t)sizeof(bindInfoCount));
-    vfl_vk_w_u32(&w, pBindInfo ? 1 : 0);
-    if (pBindInfo) vfl_vk_pack_VkBindSparseInfo(&w, pBindInfo);
+    { uint32_t _n = (uint32_t)(bindInfoCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pBindInfo) vfl_vk_pack_VkBindSparseInfo(&w, &pBindInfo[_i]); }
     vfl_vk_w_u64(&w, (uint64_t)fence);
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkQueueBindSparse, _buf, w.off, _res, &_rlen);
@@ -515,8 +510,7 @@ VkResult vkCreateGraphicsPipelines(VkDevice device, VkPipelineCache pipelineCach
     vfl_vk_w_u64(&w, (uint64_t)device);
     vfl_vk_w_u64(&w, (uint64_t)pipelineCache);
     vfl_vk_w_bytes(&w, &createInfoCount, (uint32_t)sizeof(createInfoCount));
-    vfl_vk_w_u32(&w, pCreateInfos ? 1 : 0);
-    if (pCreateInfos) vfl_vk_pack_VkGraphicsPipelineCreateInfo(&w, pCreateInfos);
+    { uint32_t _n = (uint32_t)(createInfoCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pCreateInfos) vfl_vk_pack_VkGraphicsPipelineCreateInfo(&w, &pCreateInfos[_i]); }
     vfl_vk_w_u32(&w, pAllocator ? 1 : 0);
     if (pAllocator) vfl_vk_pack_VkAllocationCallbacks(&w, pAllocator);
     uint32_t _pPipelines_n = (uint32_t)(createInfoCount);
@@ -537,8 +531,7 @@ VkResult vkCreateComputePipelines(VkDevice device, VkPipelineCache pipelineCache
     vfl_vk_w_u64(&w, (uint64_t)device);
     vfl_vk_w_u64(&w, (uint64_t)pipelineCache);
     vfl_vk_w_bytes(&w, &createInfoCount, (uint32_t)sizeof(createInfoCount));
-    vfl_vk_w_u32(&w, pCreateInfos ? 1 : 0);
-    if (pCreateInfos) vfl_vk_pack_VkComputePipelineCreateInfo(&w, pCreateInfos);
+    { uint32_t _n = (uint32_t)(createInfoCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pCreateInfos) vfl_vk_pack_VkComputePipelineCreateInfo(&w, &pCreateInfos[_i]); }
     vfl_vk_w_u32(&w, pAllocator ? 1 : 0);
     if (pAllocator) vfl_vk_pack_VkAllocationCallbacks(&w, pAllocator);
     uint32_t _pPipelines_n = (uint32_t)(createInfoCount);
@@ -735,11 +728,9 @@ void vkUpdateDescriptorSets(VkDevice device, uint32_t descriptorWriteCount, cons
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)device);
     vfl_vk_w_bytes(&w, &descriptorWriteCount, (uint32_t)sizeof(descriptorWriteCount));
-    vfl_vk_w_u32(&w, pDescriptorWrites ? 1 : 0);
-    if (pDescriptorWrites) vfl_vk_pack_VkWriteDescriptorSet(&w, pDescriptorWrites);
+    { uint32_t _n = (uint32_t)(descriptorWriteCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pDescriptorWrites) vfl_vk_pack_VkWriteDescriptorSet(&w, &pDescriptorWrites[_i]); }
     vfl_vk_w_bytes(&w, &descriptorCopyCount, (uint32_t)sizeof(descriptorCopyCount));
-    vfl_vk_w_u32(&w, pDescriptorCopies ? 1 : 0);
-    if (pDescriptorCopies) vfl_vk_pack_VkCopyDescriptorSet(&w, pDescriptorCopies);
+    { uint32_t _n = (uint32_t)(descriptorCopyCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pDescriptorCopies) vfl_vk_pack_VkCopyDescriptorSet(&w, &pDescriptorCopies[_i]); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkUpdateDescriptorSets, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
@@ -861,8 +852,7 @@ void vkCmdSetViewport(VkCommandBuffer commandBuffer, uint32_t firstViewport, uin
     vfl_vk_w_u64(&w, (uint64_t)commandBuffer);
     vfl_vk_w_bytes(&w, &firstViewport, (uint32_t)sizeof(firstViewport));
     vfl_vk_w_bytes(&w, &viewportCount, (uint32_t)sizeof(viewportCount));
-    vfl_vk_w_u32(&w, pViewports ? 1 : 0);
-    if (pViewports) vfl_vk_pack_VkViewport(&w, pViewports);
+    { uint32_t _n = (uint32_t)(viewportCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pViewports) vfl_vk_pack_VkViewport(&w, &pViewports[_i]); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkCmdSetViewport, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
@@ -875,8 +865,7 @@ void vkCmdSetScissor(VkCommandBuffer commandBuffer, uint32_t firstScissor, uint3
     vfl_vk_w_u64(&w, (uint64_t)commandBuffer);
     vfl_vk_w_bytes(&w, &firstScissor, (uint32_t)sizeof(firstScissor));
     vfl_vk_w_bytes(&w, &scissorCount, (uint32_t)sizeof(scissorCount));
-    vfl_vk_w_u32(&w, pScissors ? 1 : 0);
-    if (pScissors) vfl_vk_pack_VkRect2D(&w, pScissors);
+    { uint32_t _n = (uint32_t)(scissorCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pScissors) vfl_vk_pack_VkRect2D(&w, &pScissors[_i]); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkCmdSetScissor, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
@@ -1107,8 +1096,7 @@ void vkCmdCopyBuffer(VkCommandBuffer commandBuffer, VkBuffer srcBuffer, VkBuffer
     vfl_vk_w_u64(&w, (uint64_t)srcBuffer);
     vfl_vk_w_u64(&w, (uint64_t)dstBuffer);
     vfl_vk_w_bytes(&w, &regionCount, (uint32_t)sizeof(regionCount));
-    vfl_vk_w_u32(&w, pRegions ? 1 : 0);
-    if (pRegions) vfl_vk_pack_VkBufferCopy(&w, pRegions);
+    { uint32_t _n = (uint32_t)(regionCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pRegions) vfl_vk_pack_VkBufferCopy(&w, &pRegions[_i]); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkCmdCopyBuffer, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
@@ -1124,8 +1112,7 @@ void vkCmdCopyImage(VkCommandBuffer commandBuffer, VkImage srcImage, VkImageLayo
     vfl_vk_w_u64(&w, (uint64_t)dstImage);
     vfl_vk_w_bytes(&w, &dstImageLayout, (uint32_t)sizeof(dstImageLayout));
     vfl_vk_w_bytes(&w, &regionCount, (uint32_t)sizeof(regionCount));
-    vfl_vk_w_u32(&w, pRegions ? 1 : 0);
-    if (pRegions) vfl_vk_pack_VkImageCopy(&w, pRegions);
+    { uint32_t _n = (uint32_t)(regionCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pRegions) vfl_vk_pack_VkImageCopy(&w, &pRegions[_i]); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkCmdCopyImage, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
@@ -1141,8 +1128,7 @@ void vkCmdBlitImage(VkCommandBuffer commandBuffer, VkImage srcImage, VkImageLayo
     vfl_vk_w_u64(&w, (uint64_t)dstImage);
     vfl_vk_w_bytes(&w, &dstImageLayout, (uint32_t)sizeof(dstImageLayout));
     vfl_vk_w_bytes(&w, &regionCount, (uint32_t)sizeof(regionCount));
-    vfl_vk_w_u32(&w, pRegions ? 1 : 0);
-    if (pRegions) vfl_vk_pack_VkImageBlit(&w, pRegions);
+    { uint32_t _n = (uint32_t)(regionCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pRegions) vfl_vk_pack_VkImageBlit(&w, &pRegions[_i]); }
     vfl_vk_w_bytes(&w, &filter, (uint32_t)sizeof(filter));
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkCmdBlitImage, _buf, w.off, _res, &_rlen);
@@ -1158,8 +1144,7 @@ void vkCmdCopyBufferToImage(VkCommandBuffer commandBuffer, VkBuffer srcBuffer, V
     vfl_vk_w_u64(&w, (uint64_t)dstImage);
     vfl_vk_w_bytes(&w, &dstImageLayout, (uint32_t)sizeof(dstImageLayout));
     vfl_vk_w_bytes(&w, &regionCount, (uint32_t)sizeof(regionCount));
-    vfl_vk_w_u32(&w, pRegions ? 1 : 0);
-    if (pRegions) vfl_vk_pack_VkBufferImageCopy(&w, pRegions);
+    { uint32_t _n = (uint32_t)(regionCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pRegions) vfl_vk_pack_VkBufferImageCopy(&w, &pRegions[_i]); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkCmdCopyBufferToImage, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
@@ -1174,8 +1159,7 @@ void vkCmdCopyImageToBuffer(VkCommandBuffer commandBuffer, VkImage srcImage, VkI
     vfl_vk_w_bytes(&w, &srcImageLayout, (uint32_t)sizeof(srcImageLayout));
     vfl_vk_w_u64(&w, (uint64_t)dstBuffer);
     vfl_vk_w_bytes(&w, &regionCount, (uint32_t)sizeof(regionCount));
-    vfl_vk_w_u32(&w, pRegions ? 1 : 0);
-    if (pRegions) vfl_vk_pack_VkBufferImageCopy(&w, pRegions);
+    { uint32_t _n = (uint32_t)(regionCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pRegions) vfl_vk_pack_VkBufferImageCopy(&w, &pRegions[_i]); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkCmdCopyImageToBuffer, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
@@ -1219,8 +1203,7 @@ void vkCmdClearDepthStencilImage(VkCommandBuffer commandBuffer, VkImage image, V
     vfl_vk_w_u32(&w, pDepthStencil ? 1 : 0);
     if (pDepthStencil) vfl_vk_pack_VkClearDepthStencilValue(&w, pDepthStencil);
     vfl_vk_w_bytes(&w, &rangeCount, (uint32_t)sizeof(rangeCount));
-    vfl_vk_w_u32(&w, pRanges ? 1 : 0);
-    if (pRanges) vfl_vk_pack_VkImageSubresourceRange(&w, pRanges);
+    { uint32_t _n = (uint32_t)(rangeCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pRanges) vfl_vk_pack_VkImageSubresourceRange(&w, &pRanges[_i]); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkCmdClearDepthStencilImage, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
@@ -1232,11 +1215,9 @@ void vkCmdClearAttachments(VkCommandBuffer commandBuffer, uint32_t attachmentCou
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)commandBuffer);
     vfl_vk_w_bytes(&w, &attachmentCount, (uint32_t)sizeof(attachmentCount));
-    vfl_vk_w_u32(&w, pAttachments ? 1 : 0);
-    if (pAttachments) vfl_vk_pack_VkClearAttachment(&w, pAttachments);
+    { uint32_t _n = (uint32_t)(attachmentCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pAttachments) vfl_vk_pack_VkClearAttachment(&w, &pAttachments[_i]); }
     vfl_vk_w_bytes(&w, &rectCount, (uint32_t)sizeof(rectCount));
-    vfl_vk_w_u32(&w, pRects ? 1 : 0);
-    if (pRects) vfl_vk_pack_VkClearRect(&w, pRects);
+    { uint32_t _n = (uint32_t)(rectCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pRects) vfl_vk_pack_VkClearRect(&w, &pRects[_i]); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkCmdClearAttachments, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
@@ -1252,8 +1233,7 @@ void vkCmdResolveImage(VkCommandBuffer commandBuffer, VkImage srcImage, VkImageL
     vfl_vk_w_u64(&w, (uint64_t)dstImage);
     vfl_vk_w_bytes(&w, &dstImageLayout, (uint32_t)sizeof(dstImageLayout));
     vfl_vk_w_bytes(&w, &regionCount, (uint32_t)sizeof(regionCount));
-    vfl_vk_w_u32(&w, pRegions ? 1 : 0);
-    if (pRegions) vfl_vk_pack_VkImageResolve(&w, pRegions);
+    { uint32_t _n = (uint32_t)(regionCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pRegions) vfl_vk_pack_VkImageResolve(&w, &pRegions[_i]); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkCmdResolveImage, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
@@ -1297,14 +1277,11 @@ void vkCmdWaitEvents(VkCommandBuffer commandBuffer, uint32_t eventCount, const V
     vfl_vk_w_bytes(&w, &srcStageMask, (uint32_t)sizeof(srcStageMask));
     vfl_vk_w_bytes(&w, &dstStageMask, (uint32_t)sizeof(dstStageMask));
     vfl_vk_w_bytes(&w, &memoryBarrierCount, (uint32_t)sizeof(memoryBarrierCount));
-    vfl_vk_w_u32(&w, pMemoryBarriers ? 1 : 0);
-    if (pMemoryBarriers) vfl_vk_pack_VkMemoryBarrier(&w, pMemoryBarriers);
+    { uint32_t _n = (uint32_t)(memoryBarrierCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pMemoryBarriers) vfl_vk_pack_VkMemoryBarrier(&w, &pMemoryBarriers[_i]); }
     vfl_vk_w_bytes(&w, &bufferMemoryBarrierCount, (uint32_t)sizeof(bufferMemoryBarrierCount));
-    vfl_vk_w_u32(&w, pBufferMemoryBarriers ? 1 : 0);
-    if (pBufferMemoryBarriers) vfl_vk_pack_VkBufferMemoryBarrier(&w, pBufferMemoryBarriers);
+    { uint32_t _n = (uint32_t)(bufferMemoryBarrierCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pBufferMemoryBarriers) vfl_vk_pack_VkBufferMemoryBarrier(&w, &pBufferMemoryBarriers[_i]); }
     vfl_vk_w_bytes(&w, &imageMemoryBarrierCount, (uint32_t)sizeof(imageMemoryBarrierCount));
-    vfl_vk_w_u32(&w, pImageMemoryBarriers ? 1 : 0);
-    if (pImageMemoryBarriers) vfl_vk_pack_VkImageMemoryBarrier(&w, pImageMemoryBarriers);
+    { uint32_t _n = (uint32_t)(imageMemoryBarrierCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pImageMemoryBarriers) vfl_vk_pack_VkImageMemoryBarrier(&w, &pImageMemoryBarriers[_i]); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkCmdWaitEvents, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
@@ -1504,15 +1481,14 @@ void vkGetPhysicalDeviceQueueFamilyProperties2(VkPhysicalDevice physicalDevice, 
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
     vfl_vk_w_u32(&w, 0);
-    vfl_vk_w_u32(&w, pQueueFamilyProperties ? 1 : 0);
-    if (pQueueFamilyProperties) vfl_vk_pack_VkQueueFamilyProperties2(&w, pQueueFamilyProperties);
+    { uint32_t _n = (uint32_t)((*pQueueFamilyPropertyCount)); vfl_vk_w_u32(&w, _n); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetPhysicalDeviceQueueFamilyProperties2, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
     if (pQueueFamilyPropertyCount) vfl_vk_r_bytes(&r, pQueueFamilyPropertyCount, (uint32_t)sizeof(*pQueueFamilyPropertyCount));
-    { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pQueueFamilyProperties) vfl_vk_unpack_VkQueueFamilyProperties2(&r, pQueueFamilyProperties); }
+    { uint32_t _n; vfl_vk_r_u32(&r, &_n); if (pQueueFamilyProperties) for (uint32_t _i = 0; _i < _n && _i < (uint32_t)((*pQueueFamilyPropertyCount)); ++_i) vfl_vk_unpack_VkQueueFamilyProperties2(&r, &pQueueFamilyProperties[_i]); }
     (void)_ret;
 }
 void vkGetPhysicalDeviceMemoryProperties2(VkPhysicalDevice physicalDevice, VkPhysicalDeviceMemoryProperties2* pMemoryProperties) {
@@ -1534,15 +1510,14 @@ void vkGetPhysicalDeviceSparseImageFormatProperties2(VkPhysicalDevice physicalDe
     vfl_vk_w_u32(&w, pFormatInfo ? 1 : 0);
     if (pFormatInfo) vfl_vk_pack_VkPhysicalDeviceSparseImageFormatInfo2(&w, pFormatInfo);
     vfl_vk_w_u32(&w, 0);
-    vfl_vk_w_u32(&w, pProperties ? 1 : 0);
-    if (pProperties) vfl_vk_pack_VkSparseImageFormatProperties2(&w, pProperties);
+    { uint32_t _n = (uint32_t)((*pPropertyCount)); vfl_vk_w_u32(&w, _n); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetPhysicalDeviceSparseImageFormatProperties2, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
     if (pPropertyCount) vfl_vk_r_bytes(&r, pPropertyCount, (uint32_t)sizeof(*pPropertyCount));
-    { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pProperties) vfl_vk_unpack_VkSparseImageFormatProperties2(&r, pProperties); }
+    { uint32_t _n; vfl_vk_r_u32(&r, &_n); if (pProperties) for (uint32_t _i = 0; _i < _n && _i < (uint32_t)((*pPropertyCount)); ++_i) vfl_vk_unpack_VkSparseImageFormatProperties2(&r, &pProperties[_i]); }
     (void)_ret;
 }
 void vkTrimCommandPool(VkDevice device, VkCommandPool commandPool, VkCommandPoolTrimFlags flags) {
@@ -1606,15 +1581,14 @@ VkResult vkEnumeratePhysicalDeviceGroups(VkInstance instance, uint32_t* pPhysica
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)instance);
     vfl_vk_w_u32(&w, 0);
-    vfl_vk_w_u32(&w, pPhysicalDeviceGroupProperties ? 1 : 0);
-    if (pPhysicalDeviceGroupProperties) vfl_vk_pack_VkPhysicalDeviceGroupProperties(&w, pPhysicalDeviceGroupProperties);
+    { uint32_t _n = (uint32_t)((*pPhysicalDeviceGroupCount)); vfl_vk_w_u32(&w, _n); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkEnumeratePhysicalDeviceGroups, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (VkResult)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
     if (pPhysicalDeviceGroupCount) vfl_vk_r_bytes(&r, pPhysicalDeviceGroupCount, (uint32_t)sizeof(*pPhysicalDeviceGroupCount));
-    { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pPhysicalDeviceGroupProperties) vfl_vk_unpack_VkPhysicalDeviceGroupProperties(&r, pPhysicalDeviceGroupProperties); }
+    { uint32_t _n; vfl_vk_r_u32(&r, &_n); if (pPhysicalDeviceGroupProperties) for (uint32_t _i = 0; _i < _n && _i < (uint32_t)((*pPhysicalDeviceGroupCount)); ++_i) vfl_vk_unpack_VkPhysicalDeviceGroupProperties(&r, &pPhysicalDeviceGroupProperties[_i]); }
     return (VkResult)_ret;
 }
 void vkGetDeviceGroupPeerMemoryFeatures(VkDevice device, uint32_t heapIndex, uint32_t localDeviceIndex, uint32_t remoteDeviceIndex, VkPeerMemoryFeatureFlags* pPeerMemoryFeatures) {
@@ -1636,8 +1610,7 @@ VkResult vkBindBufferMemory2(VkDevice device, uint32_t bindInfoCount, const VkBi
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)device);
     vfl_vk_w_bytes(&w, &bindInfoCount, (uint32_t)sizeof(bindInfoCount));
-    vfl_vk_w_u32(&w, pBindInfos ? 1 : 0);
-    if (pBindInfos) vfl_vk_pack_VkBindBufferMemoryInfo(&w, pBindInfos);
+    { uint32_t _n = (uint32_t)(bindInfoCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pBindInfos) vfl_vk_pack_VkBindBufferMemoryInfo(&w, &pBindInfos[_i]); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkBindBufferMemory2, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (VkResult)_st;
@@ -1649,8 +1622,7 @@ VkResult vkBindImageMemory2(VkDevice device, uint32_t bindInfoCount, const VkBin
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)device);
     vfl_vk_w_bytes(&w, &bindInfoCount, (uint32_t)sizeof(bindInfoCount));
-    vfl_vk_w_u32(&w, pBindInfos ? 1 : 0);
-    if (pBindInfos) vfl_vk_pack_VkBindImageMemoryInfo(&w, pBindInfos);
+    { uint32_t _n = (uint32_t)(bindInfoCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pBindInfos) vfl_vk_pack_VkBindImageMemoryInfo(&w, &pBindInfos[_i]); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkBindImageMemory2, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (VkResult)_st;
@@ -1764,15 +1736,14 @@ void vkGetImageSparseMemoryRequirements2(VkDevice device, const VkImageSparseMem
     vfl_vk_w_u32(&w, pInfo ? 1 : 0);
     if (pInfo) vfl_vk_pack_VkImageSparseMemoryRequirementsInfo2(&w, pInfo);
     vfl_vk_w_u32(&w, 0);
-    vfl_vk_w_u32(&w, pSparseMemoryRequirements ? 1 : 0);
-    if (pSparseMemoryRequirements) vfl_vk_pack_VkSparseImageMemoryRequirements2(&w, pSparseMemoryRequirements);
+    { uint32_t _n = (uint32_t)((*pSparseMemoryRequirementCount)); vfl_vk_w_u32(&w, _n); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetImageSparseMemoryRequirements2, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
     if (pSparseMemoryRequirementCount) vfl_vk_r_bytes(&r, pSparseMemoryRequirementCount, (uint32_t)sizeof(*pSparseMemoryRequirementCount));
-    { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pSparseMemoryRequirements) vfl_vk_unpack_VkSparseImageMemoryRequirements2(&r, pSparseMemoryRequirements); }
+    { uint32_t _n; vfl_vk_r_u32(&r, &_n); if (pSparseMemoryRequirements) for (uint32_t _i = 0; _i < _n && _i < (uint32_t)((*pSparseMemoryRequirementCount)); ++_i) vfl_vk_unpack_VkSparseImageMemoryRequirements2(&r, &pSparseMemoryRequirements[_i]); }
     (void)_ret;
 }
 void vkGetDeviceBufferMemoryRequirements(VkDevice device, const VkDeviceBufferMemoryRequirements* pInfo, VkMemoryRequirements2* pMemoryRequirements) {
@@ -1811,15 +1782,14 @@ void vkGetDeviceImageSparseMemoryRequirements(VkDevice device, const VkDeviceIma
     vfl_vk_w_u32(&w, pInfo ? 1 : 0);
     if (pInfo) vfl_vk_pack_VkDeviceImageMemoryRequirements(&w, pInfo);
     vfl_vk_w_u32(&w, 0);
-    vfl_vk_w_u32(&w, pSparseMemoryRequirements ? 1 : 0);
-    if (pSparseMemoryRequirements) vfl_vk_pack_VkSparseImageMemoryRequirements2(&w, pSparseMemoryRequirements);
+    { uint32_t _n = (uint32_t)((*pSparseMemoryRequirementCount)); vfl_vk_w_u32(&w, _n); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetDeviceImageSparseMemoryRequirements, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
     if (pSparseMemoryRequirementCount) vfl_vk_r_bytes(&r, pSparseMemoryRequirementCount, (uint32_t)sizeof(*pSparseMemoryRequirementCount));
-    { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pSparseMemoryRequirements) vfl_vk_unpack_VkSparseImageMemoryRequirements2(&r, pSparseMemoryRequirements); }
+    { uint32_t _n; vfl_vk_r_u32(&r, &_n); if (pSparseMemoryRequirements) for (uint32_t _i = 0; _i < _n && _i < (uint32_t)((*pSparseMemoryRequirementCount)); ++_i) vfl_vk_unpack_VkSparseImageMemoryRequirements2(&r, &pSparseMemoryRequirements[_i]); }
     (void)_ret;
 }
 VkResult vkCreateSamplerYcbcrConversion(VkDevice device, const VkSamplerYcbcrConversionCreateInfo* pCreateInfo, const VkAllocationCallbacks* pAllocator, VkSamplerYcbcrConversion* pYcbcrConversion) {
@@ -2049,15 +2019,14 @@ VkResult vkGetPhysicalDeviceToolProperties(VkPhysicalDevice physicalDevice, uint
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
     vfl_vk_w_u32(&w, 0);
-    vfl_vk_w_u32(&w, pToolProperties ? 1 : 0);
-    if (pToolProperties) vfl_vk_pack_VkPhysicalDeviceToolProperties(&w, pToolProperties);
+    { uint32_t _n = (uint32_t)((*pToolCount)); vfl_vk_w_u32(&w, _n); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetPhysicalDeviceToolProperties, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (VkResult)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
     if (pToolCount) vfl_vk_r_bytes(&r, pToolCount, (uint32_t)sizeof(*pToolCount));
-    { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pToolProperties) vfl_vk_unpack_VkPhysicalDeviceToolProperties(&r, pToolProperties); }
+    { uint32_t _n; vfl_vk_r_u32(&r, &_n); if (pToolProperties) for (uint32_t _i = 0; _i < _n && _i < (uint32_t)((*pToolCount)); ++_i) vfl_vk_unpack_VkPhysicalDeviceToolProperties(&r, &pToolProperties[_i]); }
     return (VkResult)_ret;
 }
 void vkCmdSetCullMode(VkCommandBuffer commandBuffer, VkCullModeFlags cullMode) {
@@ -2097,8 +2066,7 @@ void vkCmdSetViewportWithCount(VkCommandBuffer commandBuffer, uint32_t viewportC
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)commandBuffer);
     vfl_vk_w_bytes(&w, &viewportCount, (uint32_t)sizeof(viewportCount));
-    vfl_vk_w_u32(&w, pViewports ? 1 : 0);
-    if (pViewports) vfl_vk_pack_VkViewport(&w, pViewports);
+    { uint32_t _n = (uint32_t)(viewportCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pViewports) vfl_vk_pack_VkViewport(&w, &pViewports[_i]); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkCmdSetViewportWithCount, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
@@ -2110,8 +2078,7 @@ void vkCmdSetScissorWithCount(VkCommandBuffer commandBuffer, uint32_t scissorCou
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)commandBuffer);
     vfl_vk_w_bytes(&w, &scissorCount, (uint32_t)sizeof(scissorCount));
-    vfl_vk_w_u32(&w, pScissors ? 1 : 0);
-    if (pScissors) vfl_vk_pack_VkRect2D(&w, pScissors);
+    { uint32_t _n = (uint32_t)(scissorCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pScissors) vfl_vk_pack_VkRect2D(&w, &pScissors[_i]); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkCmdSetScissorWithCount, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
@@ -2407,8 +2374,7 @@ void vkCmdWaitEvents2(VkCommandBuffer commandBuffer, uint32_t eventCount, const 
     for (uint32_t _i = 0; _i < _pEvents_n; ++_i) vfl_vk_handle_alloc(VFL_VK_HT_VkEvent, 0, &_pEvents_ids[_i]);
     vfl_vk_w_u32(&w, _pEvents_n);
     for (uint32_t _i = 0; _i < _pEvents_n; ++_i) vfl_vk_w_u64(&w, _pEvents_ids[_i]);
-    vfl_vk_w_u32(&w, pDependencyInfos ? 1 : 0);
-    if (pDependencyInfos) vfl_vk_pack_VkDependencyInfo(&w, pDependencyInfos);
+    { uint32_t _n = (uint32_t)(eventCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pDependencyInfos) vfl_vk_pack_VkDependencyInfo(&w, &pDependencyInfos[_i]); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkCmdWaitEvents2, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
@@ -2432,8 +2398,7 @@ VkResult vkQueueSubmit2(VkQueue queue, uint32_t submitCount, const VkSubmitInfo2
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)queue);
     vfl_vk_w_bytes(&w, &submitCount, (uint32_t)sizeof(submitCount));
-    vfl_vk_w_u32(&w, pSubmits ? 1 : 0);
-    if (pSubmits) vfl_vk_pack_VkSubmitInfo2(&w, pSubmits);
+    { uint32_t _n = (uint32_t)(submitCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pSubmits) vfl_vk_pack_VkSubmitInfo2(&w, &pSubmits[_i]); }
     vfl_vk_w_u64(&w, (uint64_t)fence);
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkQueueSubmit2, _buf, w.off, _res, &_rlen);

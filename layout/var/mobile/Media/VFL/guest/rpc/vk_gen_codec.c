@@ -120,8 +120,8 @@ static void vfl_vk_pack_VkDeviceCreateInfo(VflVkWriter *w, const VkDeviceCreateI
     vfl_vk_w_bytes(w, s, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
     { uint32_t _n = (uint32_t)(s->queueCreateInfoCount); vfl_vk_w_u32(w, _n); if (_n && s->pQueueCreateInfos) vfl_vk_w_bytes(w, s->pQueueCreateInfos, _n * (uint32_t)sizeof(*s->pQueueCreateInfos)); }
-    { uint32_t _n = s->ppEnabledLayerNames ? (uint32_t)strlen((const char*)s->ppEnabledLayerNames) + 1 : 0; vfl_vk_w_u32(w, _n); if (_n) vfl_vk_w_bytes(w, s->ppEnabledLayerNames, _n); }
-    { uint32_t _n = s->ppEnabledExtensionNames ? (uint32_t)strlen((const char*)s->ppEnabledExtensionNames) + 1 : 0; vfl_vk_w_u32(w, _n); if (_n) vfl_vk_w_bytes(w, s->ppEnabledExtensionNames, _n); }
+    { uint32_t _n = (uint32_t)(s->enabledLayerCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) { const char *_s = s->ppEnabledLayerNames ? s->ppEnabledLayerNames[_i] : NULL; uint32_t _l = _s ? (uint32_t)strlen(_s) + 1 : 0; vfl_vk_w_u32(w, _l); if (_l) vfl_vk_w_bytes(w, _s, _l); } }
+    { uint32_t _n = (uint32_t)(s->enabledExtensionCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) { const char *_s = s->ppEnabledExtensionNames ? s->ppEnabledExtensionNames[_i] : NULL; uint32_t _l = _s ? (uint32_t)strlen(_s) + 1 : 0; vfl_vk_w_u32(w, _l); if (_l) vfl_vk_w_bytes(w, _s, _l); } }
     vfl_vk_w_u32(w, 0);
 }
 
@@ -129,24 +129,24 @@ static void vfl_vk_unpack_VkDeviceCreateInfo(VflVkReader *r, VkDeviceCreateInfo 
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pQueueCreateInfos)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pQueueCreateInfos)); s->pQueueCreateInfos = _p; } else s->pQueueCreateInfos = NULL; }
-    { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { char *_p = malloc(_n); vfl_vk_r_bytes(r, _p, _n); s->ppEnabledLayerNames = _p; } else s->ppEnabledLayerNames = NULL; }
-    { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { char *_p = malloc(_n); vfl_vk_r_bytes(r, _p, _n); s->ppEnabledExtensionNames = _p; } else s->ppEnabledExtensionNames = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { char **_arr = calloc(_n, sizeof(char *)); for (uint32_t _i = 0; _i < _n; ++_i) { uint32_t _l; vfl_vk_r_u32(r, &_l); if (_l) { char *_s = malloc(_l); vfl_vk_r_bytes(r, _s, _l); _arr[_i] = _s; } } s->ppEnabledLayerNames = (const char *const *)_arr; } else s->ppEnabledLayerNames = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { char **_arr = calloc(_n, sizeof(char *)); for (uint32_t _i = 0; _i < _n; ++_i) { uint32_t _l; vfl_vk_r_u32(r, &_l); if (_l) { char *_s = malloc(_l); vfl_vk_r_bytes(r, _s, _l); _arr[_i] = _s; } } s->ppEnabledExtensionNames = (const char *const *)_arr; } else s->ppEnabledExtensionNames = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; }
 }
 static void vfl_vk_pack_VkInstanceCreateInfo(VflVkWriter *w, const VkInstanceCreateInfo *s) {
     vfl_vk_w_bytes(w, s, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
     vfl_vk_w_u32(w, 0);
-    { uint32_t _n = s->ppEnabledLayerNames ? (uint32_t)strlen((const char*)s->ppEnabledLayerNames) + 1 : 0; vfl_vk_w_u32(w, _n); if (_n) vfl_vk_w_bytes(w, s->ppEnabledLayerNames, _n); }
-    { uint32_t _n = s->ppEnabledExtensionNames ? (uint32_t)strlen((const char*)s->ppEnabledExtensionNames) + 1 : 0; vfl_vk_w_u32(w, _n); if (_n) vfl_vk_w_bytes(w, s->ppEnabledExtensionNames, _n); }
+    { uint32_t _n = (uint32_t)(s->enabledLayerCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) { const char *_s = s->ppEnabledLayerNames ? s->ppEnabledLayerNames[_i] : NULL; uint32_t _l = _s ? (uint32_t)strlen(_s) + 1 : 0; vfl_vk_w_u32(w, _l); if (_l) vfl_vk_w_bytes(w, _s, _l); } }
+    { uint32_t _n = (uint32_t)(s->enabledExtensionCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) { const char *_s = s->ppEnabledExtensionNames ? s->ppEnabledExtensionNames[_i] : NULL; uint32_t _l = _s ? (uint32_t)strlen(_s) + 1 : 0; vfl_vk_w_u32(w, _l); if (_l) vfl_vk_w_bytes(w, _s, _l); } }
 }
 
 static void vfl_vk_unpack_VkInstanceCreateInfo(VflVkReader *r, VkInstanceCreateInfo *s) {
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; }
-    { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { char *_p = malloc(_n); vfl_vk_r_bytes(r, _p, _n); s->ppEnabledLayerNames = _p; } else s->ppEnabledLayerNames = NULL; }
-    { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { char *_p = malloc(_n); vfl_vk_r_bytes(r, _p, _n); s->ppEnabledExtensionNames = _p; } else s->ppEnabledExtensionNames = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { char **_arr = calloc(_n, sizeof(char *)); for (uint32_t _i = 0; _i < _n; ++_i) { uint32_t _l; vfl_vk_r_u32(r, &_l); if (_l) { char *_s = malloc(_l); vfl_vk_r_bytes(r, _s, _l); _arr[_i] = _s; } } s->ppEnabledLayerNames = (const char *const *)_arr; } else s->ppEnabledLayerNames = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { char **_arr = calloc(_n, sizeof(char *)); for (uint32_t _i = 0; _i < _n; ++_i) { uint32_t _l; vfl_vk_r_u32(r, &_l); if (_l) { char *_s = malloc(_l); vfl_vk_r_bytes(r, _s, _l); _arr[_i] = _s; } } s->ppEnabledExtensionNames = (const char *const *)_arr; } else s->ppEnabledExtensionNames = NULL; }
 }
 static void vfl_vk_pack_VkQueueFamilyProperties(VflVkWriter *w, const VkQueueFamilyProperties *s) {
     vfl_vk_w_bytes(w, s, (uint32_t)sizeof(*s));

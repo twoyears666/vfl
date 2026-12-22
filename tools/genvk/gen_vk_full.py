@@ -253,8 +253,16 @@ def gen_guest_cmd(cmd, structs, handles, handle_type):
                 L.append(f'    uint64_t _{p["name"]}_id = 0; vfl_vk_handle_alloc({handle_type.get(p["base"], "VFL_VK_HANDLE_LAST")}, 0, &_{p["name"]}_id);')
                 L.append(f'    vfl_vk_w_u64(&w, _{p["name"]}_id);')
         elif k == 'structptr':
-            L.append(f'    vfl_vk_w_u32(&w, {p["name"]} ? 1 : 0);')
-            L.append(f'    if ({p["name"]}) vfl_vk_pack_{p["base"]}(&w, {p["name"]});')
+            le = len_expr(p, params)
+            if le and le != 'STR':
+                if p['const']:
+                    L.append(f'    {{ uint32_t _n = (uint32_t)({le}); vfl_vk_w_u32(&w, _n); '
+                             f'for (uint32_t _i = 0; _i < _n; ++_i) if ({p["name"]}) vfl_vk_pack_{p["base"]}(&w, &{p["name"]}[_i]); }}')
+                else:
+                    L.append(f'    {{ uint32_t _n = (uint32_t)({le}); vfl_vk_w_u32(&w, _n); }}')
+            else:
+                L.append(f'    vfl_vk_w_u32(&w, {p["name"]} ? 1 : 0);')
+                L.append(f'    if ({p["name"]}) vfl_vk_pack_{p["base"]}(&w, {p["name"]});')
         elif k == 'string':
             L.append(f'    {{ uint32_t _n = {p["name"]} ? (uint32_t)strlen((const char*){p["name"]}) + 1 : 0; vfl_vk_w_u32(&w, _n); '
                      f'if (_n) vfl_vk_w_bytes(&w, {p["name"]}, _n); }}')
@@ -277,7 +285,13 @@ def gen_guest_cmd(cmd, structs, handles, handle_type):
             continue
         k = kind_of(p, structs, handles)
         if k == 'structptr':
-            L.append(f'    {{ uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && {p["name"]}) vfl_vk_unpack_{p["base"]}(&r, {p["name"]}); }}')
+            le = len_expr(p, params)
+            if le and le != 'STR':
+                L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(&r, &_n); if ({p["name"]}) '
+                         f'for (uint32_t _i = 0; _i < _n && _i < (uint32_t)({le}); ++_i) '
+                         f'vfl_vk_unpack_{p["base"]}(&r, &{p["name"]}[_i]); }}')
+            else:
+                L.append(f'    {{ uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && {p["name"]}) vfl_vk_unpack_{p["base"]}(&r, {p["name"]}); }}')
         elif k == 'handleptr':
             if len_expr(p, params) and len_expr(p, params) != 'STR':
                 L.append(f'    for (uint32_t _i = 0; _i < _{p["name"]}_n; ++_i) {p["name"]}[_i] = ({p["base"]})_{p["name"]}_ids[_i];')
@@ -315,9 +329,19 @@ def gen_host_cmd(cmd, structs, handles):
                 L.append(f'    uint64_t _{p["name"]}_id = 0; vfl_vk_r_u64(r, &_{p["name"]}_id);')
                 L.append(f'    {p["base"]} {p["name"]} = ({p["base"]})VFLVkMirrorGet(_{p["name"]}_id);')
         elif k == 'structptr':
-            L.append(f'    uint32_t _{p["name"]}_present; vfl_vk_r_u32(r, &_{p["name"]}_present);')
-            L.append(f'    {p["base"]} {p["name"]}; memset(&{p["name"]}, 0, sizeof({p["name"]}));')
-            L.append(f'    if (_{p["name"]}_present) vfl_vk_unpack_{p["base"]}(r, &{p["name"]});')
+            le = len_expr(p, params)
+            if le and le != 'STR':
+                L.append(f'    uint32_t _{p["name"]}_n; vfl_vk_r_u32(r, &_{p["name"]}_n);')
+                L.append(f'    {p["base"]} *{p["name"]} = NULL;')
+                if p['const']:
+                    L.append(f'    if (_{p["name"]}_n) {{ {p["name"]} = calloc(_{p["name"]}_n, sizeof({p["base"]})); '
+                             f'for (uint32_t _i = 0; _i < _{p["name"]}_n; ++_i) vfl_vk_unpack_{p["base"]}(r, &{p["name"]}[_i]); }}')
+                else:
+                    L.append(f'    if (_{p["name"]}_n) {p["name"]} = calloc(_{p["name"]}_n, sizeof({p["base"]}));')
+            else:
+                L.append(f'    uint32_t _{p["name"]}_present; vfl_vk_r_u32(r, &_{p["name"]}_present);')
+                L.append(f'    {p["base"]} {p["name"]}; memset(&{p["name"]}, 0, sizeof({p["name"]}));')
+                L.append(f'    if (_{p["name"]}_present) vfl_vk_unpack_{p["base"]}(r, &{p["name"]});')
         elif k == 'string':
             L.append(f'    uint32_t _{p["name"]}_n; vfl_vk_r_u32(r, &_{p["name"]}_n);')
             L.append(f'    char *{p["name"]} = NULL;')
@@ -345,7 +369,11 @@ def gen_host_cmd(cmd, structs, handles):
             else:
                 callargs.append(f'&{p["name"]}')
         elif k == 'structptr':
-            callargs.append(f'&{p["name"]}')
+            le = len_expr(p, params)
+            if le and le != 'STR':
+                callargs.append(p['name'])
+            else:
+                callargs.append(f'&{p["name"]}')
         else:
             callargs.append(p['name'])
     ftypes = ', '.join(ctype(p) for p in params) or 'void'
@@ -360,7 +388,12 @@ def gen_host_cmd(cmd, structs, handles):
             continue
         k = kind_of(p, structs, handles)
         if k == 'structptr':
-            L.append(f'    vfl_vk_w_u32(w, 1); vfl_vk_pack_{p["base"]}(w, &{p["name"]});')
+            le = len_expr(p, params)
+            if le and le != 'STR':
+                L.append(f'    {{ uint32_t _n = (uint32_t)({le}); vfl_vk_w_u32(w, _n); '
+                         f'for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_{p["base"]}(w, &{p["name"]}[_i]); }}')
+            else:
+                L.append(f'    vfl_vk_w_u32(w, 1); vfl_vk_pack_{p["base"]}(w, &{p["name"]});')
         elif k == 'handleptr':
             L.append(f'    vfl_vk_w_u32(w, 0);')
         elif k == 'scalarptr':
