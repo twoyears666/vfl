@@ -20,6 +20,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+extern void (*vfl_hook_logf)(const char *fmt, ...);
+
 /* ---- host 侧 Vulkan 动态加载（无链接期依赖） ---- */
 static void *g_vklib = NULL;
 static void *(*p_vkGetInstanceProcAddr)(VkInstance, const char *) = NULL;
@@ -128,13 +130,17 @@ uint64_t VFLVkMirrorGet(uint64_t id) { return mirror_get(id, 0); }
 
 void *VFLVkGenLookup(const char *name) {
     if (!name) return NULL;
-    if (p_vkGetDeviceProcAddr && g_device) {
-        void *f = p_vkGetDeviceProcAddr(g_device, name);
-        if (f) return f;
-    }
-    if (p_vkGetInstanceProcAddr)
-        return p_vkGetInstanceProcAddr(g_instance, name);
-    return NULL;
+    void *f = NULL;
+    if (p_vkGetDeviceProcAddr && g_device)
+        f = p_vkGetDeviceProcAddr(g_device, name);
+    if (!f && p_vkGetInstanceProcAddr)
+        f = p_vkGetInstanceProcAddr(g_instance, name);
+    if (!f && g_vklib)
+        f = dlsym(g_vklib, name);   /* MoltenVK 直接导出 vkXXX 符号 */
+    if (!f && vfl_hook_logf)
+        vfl_hook_logf("[VFL VK] lookup failed: %s (instance=%p device=%p)",
+                      name, (void *)g_instance, (void *)g_device);
+    return f;
 }
 
 /* ---- blob 暂存（大 payload：SPIR-V / 命令流 / 像素） ---- */
