@@ -52,8 +52,9 @@ def parse_decl(e):
         te = e.find('ptype')
     base = te.text if te is not None else ''
     ln = e.get('len')
-    if ln and not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', ln):
-        ln = None   # latexmath / 表达式长度暂不支持
+    if ln:
+        first = ln.split(',')[0].strip()
+        ln = first if re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', first) else None
     stars = prefix.count('*')
     return {
         'name': nm, 'base': base,
@@ -125,7 +126,14 @@ def gen_struct_codec(name, members, structs, handles):
             L.append('    vfl_vk_pack_pnext(w, s->pNext);')
             continue
         base = m['base']
-        if m['len']:
+        if base == 'char' and m['stars'] >= 2:
+            ln = m['len'] or '0'
+            L.append(f'    {{ uint32_t _n = (uint32_t)(s->{ln}); vfl_vk_w_u32(w, _n); '
+                     f'for (uint32_t _i = 0; _i < _n; ++_i) {{ '
+                     f'const char *_s = s->{m["name"]} ? s->{m["name"]}[_i] : NULL; '
+                     f'uint32_t _l = _s ? (uint32_t)strlen(_s) + 1 : 0; vfl_vk_w_u32(w, _l); '
+                     f'if (_l) vfl_vk_w_bytes(w, _s, _l); }} }}')
+        elif m['len']:
             ln = m['len']
             if ln == 'null-terminated' or base == 'char':
                 L.append(f'    {{ uint32_t _n = s->{m["name"]} ? (uint32_t)strlen((const char*)s->{m["name"]}) + 1 : 0; '
@@ -150,7 +158,13 @@ def gen_struct_codec(name, members, structs, handles):
             L.append('    s->pNext = vfl_vk_unpack_pnext(r);')
             continue
         base = m['base']
-        if m['len']:
+        if base == 'char' and m['stars'] >= 2:
+            L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(r, &_n); '
+                     f'if (_n) {{ char **_arr = calloc(_n, sizeof(char *)); '
+                     f'for (uint32_t _i = 0; _i < _n; ++_i) {{ uint32_t _l; vfl_vk_r_u32(r, &_l); '
+                     f'if (_l) {{ char *_s = malloc(_l); vfl_vk_r_bytes(r, _s, _l); _arr[_i] = _s; }} }} '
+                     f's->{m["name"]} = (const char *const *)_arr; }} else s->{m["name"]} = NULL; }}')
+        elif m['len']:
             ln = m['len']
             if ln == 'null-terminated' or base == 'char':
                 L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(r, &_n); '

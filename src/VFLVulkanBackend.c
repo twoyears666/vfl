@@ -544,6 +544,10 @@ static int op_read_pixels(const uint8_t *p, uint32_t n,
 
 int VFLVulkanCall(uint32_t opcode, const void *params, uint32_t plen,
                   void *result, uint32_t *rlen) {
+    /* rlen 进来时是 result 容量；手写 handler 不设置它，必须清零，
+     * 否则 render server 会把整块容量当结果写回去（阻塞）。 */
+    uint32_t cap = rlen ? *rlen : 0;
+    if (rlen) *rlen = 0;
     if (!g_ready && VFLVulkanInit() != 0) return VFL_VK_STATUS_NOT_IMPLEMENTED;
     if (opcode < VFL_OP_VK_BASE) return VFL_VK_STATUS_NOT_IMPLEMENTED;
     const uint8_t *p = (const uint8_t *)params;
@@ -551,7 +555,7 @@ int VFLVulkanCall(uint32_t opcode, const void *params, uint32_t plen,
     if (opcode >= VFL_VK_GEN_OP_BASE &&
         opcode < VFL_VK_GEN_OP_BASE + g_vk_gen_dispatch_count) {
         VflVkReader rd = { (const uint8_t *)params, 0, plen };
-        VflVkWriter wr = { (uint8_t *)result, 0, rlen ? *rlen : 0, 0 };
+        VflVkWriter wr = { (uint8_t *)result, 0, cap, 0 };
         g_vk_gen_dispatch[opcode - VFL_VK_GEN_OP_BASE](&rd, &wr);
         if (rlen) *rlen = wr.off;
         return wr.err ? VFL_VK_STATUS_ERROR_BAD_PAYLOAD : 0;
