@@ -6,6 +6,8 @@
  */
 #include "VFLANGLEBackend.h"
 #include "vfl_rpc_protocol.h"
+#include "VFLGLDispatch.h"
+#include "gl_opcodes.h"
 #include <dlfcn.h>
 #include <stdio.h>
 #include <stdarg.h>
@@ -84,6 +86,28 @@ static void (*p_glFrustum)(double, double, double, double, double, double);
 static void (*p_glLightfv)(unsigned int, unsigned int, const float *);
 static void (*p_glMaterialfv)(unsigned int, unsigned int, const float *);
 static const unsigned char *(*p_glGetString)(unsigned int);
+
+/* ---- generated GL dispatch 支持 ---- */
+static uint8_t *g_result_buf = NULL;
+static uint32_t g_result_cap = 0;
+static uint32_t g_result_len = 0;
+
+void *VFLGLLookup(const char *name) {
+    if (!g_angle || !name) return NULL;
+    return dlsym(g_angle, name);
+}
+void VFLSetResult(const void *data, uint32_t size) {
+    if (!g_result_buf || size > g_result_cap) return;
+    memcpy(g_result_buf, data, size);
+    g_result_len = size;
+}
+void VFLSetString(const char *s) {
+    if (!s || !g_result_buf) return;
+    size_t n = strlen(s) + 1;
+    if (n > g_result_cap) return;
+    memcpy(g_result_buf, s, n);
+    g_result_len = (uint32_t)n;
+}
 
 static EGLDisplay g_display = EGL_NO_DISPLAY;
 static EGLContext g_context = EGL_NO_CONTEXT;
@@ -246,80 +270,32 @@ int VFLANGLEInit(void) {
 int VFLANGLECall(uint32_t opcode, const void *params, uint32_t plen,
                  void *result, uint32_t *rlen) {
     if (!g_ready && VFLANGLEInit() != 0) return -1;
-    switch (opcode) {
-        case VFL_GL_CLEAR_COLOR: {
-            if (plen < 16 || !p_glClearColor) return -2;
-            const float *c = (const float *)params;
-            p_glClearColor(c[0], c[1], c[2], c[3]);
-            return 0;
-        }
-        case VFL_GL_CLEAR: {
-            if (plen < 4 || !p_glClear) return -2;
-            unsigned int mask;
-            memcpy(&mask, params, 4);
-            p_glClear(mask);
-            return 0;
-        }
-        case VFL_GL_VIEWPORT: {
-            if (plen < 16 || !p_glViewport) return -2;
-            const int *v = (const int *)params;
-            p_glViewport(v[0], v[1], v[2], v[3]);
-            return 0;
-        }
-        case VFL_GL_ENABLE: {
-            if (plen < 4 || !p_glEnable) return -2;
-            unsigned int cap; memcpy(&cap, params, 4);
-            p_glEnable(cap);
-            return 0;
-        }
-        case VFL_GL_DISABLE: {
-            if (plen < 4 || !p_glDisable) return -2;
-            unsigned int cap; memcpy(&cap, params, 4);
-            p_glDisable(cap);
-            return 0;
-        }
-        /* glxgears 固定管线函数 */
-        case VFL_GL_BEGIN: { if (plen<4||!p_glBegin) return -2; unsigned int m; memcpy(&m,params,4); p_glBegin(m); return 0; }
-        case VFL_GL_END: { if(!p_glEnd) return -2; p_glEnd(); return 0; }
-        case VFL_GL_MATRIX_MODE: { if(plen<4||!p_glMatrixMode) return -2; unsigned int m; memcpy(&m,params,4); p_glMatrixMode(m); return 0; }
-        case VFL_GL_LOAD_IDENTITY: { if(!p_glLoadIdentity) return -2; p_glLoadIdentity(); return 0; }
-        case VFL_GL_PUSH_MATRIX: { if(!p_glPushMatrix) return -2; p_glPushMatrix(); return 0; }
-        case VFL_GL_POP_MATRIX: { if(!p_glPopMatrix) return -2; p_glPopMatrix(); return 0; }
-        case VFL_GL_ROTATEF: { if(plen<16||!p_glRotatef) return -2; const float*f=(const float*)params; p_glRotatef(f[0],f[1],f[2],f[3]); return 0; }
-        case VFL_GL_TRANSLATEF: { if(plen<12||!p_glTranslatef) return -2; const float*f=(const float*)params; p_glTranslatef(f[0],f[1],f[2]); return 0; }
-        case VFL_GL_TRANSLATED: { if(plen<24||!p_glTranslated) return -2; const double*d=(const double*)params; p_glTranslated(d[0],d[1],d[2]); return 0; }
-        case VFL_GL_VERTEX3F: { if(plen<12||!p_glVertex3f) return -2; const float*f=(const float*)params; p_glVertex3f(f[0],f[1],f[2]); return 0; }
-        case VFL_GL_NORMAL3F: { if(plen<12||!p_glNormal3f) return -2; const float*f=(const float*)params; p_glNormal3f(f[0],f[1],f[2]); return 0; }
-        case VFL_GL_SHADE_MODEL: { if(plen<4||!p_glShadeModel) return -2; unsigned int m; memcpy(&m,params,4); p_glShadeModel(m); return 0; }
-        case VFL_GL_DRAW_BUFFER: { if(plen<4||!p_glDrawBuffer) return -2; unsigned int m; memcpy(&m,params,4); p_glDrawBuffer(m); return 0; }
-        case VFL_GL_FRUSTUM: { if(plen<48||!p_glFrustum) return -2; const double*d=(const double*)params; p_glFrustum(d[0],d[1],d[2],d[3],d[4],d[5]); return 0; }
-        case VFL_GL_LIGHTFV: { if(plen<20||!p_glLightfv) return -2; const int*i=(const int*)params; const float*f=(const float*)(i+2); p_glLightfv((unsigned int)i[0],(unsigned int)i[1],f); return 0; }
-        case VFL_GL_MATERIALFV: { if(plen<20||!p_glMaterialfv) return -2; const int*i=(const int*)params; const float*f=(const float*)(i+2); p_glMaterialfv((unsigned int)i[0],(unsigned int)i[1],f); return 0; }
-        case VFL_GL_GET_STRING: {
-            if (plen<4||!p_glGetString||!result||!rlen) return -2;
-            unsigned int name; memcpy(&name,params,4);
-            const unsigned char *str = p_glGetString(name);
-            if (!str) { *rlen=0; return 0; }
-            size_t slen = strlen((const char*)str);
-            if (slen+1 > *rlen) return -3;
-            memcpy(result, str, slen+1); *rlen = (uint32_t)(slen+1); return 0;
-        }
-        case VFL_OP_FLUSH:
-            return 0;
-        case VFL_OP_READ_PIXELS: {
-            /* params: x,y,w,h (4 x int32)；result: RGBA8888 像素 */
-            if (plen < 16 || !p_glReadPixels || !result || !rlen) return -2;
-            const int *r = (const int *)params;
-            int x = r[0], y = r[1], w = r[2], h = r[3];
-            uint32_t need = (uint32_t)(w * h * 4);
-            if (need > 640 * 480 * 4) return -3;  /* 超过 render server result buffer 上限 */
-            p_glReadPixels(x, y, w, h, 0x1908 /*GL_RGBA*/, 0x1401 /*GL_UNSIGNED_BYTE*/, result);
-            *rlen = need;
-            return 0;
-        }
-        default:
-            return -99;  /* 未实现 */
+    if (opcode == VFL_OP_FLUSH) return 0;
+    if (opcode == VFL_OP_READ_PIXELS) {
+        /* params: x,y,w,h (4 x int32)；result: RGBA8888 像素 */
+        if (plen < 16 || !p_glReadPixels || !result || !rlen) return -2;
+        const int *r = (const int *)params;
+        int x = r[0], y = r[1], w = r[2], h = r[3];
+        uint32_t need = (uint32_t)(w * h * 4);
+        if (need > 640 * 480 * 4) return -3;
+        p_glReadPixels(x, y, w, h, 0x1908 /*GL_RGBA*/, 0x1401 /*GL_UNSIGNED_BYTE*/, result);
+        *rlen = need;
+        return 0;
     }
+    /* 生成的 GL dispatch：666 个核心函数，opcode = VFL_GL_OP_BASE + 索引 */
+    if (opcode >= VFL_GL_OP_BASE && opcode < VFL_GL_OP_BASE + gVFLGLDispatchCount) {
+        VFLStubReader rd;
+        rd.buf = (const uint8_t *)params;
+        rd.off = 0;
+        rd.len = plen;
+        g_result_buf = (uint8_t *)result;
+        g_result_cap = rlen ? *rlen : 0;
+        g_result_len = 0;
+        gVFLGLDispatch[opcode - VFL_GL_OP_BASE](&rd);
+        if (rlen) *rlen = g_result_len;
+        return 0;
+    }
+    return -99;  /* 未实现 */
 }
 
 void VFLANGLEShutdown(void) {

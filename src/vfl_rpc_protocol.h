@@ -43,42 +43,8 @@ typedef struct {
 #define VFL_OP_FLUSH       (VFL_OP_SYS_BASE + 3)
 #define VFL_OP_READ_PIXELS (VFL_OP_SYS_BASE + 4)
 
-/* GL opcode（只列最小 POC 需要的，后续扩展） */
-#define VFL_GL_CLEAR_COLOR      (VFL_OP_GL_BASE + 0)
-#define VFL_GL_CLEAR            (VFL_OP_GL_BASE + 1)
-#define VFL_GL_VIEWPORT         (VFL_OP_GL_BASE + 2)
-#define VFL_GL_ENABLE           (VFL_OP_GL_BASE + 3)
-#define VFL_GL_DISABLE          (VFL_OP_GL_BASE + 4)
-#define VFL_GL_CREATE_SHADER    (VFL_OP_GL_BASE + 5)
-#define VFL_GL_SHADER_SOURCE    (VFL_OP_GL_BASE + 6)
-#define VFL_GL_COMPILE_SHADER   (VFL_OP_GL_BASE + 7)
-#define VFL_GL_CREATE_PROGRAM   (VFL_OP_GL_BASE + 8)
-#define VFL_GL_LINK_PROGRAM     (VFL_OP_GL_BASE + 9)
-#define VFL_GL_USE_PROGRAM      (VFL_OP_GL_BASE + 10)
-#define VFL_GL_CREATE_BUFFER    (VFL_OP_GL_BASE + 11)
-#define VFL_GL_BIND_BUFFER      (VFL_OP_GL_BASE + 12)
-#define VFL_GL_BUFFER_DATA      (VFL_OP_GL_BASE + 13)
-#define VFL_GL_DRAW_ARRAYS      (VFL_OP_GL_BASE + 14)
-#define VFL_GL_DRAW_ELEMENTS    (VFL_OP_GL_BASE + 15)
-#define VFL_GL_SWAP_BUFFERS     (VFL_OP_GL_BASE + 16)
-/* glxgears/固定管线函数集（标量为主，从 opcode 0x1011 起） */
-#define VFL_GL_BEGIN            (VFL_OP_GL_BASE + 17)
-#define VFL_GL_END              (VFL_OP_GL_BASE + 18)
-#define VFL_GL_MATRIX_MODE      (VFL_OP_GL_BASE + 19)
-#define VFL_GL_LOAD_IDENTITY    (VFL_OP_GL_BASE + 20)
-#define VFL_GL_PUSH_MATRIX      (VFL_OP_GL_BASE + 21)
-#define VFL_GL_POP_MATRIX       (VFL_OP_GL_BASE + 22)
-#define VFL_GL_ROTATEF          (VFL_OP_GL_BASE + 23)
-#define VFL_GL_TRANSLATEF       (VFL_OP_GL_BASE + 24)
-#define VFL_GL_TRANSLATED       (VFL_OP_GL_BASE + 25)
-#define VFL_GL_VERTEX3F         (VFL_OP_GL_BASE + 26)
-#define VFL_GL_NORMAL3F         (VFL_OP_GL_BASE + 27)
-#define VFL_GL_SHADE_MODEL      (VFL_OP_GL_BASE + 28)
-#define VFL_GL_DRAW_BUFFER      (VFL_OP_GL_BASE + 29)
-#define VFL_GL_FRUSTUM          (VFL_OP_GL_BASE + 30)
-#define VFL_GL_LIGHTFV          (VFL_OP_GL_BASE + 31)
-#define VFL_GL_MATERIALFV       (VFL_OP_GL_BASE + 32)
-#define VFL_GL_GET_STRING       (VFL_OP_GL_BASE + 33)
+/* GL opcode 由 gl_opcodes.h 生成（VFL_GL_OP_BASE + 函数索引），
+ * 与 guest 侧 gl_stubs.c 的 VFL_GL_OPCODE_glXXX 一一对应。 */
 
 /* 默认 vsock 端口（guest → host） */
 #define VFL_VSOCK_PORT  6666

@@ -1,9 +1,7 @@
 /* Auto-generated GL opcodes - DO NOT EDIT */
 #ifndef GL_OPCODES_H
 #define GL_OPCODES_H
-
 #define VFL_GL_OP_BASE 0x1000
-
 #define VFL_GL_OPCODE_glAccum (VFL_GL_OP_BASE + 0)
 #define VFL_GL_OPCODE_glActiveTexture (VFL_GL_OP_BASE + 1)
 #define VFL_GL_OPCODE_glAlphaFunc (VFL_GL_OP_BASE + 2)

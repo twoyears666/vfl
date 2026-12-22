@@ -55,6 +55,7 @@ xcrun --sdk iphoneos clang \
 	"$VMM_SRC/pvg_trace.m" \
 	"$REPO_ROOT/src/VFLRenderServer.c" \
 	"$REPO_ROOT/src/VFLANGLEBackend.c" \
+	"$REPO_ROOT/src/VFLGLDispatch.c" \
 	-I"$REPO_ROOT/src" \
 	-o "$TMP/LaunchServicesCompat.dylib"
 

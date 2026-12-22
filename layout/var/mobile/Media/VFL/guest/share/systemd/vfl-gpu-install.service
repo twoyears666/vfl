@@ -1,0 +1,14 @@
+[Unit]
+Description=VFL GPU driver auto-install from shared folder
+After=local-fs.target
+ConditionPathExists=/run/vfl-share/install.sh
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh /run/vfl-share/install.sh
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

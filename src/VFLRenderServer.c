@@ -17,6 +17,8 @@
 
 #include "vfl_rpc_protocol.h"  /* 复用协议定义 */
 #include "VFLANGLEBackend.h"
+#include "VFLGLDispatch.h"
+#include "gl_opcodes.h"
 extern void (*vfl_hook_logf)(const char *fmt, ...);
 
 #define VFL_RENDER_SOCKET "/var/mobile/Media/VFL/run/render.sock"
@@ -62,44 +64,18 @@ static void handle_request(int client, const VFLRpcRequestHeader *req,
 
     if (vfl_hook_logf) vfl_hook_logf("[VFL render] opcode=0x%x plen=%u",
                                       req->opcode, req->payload_len);
-    switch (req->opcode) {
-        case VFL_OP_PING:
-            /* PONG：无返回值 */
-            break;
-        case VFL_OP_CREATE_CTX:
-            resp.status = VFLANGLEInit();
-            break;
-        case VFL_GL_CLEAR_COLOR:
-        case VFL_GL_CLEAR:
-        case VFL_GL_VIEWPORT:
-        case VFL_GL_ENABLE:
-        case VFL_GL_DISABLE:
-        /* glxgears 固定管线函数集 */
-        case VFL_GL_BEGIN:
-        case VFL_GL_END:
-        case VFL_GL_MATRIX_MODE:
-        case VFL_GL_LOAD_IDENTITY:
-        case VFL_GL_PUSH_MATRIX:
-        case VFL_GL_POP_MATRIX:
-        case VFL_GL_ROTATEF:
-        case VFL_GL_TRANSLATEF:
-        case VFL_GL_TRANSLATED:
-        case VFL_GL_VERTEX3F:
-        case VFL_GL_NORMAL3F:
-        case VFL_GL_SHADE_MODEL:
-        case VFL_GL_DRAW_BUFFER:
-        case VFL_GL_FRUSTUM:
-        case VFL_GL_LIGHTFV:
-        case VFL_GL_MATERIALFV:
-        case VFL_GL_GET_STRING:
-        case VFL_OP_FLUSH:
-        case VFL_OP_READ_PIXELS:
-            resp.status = VFLANGLECall(req->opcode, params, req->payload_len,
-                                       result, &rlen);
-            break;
-        default:
-            resp.status = -2;  /* 未知 opcode */
-            break;
+    /* 所有 GL opcode（≥ VFL_GL_OP_BASE）走生成的 dispatch；系统 opcode 单独处理。 */
+    if (req->opcode == VFL_OP_PING) {
+        /* PONG：无返回值 */
+    } else if (req->opcode == VFL_OP_CREATE_CTX) {
+        resp.status = VFLANGLEInit();
+    } else if (req->opcode == VFL_OP_FLUSH || req->opcode == VFL_OP_READ_PIXELS ||
+               (req->opcode >= VFL_GL_OP_BASE &&
+                req->opcode < VFL_GL_OP_BASE + gVFLGLDispatchCount)) {
+        resp.status = VFLANGLECall(req->opcode, params, req->payload_len,
+                                   result, &rlen);
+    } else {
+        resp.status = -2;  /* 未知 opcode */
     }
     resp.result_len = rlen;
     write_full(client, &resp, sizeof(resp));
