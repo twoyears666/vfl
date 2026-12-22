@@ -83,11 +83,12 @@ def decl_for(pi):
     return f'{d} {pi["name"]}{pi["suffix"]}'.strip()
 
 def rettype_of(proto):
-    texts = []
-    for el in proto:
-        if el.tag == 'name': break
-        texts.append(''.join(el.itertext()))
-    rt = ''.join(texts).strip()
+    # 用 itertext 拿完整文本（含 const / 指针 *），否则 glGetString 会被错生成
+    # 成返回 GLubyte 而不是 const GLubyte *。
+    full = ''.join(proto.itertext())
+    name = proto.find('name').text
+    idx = full.find(name)
+    rt = full[:idx].strip() if idx >= 0 else full.strip()
     return rt or 'void'
 
 def gen_guest(cmd):

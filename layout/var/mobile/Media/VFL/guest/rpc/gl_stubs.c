@@ -2694,27 +2694,23 @@ void glGetShaderiv(GLuint shader, GLenum pname, GLint * params) {
     if (real) real(shader, pname, params);
 }
 
-GLubyte glGetString(GLenum name) {
+const GLubyte * glGetString(GLenum name) {
     GL_STUB_ENTER(glGetString);
     GL_STUB_PARAM(name);
-    GLubyte _rv; uint32_t _rl = sizeof(_rv);
-    if (vfl_rpc_call(g_ctx.opcode, g_ctx.buf, g_ctx.off, &_rv, &_rl) == 0) return _rv;
-    typedef GLubyte (*_fn)(GLenum);
-    static _fn real = NULL;
-    if (!real) real = (_fn)dlsym(RTLD_NEXT, "glGetString");
-    return real ? real(name) : (GLubyte)0;
+    static char _buf[1024]; uint32_t _rl = sizeof(_buf);
+    if (vfl_rpc_call(g_ctx.opcode, g_ctx.buf, g_ctx.off, _buf, &_rl) == 0 && _rl > 0)
+        return (const GLubyte *)_buf;
+    return NULL;
 }
 
-GLubyte glGetStringi(GLenum name, GLuint index) {
+const GLubyte * glGetStringi(GLenum name, GLuint index) {
     GL_STUB_ENTER(glGetStringi);
     GL_STUB_PARAM(name);
     GL_STUB_PARAM(index);
-    GLubyte _rv; uint32_t _rl = sizeof(_rv);
-    if (vfl_rpc_call(g_ctx.opcode, g_ctx.buf, g_ctx.off, &_rv, &_rl) == 0) return _rv;
-    typedef GLubyte (*_fn)(GLenum, GLuint);
-    static _fn real = NULL;
-    if (!real) real = (_fn)dlsym(RTLD_NEXT, "glGetStringi");
-    return real ? real(name, index) : (GLubyte)0;
+    static char _buf[1024]; uint32_t _rl = sizeof(_buf);
+    if (vfl_rpc_call(g_ctx.opcode, g_ctx.buf, g_ctx.off, _buf, &_rl) == 0 && _rl > 0)
+        return (const GLubyte *)_buf;
+    return NULL;
 }
 
 void glGetSynciv(GLsync sync, GLenum pname, GLsizei count, GLsizei * length, GLint * values) {
@@ -3597,28 +3593,26 @@ void glMap2f(GLenum target, GLfloat u1, GLfloat u2, GLint ustride, GLint uorder,
     if (real) real(target, u1, u2, ustride, uorder, v1, v2, vstride, vorder, points);
 }
 
-void glMapBuffer(GLenum target, GLenum access) {
+void * glMapBuffer(GLenum target, GLenum access) {
     GL_STUB_ENTER(glMapBuffer);
     GL_STUB_PARAM(target);
     GL_STUB_PARAM(access);
-    if (GL_STUB_RPC() == 0) return;
-    typedef void (*_fn)(GLenum, GLenum);
-    static _fn real = NULL;
-    if (!real) real = (_fn)dlsym(RTLD_NEXT, "glMapBuffer");
-    if (real) real(target, access);
+    static char _buf[1024]; uint32_t _rl = sizeof(_buf);
+    if (vfl_rpc_call(g_ctx.opcode, g_ctx.buf, g_ctx.off, _buf, &_rl) == 0 && _rl > 0)
+        return (void *)_buf;
+    return NULL;
 }
 
-void glMapBufferRange(GLenum target, GLintptr offset, GLsizeiptr length, GLbitfield access) {
+void * glMapBufferRange(GLenum target, GLintptr offset, GLsizeiptr length, GLbitfield access) {
     GL_STUB_ENTER(glMapBufferRange);
     GL_STUB_PARAM(target);
     GL_STUB_PARAM(offset);
     GL_STUB_PARAM(length);
     GL_STUB_PARAM(access);
-    if (GL_STUB_RPC() == 0) return;
-    typedef void (*_fn)(GLenum, GLintptr, GLsizeiptr, GLbitfield);
-    static _fn real = NULL;
-    if (!real) real = (_fn)dlsym(RTLD_NEXT, "glMapBufferRange");
-    if (real) real(target, offset, length, access);
+    static char _buf[1024]; uint32_t _rl = sizeof(_buf);
+    if (vfl_rpc_call(g_ctx.opcode, g_ctx.buf, g_ctx.off, _buf, &_rl) == 0 && _rl > 0)
+        return (void *)_buf;
+    return NULL;
 }
 
 void glMapGrid1d(GLint un, GLdouble u1, GLdouble u2) {

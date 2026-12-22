@@ -2858,23 +2858,23 @@ static void disp_glGetShaderiv(VFLStubReader *rd) {
 }
 
 /* glGetString */
-static GLubyte (*fn_glGetString)(GLenum);
+static const GLubyte * (*fn_glGetString)(GLenum);
 static void disp_glGetString(VFLStubReader *rd) {
-    if (!fn_glGetString) fn_glGetString = (GLubyte(*)(GLenum))VFLGLLookup("glGetString");
+    if (!fn_glGetString) fn_glGetString = (const GLubyte *(*)(GLenum))VFLGLLookup("glGetString");
     GLenum name;
     VFL_READ_SCALAR(rd, &name, sizeof(name));
-    if (fn_glGetString) { GLubyte _r = fn_glGetString(name); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glGetString) { const GLubyte * _r = fn_glGetString(name); if (_r) VFL_SET_STRING((const char*)_r); }
 }
 
 /* glGetStringi */
-static GLubyte (*fn_glGetStringi)(GLenum, GLuint);
+static const GLubyte * (*fn_glGetStringi)(GLenum, GLuint);
 static void disp_glGetStringi(VFLStubReader *rd) {
-    if (!fn_glGetStringi) fn_glGetStringi = (GLubyte(*)(GLenum, GLuint))VFLGLLookup("glGetStringi");
+    if (!fn_glGetStringi) fn_glGetStringi = (const GLubyte *(*)(GLenum, GLuint))VFLGLLookup("glGetStringi");
     GLenum name;
     VFL_READ_SCALAR(rd, &name, sizeof(name));
     GLuint index;
     VFL_READ_SCALAR(rd, &index, sizeof(index));
-    if (fn_glGetStringi) { GLubyte _r = fn_glGetStringi(name, index); VFL_SET_RESULT(&_r, sizeof(_r)); }
+    if (fn_glGetStringi) { const GLubyte * _r = fn_glGetStringi(name, index); if (_r) VFL_SET_STRING((const char*)_r); }
 }
 
 /* glGetSynciv */
@@ -3774,20 +3774,20 @@ static void disp_glMap2f(VFLStubReader *rd) {
 }
 
 /* glMapBuffer */
-static void (*fn_glMapBuffer)(GLenum, GLenum);
+static void * (*fn_glMapBuffer)(GLenum, GLenum);
 static void disp_glMapBuffer(VFLStubReader *rd) {
-    if (!fn_glMapBuffer) fn_glMapBuffer = (void(*)(GLenum, GLenum))VFLGLLookup("glMapBuffer");
+    if (!fn_glMapBuffer) fn_glMapBuffer = (void *(*)(GLenum, GLenum))VFLGLLookup("glMapBuffer");
     GLenum target;
     VFL_READ_SCALAR(rd, &target, sizeof(target));
     GLenum access;
     VFL_READ_SCALAR(rd, &access, sizeof(access));
-    if (fn_glMapBuffer) fn_glMapBuffer(target, access);
+    if (fn_glMapBuffer) { void * _r = fn_glMapBuffer(target, access); if (_r) VFL_SET_STRING((const char*)_r); }
 }
 
 /* glMapBufferRange */
-static void (*fn_glMapBufferRange)(GLenum, GLintptr, GLsizeiptr, GLbitfield);
+static void * (*fn_glMapBufferRange)(GLenum, GLintptr, GLsizeiptr, GLbitfield);
 static void disp_glMapBufferRange(VFLStubReader *rd) {
-    if (!fn_glMapBufferRange) fn_glMapBufferRange = (void(*)(GLenum, GLintptr, GLsizeiptr, GLbitfield))VFLGLLookup("glMapBufferRange");
+    if (!fn_glMapBufferRange) fn_glMapBufferRange = (void *(*)(GLenum, GLintptr, GLsizeiptr, GLbitfield))VFLGLLookup("glMapBufferRange");
     GLenum target;
     VFL_READ_SCALAR(rd, &target, sizeof(target));
     GLintptr offset;
@@ -3796,7 +3796,7 @@ static void disp_glMapBufferRange(VFLStubReader *rd) {
     VFL_READ_SCALAR(rd, &length, sizeof(length));
     GLbitfield access;
     VFL_READ_SCALAR(rd, &access, sizeof(access));
-    if (fn_glMapBufferRange) fn_glMapBufferRange(target, offset, length, access);
+    if (fn_glMapBufferRange) { void * _r = fn_glMapBufferRange(target, offset, length, access); if (_r) VFL_SET_STRING((const char*)_r); }
 }
 
 /* glMapGrid1d */
