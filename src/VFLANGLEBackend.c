@@ -66,6 +66,24 @@ static void (*p_glViewport)(int, int, int, int);
 static void (*p_glEnable)(unsigned int);
 static void (*p_glDisable)(unsigned int);
 static void (*p_glReadPixels)(int, int, int, int, unsigned int, unsigned int, void *);
+/* glxgears 固定管线函数 */
+static void (*p_glBegin)(unsigned int);
+static void (*p_glEnd)(void);
+static void (*p_glMatrixMode)(unsigned int);
+static void (*p_glLoadIdentity)(void);
+static void (*p_glPushMatrix)(void);
+static void (*p_glPopMatrix)(void);
+static void (*p_glRotatef)(float, float, float, float);
+static void (*p_glTranslatef)(float, float, float);
+static void (*p_glTranslated)(double, double, double);
+static void (*p_glVertex3f)(float, float, float);
+static void (*p_glNormal3f)(float, float, float);
+static void (*p_glShadeModel)(unsigned int);
+static void (*p_glDrawBuffer)(unsigned int);
+static void (*p_glFrustum)(double, double, double, double, double, double);
+static void (*p_glLightfv)(unsigned int, unsigned int, const float *);
+static void (*p_glMaterialfv)(unsigned int, unsigned int, const float *);
+static const unsigned char *(*p_glGetString)(unsigned int);
 
 static EGLDisplay g_display = EGL_NO_DISPLAY;
 static EGLContext g_context = EGL_NO_CONTEXT;
@@ -198,6 +216,23 @@ int VFLANGLEInit(void) {
     p_glEnable = (void *)dlsym(g_angle, "glEnable");
     p_glDisable = (void *)dlsym(g_angle, "glDisable");
     p_glReadPixels = (void *)dlsym(g_angle, "glReadPixels");
+    p_glBegin = (void *)dlsym(g_angle, "glBegin");
+    p_glEnd = (void *)dlsym(g_angle, "glEnd");
+    p_glMatrixMode = (void *)dlsym(g_angle, "glMatrixMode");
+    p_glLoadIdentity = (void *)dlsym(g_angle, "glLoadIdentity");
+    p_glPushMatrix = (void *)dlsym(g_angle, "glPushMatrix");
+    p_glPopMatrix = (void *)dlsym(g_angle, "glPopMatrix");
+    p_glRotatef = (void *)dlsym(g_angle, "glRotatef");
+    p_glTranslatef = (void *)dlsym(g_angle, "glTranslatef");
+    p_glTranslated = (void *)dlsym(g_angle, "glTranslated");
+    p_glVertex3f = (void *)dlsym(g_angle, "glVertex3f");
+    p_glNormal3f = (void *)dlsym(g_angle, "glNormal3f");
+    p_glShadeModel = (void *)dlsym(g_angle, "glShadeModel");
+    p_glDrawBuffer = (void *)dlsym(g_angle, "glDrawBuffer");
+    p_glFrustum = (void *)dlsym(g_angle, "glFrustum");
+    p_glLightfv = (void *)dlsym(g_angle, "glLightfv");
+    p_glMaterialfv = (void *)dlsym(g_angle, "glMaterialfv");
+    p_glGetString = (void *)dlsym(g_angle, "glGetString");
     logf_("[VFL ANGLE] GL syms: clearColor=%p clear=%p viewport=%p",
           p_glClearColor, p_glClear, p_glViewport);
 
@@ -240,6 +275,32 @@ int VFLANGLECall(uint32_t opcode, const void *params, uint32_t plen,
             unsigned int cap; memcpy(&cap, params, 4);
             p_glDisable(cap);
             return 0;
+        }
+        /* glxgears 固定管线函数 */
+        case VFL_GL_BEGIN: { if (plen<4||!p_glBegin) return -2; unsigned int m; memcpy(&m,params,4); p_glBegin(m); return 0; }
+        case VFL_GL_END: { if(!p_glEnd) return -2; p_glEnd(); return 0; }
+        case VFL_GL_MATRIX_MODE: { if(plen<4||!p_glMatrixMode) return -2; unsigned int m; memcpy(&m,params,4); p_glMatrixMode(m); return 0; }
+        case VFL_GL_LOAD_IDENTITY: { if(!p_glLoadIdentity) return -2; p_glLoadIdentity(); return 0; }
+        case VFL_GL_PUSH_MATRIX: { if(!p_glPushMatrix) return -2; p_glPushMatrix(); return 0; }
+        case VFL_GL_POP_MATRIX: { if(!p_glPopMatrix) return -2; p_glPopMatrix(); return 0; }
+        case VFL_GL_ROTATEF: { if(plen<16||!p_glRotatef) return -2; const float*f=(const float*)params; p_glRotatef(f[0],f[1],f[2],f[3]); return 0; }
+        case VFL_GL_TRANSLATEF: { if(plen<12||!p_glTranslatef) return -2; const float*f=(const float*)params; p_glTranslatef(f[0],f[1],f[2]); return 0; }
+        case VFL_GL_TRANSLATED: { if(plen<24||!p_glTranslated) return -2; const double*d=(const double*)params; p_glTranslated(d[0],d[1],d[2]); return 0; }
+        case VFL_GL_VERTEX3F: { if(plen<12||!p_glVertex3f) return -2; const float*f=(const float*)params; p_glVertex3f(f[0],f[1],f[2]); return 0; }
+        case VFL_GL_NORMAL3F: { if(plen<12||!p_glNormal3f) return -2; const float*f=(const float*)params; p_glNormal3f(f[0],f[1],f[2]); return 0; }
+        case VFL_GL_SHADE_MODEL: { if(plen<4||!p_glShadeModel) return -2; unsigned int m; memcpy(&m,params,4); p_glShadeModel(m); return 0; }
+        case VFL_GL_DRAW_BUFFER: { if(plen<4||!p_glDrawBuffer) return -2; unsigned int m; memcpy(&m,params,4); p_glDrawBuffer(m); return 0; }
+        case VFL_GL_FRUSTUM: { if(plen<48||!p_glFrustum) return -2; const double*d=(const double*)params; p_glFrustum(d[0],d[1],d[2],d[3],d[4],d[5]); return 0; }
+        case VFL_GL_LIGHTFV: { if(plen<20||!p_glLightfv) return -2; const int*i=(const int*)params; const float*f=(const float*)(i+2); p_glLightfv((unsigned int)i[0],(unsigned int)i[1],f); return 0; }
+        case VFL_GL_MATERIALFV: { if(plen<20||!p_glMaterialfv) return -2; const int*i=(const int*)params; const float*f=(const float*)(i+2); p_glMaterialfv((unsigned int)i[0],(unsigned int)i[1],f); return 0; }
+        case VFL_GL_GET_STRING: {
+            if (plen<4||!p_glGetString||!result||!rlen) return -2;
+            unsigned int name; memcpy(&name,params,4);
+            const unsigned char *str = p_glGetString(name);
+            if (!str) { *rlen=0; return 0; }
+            size_t slen = strlen((const char*)str);
+            if (slen+1 > *rlen) return -3;
+            memcpy(result, str, slen+1); *rlen = (uint32_t)(slen+1); return 0;
         }
         case VFL_OP_FLUSH:
             return 0;

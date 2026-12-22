@@ -61,6 +61,24 @@ typedef struct {
 #define VFL_GL_DRAW_ARRAYS      (VFL_OP_GL_BASE + 14)
 #define VFL_GL_DRAW_ELEMENTS    (VFL_OP_GL_BASE + 15)
 #define VFL_GL_SWAP_BUFFERS     (VFL_OP_GL_BASE + 16)
+/* glxgears/固定管线函数集（标量为主，从 opcode 0x1011 起） */
+#define VFL_GL_BEGIN            (VFL_OP_GL_BASE + 17)
+#define VFL_GL_END              (VFL_OP_GL_BASE + 18)
+#define VFL_GL_MATRIX_MODE      (VFL_OP_GL_BASE + 19)
+#define VFL_GL_LOAD_IDENTITY    (VFL_OP_GL_BASE + 20)
+#define VFL_GL_PUSH_MATRIX      (VFL_OP_GL_BASE + 21)
+#define VFL_GL_POP_MATRIX       (VFL_OP_GL_BASE + 22)
+#define VFL_GL_ROTATEF          (VFL_OP_GL_BASE + 23)
+#define VFL_GL_TRANSLATEF       (VFL_OP_GL_BASE + 24)
+#define VFL_GL_TRANSLATED       (VFL_OP_GL_BASE + 25)
+#define VFL_GL_VERTEX3F         (VFL_OP_GL_BASE + 26)
+#define VFL_GL_NORMAL3F         (VFL_OP_GL_BASE + 27)
+#define VFL_GL_SHADE_MODEL      (VFL_OP_GL_BASE + 28)
+#define VFL_GL_DRAW_BUFFER      (VFL_OP_GL_BASE + 29)
+#define VFL_GL_FRUSTUM          (VFL_OP_GL_BASE + 30)
+#define VFL_GL_LIGHTFV          (VFL_OP_GL_BASE + 31)
+#define VFL_GL_MATERIALFV       (VFL_OP_GL_BASE + 32)
+#define VFL_GL_GET_STRING       (VFL_OP_GL_BASE + 33)
 
 /* 默认 vsock 端口（guest → host） */
 #define VFL_VSOCK_PORT  6666
