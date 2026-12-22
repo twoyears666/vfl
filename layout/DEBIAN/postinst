@@ -22,6 +22,14 @@ fi
 
 mkdir -p "$data/vms" "$data/run" "$data/disks" "$data/images" "$data/boot" "$data/efi" 2>/dev/null || true
 chown -R mobile:mobile "$data" 2>/dev/null || true
+
+# ANGLE dylib 必须 ad-hoc 签名，否则 VMM 进程 dlopen 时 dyld 跑 C++ 静态初始化会崩。
+# dpkg 安装时不会自动签 layout 里的裸 dylib，这里补签。
+if [ -x /var/jb/usr/bin/ldid ]; then
+	for d in /var/jb/var/mobile/Media/VFL/gpu/angle/*.dylib; do
+		[ -f "$d" ] && /var/jb/usr/bin/ldid -S "$d" 2>/dev/null || true
+	done
+fi
 chmod 755 "$data" 2>/dev/null || true
 chmod 775 "$data/vms" "$data/disks" "$data/boot" "$data/efi" 2>/dev/null || true
 
