@@ -101,8 +101,8 @@ jobs:
       - name: 重编译 VMM hook（host 层修 4K guest Oops）
         run: |
           ./tools/build-vmm-compat.sh
-          strings vendor/app/Frameworks/LaunchServicesCompat.dylib | grep -q "VFL force IPA granule 4K"
-          strings vendor/app/Frameworks/LaunchServicesCompat.dylib | grep -q "VFL wire guest RAM"
+          grep -a -q "VFL force IPA granule 4K" vendor/app/Frameworks/LaunchServicesCompat.dylib
+          grep -a -q "VFL wire guest RAM" vendor/app/Frameworks/LaunchServicesCompat.dylib
 
       - name: 编译 SpringBoard 键盘 tweak（拦 Command+Tab 防 safemode）
         run: |

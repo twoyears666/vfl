@@ -66,9 +66,9 @@ echo "CDHash: $CDHASH"
 [[ -n "$CDHASH" ]] || { echo "error: ldid 签名失败" >&2; exit 1; }
 
 echo "==> 验证 host 层 patch 符号"
-strings "$TMP/LaunchServicesCompat.dylib" | grep -q "VFL force IPA granule 4K" || {
+grep -a -q "VFL force IPA granule 4K" "$TMP/LaunchServicesCompat.dylib" || {
 	echo "error: 编译产物里没有 host patch 日志" >&2; exit 1; }
-strings "$TMP/LaunchServicesCompat.dylib" | grep -q "VFL wire guest RAM" || {
+grep -a -q "VFL wire guest RAM" "$TMP/LaunchServicesCompat.dylib" || {
 	echo "error: 编译产物里没有 mlock patch 日志" >&2; exit 1; }
 
 echo "==> 覆盖 $OUT"
