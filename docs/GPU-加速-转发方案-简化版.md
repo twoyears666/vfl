@@ -173,3 +173,28 @@ VM 存活，无崩溃
 验证：删掉手动 dylib → 全新 deb 安装 → 自动签名 → VM 启动 → 
 ANGLE Metal READY → glClearColor/glClear/readPixels 全通过（红色像素正确）。
 **完全开箱即用，零手动步骤。**
+
+## 全链路端到端打通（2026-12-22 决定性）
+
+**vsock bridge 根因**：delegate 是 weak 属性，之前用 associatedObject 但时机/方式不可靠，
+导致 listener 失效（guest connect 被 reset ECONNRESET）。
+修法：delegate 用 property 强引用 + objc_msgSend setDelegate + VM running 后注册 listener。
+
+**实测（guest Debian 13 应用 → host ANGLE Metal）**：
+```
+guest test_vfl (LD_PRELOAD libGL_vfl.so) 调：
+  glViewport → opcode 0x1002 → host ANGLE ✅
+  glClearColor → opcode 0x1000 → host ANGLE ✅
+  glClear → opcode 0x1001 → host ANGLE ✅
+  glEnable/glDisable → opcode 0x1003/0x1004 → host ANGLE ✅
+guest 输出 "done"，VM 存活，ANGLE Metal READY
+```
+
+完整链路：guest GL 调用 → libGL override 拦截 → vsock → App bridge →
+unix socket → VMM hook → ANGLE → Metal，全部打通。
+
+**剩余通用化工作**：
+1. 666 个 GL 函数 ABI 转发（已生成 gl_stubs.c，需接入 LD_PRELOAD）
+2. Vulkan ICD（vkXXX 转发，host 侧用 MoltenVK 或 ANGLE Vulkan）
+3. 像素回传贴回 guest 窗口（swap 时 readPixels → X11/Wayland）
+4. 真实应用测试（glxgears / Minecraft）
