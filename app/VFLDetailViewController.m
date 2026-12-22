@@ -534,12 +534,26 @@
 	[self rebuildContent];  // 刷新卡片显示
 }
 
+/// 把设置里选的 GL 后端写进共享目录，guest 的 install.sh 会装到 /opt/vfl/etc/gpu.conf。
+- (void)writeGPUConfigToSharedFolder {
+	NSData *bookmark = self.definition.sharedFolderBookmark;
+	if (bookmark.length == 0) return;
+	NSURL *url = [NSURL URLByResolvingBookmarkData:bookmark options:0 relativeToURL:nil
+								bookmarkDataIsStale:NULL error:NULL];
+	if (url == nil) return;
+	NSString *backend = [NSUserDefaults.standardUserDefaults stringForKey:@"VFLGLBackend"] ?: @"angle";
+	NSString *conf = [NSString stringWithFormat:@"GL_BACKEND=%@\n", backend];
+	NSURL *fileURL = [url URLByAppendingPathComponent:@"vfl-gpu.conf"];
+	[conf writeToURL:fileURL atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+}
+
 - (void)installGpuDriverTapped {
 	if (self.definition.sharedFolderBookmark.length == 0) {
 		[VFLUIKitFactory presentAlertOn:self title:@"未选择共享文件夹"
 								 detail:@"请先用文件选择器选一个目录，再安装驱动。"];
 		return;
 	}
+	[self writeGPUConfigToSharedFolder];
 	// 兼容两种状态：guest 停在 login → 先自动登录；已登录 → 前面的登录串被 shell 忽略。
 	NSString *script = @"\ntest\ntest1234\n"
 					   @"mkdir -p /mnt/vfl && mount -t virtiofs guest /mnt/vfl "

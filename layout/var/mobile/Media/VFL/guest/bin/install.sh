@@ -34,7 +34,13 @@ SERVICE
 fi
 
 echo "[vfl-install] 从 $SRC 安装 GPU 驱动到 $DEST"
-mkdir -p "$DEST/lib" "$DEST/bin" "$DEST/share/vulkan/icd.d"
+mkdir -p "$DEST/lib" "$DEST/bin" "$DEST/share/vulkan/icd.d" "$DEST/etc"
+
+# App 里选的 GL 后端（ANGLE / Zink / MobileGL），由 App 写进共享目录
+if [ -f "$SRC/vfl-gpu.conf" ]; then
+	cp "$SRC/vfl-gpu.conf" "$DEST/etc/gpu.conf"
+	echo "[vfl-install] GL 后端配置: $(cat "$DEST/etc/gpu.conf")"
+fi
 
 # 编译 GL override（guest 侧 gcc，跨发行版通用）
 if command -v gcc >/dev/null 2>&1; then

@@ -10,7 +10,9 @@ VERBOSE=0
 usage() {
     cat <<USAGE
 用法: vfl-run [选项] <游戏命令> [参数...]
-  --gl       强制 GL 前端（LD_PRELOAD libGL_vfl.so）
+  --angle    强制 GL 走 ANGLE（GLES，LD_PRELOAD libGL_vfl.so）
+  --zink     强制 GL 走 Mesa Zink（桌面 GL → Vulkan → MoltenVK）
+  --mobilegl 强制 GL 走 MobileGL
   --vulkan   强制 Vulkan 前端（VK_ICD_FILENAMES）
   --auto     自动检测（默认）
   -v         详细输出
@@ -20,7 +22,9 @@ USAGE
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --gl) MODE=gl; shift ;;
+        --gl|--angle) MODE=angle; shift ;;
+        --zink) MODE=zink; shift ;;
+        --mobilegl) MODE=mobilegl; shift ;;
         --vulkan) MODE=vulkan; shift ;;
         --auto) MODE=auto; shift ;;
         -v|--verbose) VERBOSE=1; shift ;;
@@ -54,16 +58,23 @@ LIBDIR=$(detect_libdir)
 [ "$VERBOSE" = 1 ] && echo "[vfl-run] libdir=$LIBDIR mode=$MODE" >&2
 
 # 自动检测：游戏用 GL 还是 Vulkan（通过已加载库或命令名猜测）
+# 默认 GL 后端：读 $VFL_ROOT/etc/gpu.conf（由 App 设置写入共享目录、install.sh 安装）
+GL_BACKEND="${VFL_GL_BACKEND:-}"
+if [ -z "$GL_BACKEND" ] && [ -f "$VFL_ROOT/etc/gpu.conf" ]; then
+    GL_BACKEND=$(sed -n 's/^GL_BACKEND=//p' "$VFL_ROOT/etc/gpu.conf" | head -1)
+fi
+[ -z "$GL_BACKEND" ] && GL_BACKEND=angle
+
 if [ "$MODE" = auto ]; then
     case "$(basename "$1")" in
         *vulkan*|*vk*) MODE=vulkan ;;
-        *) MODE=gl ;;
+        *) MODE="$GL_BACKEND" ;;
     esac
 fi
 
 case "$MODE" in
-    gl)
-        # GL override：LD_PRELOAD 注入，不改系统 libGL
+    gl|angle)
+        # GL override：LD_PRELOAD 注入，不改系统 libGL（ANGLE 只有 GLES）
         GL_OVERRIDE="$VFL_ROOT/lib/libGL_vfl.so"
         if [ -f "$GL_OVERRIDE" ]; then
             export LD_PRELOAD="$GL_OVERRIDE${LD_PRELOAD:+:$LD_PRELOAD}"
@@ -71,6 +82,31 @@ case "$MODE" in
         else
             echo "[vfl-run] 警告: $GL_OVERRIDE 不存在" >&2
         fi
+        ;;
+    zink)
+        # Mesa Zink：桌面 GL → Vulkan → host MoltenVK
+        export MESA_LOADER_DRIVER_OVERRIDE=zink
+        ICD="$VFL_ROOT/share/vulkan/icd.d/vfl_icd.json"
+        if [ -f "$ICD" ]; then
+            export VK_ICD_FILENAMES="$ICD${VK_ICD_FILENAMES:+:$VK_ICD_FILENAMES}"
+            [ "$VERBOSE" = 1 ] && echo "[vfl-run] zink + VK_ICD_FILENAMES=$ICD" >&2
+        else
+            echo "[vfl-run] 警告: $ICD 不存在" >&2
+        fi
+        ;;
+    mobilegl)
+        MG="$VFL_ROOT/lib/mobilegl"
+        if [ -d "$MG" ]; then
+            export LD_LIBRARY_PATH="$MG${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+            [ "$VERBOSE" = 1 ] && echo "[vfl-run] MobileGL LD_LIBRARY_PATH=$MG" >&2
+        else
+            echo "[vfl-run] 警告: $MG 不存在" >&2
+        fi
+        ;;
+    gl)
+        # 兼容旧名
+        GL_OVERRIDE="$VFL_ROOT/lib/libGL_vfl.so"
+        [ -f "$GL_OVERRIDE" ] && export LD_PRELOAD="$GL_OVERRIDE${LD_PRELOAD:+:$LD_PRELOAD}"
         ;;
     vulkan)
         # Vulkan ICD：标准环境变量，所有发行版通用

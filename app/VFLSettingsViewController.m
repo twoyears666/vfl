@@ -83,6 +83,10 @@
 			@[ @"控制条透明度", [self controlBarOpacityName] ],
 			@[ @"自定义虚拟按钮", @"添加/删除按键" ],
 		],
+		@[
+			@[ @"GL 后端", [self glBackendName] ],
+			@[ @"Vulkan 后端", @"MoltenVK (Metal)" ],
+		],
 	];
 }
 
@@ -93,6 +97,7 @@
 		case 2: return @"路径";
 		case 3: return @"显示";
 		case 4: return @"控制条";
+		case 5: return @"GPU 加速";
 		default: return @"";
 	}
 }
@@ -110,6 +115,32 @@
 	}
 	double value = [NSUserDefaults.standardUserDefaults doubleForKey:@"VFLControlBarOpacity"];
 	return [NSString stringWithFormat:@"%.0f%%", value * 100.0];
+}
+
+- (NSString *)glBackendName {
+	NSString *value = [NSUserDefaults.standardUserDefaults stringForKey:@"VFLGLBackend"];
+	if ([value isEqualToString:@"zink"]) return @"Mesa Zink (桌面 GL)";
+	if ([value isEqualToString:@"mobilegl"]) return @"MobileGL";
+	return @"ANGLE (GLES)";
+}
+
+- (void)chooseGLBackend {
+	NSArray<NSString *> *values = @[ @"angle", @"zink", @"mobilegl" ];
+	NSArray<NSString *> *names = @[ @"ANGLE (GLES)", @"Mesa Zink (桌面 GL)", @"MobileGL" ];
+	UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"GL 后端"
+		message:@"ANGLE 只支持 GLES；桌面 GL 游戏需要 Mesa Zink 或 MobileGL（都要走 Vulkan → MoltenVK）。"
+		preferredStyle:UIAlertControllerStyleActionSheet];
+	for (NSUInteger i = 0; i < values.count; i++) {
+		[sheet addAction:[UIAlertAction actionWithTitle:names[i] style:UIAlertActionStyleDefault
+			handler:^(UIAlertAction *action) {
+				[NSUserDefaults.standardUserDefaults setObject:values[i] forKey:@"VFLGLBackend"];
+				[self.tableView reloadData];
+			}]];
+	}
+	[sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+	sheet.popoverPresentationController.sourceView = self.view;
+	sheet.popoverPresentationController.sourceRect = self.view.bounds;
+	[self presentViewController:sheet animated:YES completion:nil];
 }
 
 - (void)chooseControlBarCorner {
@@ -150,7 +181,7 @@
 #pragma mark - UITableViewDataSource
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
-	return 5;
+	return 6;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
@@ -177,7 +208,8 @@
 	cell.detailTextLabel.text = row[1];
 	if ([row[0] isEqualToString:@"仓库"] || [row[0] isEqualToString:@"显示 DPI (X11)"]
 		|| [row[0] isEqualToString:@"控制条位置"] || [row[0] isEqualToString:@"控制条透明度"]
-		|| [row[0] isEqualToString:@"自定义虚拟按钮"]) {
+		|| [row[0] isEqualToString:@"自定义虚拟按钮"]
+		|| [row[0] isEqualToString:@"GL 后端"]) {
 		cell.selectionStyle = UITableViewCellSelectionStyleDefault;
 		cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
 	} else {
@@ -213,6 +245,10 @@
 	if ([row[0] isEqualToString:@"自定义虚拟按钮"]) {
 		VFLCustomButtonsViewController *controller = [[VFLCustomButtonsViewController alloc] init];
 		[self.navigationController pushViewController:controller animated:YES];
+		return;
+	}
+	if ([row[0] isEqualToString:@"GL 后端"]) {
+		[self chooseGLBackend];
 		return;
 	}
 	// 长按/点按路径直接复制，方便在 iSH 或终端里用。
