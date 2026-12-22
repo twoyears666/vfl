@@ -56,6 +56,8 @@ typedef void (*PFN_vkCmdClearColorImage)(VkCommandBuffer, VkImage, VkImageLayout
 static PFN_vkCreateInstance                 p_vkCreateInstance = NULL;
 static PFN_vkDestroyInstance                p_vkDestroyInstance = NULL;
 static PFN_vkEnumeratePhysicalDevices       p_vkEnumeratePhysicalDevices = NULL;
+typedef VkResult (*PFN_vkEnumerateDeviceExtensionProperties)(VkPhysicalDevice, const char *, uint32_t *, VkExtensionProperties *);
+static PFN_vkEnumerateDeviceExtensionProperties p_vkEnumerateDeviceExtensionProperties = NULL;
 static PFN_vkCreateDevice                   p_vkCreateDevice = NULL;
 static PFN_vkDestroyDevice                  p_vkDestroyDevice = NULL;
 static PFN_vkGetDeviceQueue                 p_vkGetDeviceQueue = NULL;
@@ -225,6 +227,8 @@ static void load_instance_procs(void) {
 #define LOAD_INST(fn) p_##fn = (PFN_##fn)p_vkGetInstanceProcAddr(g_instance, #fn)
 #define LOAD_INST_VOID(fn, type) p_##fn = (type)p_vkGetInstanceProcAddr(g_instance, #fn)
     LOAD_INST(vkEnumeratePhysicalDevices);
+    p_vkEnumerateDeviceExtensionProperties = (PFN_vkEnumerateDeviceExtensionProperties)
+        p_vkGetInstanceProcAddr(g_instance, "vkEnumerateDeviceExtensionProperties");
     LOAD_INST(vkCreateDevice);
     LOAD_INST(vkDestroyDevice);
     LOAD_INST(vkCreateImage);
@@ -336,6 +340,31 @@ static int op_enum_physical_devices(const uint8_t *p, uint32_t n) {
     g_physical = devs[0];
     uint64_t guest_pd = rd64(p + 16);
     return mirror_put(guest_pd, VFL_VK_HANDLE_PHYSICAL_DEV, (uint64_t)g_physical);
+}
+
+static int op_enum_device_extensions(const uint8_t *p, uint32_t n,
+                                     void *result, uint32_t *rlen) {
+    if (n < 8 || !p_vkEnumerateDeviceExtensionProperties || !g_physical || !result || !rlen)
+        return VFL_VK_STATUS_NOT_IMPLEMENTED;
+    uint32_t count = 0;
+    p_vkEnumerateDeviceExtensionProperties(g_physical, NULL, &count, NULL);
+    if (count > 128) count = 128;
+    VkExtensionProperties props[128];
+    if (count > 0)
+        p_vkEnumerateDeviceExtensionProperties(g_physical, NULL, &count, props);
+    uint8_t *out = (uint8_t *)result;
+    uint32_t off = 0;
+    memcpy(out + off, &count, 4); off += 4;
+    for (uint32_t i = 0; i < count; ++i) {
+        memset(out + off, 0, 256);
+        size_t len = strlen(props[i].extensionName);
+        if (len > 255) len = 255;
+        memcpy(out + off, props[i].extensionName, len);
+        memcpy(out + off + 256, &props[i].specVersion, 4);
+        off += 260;
+    }
+    *rlen = off;
+    return 0;
 }
 
 static int op_create_device(const uint8_t *p, uint32_t n) {
@@ -587,6 +616,7 @@ int VFLVulkanCall(uint32_t opcode, const void *params, uint32_t plen,
         case VFL_VK_OP(VFL_VK_CREATE_INSTANCE): return op_create_instance(p, plen);
         case VFL_VK_OP(VFL_VK_DESTROY_INSTANCE): return 0; /* TODO */
         case VFL_VK_OP(VFL_VK_ENUM_PHYSICAL_DEVICES): return op_enum_physical_devices(p, plen);
+        case VFL_VK_OP(VFL_VK_ENUM_DEVICE_EXTENSIONS): return op_enum_device_extensions(p, plen, result, rlen);
         case VFL_VK_OP(VFL_VK_CREATE_DEVICE): return op_create_device(p, plen);
         case VFL_VK_OP(VFL_VK_DESTROY_DEVICE): return 0;   /* TODO */
         case VFL_VK_OP(VFL_VK_GET_DEVICE_QUEUE): return op_get_device_queue(p, plen);

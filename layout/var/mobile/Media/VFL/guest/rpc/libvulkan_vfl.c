@@ -248,10 +248,27 @@ VkResult VKAPI vkEnumerateInstanceVersion(uint32_t *pApiVersion) {
 VkResult VKAPI vkEnumerateDeviceExtensionProperties(
         VkPhysicalDevice physicalDevice, const char *pLayerName,
         uint32_t *pPropertyCount, VkExtensionProperties *pProperties) {
-    (void)physicalDevice; (void)pLayerName; (void)pProperties;
+    (void)pLayerName;
     if (!pPropertyCount) return VK_ERROR_OUT_OF_HOST_MEMORY;
-    *pPropertyCount = 0;   /* P0 不声明 device 扩展 */
-    return VK_SUCCESS;
+    uint8_t payload[8];
+    put_u64(payload, physicalDevice);
+    static uint8_t buf[65536];
+    uint32_t rlen = sizeof(buf);
+    int st = vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_ENUM_DEVICE_EXTENSIONS),
+                             payload, sizeof(payload), buf, &rlen);
+    if (st != 0 || rlen < 4) { *pPropertyCount = 0; return st != 0 ? vk_from_status(st) : VK_SUCCESS; }
+    uint32_t count = 0;
+    memcpy(&count, buf, 4);
+    uint32_t cap = *pPropertyCount;
+    if (pProperties == NULL) { *pPropertyCount = count; return VK_SUCCESS; }
+    uint32_t n = count < cap ? count : cap;
+    for (uint32_t i = 0; i < n; ++i) {
+        memset(&pProperties[i], 0, sizeof(pProperties[i]));
+        memcpy(pProperties[i].extensionName, buf + 4 + i * 260, 256);
+        memcpy(&pProperties[i].specVersion, buf + 4 + i * 260 + 256, 4);
+    }
+    *pPropertyCount = n;
+    return n < count ? VK_INCOMPLETE : VK_SUCCESS;
 }
 
 VkResult VKAPI vkCreateDevice(VkPhysicalDevice physicalDevice,
