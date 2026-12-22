@@ -217,12 +217,11 @@ int VFLANGLECall(uint32_t opcode, const void *params, uint32_t plen,
                  void *result, uint32_t *rlen) {
     (void)result; (void)rlen;
     if (!g_ready && VFLANGLEInit() != 0) return -1;
-    /* 检查 GL 调用线程的 current context（ANGLE 用 thread-local context） */
-    if (p_eglGetCurrentContext) {
-        EGLContext cur = p_eglGetCurrentContext();
-        logf_("[VFL ANGLE] current context=%p (expected %p)", cur, g_context);
-        if (cur == EGL_NO_CONTEXT || cur != g_context) {
-            logf_("[VFL ANGLE] WARNING: no current context on this thread!");
+    /* ANGLE Apple 平台用 pthread TLS；VMM hook 环境下 TLS 可能丢失，
+     * 每次 GL 调用前重新 makeCurrent，确保 GetDisplayTLS() 有效。 */
+    if (g_display && g_context && p_eglMakeCurrent) {
+        if (!p_eglMakeCurrent(g_display, g_surface, g_surface, g_context)) {
+            logf_("[VFL ANGLE] re-makeCurrent failed");
             return -3;
         }
     }

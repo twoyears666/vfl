@@ -100,3 +100,22 @@ ANGLE dylib 在 VMM 进程里能加载，无 SIGBUS（MoltenVK 就是这里崩�
 不是 `/var/mobile/...`（那是另一处）。
 
 下一步：host render server 调 EGL/Metal 初始化。
+
+## ANGLE 在 VMM 进程的运行时兼容性问题（2026-12-22 深入）
+
+CMake 构建完全成功，dylib 能 dlopen，EGL 1.5 Metal 初始化成功（READY）。
+但 GL 调用（glClearColor）连续遇到 VMM hook 环境的 C++ 运行时兼容性问题：
+
+1. **pthread TLS** (`pthread_getspecific`)：ANGLE Apple 平台用 pthread TLS 存 context，
+   VMM hook 环境下返回 NULL → SIGSEGV。
+2. **thread_local** (`tlv_get_addr`)：改用 thread_local 后，dyld 的 TLV descriptor
+   在 VMM 进程里没初始化 → SIGSEGV（这正是 ANGLE 注释说的 Apple dyld bug）。
+3. **普通全局变量**（ANGLE_USE_STD_THREAD_LOCAL patch）：TLS 问题解决，EGL 初始化成功。
+4. **StaticType 静态初始化**（当前）：GL 调用时 `sh::StaticType::Helpers::instance`
+   + `pthread_mutex_unlock` 崩溃——ANGLE translator 的 `static constexpr TType instance`
+   模板静态成员的动态初始化 guard 用 pthread mutex，VMM hook 环境下崩。
+   `-fno-threadsafe-statics` 无效（模板静态数据成员不受该选项控制）。
+
+结论：ANGLE 作为大型 C++ 库，在 VMM hook 环境有系统性 C++ 运行时不兼容
+（TLS + 静态初始化 + pthread mutex）。需要逐个 patch ANGLE 源码绕开。
+已 patch 的 TLS 修复在 fork 的 develop 分支（PR #58 自动包含）。
