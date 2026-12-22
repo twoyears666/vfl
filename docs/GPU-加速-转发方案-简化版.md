@@ -119,3 +119,29 @@ CMake 构建完全成功，dylib 能 dlopen，EGL 1.5 Metal 初始化成功（RE
 结论：ANGLE 作为大型 C++ 库，在 VMM hook 环境有系统性 C++ 运行时不兼容
 （TLS + 静态初始化 + pthread mutex）。需要逐个 patch ANGLE 源码绕开。
 已 patch 的 TLS 修复在 fork 的 develop 分支（PR #58 自动包含）。
+
+## 决定性突破：GL 命令在 VMM 里执行成功（2026-12-22）
+
+**根因**：libEGL.dylib 和 libGLESv2.dylib 各自链接了一份 `angle` 静态库，
+导致全局状态（TLS/context）分裂——EGL 初始化在 libEGL 设置的状态，
+GL 调用在 libGLESv2 读到的是另一份（NULL）→ SIGSEGV。
+之前误判为 pthread TLS / thread_local / 静态初始化问题，都是表象。
+
+**修法（一次性）**：
+1. ANGLE fork：让 libGLESv2_shared 直接编译所有 EGL+GL entry points（自包含），
+   撤销所有 TLS patch（恢复原版 pthread TLS，进程级 key 跨 dylib 共享）。
+2. VFL backend：只 dlopen libGLESv2，用内部 `EGL_*` 符号
+   （EGL_Initialize/EGL_MakeCurrent 等，状态在同一 dylib），
+   而非 libEGL 的公开 egl* 包装。
+
+**实测结果（0.4.9）**：
+```
+CREATE_CTX: 0
+glClearColor: 0
+glClear: 0
+glViewport: 0
+VM存活: 1（无崩溃）
+EGL 1.5 init ok / READY (Metal backend)
+```
+
+host 渲染引擎完全打通。下一步：guest libGL/VK override + 像素回传 + 全链路联调。
