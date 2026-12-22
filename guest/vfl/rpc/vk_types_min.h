@@ -195,12 +195,15 @@ typedef struct VkLayerProperties {
     char description[256];
 } VkLayerProperties;
 
-/* 骨架占位：P2 由生成器给出完整 VkPhysicalDeviceLimits 布局。 */
-typedef struct VkPhysicalDeviceLimits { uint8_t _reserved[1024]; } VkPhysicalDeviceLimits;
-typedef struct VkPhysicalDeviceSparseProperties { uint8_t _reserved[64]; } VkPhysicalDeviceSparseProperties;
+/* 与真实 Vulkan ABI 大小一致（LP64）：Limits=504（8 字节对齐）、
+ * SparseProperties=20，这样 sizeof(VkPhysicalDeviceProperties)==824，
+ * 不会写超调用方的栈缓冲区。 */
+typedef struct VkPhysicalDeviceLimits { uint64_t _reserved[63]; } VkPhysicalDeviceLimits;
+typedef struct VkPhysicalDeviceSparseProperties { uint32_t _reserved[5]; } VkPhysicalDeviceSparseProperties;
 
 typedef struct VkPhysicalDeviceProperties {
     uint32_t apiVersion;
+    uint32_t driverVersion;
     uint32_t vendorID;
     uint32_t deviceID;
     VkPhysicalDeviceType deviceType;
@@ -226,7 +229,7 @@ typedef struct VkPhysicalDeviceMemoryProperties {
     VkMemoryHeap memoryHeaps[16];
 } VkPhysicalDeviceMemoryProperties;
 
-typedef struct VkPhysicalDeviceFeatures { uint8_t _reserved[256]; } VkPhysicalDeviceFeatures;
+typedef struct VkPhysicalDeviceFeatures { uint32_t _reserved[55]; } VkPhysicalDeviceFeatures;
 
 typedef struct VkImageCreateInfo {
     VkStructureType sType;
@@ -245,6 +248,26 @@ typedef struct VkImageCreateInfo {
     const uint32_t *pQueueFamilyIndices;
     VkImageLayout initialLayout;
 } VkImageCreateInfo;
+
+typedef struct VkFormatProperties {
+    VkFlags linearTilingFeatures;
+    VkFlags optimalTilingFeatures;
+    VkFlags bufferFeatures;
+} VkFormatProperties;
+
+typedef struct VkImageFormatProperties {
+    VkExtent3D maxExtent;
+    uint32_t maxMipLevels;
+    uint32_t maxArrayLayers;
+    VkSampleCountFlags sampleCounts;
+    VkDeviceSize maxResourceSize;
+} VkImageFormatProperties;
+
+typedef struct VkSparseImageFormatProperties {
+    VkImageAspectFlags aspectMask;
+    VkExtent3D imageGranularity;
+    VkFlags flags;
+} VkSparseImageFormatProperties;
 
 typedef struct VkMemoryRequirements {
     VkDeviceSize size;

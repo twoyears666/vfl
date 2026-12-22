@@ -213,6 +213,37 @@ void VKAPI vkGetPhysicalDeviceFeatures(VkPhysicalDevice physicalDevice,
     if (pFeatures) memset(pFeatures, 0, sizeof(*pFeatures));
 }
 
+void VKAPI vkGetPhysicalDeviceFormatProperties(VkPhysicalDevice physicalDevice,
+                                               VkFormat format,
+                                               VkFormatProperties *pFormatProperties) {
+    (void)physicalDevice; (void)format;
+    if (pFormatProperties) memset(pFormatProperties, 0, sizeof(*pFormatProperties));
+}
+
+VkResult VKAPI vkGetPhysicalDeviceImageFormatProperties(
+        VkPhysicalDevice physicalDevice, VkFormat format, VkImageType type,
+        VkImageTiling tiling, VkFlags usage, VkFlags flags,
+        VkImageFormatProperties *pImageFormatProperties) {
+    (void)physicalDevice; (void)format; (void)type; (void)tiling; (void)usage; (void)flags;
+    if (pImageFormatProperties) memset(pImageFormatProperties, 0, sizeof(*pImageFormatProperties));
+    return VK_SUCCESS;
+}
+
+void VKAPI vkGetPhysicalDeviceSparseImageFormatProperties(
+        VkPhysicalDevice physicalDevice, VkFormat format, VkImageType type,
+        uint32_t samples, VkFlags usage, VkImageTiling tiling,
+        uint32_t *pPropertyCount, VkSparseImageFormatProperties *pProperties) {
+    (void)physicalDevice; (void)format; (void)type; (void)samples; (void)usage; (void)tiling;
+    (void)pProperties;
+    if (pPropertyCount) *pPropertyCount = 0;
+}
+
+VkResult VKAPI vkEnumerateInstanceVersion(uint32_t *pApiVersion) {
+    if (!pApiVersion) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    *pApiVersion = VK_API_VERSION_1_0;
+    return VK_SUCCESS;
+}
+
 VkResult VKAPI vkEnumerateDeviceExtensionProperties(
         VkPhysicalDevice physicalDevice, const char *pLayerName,
         uint32_t *pPropertyCount, VkExtensionProperties *pProperties) {
@@ -616,15 +647,21 @@ static const VFLVkEntry g_global_entries[] = {
     { "vkDestroyInstance",                VFL_VK_FN(vkDestroyInstance),                VFL_VK_DESTROY_INSTANCE },
     { "vkEnumerateInstanceExtensionProperties", VFL_VK_FN(vkEnumerateInstanceExtensionProperties), VFL_VK_ENUM_INSTANCE_EXTENSIONS },
     { "vkEnumerateInstanceLayerProperties", VFL_VK_FN(vkEnumerateInstanceLayerProperties), VFL_VK_ENUM_INSTANCE_LAYERS },
+    { "vkEnumerateInstanceVersion",        VFL_VK_FN(vkEnumerateInstanceVersion),        0 },
     { "vkGetInstanceProcAddr",            VFL_VK_FN(NULL), 0 },  /* 下面特殊处理 */
 };
 
 static const VFLVkEntry g_instance_entries[] = {
+    { "vkGetDeviceProcAddr",               VFL_VK_FN(vkGetDeviceProcAddr),               0 },
+    { "vkGetInstanceProcAddr",             VFL_VK_FN(vkGetInstanceProcAddr),             0 },
     { "vkEnumeratePhysicalDevices",        VFL_VK_FN(vkEnumeratePhysicalDevices),        VFL_VK_ENUM_PHYSICAL_DEVICES },
     { "vkGetPhysicalDeviceProperties",     VFL_VK_FN(vkGetPhysicalDeviceProperties),     VFL_VK_GET_PHYSICAL_DEVICE_PROPERTIES },
     { "vkGetPhysicalDeviceQueueFamilyProperties", VFL_VK_FN(vkGetPhysicalDeviceQueueFamilyProperties), VFL_VK_GET_QUEUE_FAMILY_PROPERTIES },
     { "vkGetPhysicalDeviceMemoryProperties", VFL_VK_FN(vkGetPhysicalDeviceMemoryProperties), VFL_VK_GET_MEMORY_PROPERTIES },
     { "vkGetPhysicalDeviceFeatures",       VFL_VK_FN(vkGetPhysicalDeviceFeatures),       VFL_VK_GET_PHYSICAL_DEVICE_FEATURES },
+    { "vkGetPhysicalDeviceFormatProperties", VFL_VK_FN(vkGetPhysicalDeviceFormatProperties), 0 },
+    { "vkGetPhysicalDeviceImageFormatProperties", VFL_VK_FN(vkGetPhysicalDeviceImageFormatProperties), 0 },
+    { "vkGetPhysicalDeviceSparseImageFormatProperties", VFL_VK_FN(vkGetPhysicalDeviceSparseImageFormatProperties), 0 },
     { "vkEnumerateDeviceExtensionProperties", VFL_VK_FN(vkEnumerateDeviceExtensionProperties), VFL_VK_ENUM_DEVICE_EXTENSIONS },
     { "vkCreateDevice",                    VFL_VK_FN(vkCreateDevice),                    VFL_VK_CREATE_DEVICE },
     { "vkDestroyDevice",                   VFL_VK_FN(vkDestroyDevice),                   VFL_VK_DESTROY_DEVICE },
@@ -672,8 +709,15 @@ void *vk_icdGetInstanceProcAddr(VkInstance instance, const char *pName) {
         if (strcmp(pName, "vkGetInstanceProcAddr") == 0)
             return VFL_VK_FN(vkGetInstanceProcAddr);
     }
-    return lookup(g_instance_entries,
-                  sizeof(g_instance_entries)/sizeof(g_instance_entries[0]), pName);
+    /* instance 非空时：先查 instance 表，再回退 global 表
+     * （loader 会用刚创建的 instance 查 vkDestroyInstance 等）。 */
+    {
+        void *f = lookup(g_instance_entries,
+                         sizeof(g_instance_entries)/sizeof(g_instance_entries[0]), pName);
+        if (f) return f;
+        return lookup(g_global_entries,
+                      sizeof(g_global_entries)/sizeof(g_global_entries[0]), pName);
+    }
 }
 
 __attribute__((visibility("default")))
