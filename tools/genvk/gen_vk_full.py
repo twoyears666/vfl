@@ -1,0 +1,517 @@
+#!/usr/bin/env python3
+"""从 vk.xml 生成 Vulkan 全量转发层（guest stubs + host dispatch + 结构体编解码）。
+
+输出（写入 outdir）：
+  vk_gen_opcodes.h   opcode 定义（VFL_OP_VK_BASE + 0x1000 + 索引）
+  vk_gen_codec.c     结构体 pack/unpack + pNext 链 + 结构体表
+  vk_gen_stubs.c     guest 侧 vkXXX 函数（ICD 实现）
+  vk_gen_dispatch.c  host 侧解包 + 调用 MoltenVK
+
+序列化格式（guest ↔ host 对称）：
+  标量/句柄: 原始字节
+  指针:      u32 present; 若 present 则跟数据
+  结构体:    sizeof(struct) 字节 + 各指针成员的数据（pNext 链递归）
+  数组:      u32 count + count 个元素
+"""
+import xml.etree.ElementTree as ET
+import sys, os, re
+
+CORE_MAX = 1.3
+
+# ---------------- 解析 ----------------
+
+def core_cmds(root):
+    names = set()
+    for feat in root.findall('feature'):
+        api = feat.get('api', '')
+        if 'vulkan' not in api.split(','):
+            continue   # 跳过 vulkansc / vulkanbase 等
+        try:
+            num = float(feat.get('number', '0') or 0)
+        except ValueError:
+            num = 0
+        if num > CORE_MAX:
+            continue
+        for req in feat.findall('require'):
+            for c in req.findall('command'):
+                names.add(c.get('name'))
+    return names
+
+def parse_decl(e):
+    full = ''.join(e.itertext())
+    nm = e.find('name').text
+    idx = full.find(nm)
+    if idx < 0:
+        idx = full.rfind(nm)
+    prefix = full[:idx]
+    suffix = full[idx + len(nm):]
+    m = re.match(r'\s*(\[[^\]]*\])?', suffix)
+    arr = m.group(1) if m and m.group(1) else ''
+    te = e.find('type')
+    if te is None:
+        te = e.find('ptype')
+    base = te.text if te is not None else ''
+    ln = e.get('len')
+    if ln and not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', ln):
+        ln = None   # latexmath / 表达式长度暂不支持
+    stars = prefix.count('*')
+    return {
+        'name': nm, 'base': base,
+        'stars': stars,
+        'const': prefix.strip().startswith('const'),
+        'array': arr,
+        'len': ln,
+        'optional': e.get('optional'),
+    }
+
+def collect(root):
+    structs, unions, handles = {}, {}, set()
+    for ty in root.find('types'):
+        cat = ty.get('category')
+        name = ty.get('name')
+        if not name:
+            nm_el = ty.find('name')
+            name = nm_el.text if nm_el is not None else None
+        if not name:
+            continue
+        if cat == 'handle':
+            handles.add(name)
+        elif cat == 'struct':
+            structs[name] = [parse_decl(m) for m in ty.findall('member')]
+        elif cat == 'union':
+            unions[name] = [parse_decl(m) for m in ty.findall('member')]
+    return structs, unions, handles
+
+def parse_cmds(root):
+    out = []
+    seen = set()
+    for c in root.find('commands'):
+        proto = c.find('proto')
+        if proto is None:
+            continue
+        name = proto.find('name').text
+        if name in seen:
+            continue
+        seen.add(name)
+        full = ''.join(proto.itertext())
+        idx = full.find(name)
+        rt = full[:idx].strip() or 'void'
+        params = [parse_decl(p) for p in c.findall('param')]
+        out.append({'name': name, 'ret': rt, 'params': params})
+    return out
+
+def stype_values(root):
+    vals = {}
+    for ty in root.find('types'):
+        if ty.get('category') == 'enum' and ty.get('name') == 'VkStructureType':
+            for v in ty.findall('enum'):
+                n = v.get('name'); val = v.get('value')
+                if n and val is not None:
+                    try: vals[n] = int(val, 0)
+                    except ValueError: pass
+    return vals
+
+# ---------------- 结构体 codec ----------------
+
+def gen_struct_codec(name, members, structs, handles):
+    """生成 pack/unpack（按值，不带 present 标志）。"""
+    L = []
+    L.append(f'static void vfl_vk_pack_{name}(VflVkWriter *w, const {name} *s) {{')
+    L.append(f'    vfl_vk_w_bytes(w, s, (uint32_t)sizeof(*s));')
+    for m in members:
+        if m['stars'] == 0:
+            continue
+        if m['name'] == 'pNext':
+            L.append('    vfl_vk_pack_pnext(w, s->pNext);')
+            continue
+        base = m['base']
+        if m['len']:
+            ln = m['len']
+            if ln == 'null-terminated' or base == 'char':
+                L.append(f'    {{ uint32_t _n = s->{m["name"]} ? (uint32_t)strlen((const char*)s->{m["name"]}) + 1 : 0; '
+                         f'vfl_vk_w_u32(w, _n); if (_n) vfl_vk_w_bytes(w, s->{m["name"]}, _n); }}')
+            else:
+                L.append(f'    {{ uint32_t _n = (uint32_t)(s->{ln}); vfl_vk_w_u32(w, _n); '
+                         f'if (_n && s->{m["name"]}) vfl_vk_w_bytes(w, s->{m["name"]}, _n * (uint32_t)sizeof(*s->{m["name"]})); }}')
+        elif base == 'char':
+            L.append(f'    {{ uint32_t _n = s->{m["name"]} ? (uint32_t)strlen((const char*)s->{m["name"]}) + 1 : 0; '
+                     f'vfl_vk_w_u32(w, _n); if (_n) vfl_vk_w_bytes(w, s->{m["name"]}, _n); }}')
+        else:
+            # 未知指针（如 pAllocationCallbacks）：不传
+            L.append('    vfl_vk_w_u32(w, 0);')
+    L.append('}')
+    L.append('')
+    L.append(f'static void vfl_vk_unpack_{name}(VflVkReader *r, {name} *s) {{')
+    L.append(f'    vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));')
+    for m in members:
+        if m['stars'] == 0:
+            continue
+        if m['name'] == 'pNext':
+            L.append('    s->pNext = vfl_vk_unpack_pnext(r);')
+            continue
+        base = m['base']
+        if m['len']:
+            ln = m['len']
+            if ln == 'null-terminated' or base == 'char':
+                L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(r, &_n); '
+                         f'if (_n) {{ char *_p = malloc(_n); vfl_vk_r_bytes(r, _p, _n); s->{m["name"]} = _p; }} '
+                         f'else s->{m["name"]} = NULL; }}')
+            else:
+                L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(r, &_n); '
+                         f'if (_n) {{ void *_p = malloc(_n * sizeof(*s->{m["name"]})); '
+                         f'vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->{m["name"]})); s->{m["name"]} = _p; }} '
+                         f'else s->{m["name"]} = NULL; }}')
+        elif base == 'char':
+            L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(r, &_n); '
+                     f'if (_n) {{ char *_p = malloc(_n); vfl_vk_r_bytes(r, _p, _n); s->{m["name"]} = _p; }} '
+                     f'else s->{m["name"]} = NULL; }}')
+        else:
+            L.append('    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; }')
+    L.append('}')
+    L.append('')
+    return '\n'.join(L)
+
+# ---------------- 命令生成 ----------------
+
+
+def len_expr(p, params):
+    """把 vk.xml 的 len 属性解析成 C 表达式（可能为 None）。"""
+    ln = p.get('len')
+    if not ln:
+        return None
+    if ln == 'null-terminated':
+        return 'STR'
+    if re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', ln):
+        tgt = next((q for q in params if q['name'] == ln), None)
+        if tgt is not None and tgt['stars'] > 0:
+            return f'(*{ln})'
+        return ln
+    m = re.match(r'^([A-Za-z_][A-Za-z0-9_]*)->([A-Za-z_][A-Za-z0-9_]*)$', ln)
+    if m:
+        tgt = next((q for q in params if q['name'] == m.group(1)), None)
+        if tgt is not None and tgt['stars'] > 0:
+            return f'({m.group(1)}->{m.group(2)})'
+    return None
+
+def kind_of(p, structs, handles):
+    if eff_stars(p) == 0:
+        return 'handle' if p['base'] in handles else 'scalar'
+    if p['base'] == 'void':
+        return 'voidptr'
+    if p['base'] in structs:
+        return 'structptr'
+    if p['base'] in handles:
+        return 'handleptr'
+    if p['base'] == 'char':
+        return 'string'
+    return 'scalarptr'
+
+def eff_stars(p):
+    if p['stars']:
+        return p['stars']
+    return 1 if p.get('array') else 0
+
+def ctype(p):
+    t = ('const ' if p['const'] else '') + p['base'] + ('*' * eff_stars(p))
+    return t
+
+def gen_guest_cmd(cmd, structs, handles, handle_type):
+    name = cmd['name']; ret = cmd['ret']; params = cmd['params']
+    L = []
+    sig = ', '.join(f'{ctype(p)} {p["name"]}' for p in params) or 'void'
+    L.append(f'{ret} {name}({sig}) {{')
+    L.append('    uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };')
+    for p in params:
+        k = kind_of(p, structs, handles)
+        if k == 'scalar':
+            L.append(f'    vfl_vk_w_bytes(&w, &{p["name"]}, (uint32_t)sizeof({p["name"]}));')
+        elif k == 'handle':
+            L.append(f'    vfl_vk_w_u64(&w, (uint64_t){p["name"]});')
+        elif k == 'handleptr':
+            le = len_expr(p, params)
+            if le and le != 'STR':
+                L.append(f'    uint32_t _{p["name"]}_n = (uint32_t)({le});')
+                L.append(f'    uint64_t _{p["name"]}_ids[_{p["name"]}_n ? _{p["name"]}_n : 1];')
+                L.append(f'    for (uint32_t _i = 0; _i < _{p["name"]}_n; ++_i) vfl_vk_handle_alloc({handle_type.get(p["base"], "VFL_VK_HANDLE_LAST")}, 0, &_{p["name"]}_ids[_i]);')
+                L.append(f'    vfl_vk_w_u32(&w, _{p["name"]}_n);')
+                L.append(f'    for (uint32_t _i = 0; _i < _{p["name"]}_n; ++_i) vfl_vk_w_u64(&w, _{p["name"]}_ids[_i]);')
+            else:
+                L.append(f'    uint64_t _{p["name"]}_id = 0; vfl_vk_handle_alloc({handle_type.get(p["base"], "VFL_VK_HANDLE_LAST")}, 0, &_{p["name"]}_id);')
+                L.append(f'    vfl_vk_w_u64(&w, _{p["name"]}_id);')
+        elif k == 'structptr':
+            L.append(f'    vfl_vk_w_u32(&w, {p["name"]} ? 1 : 0);')
+            L.append(f'    if ({p["name"]}) vfl_vk_pack_{p["base"]}(&w, {p["name"]});')
+        elif k == 'string':
+            L.append(f'    {{ uint32_t _n = {p["name"]} ? (uint32_t)strlen((const char*){p["name"]}) + 1 : 0; vfl_vk_w_u32(&w, _n); '
+                     f'if (_n) vfl_vk_w_bytes(&w, {p["name"]}, _n); }}')
+        elif k == 'scalarptr':
+            le = len_expr(p, params)
+            if le and le != 'STR':
+                L.append(f'    {{ uint32_t _n = (uint32_t)({le}); vfl_vk_w_u32(&w, _n); '
+                         f'if (_n && {p["name"]}) vfl_vk_w_bytes(&w, {p["name"]}, _n * (uint32_t)sizeof(*{p["name"]})); }}')
+            else:
+                L.append('    vfl_vk_w_u32(&w, 0);')
+        else:
+            L.append('    vfl_vk_w_u32(&w, 0);')
+    L.append('    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);')
+    L.append(f'    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_{name}, _buf, w.off, _res, &_rlen);')
+    L.append('    if (_st != 0) return ' + ('(VkResult)_st;' if ret != 'void' else '(void)_st;'))
+    L.append('    VflVkReader r = { _res, 0, _rlen };')
+    L.append('    VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);')
+    for p in params:
+        if p['stars'] == 0 or p['const']:
+            continue
+        k = kind_of(p, structs, handles)
+        if k == 'structptr':
+            L.append(f'    {{ uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && {p["name"]}) vfl_vk_unpack_{p["base"]}(&r, {p["name"]}); }}')
+        elif k == 'handleptr':
+            if len_expr(p, params) and len_expr(p, params) != 'STR':
+                L.append(f'    for (uint32_t _i = 0; _i < _{p["name"]}_n; ++_i) {p["name"]}[_i] = ({p["base"]})_{p["name"]}_ids[_i];')
+            else:
+                L.append(f'    *{p["name"]} = ({p["base"]})_{p["name"]}_id;')
+        elif k == 'scalarptr':
+            L.append(f'    if ({p["name"]}) vfl_vk_r_bytes(&r, {p["name"]}, (uint32_t)sizeof(*{p["name"]}));')
+    if ret != 'void':
+        L.append(f'    return ({ret})_ret;')
+    else:
+        L.append('    (void)_ret;')
+    L.append('}')
+    L.append('')
+    return '\n'.join(L)
+
+def gen_host_cmd(cmd, structs, handles):
+    name = cmd['name']; ret = cmd['ret']; params = cmd['params']
+    L = []
+    L.append(f'static void vfl_vk_disp_{name}(VflVkReader *r, VflVkWriter *w) {{')
+    for p in params:
+        k = kind_of(p, structs, handles)
+        if k == 'scalar':
+            L.append(f'    {p["base"]} {p["name"]}; vfl_vk_r_bytes(r, &{p["name"]}, (uint32_t)sizeof({p["name"]}));')
+        elif k == 'handle':
+            L.append(f'    uint64_t _{p["name"]}_id; vfl_vk_r_u64(r, &_{p["name"]}_id);')
+            L.append(f'    {p["base"]} {p["name"]} = ({p["base"]})VFLVkMirrorGet(_{p["name"]}_id);')
+        elif k == 'handleptr':
+            le = len_expr(p, params)
+            if le and le != 'STR':
+                L.append(f'    uint32_t _{p["name"]}_n; vfl_vk_r_u32(r, &_{p["name"]}_n);')
+                L.append(f'    uint64_t _{p["name"]}_ids[64]; {p["base"]} _{p["name"]}_arr[64];')
+                L.append(f'    if (_{p["name"]}_n > 64) _{p["name"]}_n = 64;')
+                L.append(f'    for (uint32_t _i = 0; _i < _{p["name"]}_n; ++_i) {{ vfl_vk_r_u64(r, &_{p["name"]}_ids[_i]); _{p["name"]}_arr[_i] = ({p["base"]})VFLVkMirrorGet(_{p["name"]}_ids[_i]); }}')
+            else:
+                L.append(f'    uint64_t _{p["name"]}_id = 0; vfl_vk_r_u64(r, &_{p["name"]}_id);')
+                L.append(f'    {p["base"]} {p["name"]} = ({p["base"]})VFLVkMirrorGet(_{p["name"]}_id);')
+        elif k == 'structptr':
+            L.append(f'    uint32_t _{p["name"]}_present; vfl_vk_r_u32(r, &_{p["name"]}_present);')
+            L.append(f'    {p["base"]} {p["name"]}; memset(&{p["name"]}, 0, sizeof({p["name"]}));')
+            L.append(f'    if (_{p["name"]}_present) vfl_vk_unpack_{p["base"]}(r, &{p["name"]});')
+        elif k == 'string':
+            L.append(f'    uint32_t _{p["name"]}_n; vfl_vk_r_u32(r, &_{p["name"]}_n);')
+            L.append(f'    char *{p["name"]} = NULL;')
+            L.append(f'    if (_{p["name"]}_n) {{ {p["name"]} = malloc(_{p["name"]}_n); vfl_vk_r_bytes(r, {p["name"]}, _{p["name"]}_n); }}')
+        elif k == 'scalarptr':
+            le = len_expr(p, params)
+            if le and le != 'STR':
+                L.append(f'    uint32_t _{p["name"]}_n; vfl_vk_r_u32(r, &_{p["name"]}_n);')
+                L.append(f'    {p["base"]} *{p["name"]} = NULL;')
+                L.append(f'    if (_{p["name"]}_n) {{ {p["name"]} = malloc(_{p["name"]}_n * sizeof({p["base"]})); '
+                         f'vfl_vk_r_bytes(r, {p["name"]}, _{p["name"]}_n * (uint32_t)sizeof({p["base"]})); }}')
+            else:
+                L.append('    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; }')
+                L.append(f'    {p["base"]} *{p["name"]} = NULL;')
+        else:
+            L.append('    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; }')
+            L.append(f'    {p["base"]} *{p["name"]} = NULL;')
+    callargs = []
+    for p in params:
+        k = kind_of(p, structs, handles)
+        if k == 'handleptr':
+            le = len_expr(p, params)
+            if le and le != 'STR':
+                callargs.append(f'_{p["name"]}_arr')
+            else:
+                callargs.append(f'&{p["name"]}')
+        elif k == 'structptr':
+            callargs.append(f'&{p["name"]}')
+        else:
+            callargs.append(p['name'])
+    ftypes = ', '.join(ctype(p) for p in params) or 'void'
+    if ret != 'void':
+        L.append(f'    {ret} _ret = (({ret}(*)({ftypes}))VFLVkGenLookup("{name}"))({", ".join(callargs)});')
+    else:
+        L.append('    VkResult _ret = VK_SUCCESS;')
+        L.append(f'    ((void(*)({ftypes}))VFLVkGenLookup("{name}"))({", ".join(callargs)});')
+    L.append('    vfl_vk_w_u32(w, (uint32_t)_ret);')
+    for p in params:
+        if p['stars'] == 0 or p['const']:
+            continue
+        k = kind_of(p, structs, handles)
+        if k == 'structptr':
+            L.append(f'    vfl_vk_w_u32(w, 1); vfl_vk_pack_{p["base"]}(w, &{p["name"]});')
+        elif k == 'handleptr':
+            L.append(f'    vfl_vk_w_u32(w, 0);')
+        elif k == 'scalarptr':
+            L.append(f'    if ({p["name"]}) vfl_vk_w_bytes(w, {p["name"]}, (uint32_t)sizeof(*{p["name"]}));')
+    L.append('}')
+    L.append('')
+    return '\n'.join(L)
+
+# ---------------- 主流程 ----------------
+
+def main():
+    tree = ET.parse(sys.argv[1]); root = tree.getroot()
+    outdir = sys.argv[2]
+    os.makedirs(outdir, exist_ok=True)
+    core = core_cmds(root)
+    cmds = [c for c in parse_cmds(root) if c['name'] in core]
+    structs, unions, handles = collect(root)
+    # 只保留从 core 命令可达的结构体
+    reach = set()
+    work = []
+    for c in cmds:
+        for p in c['params']:
+            if p['base'] in structs:
+                work.append(p['base'])
+    while work:
+        sn = work.pop()
+        if sn in reach:
+            continue
+        reach.add(sn)
+        for m in structs.get(sn, []):
+            if m['base'] in structs and m['base'] not in reach:
+                work.append(m['base'])
+    structs = {k: v for k, v in structs.items() if k in reach}
+    # 排除 libvulkan_vfl.c 里已经手写实现的函数（避免重复符号）
+    hand = set()
+    hw_path = os.path.join(os.path.dirname(__file__), '..', '..',
+                           'guest', 'vfl', 'rpc', 'libvulkan_vfl.c')
+    if os.path.exists(hw_path):
+        hw_text = open(hw_path).read()
+        for m in re.finditer(r'\bVKAPI\s+(vk[A-Za-z0-9_]+)\s*\(', hw_text):
+            hand.add(m.group(1))
+        # 非 VKAPI 风格的入口（vkGetInstanceProcAddr / vkGetDeviceProcAddr / icd 入口）
+        for m in re.finditer(r'(?m)^[A-Za-z_][A-Za-z0-9_ \*]*\b(vk[A-Za-z0-9_]+)\s*\(', hw_text):
+            hand.add(m.group(1))
+    before = len(cmds)
+    cmds = [c for c in cmds if c['name'] not in hand]
+    print(f'core commands: {before} -> {len(cmds)} (hand-written excluded: {before - len(cmds)}), '
+          f'reachable structs: {len(structs)}, handles: {len(handles)}')
+
+    # opcode 头
+    # 句柄类型 enum（100+ 避免与手写 VFL_VK_HANDLE_* 冲突）
+    hf = open(os.path.join(outdir, 'vk_gen_handles.h'), 'w')
+    hf.write('/* Auto-generated Vulkan handle types - DO NOT EDIT */\n#ifndef VK_GEN_HANDLES_H\n#define VK_GEN_HANDLES_H\n')
+    hf.write('typedef enum VFLVkHandleTypeGen {\n')
+    handle_type = {}
+    for i, hn in enumerate(sorted(handles)):
+        hf.write(f'    VFL_VK_HT_{hn} = {100 + i},\n')
+        handle_type[hn] = f'VFL_VK_HT_{hn}'
+    hf.write('} VFLVkHandleTypeGen;\n#endif\n')
+    hf.close()
+
+    hdr = open(os.path.join(outdir, 'vk_gen_opcodes.h'), 'w')
+    hdr.write('/* Auto-generated Vulkan opcodes - DO NOT EDIT */\n#ifndef VK_GEN_OPCODES_H\n#define VK_GEN_OPCODES_H\n')
+    hdr.write('#define VFL_VK_GEN_OP_BASE (VFL_OP_VK_BASE + 0x1000)\n')
+    for i, c in enumerate(cmds):
+        hdr.write(f'#define VFL_VK_GEN_OPCODE_{c["name"]} (VFL_VK_GEN_OP_BASE + {i})\n')
+    hdr.write('#endif\n')
+    hdr.close()
+
+    # codec
+    cf = open(os.path.join(outdir, 'vk_gen_codec.c'), 'w')
+    cf.write('/* Auto-generated Vulkan struct codec - DO NOT EDIT */\n')
+    cf.write('#include "vk_marshal.h"\n#include "vulkan_core.h"\n\n')
+    cf.write('/* pNext 链 */\n')
+    cf.write('static void vfl_vk_pack_pnext(VflVkWriter *w, const void *pnext);\n')
+    cf.write('static void *vfl_vk_unpack_pnext(VflVkReader *r);\n\n')
+    # pNext 表：有 sType 的结构体
+    sv = stype_values(root)
+    table = []
+    for sname, members in structs.items():
+        st = None
+        for m in members:
+            if m['name'] == 'sType':
+                st = sv.get(m.get('values') or '')
+        if st is None:
+            continue
+        table.append((st, sname))
+    for sname, members in structs.items():
+        cf.write(gen_struct_codec(sname, members, structs, handles))
+    cf.write('typedef struct { uint32_t sType; uint32_t size; void (*pack)(VflVkWriter*, const void*); void (*unpack)(VflVkReader*, void*); } VflVkStructInfo;\n')
+    cf.write('static const VflVkStructInfo g_vk_structs[] = {\n')
+    for st, sname in table:
+        cf.write(f'    {{ 0x{st:x}u, (uint32_t)sizeof({sname}), (void(*)(VflVkWriter*,const void*))vfl_vk_pack_{sname}, (void(*)(VflVkReader*,void*))vfl_vk_unpack_{sname} }},\n')
+    cf.write('};\n')
+    cf.write('static const VflVkStructInfo *vfl_vk_struct_find(uint32_t st) {\n')
+    cf.write('    for (uint32_t i = 0; i < sizeof(g_vk_structs)/sizeof(g_vk_structs[0]); ++i)\n')
+    cf.write('        if (g_vk_structs[i].sType == st) return &g_vk_structs[i];\n')
+    cf.write('    return NULL;\n}\n')
+    cf.write('static void vfl_vk_pack_pnext(VflVkWriter *w, const void *pnext) {\n')
+    cf.write('    if (!pnext) { vfl_vk_w_u32(w, 0); return; }\n')
+    cf.write('    uint32_t st; memcpy(&st, pnext, 4);\n')
+    cf.write('    const VflVkStructInfo *info = vfl_vk_struct_find(st);\n')
+    cf.write('    if (!info) { vfl_vk_w_u32(w, 0); return; }\n')
+    cf.write('    vfl_vk_w_u32(w, 1); vfl_vk_w_u32(w, st);\n')
+    cf.write('    info->pack(w, pnext);\n')
+    cf.write('}\n')
+    cf.write('static void *vfl_vk_unpack_pnext(VflVkReader *r) {\n')
+    cf.write('    uint32_t present; vfl_vk_r_u32(r, &present);\n')
+    cf.write('    if (!present) return NULL;\n')
+    cf.write('    uint32_t st; vfl_vk_r_u32(r, &st);\n')
+    cf.write('    const VflVkStructInfo *info = vfl_vk_struct_find(st);\n')
+    cf.write('    if (!info) return NULL;\n')
+    cf.write('    void *s = calloc(1, info->size);\n')
+    cf.write('    info->unpack(r, s);\n')
+    cf.write('    return s;\n}\n')
+    cf.close()
+
+    # guest stubs
+    gs = open(os.path.join(outdir, 'vk_gen_stubs.c'), 'w')
+    gs.write('/* Auto-generated Vulkan guest stubs - DO NOT EDIT */\n')
+    gs.write('#include "vk_marshal.h"\n#include "vulkan_core.h"\n#include "vfl_rpc_protocol.h"\n#include "vfl_vk_rpc_client.h"\n#include "vk_handle_map.h"\n#include "vk_gen_opcodes.h"\n#include "vk_gen_handles.h"\n')
+    gs.write('int vfl_vk_gen_call(uint32_t opcode, const void *params, uint32_t plen, void *result, uint32_t *rlen) {\n')
+    gs.write('    return vfl_vk_rpc_call(opcode, params, plen, result, rlen);\n}\n\n')
+    gs.write('#include "vk_gen_codec.c"\n\n')
+    for c in cmds:
+        gs.write(gen_guest_cmd(c, structs, handles, handle_type))
+    gs.write('typedef struct { const char *name; void *fn; } VFLVkGenEntry;\n')
+    gs.write('const VFLVkGenEntry g_vk_gen_entries[] = {\n')
+    for c in cmds:
+        gs.write(f'    {{ "{c["name"]}", (void *){c["name"]} }},\n')
+    gs.write('};\n')
+    gs.write('const uint32_t g_vk_gen_entry_count = sizeof(g_vk_gen_entries) / sizeof(g_vk_gen_entries[0]);\n')
+    gs.close()
+    eh = open(os.path.join(outdir, 'vk_gen_entries.h'), 'w')
+    eh.write('/* Auto-generated Vulkan guest entry table - DO NOT EDIT */\n#ifndef VK_GEN_ENTRIES_H\n#define VK_GEN_ENTRIES_H\n')
+    eh.write('#include <stdint.h>\n')
+    eh.write('typedef struct { const char *name; void *fn; } VFLVkGenEntry;\n')
+    eh.write('extern const VFLVkGenEntry g_vk_gen_entries[];\n')
+    eh.write('extern const uint32_t g_vk_gen_entry_count;\n#endif\n')
+    eh.close()
+
+    # host dispatch
+    hd = open(os.path.join(outdir, 'vk_gen_dispatch.c'), 'w')
+    hd.write('/* Auto-generated Vulkan host dispatch - DO NOT EDIT */\n')
+    hd.write('#include "vk_marshal.h"\n#include "vulkan_core.h"\n#include "vfl_rpc_protocol.h"\n#include "vk_gen_opcodes.h"\n#include "vk_gen_handles.h"\n')
+    hd.write('#include "vk_gen_codec.c"\n\n')
+    hd.write('uint64_t VFLVkMirrorGet(uint64_t id);\n')
+    hd.write('void *VFLVkGenLookup(const char *name);\n\n')
+    for c in cmds:
+        hd.write(gen_host_cmd(c, structs, handles))
+    hd.write('typedef void (*VFLVkGenDispFn)(VflVkReader *, VflVkWriter *);\n')
+    hd.write('const VFLVkGenDispFn g_vk_gen_dispatch[] = {\n')
+    for c in cmds:
+        hd.write(f'    vfl_vk_disp_{c["name"]},\n')
+    hd.write('};\n')
+    hd.write('const uint32_t g_vk_gen_dispatch_count = sizeof(g_vk_gen_dispatch) / sizeof(g_vk_gen_dispatch[0]);\n')
+    hd.close()
+    dh = open(os.path.join(outdir, 'VFLVKGenDispatch.h'), 'w')
+    dh.write('/* Auto-generated Vulkan host dispatch table - DO NOT EDIT */\n#ifndef VFL_VKGEN_DISPATCH_H\n#define VFL_VKGEN_DISPATCH_H\n')
+    dh.write('#include "vk_marshal.h"\n')
+    dh.write('typedef void (*VFLVkGenDispFn)(VflVkReader *, VflVkWriter *);\n')
+    dh.write('extern const VFLVkGenDispFn g_vk_gen_dispatch[];\n')
+    dh.write('extern const uint32_t g_vk_gen_dispatch_count;\n#endif\n')
+    dh.close()
+    print('generated')
+
+if __name__ == '__main__':
+    main()

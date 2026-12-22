@@ -132,7 +132,7 @@ typedef enum VFLVkHandleType {
     VFL_VK_HANDLE_SWAPCHAIN     = 23,
     VFL_VK_HANDLE_EVENT         = 24,
     VFL_VK_HANDLE_QUERY_POOL    = 25,
-    VFL_VK_HANDLE_LAST
+    VFL_VK_HANDLE_LAST          = 256   /* 生成代码用 100+ 的 VFL_VK_HT_* 类型 */
 } VFLVkHandleType;
 
 #define VFL_VK_HANDLE_TAG_PREFIX 0x5646u

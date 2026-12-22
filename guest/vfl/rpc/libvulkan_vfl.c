@@ -14,6 +14,7 @@
 #include "vk_opcodes.h"
 #include "vk_wire.h"
 #include "vk_handle_map.h"
+#include "vk_gen_entries.h"
 #include "vfl_vk_rpc_client.h"
 
 #include <string.h>
@@ -694,6 +695,10 @@ static void *lookup(const VFLVkEntry *table, size_t count, const char *name) {
     for (size_t i = 0; i < count; ++i)
         if (strcmp(table[i].name, name) == 0)
             return table[i].fn;
+    /* 生成的 175 个核心函数 */
+    for (uint32_t i = 0; i < g_vk_gen_entry_count; ++i)
+        if (strcmp(g_vk_gen_entries[i].name, name) == 0)
+            return g_vk_gen_entries[i].fn;
     return NULL;
 }
 

@@ -50,7 +50,7 @@ if command -v gcc >/dev/null 2>&1; then
 	# Vulkan ICD（libvulkan_vfl.so）
 	gcc -shared -fPIC -O2 -o "$DEST/lib/libvulkan_vfl.so" \
 		"$SRC/rpc/libvulkan_vfl.c" "$SRC/rpc/vfl_vk_rpc_client.c" \
-		"$SRC/rpc/vk_handle_map.c" -ldl
+		"$SRC/rpc/vk_handle_map.c" "$SRC/rpc/vk_gen_stubs.c" -ldl
 	echo "[vfl-install] libvulkan_vfl.so 编译完成"
 else
 	echo "[vfl-install] 警告: 未找到 gcc，跳过编译" >&2

@@ -8,6 +8,8 @@
 #include "VFLVulkanBackend.h"
 
 #include "vfl_rpc_protocol.h"
+#include "VFLVKGenDispatch.h"
+#include "vk_gen_opcodes.h"
 #include "../guest/vfl/rpc/vk_opcodes.h"
 #include "../guest/vfl/rpc/vk_wire.h"
 #include "../guest/vfl/rpc/vk_types_min.h"
@@ -119,6 +121,20 @@ static void mirror_del(uint64_t id) {
     for (uint32_t i = 0; i < MIRROR_CAP; ++i)
         if (g_mirror[i].id == id) memset(&g_mirror[i], 0, sizeof(g_mirror[i]));
     pthread_mutex_unlock(&g_lock);
+}
+
+/* 生成代码用的镜像查询 / 函数查找 */
+uint64_t VFLVkMirrorGet(uint64_t id) { return mirror_get(id, 0); }
+
+void *VFLVkGenLookup(const char *name) {
+    if (!name) return NULL;
+    if (p_vkGetDeviceProcAddr && g_device) {
+        void *f = p_vkGetDeviceProcAddr(g_device, name);
+        if (f) return f;
+    }
+    if (p_vkGetInstanceProcAddr)
+        return p_vkGetInstanceProcAddr(g_instance, name);
+    return NULL;
 }
 
 /* ---- blob 暂存（大 payload：SPIR-V / 命令流 / 像素） ---- */
@@ -531,6 +547,15 @@ int VFLVulkanCall(uint32_t opcode, const void *params, uint32_t plen,
     if (!g_ready && VFLVulkanInit() != 0) return VFL_VK_STATUS_NOT_IMPLEMENTED;
     if (opcode < VFL_OP_VK_BASE) return VFL_VK_STATUS_NOT_IMPLEMENTED;
     const uint8_t *p = (const uint8_t *)params;
+    /* 生成的 175 个核心 Vulkan 函数 */
+    if (opcode >= VFL_VK_GEN_OP_BASE &&
+        opcode < VFL_VK_GEN_OP_BASE + g_vk_gen_dispatch_count) {
+        VflVkReader rd = { (const uint8_t *)params, 0, plen };
+        VflVkWriter wr = { (uint8_t *)result, 0, rlen ? *rlen : 0, 0 };
+        g_vk_gen_dispatch[opcode - VFL_VK_GEN_OP_BASE](&rd, &wr);
+        if (rlen) *rlen = wr.off;
+        return wr.err ? VFL_VK_STATUS_ERROR_BAD_PAYLOAD : 0;
+    }
     switch (opcode) {
         case VFL_VK_OP(VFL_VK_BLOB_BEGIN):   return op_blob_begin(p, plen);
         case VFL_VK_OP(VFL_VK_BLOB_CHUNK):   return op_blob_chunk(p, plen);
