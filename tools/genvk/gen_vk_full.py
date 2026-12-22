@@ -441,6 +441,9 @@ def gen_host_cmd(cmd, structs, handles):
         L.append(f'    if (_fn) ((void(*)({ftypes}))_fn)({", ".join(callargs)}); else VFLVkLogMissing("{name}");')
     if ret == 'VkResult':
         L.append(f'    if ((int)_ret < 0) VFLVkLogError("{name}", (int)_ret);')
+    # 特殊钩子：GetPhysicalDeviceProperties2 后补 guest virtio-gpu 的 DRM 信息
+    if name == 'vkGetPhysicalDeviceProperties2':
+        L.append('    VFLVkPatchDrmProps(pProperties.pNext);')
     L.append('    vfl_vk_w_u32(w, (uint32_t)_ret);')
     for p in params:
         if p['stars'] == 0 or p['const']:
@@ -637,7 +640,8 @@ def main():
     hd.write('uint64_t VFLVkMirrorGet(uint64_t id);\n')
     hd.write('void *VFLVkGenLookup(const char *name);\n')
     hd.write('void VFLVkLogMissing(const char *name);\n')
-    hd.write('void VFLVkLogError(const char *name, int result);\n\n')
+    hd.write('void VFLVkLogError(const char *name, int result);\n')
+    hd.write('void VFLVkPatchDrmProps(void *pNext);\n\n')
     for c in cmds:
         hd.write(gen_host_cmd(c, structs, handles))
     hd.write('typedef void (*VFLVkGenDispFn)(VflVkReader *, VflVkWriter *);\n')

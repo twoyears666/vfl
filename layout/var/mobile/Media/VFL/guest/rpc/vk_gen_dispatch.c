@@ -10,6 +10,7 @@ uint64_t VFLVkMirrorGet(uint64_t id);
 void *VFLVkGenLookup(const char *name);
 void VFLVkLogMissing(const char *name);
 void VFLVkLogError(const char *name, int result);
+void VFLVkPatchDrmProps(void *pNext);
 
 static void vfl_vk_disp_vkEnumerateDeviceLayerProperties(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
@@ -1469,6 +1470,7 @@ static void vfl_vk_disp_vkGetPhysicalDeviceProperties2(VflVkReader *r, VflVkWrit
     void *_fn = VFLVkGenLookup("vkGetPhysicalDeviceProperties2");
     VkResult _ret = VK_SUCCESS;
     if (_fn) ((void(*)(VkPhysicalDevice, VkPhysicalDeviceProperties2*))_fn)(physicalDevice, &pProperties); else VFLVkLogMissing("vkGetPhysicalDeviceProperties2");
+    VFLVkPatchDrmProps(pProperties.pNext);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 1); vfl_vk_pack_VkPhysicalDeviceProperties2(w, &pProperties);
 }

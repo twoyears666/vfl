@@ -139,6 +139,34 @@ void VFLVkLogMissing(const char *name) {
     if (vfl_hook_logf) vfl_hook_logf("[VFL VK] missing: %s", name);
 }
 
+/* 补 guest virtio-gpu DRM 信息：Zink 用 VkPhysicalDeviceDrmPropertiesEXT
+ * 的 renderMajor/renderMinor 匹配 DRM card（virtio-gpu 226:128）。
+ * MoltenVK 不知道 guest 的 DRM 设备，这里在 props2 调用后补上。 */
+void VFLVkPatchDrmProps(void *pNext) {
+    const uint32_t stDrm = 1000353000; /* VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRM_PROPERTIES_EXT */
+    uint8_t *cur = (uint8_t *)pNext;
+    while (cur) {
+        uint32_t st;
+        memcpy(&st, cur, 4);
+        if (st == stDrm) {
+            /* hasPrimary=1 hasRender=1 primaryMajor=226 primaryMinor=0
+             * renderMajor=226 renderMinor=128 */
+            uint32_t one = 1;
+            int64_t maj = 226, pmin = 0, rmin = 128;
+            memcpy(cur + 8, &one, 4);   /* hasPrimary */
+            memcpy(cur + 12, &one, 4);  /* hasRender */
+            memcpy(cur + 16, &maj, 8);  /* primaryMajor */
+            memcpy(cur + 24, &pmin, 8); /* primaryMinor */
+            memcpy(cur + 32, &maj, 8);  /* renderMajor */
+            memcpy(cur + 40, &rmin, 8); /* renderMinor */
+            return;
+        }
+        void *nx = NULL;
+        memcpy(&nx, cur + 8, 8);
+        cur = (uint8_t *)nx;
+    }
+}
+
 void VFLVkLogError(const char *name, int result) {
     if (vfl_hook_logf) vfl_hook_logf("[VFL VK] %s failed: %d", name, result);
 }
