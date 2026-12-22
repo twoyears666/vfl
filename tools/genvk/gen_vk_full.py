@@ -207,6 +207,59 @@ def len_expr(p, params):
             return f'({m.group(1)}->{m.group(2)})'
     return None
 
+
+# Zink 需要的扩展（Mesa 25 zink_screen.c 的 required/optional 集）
+ZINK_EXTS = {
+    'VK_KHR_maintenance1', 'VK_KHR_sampler_mirror_clamp_to_edge',
+    'VK_KHR_external_memory_capabilities', 'VK_KHR_external_semaphore_capabilities',
+    'VK_KHR_external_fence_capabilities', 'VK_KHR_get_physical_device_properties2',
+    'VK_KHR_timeline_semaphore', 'VK_KHR_dynamic_rendering', 'VK_EXT_descriptor_indexing',
+    'VK_EXT_mutable_descriptor_type', 'VK_EXT_custom_border_color', 'VK_EXT_robustness2',
+    'VK_EXT_conditional_rendering', 'VK_EXT_transform_feedback', 'VK_EXT_index_type_uint8',
+    'VK_EXT_shader_stencil_export', 'VK_EXT_texel_buffer_alignment', 'VK_EXT_provoking_vertex',
+    'VK_EXT_line_rasterization', 'VK_EXT_extended_dynamic_state', 'VK_EXT_vertex_input_dynamic_state',
+    'VK_EXT_attachment_feedback_loop_layout', 'VK_EXT_4444_formats',
+    'VK_EXT_shader_demote_to_helper_invocation', 'VK_KHR_shader_non_semantic_info',
+    'VK_KHR_shader_draw_parameters', 'VK_KHR_shader_float_controls',
+    'VK_EXT_calibrated_timestamps', 'VK_KHR_copy_commands2', 'VK_KHR_create_renderpass2',
+    'VK_KHR_buffer_device_address', 'VK_KHR_draw_indirect_count',
+    'VK_KHR_descriptor_update_template', 'VK_KHR_depth_stencil_resolve',
+    'VK_KHR_dedicated_allocation', 'VK_KHR_device_group', 'VK_KHR_driver_properties',
+    'VK_KHR_external_fence', 'VK_KHR_external_memory', 'VK_KHR_external_semaphore',
+    'VK_KHR_shader_float16_int8', 'VK_KHR_shader_subgroup_extended_types',
+    'VK_KHR_vulkan_memory_model', 'VK_EXT_subgroup_size_control',
+    'VK_EXT_shader_module_identifier', 'VK_KHR_pipeline_library',
+    'VK_EXT_pipeline_creation_cache_control', 'VK_EXT_pipeline_creation_feedback',
+}
+
+def collect_extension_commands(root, cmds_by_name):
+    """返回 (aliases, extra_cmds)：扩展命令的别名表 + 需要生成的非 core 函数。"""
+    alias_of = {}
+    for c in root.find('commands'):
+        if c.get('alias'):
+            alias_of[c.get('name')] = c.get('alias')
+    aliases = {}
+    extra = set()
+    for ext in root.find('extensions'):
+        if ext.get('name') not in ZINK_EXTS:
+            continue
+        for req in ext.findall('require'):
+            for c in req.findall('command'):
+                n = c.get('name')
+                if n is None:
+                    continue
+                target = n
+                guard = 0
+                while target in alias_of and guard < 8:
+                    target = alias_of[target]
+                    guard += 1
+                if target != n:
+                    aliases[n] = target
+                    extra.add(target)
+                else:
+                    extra.add(n)
+    return aliases, extra
+
 def kind_of(p, structs, handles):
     if eff_stars(p) == 0:
         return 'handle' if p['base'] in handles else 'scalar'
@@ -415,7 +468,10 @@ def main():
     outdir = sys.argv[2]
     os.makedirs(outdir, exist_ok=True)
     core = core_cmds(root)
-    cmds = [c for c in parse_cmds(root) if c['name'] in core]
+    all_cmds = parse_cmds(root)
+    cmds_by_name = {c['name']: c for c in all_cmds}
+    aliases, extra = collect_extension_commands(root, cmds_by_name)
+    cmds = [c for c in all_cmds if c['name'] in core or c['name'] in extra]
     structs, unions, handles = collect(root)
     # 只保留从 core 命令可达的结构体
     reach = set()
@@ -460,6 +516,17 @@ def main():
         handle_type[hn] = f'VFL_VK_HT_{hn}'
     hf.write('} VFLVkHandleTypeGen;\n#endif\n')
     hf.close()
+
+    ah = open(os.path.join(outdir, 'vk_gen_aliases.h'), 'w')
+    ah.write('/* Auto-generated Vulkan extension aliases - DO NOT EDIT */\n#ifndef VK_GEN_ALIASES_H\n#define VK_GEN_ALIASES_H\n')
+    ah.write('typedef struct { const char *alias; const char *target; } VFLVkAlias;\n')
+    ah.write('static const VFLVkAlias g_vk_aliases[] = {\n')
+    for a, t in sorted(aliases.items()):
+        ah.write(f'    {{ "{a}", "{t}" }},\n')
+    ah.write('};\n')
+    ah.write('static const uint32_t g_vk_alias_count = sizeof(g_vk_aliases) / sizeof(g_vk_aliases[0]);\n#endif\n')
+    ah.close()
+    print(f'aliases: {len(aliases)}, extra extension cmds: {len(extra)}')
 
     hdr = open(os.path.join(outdir, 'vk_gen_opcodes.h'), 'w')
     hdr.write('/* Auto-generated Vulkan opcodes - DO NOT EDIT */\n#ifndef VK_GEN_OPCODES_H\n#define VK_GEN_OPCODES_H\n')

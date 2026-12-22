@@ -15,6 +15,7 @@
 #include "vk_wire.h"
 #include "vk_handle_map.h"
 #include "vk_gen_entries.h"
+#include "vk_gen_aliases.h"
 #include "vfl_vk_rpc_client.h"
 
 #include <string.h>
@@ -712,10 +713,19 @@ static void *lookup(const VFLVkEntry *table, size_t count, const char *name) {
     for (size_t i = 0; i < count; ++i)
         if (strcmp(table[i].name, name) == 0)
             return table[i].fn;
-    /* 生成的 175 个核心函数 */
+    /* 生成的函数（core + Zink 需要的扩展） */
     for (uint32_t i = 0; i < g_vk_gen_entry_count; ++i)
         if (strcmp(g_vk_gen_entries[i].name, name) == 0)
             return g_vk_gen_entries[i].fn;
+    /* 扩展别名（vkCmdBeginRenderingKHR → vkCmdBeginRendering） */
+    for (uint32_t i = 0; i < g_vk_alias_count; ++i) {
+        if (strcmp(g_vk_aliases[i].alias, name) == 0) {
+            for (uint32_t j = 0; j < g_vk_gen_entry_count; ++j)
+                if (strcmp(g_vk_gen_entries[j].name, g_vk_aliases[i].target) == 0)
+                    return g_vk_gen_entries[j].fn;
+            return NULL;
+        }
+    }
     return NULL;
 }
 

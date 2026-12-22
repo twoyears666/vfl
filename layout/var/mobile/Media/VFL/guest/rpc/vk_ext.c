@@ -18,7 +18,7 @@ int main(void) {
     VkExtensionProperties props[256];
     uint32_t cap = count < 256 ? count : 256;
     r = vkEnumerateDeviceExtensionProperties(pd, NULL, &cap, props);
-    for (uint32_t i = 0; i < cap && i < 20; ++i)
+    for (uint32_t i = 0; i < cap; ++i)
         printf("  %s (%u)\n", props[i].extensionName, props[i].specVersion);
     fflush(stdout);
     return 0;
