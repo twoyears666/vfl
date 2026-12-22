@@ -192,7 +192,9 @@ int VFLANGLEInit(void) {
         logf_("[VFL ANGLE] eglChooseConfig failed err=0x%x", p_eglGetError ? p_eglGetError() : -1);
         return -5;
     }
-    const EGLint pbAttribs[] = { EGL_WIDTH, 16, EGL_HEIGHT, 16, EGL_NONE };
+    /* Pbuffer 初始就按 640x480 创建，匹配 guest 常见窗口尺寸，
+     * 避免 readPixels 读到 pbuffer 外。 */
+    const EGLint pbAttribs[] = { EGL_WIDTH, 640, EGL_HEIGHT, 480, EGL_NONE };
     g_surface = p_eglCreatePbufferSurface(g_display, config, pbAttribs);
     if (g_surface == EGL_NO_SURFACE) {
         logf_("[VFL ANGLE] createPbuffer failed err=0x%x", p_eglGetError ? p_eglGetError() : -1);
@@ -310,7 +312,7 @@ int VFLANGLECall(uint32_t opcode, const void *params, uint32_t plen,
             const int *r = (const int *)params;
             int x = r[0], y = r[1], w = r[2], h = r[3];
             uint32_t need = (uint32_t)(w * h * 4);
-            if (need > 64 * 64 * 4) return -3;  /* 超过 render server result buffer 上限 */
+            if (need > 640 * 480 * 4) return -3;  /* 超过 render server result buffer 上限 */
             p_glReadPixels(x, y, w, h, 0x1908 /*GL_RGBA*/, 0x1401 /*GL_UNSIGNED_BYTE*/, result);
             *rlen = need;
             return 0;

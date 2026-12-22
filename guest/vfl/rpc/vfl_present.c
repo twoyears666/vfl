@@ -68,8 +68,8 @@ typedef void   *VFLEGLSurface;
 
 #define VFL_PRESENT_MAX_W   1920u
 #define VFL_PRESENT_MAX_H   1080u
-#define VFL_PRESENT_POC_W   64u         /* host 当前上限：64x64 */
-#define VFL_PRESENT_POC_H   64u
+#define VFL_PRESENT_POC_W   640u        /* host 上限：640x480 */
+#define VFL_PRESENT_POC_H   480u
 
 /* ---------- 真函数（唯一允许调用 GL/EGL/GLX 的地方） ---------- */
 static int  g_real_resolved;

@@ -48,7 +48,16 @@ static int write_full(int fd, const void *buf, size_t n) {
 static void handle_request(int client, const VFLRpcRequestHeader *req,
                            const void *params) {
     VFLRpcResponseHeader resp = { VFL_RPC_MAGIC, req->seq, req->opcode, 0, 0 };
-    uint8_t result[64 * 64 * 4];  /* 最大 64x64 RGBA */
+    /* 像素回传缓冲：动态大小，先支持到 640x480 RGBA（1.2MB），堆分配避免栈溢出 */
+    static uint8_t *s_result = NULL;
+    static uint32_t s_result_cap = 0;
+    const uint32_t kNeedCap = 640 * 480 * 4;
+    if (!s_result || s_result_cap < kNeedCap) {
+        free(s_result);
+        s_result = malloc(kNeedCap);
+        s_result_cap = s_result ? kNeedCap : 0;
+    }
+    uint8_t *result = s_result;
     uint32_t rlen = 0;
 
     if (vfl_hook_logf) vfl_hook_logf("[VFL render] opcode=0x%x plen=%u",

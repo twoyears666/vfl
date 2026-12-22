@@ -50,8 +50,10 @@ void glClear(GLbitfield mask) {
     if (vfl_rpc_call(VFL_GL_CLEAR, &p, sizeof(p), NULL, NULL) == 0) return;
     if (real_glClear) real_glClear(mask);
 }
+void vfl_present_set_viewport(int x, int y, int w, int h);  /* vfl_present.c */
 void glViewport(GLint x, GLint y, GLsizei w, GLsizei h) {
     init_real();
+    vfl_present_set_viewport(x, y, w, h);  /* 喂尺寸给 swap 回贴 */
     int32_t p[4] = { x, y, w, h };
     if (vfl_rpc_call(VFL_GL_VIEWPORT, p, sizeof(p), NULL, NULL) == 0) return;
     if (real_glViewport) real_glViewport(x, y, w, h);
