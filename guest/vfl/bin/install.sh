@@ -48,7 +48,9 @@ if command -v gcc >/dev/null 2>&1; then
 		"$SRC/rpc/libGL_vfl.c" "$SRC/rpc/vfl_present.c" -ldl -lpthread
 	echo "[vfl-install] libGL_vfl.so 编译完成"
 	# Vulkan ICD（libvulkan_vfl.so）
-	gcc -shared -fPIC -O2 -o "$DEST/lib/libvulkan_vfl.so" \
+	# -Wl,-Bsymbolic：避免 vkEnumerateInstanceExtensionProperties 等被系统 loader
+	# 的同名符号 interpose（否则 loader 报 "points to the loader" 递归错误）。
+	gcc -shared -fPIC -O2 -Wl,-Bsymbolic -o "$DEST/lib/libvulkan_vfl.so" \
 		"$SRC/rpc/libvulkan_vfl.c" "$SRC/rpc/vfl_vk_rpc_client.c" \
 		"$SRC/rpc/vk_handle_map.c" "$SRC/rpc/vk_gen_stubs.c" -ldl
 	echo "[vfl-install] libvulkan_vfl.so 编译完成"

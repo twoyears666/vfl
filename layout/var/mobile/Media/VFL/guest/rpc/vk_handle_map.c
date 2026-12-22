@@ -4,6 +4,7 @@
 #include "vk_handle_map.h"
 #include <pthread.h>
 #include <string.h>
+#include <stdlib.h>
 
 static VFLVkHandleEntry g_entries[VFL_VK_HANDLE_CAPACITY];
 static uint64_t g_serial = 1;
@@ -36,10 +37,11 @@ int vfl_vk_handle_alloc(uint32_t type, uint64_t parent_id, uint64_t *out_id) {
     pthread_mutex_lock(&g_lock);
     for (uint32_t i = 0; i < VFL_VK_HANDLE_CAPACITY; ++i) {
         if (g_entries[i].refcount == 0) {
-            uint64_t serial = g_serial++;
-            uint64_t tag = ((uint64_t)VFL_VK_HANDLE_TAG_PREFIX << VFL_VK_HANDLE_TAG_SHIFT) |
-                           ((uint64_t)type << 40);
-            uint64_t id = tag | (serial & VFL_VK_HANDLE_ID_MASK);
+            /* Vulkan loader 会把 dispatch 指针写进 dispatchable handle 的第一字，
+             * 所以 handle 必须指向可写内存（真实 ICD 的做法），不能是小整数 ID。 */
+            void *blk = calloc(1, 16);
+            if (!blk) break;
+            uint64_t id = (uint64_t)blk;
             memset(&g_entries[i], 0, sizeof(g_entries[i]));
             g_entries[i].id = id;
             g_entries[i].type = type;
