@@ -105,8 +105,8 @@ int vfl_vk_rpc_blob_begin(uint32_t *blob_id) {
 }
 
 int vfl_vk_rpc_blob_chunk(uint32_t blob_id, const void *data, uint32_t len) {
-    if (!data || len == 0 || len > VFL_VK_BLOB_CHUNK) return -1;
-    uint8_t buf[8 + VFL_VK_BLOB_CHUNK];
+    if (!data || len == 0 || len > VFL_VK_BLOB_CHUNK_SIZE) return -1;
+    uint8_t buf[8 + VFL_VK_BLOB_CHUNK_SIZE];
     memcpy(buf, &blob_id, 4);
     memcpy(buf + 4, &len, 4);
     memcpy(buf + 8, data, len);
@@ -120,7 +120,7 @@ int vfl_vk_rpc_blob_send(const void *data, uint32_t len, uint32_t *blob_id) {
     if (rc != 0) return rc;
     const uint8_t *p = (const uint8_t *)data;
     while (len > 0) {
-        uint32_t n = len > VFL_VK_BLOB_CHUNK ? VFL_VK_BLOB_CHUNK : len;
+        uint32_t n = len > VFL_VK_BLOB_CHUNK_SIZE ? VFL_VK_BLOB_CHUNK_SIZE : len;
         rc = vfl_vk_rpc_blob_chunk(id, p, n);
         if (rc != 0) return rc;
         p += n;

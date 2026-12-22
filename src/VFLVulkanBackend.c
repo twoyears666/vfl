@@ -168,16 +168,16 @@ int VFLVulkanInit(void) {
             (void *(*)(VkInstance, const char *))dlsym(g_vklib, "vk_icdGetInstanceProcAddr");
         if (icd) {
             p_vkGetInstanceProcAddr = icd;
-            p_vkGetInstanceProcAddr(NULL, "vkGetInstanceProcAddr");
+            p_vkGetInstanceProcAddr((VkInstance)0, "vkGetInstanceProcAddr");
         }
     }
     if (!p_vkGetInstanceProcAddr) return -2;
 
     /* 先只加载 global 函数；instance/device 函数在 CREATE_INSTANCE/CREATE_DEVICE 后加载 */
-    p_vkCreateInstance = (PFN_vkCreateInstance)p_vkGetInstanceProcAddr(NULL, "vkCreateInstance");
-    p_vkDestroyInstance = (PFN_vkDestroyInstance)p_vkGetInstanceProcAddr(NULL, "vkDestroyInstance");
+    p_vkCreateInstance = (PFN_vkCreateInstance)p_vkGetInstanceProcAddr((VkInstance)0, "vkCreateInstance");
+    p_vkDestroyInstance = (PFN_vkDestroyInstance)p_vkGetInstanceProcAddr((VkInstance)0, "vkDestroyInstance");
     p_vkEnumeratePhysicalDevices =
-        (PFN_vkEnumeratePhysicalDevices)p_vkGetInstanceProcAddr(NULL, "vkEnumeratePhysicalDevices");
+        (PFN_vkEnumeratePhysicalDevices)p_vkGetInstanceProcAddr((VkInstance)0, "vkEnumeratePhysicalDevices");
     if (!p_vkCreateInstance) return -3;
 
     g_ready = 1;

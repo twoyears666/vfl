@@ -17,6 +17,7 @@
 
 #include "vfl_rpc_protocol.h"  /* 复用协议定义 */
 #include "VFLANGLEBackend.h"
+#include "VFLVulkanBackend.h"
 #include "VFLGLDispatch.h"
 #include "gl_opcodes.h"
 extern void (*vfl_hook_logf)(const char *fmt, ...);
@@ -74,6 +75,9 @@ static void handle_request(int client, const VFLRpcRequestHeader *req,
                 req->opcode < VFL_GL_OP_BASE + gVFLGLDispatchCount)) {
         resp.status = VFLANGLECall(req->opcode, params, req->payload_len,
                                    result, &rlen);
+    } else if (req->opcode >= VFL_OP_VK_BASE && req->opcode < VFL_OP_VK_BASE + 0x1000) {
+        resp.status = VFLVulkanCall(req->opcode, params, req->payload_len,
+                                    result, &rlen);
     } else {
         resp.status = -2;  /* 未知 opcode */
     }
