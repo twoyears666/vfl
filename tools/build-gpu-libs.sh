@@ -177,15 +177,13 @@ fi
 # 无论是否跳过编译，都把产物同步到 layout（缓存命中时 .o 在 .gpu-build 里）。
 if [ -d "$BUILD/angle/out/ios-arm64" ]; then
   mkdir -p "$OUT/angle"
-  # thin archive 引用外部 .o；必须保留 obj/ 目录结构（.a 里的相对路径才能解析）。
-  # 拷贝所有 .a（保持目录结构），再拷贝所有 .o（保持相对路径）。
-  (cd "$BUILD/angle/out/ios-arm64" && find . -name "*.a" -o -name "*.o" | while read f; do
-    mkdir -p "$OUT/angle/$(dirname "$f")"
-    cp "$f" "$OUT/angle/$f"
-  done)
+  # 只拷贝最终 dylib（自包含 libGLESv2 + dispatch libEGL），不再拷 .a/.o。
+  # VMM hook 直接 dlopen libGLESv2，静态库对运行时无用。
+  find "$BUILD/angle/out/ios-arm64" -maxdepth 1 \
+    \( -name "libEGL.dylib" -o -name "libGLESv2.dylib" \) \
+    -exec cp {} "$OUT/angle/" \;
   echo "$ANGLE_BUILD_TAG" > "$OUT/angle/.build-tag"
-  cp -R "$BUILD/angle/include" "$OUT/angle/include" 2>/dev/null || true
-  echo "ANGLE copied: $(find "$OUT/angle" -name '*.a' | wc -l) archives, $(find "$OUT/angle" -name '*.o' | wc -l) objects"
+  echo "ANGLE copied: $(find "$OUT/angle" -name '*.dylib' | wc -l) dylibs"
 fi
 
 echo "==> [3/4] 编译 epoxy (arm64e)"
