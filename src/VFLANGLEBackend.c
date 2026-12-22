@@ -59,6 +59,7 @@ static EGLSurface (*p_eglCreatePbufferSurface)(EGLDisplay, EGLConfig, const EGLi
 static EGLContext (*p_eglCreateContext)(EGLDisplay, EGLConfig, EGLContext, const EGLint *);
 static EGLBoolean (*p_eglMakeCurrent)(EGLDisplay, EGLSurface, EGLSurface, EGLContext);
 static EGLint (*p_eglGetError)(void);
+static EGLContext (*p_eglGetCurrentContext)(void);
 
 static void (*p_glClearColor)(float, float, float, float);
 static void (*p_glClear)(unsigned int);
@@ -108,14 +109,14 @@ int VFLANGLEIsReady(void) { return g_ready; }
 int VFLANGLEInit(void) {
     if (g_ready) return 0;
     logf_("[VFL ANGLE] VFLANGLEInit ENTER");
-    g_angle = dlopen(ANGLE_DYLIB, RTLD_NOW | RTLD_GLOBAL);
+    g_angle = dlopen(ANGLE_DYLIB, RTLD_NOW | RTLD_LOCAL);
     if (!g_angle) {
         logf_("[VFL ANGLE] dlopen failed: %s", dlerror());
         return -1;
     }
     logf_("[VFL ANGLE] dlopen libGLESv2 ok: %p", g_angle);
     g_egl = dlopen("/var/jb/var/mobile/Media/VFL/gpu/angle/libEGL.dylib",
-                   RTLD_NOW | RTLD_GLOBAL);
+                   RTLD_NOW | RTLD_LOCAL);
     if (!g_egl) {
         logf_("[VFL ANGLE] dlopen libEGL failed: %s", dlerror());
         return -1;
@@ -131,6 +132,7 @@ int VFLANGLEInit(void) {
     p_eglCreateContext = (void *)dlsym(g_egl, "eglCreateContext");
     p_eglMakeCurrent = (void *)dlsym(g_egl, "eglMakeCurrent");
     p_eglGetError = (void *)dlsym(g_egl, "eglGetError");
+    p_eglGetCurrentContext = (void *)dlsym(g_egl, "eglGetCurrentContext");
     logf_("[VFL ANGLE] EGL syms: getPlatform=%p init=%p choose=%p pbuffer=%p ctx=%p make=%p",
           p_eglGetPlatformDisplayEXT, p_eglInitialize, p_eglChooseConfig,
           p_eglCreatePbufferSurface, p_eglCreateContext, p_eglMakeCurrent);
@@ -215,6 +217,15 @@ int VFLANGLECall(uint32_t opcode, const void *params, uint32_t plen,
                  void *result, uint32_t *rlen) {
     (void)result; (void)rlen;
     if (!g_ready && VFLANGLEInit() != 0) return -1;
+    /* 检查 GL 调用线程的 current context（ANGLE 用 thread-local context） */
+    if (p_eglGetCurrentContext) {
+        EGLContext cur = p_eglGetCurrentContext();
+        logf_("[VFL ANGLE] current context=%p (expected %p)", cur, g_context);
+        if (cur == EGL_NO_CONTEXT || cur != g_context) {
+            logf_("[VFL ANGLE] WARNING: no current context on this thread!");
+            return -3;
+        }
+    }
     switch (opcode) {
         case VFL_GL_CLEAR_COLOR: {
             if (plen < 16 || !p_glClearColor) return -2;
