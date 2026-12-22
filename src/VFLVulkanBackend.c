@@ -381,13 +381,39 @@ static int op_create_device(const uint8_t *p, uint32_t n) {
     qinfo.queueFamilyIndex = fam;
     qinfo.queueCount = nqueue;
     qinfo.pQueuePriorities = &prio;
+    /* 解析 guest 传来的 features + 扩展名（32 字节头之后） */
+    VkPhysicalDeviceFeatures features;
+    memset(&features, 0, sizeof(features));
+    int hasFeatures = 0;
+    const char *exts[64];
+    uint32_t extCount = 0;
+    if (n >= 36) {
+        uint32_t off = 32;
+        hasFeatures = (int)rd32(p + off); off += 4;
+        if (hasFeatures && off + 220 <= n) {
+            memcpy(&features, p + off, 220); off += 220;
+        }
+        uint32_t wantExt = rd32(p + 24);
+        for (uint32_t i = 0; i < wantExt && i < 64 && off + 4 <= n; ++i) {
+            uint32_t l = rd32(p + off); off += 4;
+            if (off + l > n || l == 0 || l > 255) break;
+            char *nm = malloc(l + 1);
+            if (!nm) break;
+            memcpy(nm, p + off, l); nm[l] = 0; off += l;
+            exts[extCount++] = nm;
+        }
+    }
     VkDeviceCreateInfo info;
     memset(&info, 0, sizeof(info));
     info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     info.queueCreateInfoCount = 1;
     info.pQueueCreateInfos = &qinfo;
+    if (hasFeatures) info.pEnabledFeatures = &features;
+    info.enabledExtensionCount = extCount;
+    info.ppEnabledExtensionNames = (const char *const *)exts;
     VkDevice dev = VK_NULL_HANDLE;
     VkResult r = p_vkCreateDevice(pd, &info, NULL, &dev);
+    for (uint32_t i = 0; i < extCount; ++i) free((void *)exts[i]);
     if (r != VK_SUCCESS) return VFL_VK_STATUS_ERROR_INITIALIZATION_FAILED;
     g_device = dev;
     load_device_procs();

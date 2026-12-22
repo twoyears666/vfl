@@ -286,15 +286,35 @@ VkResult VKAPI vkCreateDevice(VkPhysicalDevice physicalDevice,
         fam = pCreateInfo->pQueueCreateInfos[0].queueFamilyIndex;
         nqueue = pCreateInfo->pQueueCreateInfos[0].queueCount;
     }
-    uint8_t payload[32];
+    uint8_t payload[4096];
+    memset(payload, 0, sizeof(payload));
     put_u64(payload, physicalDevice);
     put_u64(payload + 8, dev);
     put_u32(payload + 16, fam);
     put_u32(payload + 20, nqueue);
-    put_u32(payload + 24, pCreateInfo ? pCreateInfo->enabledExtensionCount : 0);
+    uint32_t extCount = pCreateInfo ? pCreateInfo->enabledExtensionCount : 0;
+    put_u32(payload + 24, extCount);
     put_u32(payload + 28, 0);
+    uint32_t off = 32;
+    /* features：220 字节（VkPhysicalDeviceFeatures） */
+    if (pCreateInfo && pCreateInfo->pEnabledFeatures && off + 4 + 220 <= sizeof(payload)) {
+        put_u32(payload + off, 1); off += 4;
+        memcpy(payload + off, pCreateInfo->pEnabledFeatures, 220);
+        off += 220;
+    } else {
+        put_u32(payload + off, 0); off += 4;
+    }
+    /* 扩展名字：len + bytes */
+    for (uint32_t i = 0; i < extCount && i < 64; ++i) {
+        const char *nm = pCreateInfo->ppEnabledExtensionNames ? pCreateInfo->ppEnabledExtensionNames[i] : NULL;
+        uint32_t l = nm ? (uint32_t)strlen(nm) : 0;
+        if (off + 4 + l > sizeof(payload)) break;
+        put_u32(payload + off, l); off += 4;
+        if (l) memcpy(payload + off, nm, l);
+        off += l;
+    }
     int st = vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_CREATE_DEVICE),
-                             payload, sizeof(payload), NULL, NULL);
+                             payload, off, NULL, NULL);
     if (st != 0) { vfl_vk_handle_release(dev); return vk_from_status(st); }
     vfl_vk_handle_mark_valid(dev);
     *pDevice = dev;
