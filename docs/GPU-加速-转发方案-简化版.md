@@ -162,3 +162,14 @@ VM 存活，无崩溃
 
 **剩余**：guest 侧 libGL override（拦截 glXXX → RPC）+ Vulkan ICD + 像素贴回 guest 窗口，
 以及把 dylib 纳入 deb 打包（当前是手动安装到 /var/jb/var/mobile/Media/VFL/gpu/angle/）。
+
+## 里程碑固化：deb 开箱即用（2026-12-22）
+
+- ANGLE dylib（libEGL/libGLESv2，各 17MB）已纳入 deb（`layout/var/mobile/Media/VFL/gpu/angle/`）
+- postinst 用 ldid 自动 ad-hoc 签名（否则 VMM dlopen 时 dyld 静态初始化崩溃）
+- 清理了 gn 时代 73 个无用静态库，deb 大小 9.9MB（压缩后）
+- `tools/build-gpu-libs.sh` 改为只拷 dylib，不再污染 layout
+
+验证：删掉手动 dylib → 全新 deb 安装 → 自动签名 → VM 启动 → 
+ANGLE Metal READY → glClearColor/glClear/readPixels 全通过（红色像素正确）。
+**完全开箱即用，零手动步骤。**
