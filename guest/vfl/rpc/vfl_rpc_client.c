@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0
  * VFL RPC client：guest 侧 GL/VK 转发层使用的 vsock 客户端。
- * 目前只实现传输骨架，GL 函数拦截在 libGL override 里做。
+ *
+ * 重要：host render server 是「一个连接一个请求」（处理完即 close），
+ * 所以这里每次 vfl_rpc_call 都新建连接，不复用 fd。
  */
 #include "vfl_rpc_protocol.h"
 #include <stdio.h>
@@ -10,7 +12,6 @@
 #include <sys/socket.h>
 #include <errno.h>
 
-/* vsock 地址族（Linux AF_VSOCK = 40） */
 #ifndef AF_VSOCK
 #define AF_VSOCK 40
 #endif
@@ -23,11 +24,9 @@ struct sockaddr_vm {
 };
 #define VMADDR_CID_HOST 2
 
-static int g_fd = -1;
 static uint32_t g_seq = 0;
 
-int vfl_rpc_connect(void) {
-    if (g_fd >= 0) return 0;
+static int connect_once(void) {
     int fd = socket(AF_VSOCK, SOCK_STREAM, 0);
     if (fd < 0) return -1;
     struct sockaddr_vm addr;
@@ -39,40 +38,42 @@ int vfl_rpc_connect(void) {
         close(fd);
         return -1;
     }
-    g_fd = fd;
-    /* ping 验证 */
-    VFLRpcRequestHeader req = { VFL_RPC_MAGIC, 0, VFL_OP_PING, 0 };
-    if (write(g_fd, &req, sizeof(req)) != sizeof(req)) {
-        close(g_fd); g_fd = -1; return -1;
-    }
-    VFLRpcResponseHeader resp;
-    if (read(g_fd, &resp, sizeof(resp)) != sizeof(resp) || resp.status != 0) {
-        close(g_fd); g_fd = -1; return -1;
+    return fd;
+}
+
+static int read_full(int fd, void *buf, size_t n) {
+    size_t off = 0;
+    while (off < n) {
+        ssize_t r = read(fd, (char *)buf + off, n - off);
+        if (r <= 0) return -1;
+        off += (size_t)r;
     }
     return 0;
 }
 
-/* 发送一个 opcode + 参数，等待响应。result 缓冲区由调用方提供。 */
+/* 发送一个 opcode + 参数，等待响应。result 缓冲区由调用方提供，*rlen 是容量（返回时是实际长度）。 */
 int vfl_rpc_call(uint32_t opcode, const void *params, uint32_t plen,
                  void *result, uint32_t *rlen) {
-    if (g_fd < 0 && vfl_rpc_connect() < 0) return -1;
+    int fd = connect_once();
+    if (fd < 0) return -1;
+
     VFLRpcRequestHeader req = { VFL_RPC_MAGIC, ++g_seq, opcode, plen };
-    if (write(g_fd, &req, sizeof(req)) != sizeof(req)) return -1;
-    if (plen > 0 && write(g_fd, params, plen) != (ssize_t)plen) return -1;
+    if (write(fd, &req, sizeof(req)) != (ssize_t)sizeof(req)) { close(fd); return -1; }
+    if (plen > 0 && write(fd, params, plen) != (ssize_t)plen) { close(fd); return -1; }
 
     VFLRpcResponseHeader resp;
-    if (read(g_fd, &resp, sizeof(resp)) != sizeof(resp)) return -1;
-    if (resp.magic != VFL_RPC_MAGIC || resp.seq != req.seq) return -1;
-    if (resp.status != 0) return resp.status;
-    if (resp.result_len > 0 && result) {
+    if (read_full(fd, &resp, sizeof(resp)) != 0) { close(fd); return -1; }
+    if (resp.magic != VFL_RPC_MAGIC || resp.seq != req.seq) { close(fd); return -1; }
+    int status = resp.status;
+    if (status == 0 && resp.result_len > 0 && result && rlen) {
         uint32_t want = resp.result_len < *rlen ? resp.result_len : *rlen;
-        if (read(g_fd, result, want) != (ssize_t)want) return -1;
+        if (read_full(fd, result, want) != 0) { close(fd); return -1; }
         *rlen = want;
     }
-    return 0;
+    close(fd);
+    return status;
 }
 
-void vfl_rpc_close(void) {
-    if (g_fd >= 0) close(g_fd);
-    g_fd = -1;
-}
+/* 兼容旧接口（vfl-run 等可能引用） */
+int vfl_rpc_connect(void) { return 0; }  /* 每次 call 自建连接，无需持久连接 */
+void vfl_rpc_close(void) {}

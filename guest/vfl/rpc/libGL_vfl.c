@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0
- * guest 侧 libGL override：拦截 GL 函数，通过 RPC 转发到 host ANGLE。
- * 最小 POC：只实现 glClearColor / glClear / glViewport。
+ * guest 侧 libGL override：拦截 GL 函数，通过 vsock RPC 转发到 host ANGLE。
+ * 用 LD_PRELOAD 注入，不改系统文件，兼容所有发行版。
  *
- * 用法：LD_PRELOAD=/opt/vfl/lib/libGL_vfl.so game
+ * 核心函数集（可传到 host 执行的）；RPC 失败时 fallback 到本地 libGL。
  */
 #define _GNU_SOURCE
 #include "vfl_rpc_protocol.h"
@@ -20,40 +20,51 @@ typedef int GLint;
 typedef unsigned int GLuint;
 typedef float GLfloat;
 typedef double GLdouble;
+typedef int GLsizei;
 
-/* 原始函数指针（通过 dlsym RTLD_NEXT 获取系统 libGL） */
-static void (*real_glClearColor)(GLfloat, GLfloat, GLfloat, GLfloat);
-static void (*real_glClear)(GLbitfield);
-static void (*real_glViewport)(GLint, GLint, GLsizei, GLsizei);
+/* 原始函数（RTLD_NEXT fallback） */
+#define DEF_REAL(name, ret, args) static ret (*real_##name) args
+DEF_REAL(glClearColor, void, (GLfloat, GLfloat, GLfloat, GLfloat));
+DEF_REAL(glClear, void, (GLbitfield));
+DEF_REAL(glViewport, void, (GLint, GLint, GLsizei, GLsizei));
+DEF_REAL(glEnable, void, (GLenum));
+DEF_REAL(glDisable, void, (GLenum));
 
 static void init_real(void) {
     if (!real_glClearColor) real_glClearColor = dlsym(RTLD_NEXT, "glClearColor");
     if (!real_glClear) real_glClear = dlsym(RTLD_NEXT, "glClear");
     if (!real_glViewport) real_glViewport = dlsym(RTLD_NEXT, "glViewport");
+    if (!real_glEnable) real_glEnable = dlsym(RTLD_NEXT, "glEnable");
+    if (!real_glDisable) real_glDisable = dlsym(RTLD_NEXT, "glDisable");
 }
 
-/* glClearColor(GLfloat r, g, b, a) */
 void glClearColor(GLfloat r, GLfloat g, GLfloat b, GLfloat a) {
     init_real();
-    float params[4] = { r, g, b, a };
-    if (vfl_rpc_call(VFL_GL_CLEAR_COLOR, params, sizeof(params), NULL, NULL) == 0) {
-        return;  /* RPC 成功 */
-    }
-    if (real_glClearColor) real_glClearColor(r, g, b, a);  /* fallback */
+    float p[4] = { r, g, b, a };
+    if (vfl_rpc_call(VFL_GL_CLEAR_COLOR, p, sizeof(p), NULL, NULL) == 0) return;
+    if (real_glClearColor) real_glClearColor(r, g, b, a);
 }
-
-/* glClear(GLbitfield mask) */
 void glClear(GLbitfield mask) {
     init_real();
     uint32_t p = mask;
     if (vfl_rpc_call(VFL_GL_CLEAR, &p, sizeof(p), NULL, NULL) == 0) return;
     if (real_glClear) real_glClear(mask);
 }
-
-/* glViewport(GLint x, y, GLsizei w, h) */
-void glViewport(GLint x, GLint y, int w, int h) {
+void glViewport(GLint x, GLint y, GLsizei w, GLsizei h) {
     init_real();
-    int32_t params[4] = { x, y, w, h };
-    if (vfl_rpc_call(VFL_GL_VIEWPORT, params, sizeof(params), NULL, NULL) == 0) return;
+    int32_t p[4] = { x, y, w, h };
+    if (vfl_rpc_call(VFL_GL_VIEWPORT, p, sizeof(p), NULL, NULL) == 0) return;
     if (real_glViewport) real_glViewport(x, y, w, h);
+}
+void glEnable(GLenum cap) {
+    init_real();
+    uint32_t p = cap;
+    if (vfl_rpc_call(VFL_GL_ENABLE, &p, sizeof(p), NULL, NULL) == 0) return;
+    if (real_glEnable) real_glEnable(cap);
+}
+void glDisable(GLenum cap) {
+    init_real();
+    uint32_t p = cap;
+    if (vfl_rpc_call(VFL_GL_DISABLE, &p, sizeof(p), NULL, NULL) == 0) return;
+    if (real_glDisable) real_glDisable(cap);
 }

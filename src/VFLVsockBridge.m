@@ -25,10 +25,12 @@ static const uint32_t kVFLGpuVsockPort = 6666;
 /* listener:shouldAcceptNewConnection:fromSocketDevice: */
 - (BOOL)listener:(id)listener shouldAcceptNewConnection:(id)connection
   fromSocketDevice:(id)device {
-    NSLog(@"[VFL vsock] accepted connection from guest");
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
-        [self.bridge bridgeVsockConnection:connection];
-    });
+    NSLog(@"[VFL vsock] accepted connection from guest: %@", connection);
+    if (connection) {
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+            [self.bridge bridgeVsockConnection:connection];
+        });
+    }
     return YES;
 }
 @end
@@ -95,14 +97,28 @@ static const uint32_t kVFLGpuVsockPort = 6666;
 
 /* 把 vsock 连接桥接到 unix socket（VZVirtioSocketConnection 有 fileDescriptor） */
 - (void)bridgeVsockConnection:(id)connection {
-    SEL fdSel = NSSelectorFromString(@"fileDescriptor");
-    if (![connection respondsToSelector:fdSel]) return;
-    NSMethodSignature *sig = [connection methodSignatureForSelector:fdSel];
-    NSInvocation *inv = [NSInvocation invocationWithMethodSignature:sig];
-    [inv setSelector:fdSel];
-    [inv invoke];
+    if (!connection) return;
     int vsockFd = -1;
-    [inv getReturnValue:&vsockFd];
+    /* VZVirtioSocketConnection 的 fileDescriptor 是私有 ivar/method，
+     * respondsToSelector 可能返回 NO。用 KVC 读。 */
+    @try {
+        NSNumber *fdNum = [connection valueForKey:@"fileDescriptor"];
+        if (fdNum) vsockFd = [fdNum intValue];
+    } @catch (NSException *e) {
+        NSLog(@"[VFL vsock] KVC fileDescriptor failed: %@", e);
+    }
+    if (vsockFd < 0) {
+        /* fallback: 直接调 selector */
+        SEL fdSel = NSSelectorFromString(@"fileDescriptor");
+        if ([connection respondsToSelector:fdSel]) {
+            NSMethodSignature *sig = [connection methodSignatureForSelector:fdSel];
+            NSInvocation *inv = [NSInvocation invocationWithMethodSignature:sig];
+            [inv setSelector:fdSel];
+            [inv invoke];
+            [inv getReturnValue:&vsockFd];
+        }
+    }
+    NSLog(@"[VFL vsock] bridge fd=%d", vsockFd);
     if (vsockFd < 0) return;
 
     /* 连 unix socket */
