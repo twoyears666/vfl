@@ -14,6 +14,7 @@ static const uint32_t kVFLGpuVsockPort = 6666;
 - (void)bridgeVsockConnection:(id)connection;
 @property (nonatomic, strong) id socketDevice;
 @property (nonatomic, strong) id listener;
+@property (nonatomic, strong) id listenerDelegate;
 @property (nonatomic, copy) NSString *unixSocketPath;
 @end
 
@@ -57,17 +58,14 @@ static const uint32_t kVFLGpuVsockPort = 6666;
     id listener = [[listenerClass alloc] init];
     VFLVsockListenerDelegate *delegate = [[VFLVsockListenerDelegate alloc] init];
     delegate.bridge = self;
-    objc_setAssociatedObject(listener, "vfl_delegate", delegate, OBJC_ASSOCIATION_RETAIN);
-    // 用 NSInvocation 避免 -Warc-performSelector-leaks（CI -Werror）
+    self.listenerDelegate = delegate;  // 强引用，防止 weak delegate 提前释放
+    // 用 objc_msgSend 设置 delegate（VZ 的 delegate 是 weak 属性）
     SEL setDelSel = NSSelectorFromString(@"setDelegate:");
-    NSMethodSignature *delSig = [listener methodSignatureForSelector:setDelSel];
-    if (delSig) {
-        NSInvocation *delInv = [NSInvocation invocationWithMethodSignature:delSig];
-        [delInv setSelector:setDelSel];
-        [delInv setArgument:&delegate atIndex:2];
-        [delInv invoke];
-    }
+    ((void (*)(id, SEL, id))objc_msgSend)(listener, setDelSel, delegate);
     self.listener = listener;
+    id readback = [listener valueForKey:@"delegate"];
+    NSLog(@"[VFL vsock] listener=%@ delegate set=%d (readback=%@)",
+          listener, readback == delegate, readback);
 
     // setSocketListener:forPort: —— 用 objc_msgSend 直接调用（NSInvocation 对
     // 某些私有 API 的参数类型处理不可靠）。
