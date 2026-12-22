@@ -50,8 +50,7 @@ typedef unsigned int EGLenum;
 #define ANGLE_DYLIB "/var/jb/var/mobile/Media/VFL/gpu/angle/libGLESv2.dylib"
 
 /* EGL/GL 函数指针 */
-static void *g_angle = NULL;   /* libGLESv2 (GL 符号) */
-static void *g_egl = NULL;     /* libEGL (EGL 入口点) */
+static void *g_angle = NULL;   /* libGLESv2（自包含 EGL + GL 所有 entry points） */
 static EGLDisplay (*p_eglGetPlatformDisplayEXT)(EGLenum, void *, const EGLint *);
 static EGLBoolean (*p_eglInitialize)(EGLDisplay, EGLint *, EGLint *);
 static EGLBoolean (*p_eglChooseConfig)(EGLDisplay, const EGLint *, EGLConfig *, EGLint, EGLint *);
@@ -115,24 +114,16 @@ int VFLANGLEInit(void) {
         return -1;
     }
     logf_("[VFL ANGLE] dlopen libGLESv2 ok: %p", g_angle);
-    g_egl = dlopen("/var/jb/var/mobile/Media/VFL/gpu/angle/libEGL.dylib",
-                   RTLD_NOW | RTLD_LOCAL);
-    if (!g_egl) {
-        logf_("[VFL ANGLE] dlopen libEGL failed: %s", dlerror());
-        return -1;
-    }
-    logf_("[VFL ANGLE] dlopen libEGL ok: %p", g_egl);
-
-    /* EGL 入口点在 libEGL，GL 入口点在 libGLESv2。
+    /* libGLESv2 自包含所有 EGL + GL entry points（状态单一）。
      * dlsym 用 C 名字（无下划线）。 */
-    p_eglGetPlatformDisplayEXT = (void *)dlsym(g_egl, "eglGetPlatformDisplayEXT");
-    p_eglInitialize = (void *)dlsym(g_egl, "eglInitialize");
-    p_eglChooseConfig = (void *)dlsym(g_egl, "eglChooseConfig");
-    p_eglCreatePbufferSurface = (void *)dlsym(g_egl, "eglCreatePbufferSurface");
-    p_eglCreateContext = (void *)dlsym(g_egl, "eglCreateContext");
-    p_eglMakeCurrent = (void *)dlsym(g_egl, "eglMakeCurrent");
-    p_eglGetError = (void *)dlsym(g_egl, "eglGetError");
-    p_eglGetCurrentContext = (void *)dlsym(g_egl, "eglGetCurrentContext");
+    p_eglGetPlatformDisplayEXT = (void *)dlsym(g_angle, "eglGetPlatformDisplayEXT");
+    p_eglInitialize = (void *)dlsym(g_angle, "eglInitialize");
+    p_eglChooseConfig = (void *)dlsym(g_angle, "eglChooseConfig");
+    p_eglCreatePbufferSurface = (void *)dlsym(g_angle, "eglCreatePbufferSurface");
+    p_eglCreateContext = (void *)dlsym(g_angle, "eglCreateContext");
+    p_eglMakeCurrent = (void *)dlsym(g_angle, "eglMakeCurrent");
+    p_eglGetError = (void *)dlsym(g_angle, "eglGetError");
+    p_eglGetCurrentContext = (void *)dlsym(g_angle, "eglGetCurrentContext");
     logf_("[VFL ANGLE] EGL syms: getPlatform=%p init=%p choose=%p pbuffer=%p ctx=%p make=%p",
           p_eglGetPlatformDisplayEXT, p_eglInitialize, p_eglChooseConfig,
           p_eglCreatePbufferSurface, p_eglCreateContext, p_eglMakeCurrent);
@@ -156,7 +147,7 @@ int VFLANGLEInit(void) {
     }
     if (g_display == EGL_NO_DISPLAY) {
         /* fallback: eglGetDisplay + ANGLE_DEFAULT_PLATFORM=metal */
-        EGLDisplay (*p_eglGetDisplay)(void *) = (void *)dlsym(g_egl, "eglGetDisplay");
+        EGLDisplay (*p_eglGetDisplay)(void *) = (void *)dlsym(g_angle, "eglGetDisplay");
         if (p_eglGetDisplay) g_display = p_eglGetDisplay(EGL_DEFAULT_DISPLAY);
     }
     logf_("[VFL ANGLE] display=%p (ANGLE_DEFAULT_PLATFORM=metal)", g_display);
@@ -217,21 +208,6 @@ int VFLANGLECall(uint32_t opcode, const void *params, uint32_t plen,
                  void *result, uint32_t *rlen) {
     (void)result; (void)rlen;
     if (!g_ready && VFLANGLEInit() != 0) return -1;
-    /* ANGLE Apple 平台用 pthread TLS；VMM hook 环境下 TLS 可能丢失，
-     * 每次 GL 调用前重新 makeCurrent，确保 GetDisplayTLS() 有效。 */
-    if (g_display && g_context && p_eglMakeCurrent) {
-        if (!p_eglMakeCurrent(g_display, g_surface, g_surface, g_context)) {
-            logf_("[VFL ANGLE] re-makeCurrent failed");
-            return -3;
-        }
-    }
-    /* 诊断：直接读 ANGLE 的全局 context 变量（dlsym 全局符号） */
-    {
-        void **pctx = (void **)dlsym(RTLD_DEFAULT, "gCurrentValidContext");
-        void **pthread_ = (void **)dlsym(RTLD_DEFAULT, "gCurrentThread");
-        logf_("[VFL ANGLE] gValidContext sym=%p val=%p | gCurrentThread sym=%p val=%p",
-              pctx, pctx ? *pctx : NULL, pthread_, pthread_ ? *pthread_ : NULL);
-    }
     switch (opcode) {
         case VFL_GL_CLEAR_COLOR: {
             if (plen < 16 || !p_glClearColor) return -2;
@@ -273,6 +249,5 @@ int VFLANGLECall(uint32_t opcode, const void *params, uint32_t plen,
 
 void VFLANGLEShutdown(void) {
     g_ready = 0;
-    if (g_egl) { dlclose(g_egl); g_egl = NULL; }
     if (g_angle) { dlclose(g_angle); g_angle = NULL; }
 }
