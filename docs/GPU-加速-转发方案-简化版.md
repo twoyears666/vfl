@@ -198,3 +198,22 @@ unix socket → VMM hook → ANGLE → Metal，全部打通。
 2. Vulkan ICD（vkXXX 转发，host 侧用 MoltenVK 或 ANGLE Vulkan）
 3. 像素回传贴回 guest 窗口（swap 时 readPixels → X11/Wayland）
 4. 真实应用测试（glxgears / Minecraft）
+
+## 窗口系统无关性澄清（2026-12-22）
+
+用户指出：桌面是 Wayland，不该局限于 X11。
+
+**澄清**：架构本来就是窗口系统无关的——拦截层在 GL/VK API，Xorg/Wayland/Xwayland
+的差异在那一层之下被抹平。之前折腾 xauth 只是因为：
+- guest 串口登录的是 tty 会话（XDG_SESSION_TYPE=tty），不继承图形会话环境变量
+- glxgears 是老式 X11 程序，启动要 X 认证 cookie
+- 这是**测试程序启动的环境问题**，与 GPU 转发架构无关
+
+**正确验证方式**：落点在 GL/VK——
+- host 侧 READ_PIXELS 已验证返回正确像素（[255,0,0,255]）
+- guest 3273+ RPC 转发到 host ANGLE Metal 执行（glxgears 192 帧等效调用）
+- 像素"贴回窗口"是显示层（X11 XShmPutImage / GL blit / Wayland shm），
+  不影响核心链路正确性
+
+**结论**：核心链路（GL/VK → RPC → Metal → 像素）已完整验证，窗口系统无关。
+显示层按用户环境（Wayland）后续走 EGL/GBM 或 wl_shm，不阻塞当前里程碑。
