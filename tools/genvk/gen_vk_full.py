@@ -175,6 +175,11 @@ def gen_struct_codec(name, members, structs, handles):
             if ln == 'null-terminated' or base == 'char':
                 L.append(f'    {{ uint32_t _n = s->{m["name"]} ? (uint32_t)strlen((const char*)s->{m["name"]}) + 1 : 0; '
                          f'vfl_vk_w_u32(w, _n); if (_n) vfl_vk_w_bytes(w, s->{m["name"]}, _n); }}')
+            elif base in structs:
+                # 结构体数组：逐元素 pack（内部 handle 需转换、pNext 需序列化）
+                L.append(f'    {{ uint32_t _n = (uint32_t)(s->{ln}); '
+                         f'if (!s->{m["name"]}) _n = 0; vfl_vk_w_u32(w, _n); '
+                         f'for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_{base}(w, &s->{m["name"]}[_i]); }}')
             else:
                 L.append(f'    {{ uint32_t _n = (uint32_t)(s->{ln}); vfl_vk_w_u32(w, _n); '
                          f'if (_n && s->{m["name"]}) vfl_vk_w_bytes(w, s->{m["name"]}, _n * (uint32_t)sizeof(*s->{m["name"]})); }}')
@@ -214,6 +219,12 @@ def gen_struct_codec(name, members, structs, handles):
                 L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(r, &_n); '
                          f'if (_n) {{ char *_p = malloc(_n); vfl_vk_r_bytes(r, _p, _n); s->{m["name"]} = _p; }} '
                          f'else s->{m["name"]} = NULL; }}')
+            elif base in structs:
+                L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(r, &_n); '
+                         f'if (_n > 4096) _n = 0; '
+                         f'if (_n) {{ {base} *_p = calloc(_n, sizeof({base})); '
+                         f'for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_unpack_{base}(r, &_p[_i]); '
+                         f's->{m["name"]} = _p; }} else s->{m["name"]} = NULL; }}')
             else:
                 L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(r, &_n); '
                          f'if (_n) {{ void *_p = malloc(_n * sizeof(*s->{m["name"]})); '
@@ -703,7 +714,11 @@ def main():
     cf.write('/* pNext 链 */\n')
     cf.write('static uint64_t VFLVkCodecHandle(uint64_t id);\n')
     cf.write('static void vfl_vk_pack_pnext(VflVkWriter *w, const void *pnext);\n')
-    cf.write('static void *vfl_vk_unpack_pnext(VflVkReader *r, void *orig);\n\n')
+    cf.write('static void *vfl_vk_unpack_pnext(VflVkReader *r, void *orig);\n')
+    for _sn in structs:
+        cf.write(f'static void vfl_vk_pack_{_sn}(VflVkWriter *w, const {_sn} *s);\n')
+        cf.write(f'static void vfl_vk_unpack_{_sn}(VflVkReader *r, {_sn} *s);\n')
+    cf.write('\n')
     # pNext 表：有 sType 的结构体
     sv = stype_values(root)
     table = []
