@@ -22775,6 +22775,9 @@ static uint32_t vfl_vk_pnext_count(const void *pnext) {
     return n;
 }
 static void vfl_vk_pack_pnext(VflVkWriter *w, const void *pnext) {
+    static __thread int _pnext_depth = 0;
+    if (_pnext_depth > 0) { vfl_vk_w_u32(w, 0); return; }
+    _pnext_depth++;
     uint32_t n = vfl_vk_pnext_count(pnext); vfl_vk_w_u32(w, n);
     const uint8_t *cur = (const uint8_t *)pnext;
     for (uint32_t i = 0; i < n; ++i) {
@@ -22783,16 +22786,20 @@ static void vfl_vk_pack_pnext(VflVkWriter *w, const void *pnext) {
         vfl_vk_w_u32(w, st); info->pack(w, cur);
         memcpy(&cur, cur + 8, 8);
     }
+    _pnext_depth--;
 }
 static void *vfl_vk_unpack_pnext(VflVkReader *r, void *orig) {
+    static __thread int _pnext_depth = 0;
     uint32_t n; vfl_vk_r_u32(r, &n);
+    if (_pnext_depth > 0) return NULL;
     if (n > 32) n = 32;
+    _pnext_depth++;
     void *head = NULL, **tail = &head;
     uint8_t *cur_orig = (uint8_t *)orig;
     for (uint32_t i = 0; i < n; ++i) {
         uint32_t st; vfl_vk_r_u32(r, &st);
         const VflVkStructInfo *info = vfl_vk_struct_find(st);
-        if (!info) return head;
+        if (!info) break;
         /* 写回调用方提供的链节点，保持指针不变；无原节点时才分配 */
         void *s = NULL;
         if (cur_orig) { uint32_t ost; memcpy(&ost, cur_orig, 4); if (ost == st) s = cur_orig; }
@@ -22801,5 +22808,6 @@ static void *vfl_vk_unpack_pnext(VflVkReader *r, void *orig) {
         *tail = s; tail = (void **)((uint8_t *)s + 8);
         if (cur_orig) memcpy(&cur_orig, cur_orig + 8, 8);
     }
+    _pnext_depth--;
     return head;
 }
