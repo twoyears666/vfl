@@ -35,11 +35,13 @@ static void vfl_vk_disp_vkGetPhysicalDeviceQueueFamilyProperties(VflVkReader *r,
     uint32_t _pQueueFamilyProperties_n; vfl_vk_r_u32(r, &_pQueueFamilyProperties_n);
     VkQueueFamilyProperties *pQueueFamilyProperties = NULL;
     if (_pQueueFamilyProperties_n) pQueueFamilyProperties = calloc(_pQueueFamilyProperties_n, sizeof(VkQueueFamilyProperties));
+    if (vfl_hook_logf) vfl_hook_logf("[VFL VK] qfam in_n=%u in_cnt=%u arr=%p", _pQueueFamilyProperties_n, _pQueueFamilyPropertyCount_v, (void *)pQueueFamilyProperties);
     void *_fn = VFLVkGenLookup("vkGetPhysicalDeviceQueueFamilyProperties");
     VkResult _ret = VK_SUCCESS;
     if (_fn) ((void(*)(VkPhysicalDevice, uint32_t*, VkQueueFamilyProperties*))_fn)(physicalDevice, pQueueFamilyPropertyCount, pQueueFamilyProperties); else VFLVkLogMissing("vkGetPhysicalDeviceQueueFamilyProperties");
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pQueueFamilyPropertyCount) vfl_vk_w_bytes(w, pQueueFamilyPropertyCount, (uint32_t)sizeof(*pQueueFamilyPropertyCount));
+    if (vfl_hook_logf) vfl_hook_logf("[VFL VK] qfam out_cnt=%u arr=%p cap=%u", _pQueueFamilyPropertyCount_v, (void *)pQueueFamilyProperties, w->cap);
     { uint32_t _n = (uint32_t)((*pQueueFamilyPropertyCount)); if (_n > _pQueueFamilyProperties_n) _n = _pQueueFamilyProperties_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkQueueFamilyProperties(w, &pQueueFamilyProperties[_i]); }
 }
 static void vfl_vk_disp_vkGetPhysicalDeviceMemoryProperties(VflVkReader *r, VflVkWriter *w) {
