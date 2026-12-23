@@ -735,6 +735,8 @@ static const VFLVkEntry g_instance_entries[] = {
     { "vkCreateDevice",                    VFL_VK_FN(vkCreateDevice),                    VFL_VK_CREATE_DEVICE },
     { "vkMapMemory",                       VFL_VK_FN(vkMapMemory),                       0 },
     { "vkUnmapMemory",                     VFL_VK_FN(vkUnmapMemory),                     0 },
+    { "vkMapMemory",                       VFL_VK_FN(vkMapMemory),                       0 },
+    { "vkUnmapMemory",                     VFL_VK_FN(vkUnmapMemory),                     0 },
     { "vkDestroyDevice",                   VFL_VK_FN(vkDestroyDevice),                   VFL_VK_DESTROY_DEVICE },
     { "vkGetDeviceQueue",                  VFL_VK_FN(vkGetDeviceQueue),                  VFL_VK_GET_DEVICE_QUEUE },
     { "vkDeviceWaitIdle",                  VFL_VK_FN(vkDeviceWaitIdle),                  VFL_VK_DEVICE_WAIT_IDLE },

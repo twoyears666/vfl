@@ -577,7 +577,18 @@ static int op_map_memory(const uint8_t *p, uint32_t n) {
     VkDeviceMemory mem = (VkDeviceMemory)mirror_get(mem_id, 0);
     if (vfl_hook_logf) vfl_hook_logf("[VFL VK] mapMem id=%llu host=%p pMap=%p",
         (unsigned long long)mem_id, (void *)mem, (void *)p_vkMapMemory);
-    if (!mem) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+    if (!mem) {
+        if (vfl_hook_logf) {
+            vfl_hook_logf("[VFL VK] mapMem MISS id=%llu, dumping mirror:",
+                          (unsigned long long)mem_id);
+            for (uint32_t i = 0; i < MIRROR_CAP; ++i)
+                if (g_mirror[i].id)
+                    vfl_hook_logf("  mirror[%u] id=%llu type=%u host=%p", i,
+                                  (unsigned long long)g_mirror[i].id,
+                                  g_mirror[i].type, (void *)g_mirror[i].host);
+        }
+        return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+    }
     void *ptr = NULL;
     VkResult r = p_vkMapMemory(g_device, mem, off, size, 0, &ptr);
     if (vfl_hook_logf) vfl_hook_logf("[VFL VK] mapMem result=%d ptr=%p", (int)r, ptr);

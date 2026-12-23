@@ -438,7 +438,7 @@ VkResult VKAPI vkAllocateMemory(VkDevice device,
     if (st != 0) { vfl_vk_handle_release(mem); return vk_from_status(st); }
     vfl_vk_handle_mark_valid(mem);
     *pMemory = mem;
-    fprintf(stderr, "[DIAG] alloc mem=%llu size=%llu\n", (unsigned long long)mem, (unsigned long long)size);
+    fprintf(stderr, "[DIAG] alloc mem=%llu size=%llu\n", (unsigned long long)mem, (unsigned long long)pAllocateInfo->allocationSize);
     return VK_SUCCESS;
 }
 
