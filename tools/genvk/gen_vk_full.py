@@ -175,7 +175,7 @@ def gen_struct_codec(name, members, structs, handles):
             if ln == 'null-terminated' or base == 'char':
                 L.append(f'    {{ uint32_t _n = s->{m["name"]} ? (uint32_t)strlen((const char*)s->{m["name"]}) + 1 : 0; '
                          f'vfl_vk_w_u32(w, _n); if (_n) vfl_vk_w_bytes(w, s->{m["name"]}, _n); }}')
-            elif base in structs:
+            elif base in structs and m['stars'] == 1:
                 # 结构体数组：逐元素 pack（内部 handle 需转换、pNext 需序列化）
                 L.append(f'    {{ uint32_t _n = (uint32_t)(s->{ln}); '
                          f'if (!s->{m["name"]}) _n = 0; vfl_vk_w_u32(w, _n); '
@@ -219,7 +219,7 @@ def gen_struct_codec(name, members, structs, handles):
                 L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(r, &_n); '
                          f'if (_n) {{ char *_p = malloc(_n); vfl_vk_r_bytes(r, _p, _n); s->{m["name"]} = _p; }} '
                          f'else s->{m["name"]} = NULL; }}')
-            elif base in structs:
+            elif base in structs and m['stars'] == 1:
                 L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(r, &_n); '
                          f'if (_n > 4096) _n = 0; '
                          f'if (_n) {{ {base} *_p = calloc(_n, sizeof({base})); '

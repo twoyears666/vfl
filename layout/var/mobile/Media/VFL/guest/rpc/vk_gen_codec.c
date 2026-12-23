@@ -13126,7 +13126,7 @@ static void vfl_vk_pack_VkAccelerationStructureBuildGeometryInfoKHR(VflVkWriter 
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
     { uint32_t _n = (uint32_t)(s->geometryCount); if (!s->pGeometries) _n = 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkAccelerationStructureGeometryKHR(w, &s->pGeometries[_i]); }
-    { uint32_t _n = (uint32_t)(s->geometryCount); if (!s->ppGeometries) _n = 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkAccelerationStructureGeometryKHR(w, &s->ppGeometries[_i]); }
+    { uint32_t _n = (uint32_t)(s->geometryCount); vfl_vk_w_u32(w, _n); if (_n && s->ppGeometries) vfl_vk_w_bytes(w, s->ppGeometries, _n * (uint32_t)sizeof(*s->ppGeometries)); }
 }
 
 static void vfl_vk_unpack_VkAccelerationStructureBuildGeometryInfoKHR(VflVkReader *r, VkAccelerationStructureBuildGeometryInfoKHR *s) {
@@ -13136,7 +13136,7 @@ static void vfl_vk_unpack_VkAccelerationStructureBuildGeometryInfoKHR(VflVkReade
     s->dstAccelerationStructure = (VkAccelerationStructureKHR)VFLVkCodecHandle((uint64_t)s->dstAccelerationStructure);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 4096) _n = 0; if (_n) { VkAccelerationStructureGeometryKHR *_p = calloc(_n, sizeof(VkAccelerationStructureGeometryKHR)); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_unpack_VkAccelerationStructureGeometryKHR(r, &_p[_i]); s->pGeometries = _p; } else s->pGeometries = NULL; }
-    { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 4096) _n = 0; if (_n) { VkAccelerationStructureGeometryKHR *_p = calloc(_n, sizeof(VkAccelerationStructureGeometryKHR)); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_unpack_VkAccelerationStructureGeometryKHR(r, &_p[_i]); s->ppGeometries = _p; } else s->ppGeometries = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->ppGeometries)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->ppGeometries)); s->ppGeometries = _p; } else s->ppGeometries = NULL; }
 }
 static void vfl_vk_pack_VkAccelerationStructureBuildRangeInfoKHR(VflVkWriter *w, const VkAccelerationStructureBuildRangeInfoKHR *s) {
     vfl_vk_w_bytes(w, s, (uint32_t)sizeof(*s));
@@ -17354,7 +17354,7 @@ static void vfl_vk_pack_VkMicromapBuildInfoEXT(VflVkWriter *w, const VkMicromapB
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
     { uint32_t _n = (uint32_t)(s->usageCountsCount); if (!s->pUsageCounts) _n = 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkMicromapUsageEXT(w, &s->pUsageCounts[_i]); }
-    { uint32_t _n = (uint32_t)(s->usageCountsCount); if (!s->ppUsageCounts) _n = 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkMicromapUsageEXT(w, &s->ppUsageCounts[_i]); }
+    { uint32_t _n = (uint32_t)(s->usageCountsCount); vfl_vk_w_u32(w, _n); if (_n && s->ppUsageCounts) vfl_vk_w_bytes(w, s->ppUsageCounts, _n * (uint32_t)sizeof(*s->ppUsageCounts)); }
 }
 
 static void vfl_vk_unpack_VkMicromapBuildInfoEXT(VflVkReader *r, VkMicromapBuildInfoEXT *s) {
@@ -17363,7 +17363,7 @@ static void vfl_vk_unpack_VkMicromapBuildInfoEXT(VflVkReader *r, VkMicromapBuild
     s->dstMicromap = (VkMicromapEXT)VFLVkCodecHandle((uint64_t)s->dstMicromap);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 4096) _n = 0; if (_n) { VkMicromapUsageEXT *_p = calloc(_n, sizeof(VkMicromapUsageEXT)); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_unpack_VkMicromapUsageEXT(r, &_p[_i]); s->pUsageCounts = _p; } else s->pUsageCounts = NULL; }
-    { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 4096) _n = 0; if (_n) { VkMicromapUsageEXT *_p = calloc(_n, sizeof(VkMicromapUsageEXT)); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_unpack_VkMicromapUsageEXT(r, &_p[_i]); s->ppUsageCounts = _p; } else s->ppUsageCounts = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->ppUsageCounts)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->ppUsageCounts)); s->ppUsageCounts = _p; } else s->ppUsageCounts = NULL; }
 }
 static void vfl_vk_pack_VkAccelerationStructureGeometryMicromapDataKHR(VflVkWriter *w, const VkAccelerationStructureGeometryMicromapDataKHR *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -17371,7 +17371,7 @@ static void vfl_vk_pack_VkAccelerationStructureGeometryMicromapDataKHR(VflVkWrit
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
     { uint32_t _n = (uint32_t)(s->usageCountsCount); if (!s->pUsageCounts) _n = 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkMicromapUsageKHR(w, &s->pUsageCounts[_i]); }
-    { uint32_t _n = (uint32_t)(s->usageCountsCount); if (!s->ppUsageCounts) _n = 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkMicromapUsageKHR(w, &s->ppUsageCounts[_i]); }
+    { uint32_t _n = (uint32_t)(s->usageCountsCount); vfl_vk_w_u32(w, _n); if (_n && s->ppUsageCounts) vfl_vk_w_bytes(w, s->ppUsageCounts, _n * (uint32_t)sizeof(*s->ppUsageCounts)); }
 }
 
 static void vfl_vk_unpack_VkAccelerationStructureGeometryMicromapDataKHR(VflVkReader *r, VkAccelerationStructureGeometryMicromapDataKHR *s) {
@@ -17379,7 +17379,7 @@ static void vfl_vk_unpack_VkAccelerationStructureGeometryMicromapDataKHR(VflVkRe
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 4096) _n = 0; if (_n) { VkMicromapUsageKHR *_p = calloc(_n, sizeof(VkMicromapUsageKHR)); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_unpack_VkMicromapUsageKHR(r, &_p[_i]); s->pUsageCounts = _p; } else s->pUsageCounts = NULL; }
-    { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 4096) _n = 0; if (_n) { VkMicromapUsageKHR *_p = calloc(_n, sizeof(VkMicromapUsageKHR)); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_unpack_VkMicromapUsageKHR(r, &_p[_i]); s->ppUsageCounts = _p; } else s->ppUsageCounts = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->ppUsageCounts)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->ppUsageCounts)); s->ppUsageCounts = _p; } else s->ppUsageCounts = NULL; }
 }
 static void vfl_vk_pack_VkMicromapCreateInfoEXT(VflVkWriter *w, const VkMicromapCreateInfoEXT *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -17555,7 +17555,7 @@ static void vfl_vk_pack_VkAccelerationStructureTrianglesOpacityMicromapEXT(VflVk
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
     { uint32_t _n = (uint32_t)(s->usageCountsCount); if (!s->pUsageCounts) _n = 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkMicromapUsageEXT(w, &s->pUsageCounts[_i]); }
-    { uint32_t _n = (uint32_t)(s->usageCountsCount); if (!s->ppUsageCounts) _n = 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkMicromapUsageEXT(w, &s->ppUsageCounts[_i]); }
+    { uint32_t _n = (uint32_t)(s->usageCountsCount); vfl_vk_w_u32(w, _n); if (_n && s->ppUsageCounts) vfl_vk_w_bytes(w, s->ppUsageCounts, _n * (uint32_t)sizeof(*s->ppUsageCounts)); }
 }
 
 static void vfl_vk_unpack_VkAccelerationStructureTrianglesOpacityMicromapEXT(VflVkReader *r, VkAccelerationStructureTrianglesOpacityMicromapEXT *s) {
@@ -17564,7 +17564,7 @@ static void vfl_vk_unpack_VkAccelerationStructureTrianglesOpacityMicromapEXT(Vfl
     s->micromap = (VkMicromapEXT)VFLVkCodecHandle((uint64_t)s->micromap);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 4096) _n = 0; if (_n) { VkMicromapUsageEXT *_p = calloc(_n, sizeof(VkMicromapUsageEXT)); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_unpack_VkMicromapUsageEXT(r, &_p[_i]); s->pUsageCounts = _p; } else s->pUsageCounts = NULL; }
-    { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 4096) _n = 0; if (_n) { VkMicromapUsageEXT *_p = calloc(_n, sizeof(VkMicromapUsageEXT)); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_unpack_VkMicromapUsageEXT(r, &_p[_i]); s->ppUsageCounts = _p; } else s->ppUsageCounts = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->ppUsageCounts)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->ppUsageCounts)); s->ppUsageCounts = _p; } else s->ppUsageCounts = NULL; }
 }
 static void vfl_vk_pack_VkPipelinePropertiesIdentifierEXT(VflVkWriter *w, const VkPipelinePropertiesIdentifierEXT *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
