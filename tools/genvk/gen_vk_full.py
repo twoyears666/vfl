@@ -606,18 +606,37 @@ def main():
                 ne = ty.find('name')
                 if ne is not None and ne.text:
                     enums.add(ne.text)
-    known = set(structs) | set(handles) | enums | {
+    # vk.xml 里所有类型名（含 bitmask/typedef，如 VkMemoryMapFlags）
+    all_types = set()
+    for ty in root.find('types'):
+        nm = ty.get('name')
+        if not nm:
+            ne = ty.find('name')
+            nm = ne.text if ne is not None and ne.text else None
+        if nm:
+            all_types.add(nm)
+    known = set(structs) | set(handles) | enums | all_types | {
         'void', 'char', 'uint8_t', 'uint16_t', 'uint32_t', 'uint64_t', 'int32_t', 'int64_t',
         'size_t', 'float', 'double', 'int', 'unsigned', 'long', 'VkBool32', 'VkResult',
         'VkDeviceSize', 'VkSampleCountFlags', 'VkFlags', 'VkStructureType', 'PFN_vkVoidFunction',
         'VkClearColorValue', 'VkClearDepthStencilValue', 'VkClearValue',
     }
+    ht_ok = open(header_path0, errors='ignore').read() if os.path.exists(header_path0) else ''
+    basic = {'void', 'char', 'uint8_t', 'uint16_t', 'uint32_t', 'uint64_t', 'int32_t',
+             'int64_t', 'size_t', 'float', 'double', 'int', 'unsigned', 'long',
+             'VkBool32', 'VkResult', 'VkDeviceSize', 'VkSampleCountFlags', 'VkFlags',
+             'VkStructureType', 'PFN_vkVoidFunction', 'VkClearColorValue',
+             'VkClearDepthStencilValue', 'VkClearValue'}
     def cmd_ok(c):
         for p in c['params']:
             b = p['base']
-            if b and b not in known and b not in ('void',):
+            if not b:
+                continue
+            if b in basic:
+                continue
+            if b not in known:
                 return False
-            if p['stars'] == 0 and b not in known:
+            if b not in ht_ok:   # 平台头（Android/Wayland/X11）里的类型
                 return False
         return True
     cmds = [c for c in cmds if cmd_ok(c)]
