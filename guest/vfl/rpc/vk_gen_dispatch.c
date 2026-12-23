@@ -2394,10 +2394,11 @@ static void vfl_vk_disp_vkGetDeviceQueue2(VflVkReader *r, VflVkWriter *w) {
     VkDeviceQueueInfo2 pQueueInfo; memset(&pQueueInfo, 0, sizeof(pQueueInfo));
     if (_pQueueInfo_present) vfl_vk_unpack_VkDeviceQueueInfo2(r, &pQueueInfo);
     uint64_t _pQueue_id = 0; vfl_vk_r_u64(r, &_pQueue_id);
-    VkQueue pQueue = (VkQueue)VFLVkMirrorGet(_pQueue_id);
-    void *_fn = VFLVkGenLookup("vkGetDeviceQueue2");
+    VkQueue pQueue = (VkQueue)0;
+    void *_fn = VFLVkGenLookup("vkGetDeviceQueue");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, const VkDeviceQueueInfo2*, VkQueue*))_fn)(device, &pQueueInfo, &pQueue); else VFLVkLogMissing("vkGetDeviceQueue2");
+    if (_fn) ((void(*)(VkDevice, uint32_t, uint32_t, VkQueue*))_fn)(device, pQueueInfo.queueFamilyIndex, pQueueInfo.queueIndex, &pQueue); else VFLVkLogMissing("vkGetDeviceQueue2");
+    VFLVkMirrorPut(_pQueue_id, (uint64_t)pQueue);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 0);
 }

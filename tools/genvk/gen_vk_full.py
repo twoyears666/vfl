@@ -495,6 +495,19 @@ def gen_host_cmd(cmd, structs, handles):
     if ret == 'VkResult':
         L.append(f'    if ((int)_ret < 0) VFLVkLogError("{name}", (int)_ret);')
     # 特殊钩子：GetPhysicalDeviceProperties2 后补 guest virtio-gpu 的 DRM 信息
+    if name == 'vkGetDeviceQueue2':
+        # MoltenVK 的 vkGetDeviceQueue2 在 iOS 上崩溃，转成已验证的 vkGetDeviceQueue(1.0)
+        s2 = '\n'.join(L)
+        s2 = s2.replace(
+            'VFLVkGenLookup("vkGetDeviceQueue2")',
+            'VFLVkGenLookup("vkGetDeviceQueue")')
+        s2 = s2.replace(
+            '((void(*)(VkDevice, const VkDeviceQueueInfo2*, VkQueue*))_fn)(device, &pQueueInfo, &pQueue)',
+            '((void(*)(VkDevice, uint32_t, uint32_t, VkQueue*))_fn)(device, pQueueInfo.queueFamilyIndex, pQueueInfo.queueIndex, &pQueue)')
+        s2 = s2.replace('VkQueue pQueue = (VkQueue)VFLVkMirrorGet(_pQueue_id);',
+                        'VkQueue pQueue = (VkQueue)0;')
+        L = s2.split('\n')
+        L.append('    VFLVkMirrorPut(_pQueue_id, (uint64_t)pQueue);')
     if name == 'vkGetPhysicalDeviceProperties2':
         # MoltenVK 可能改写 pNext 链，先保存再恢复后打补丁
         s2 = '\n'.join(L)
