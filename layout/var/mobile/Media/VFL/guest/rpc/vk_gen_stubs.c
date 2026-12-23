@@ -14,6 +14,19 @@ static uint64_t VFLVkCodecHandle(uint64_t id) { return id; }
 
 #include "vk_gen_codec.c"
 
+void vkGetPhysicalDeviceMemoryProperties(VkPhysicalDevice physicalDevice, VkPhysicalDeviceMemoryProperties* pMemoryProperties) {
+    uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
+    vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
+    vfl_vk_w_u32(&w, pMemoryProperties ? 1 : 0);
+    if (pMemoryProperties) vfl_vk_pack_VkPhysicalDeviceMemoryProperties(&w, pMemoryProperties);
+    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
+    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetPhysicalDeviceMemoryProperties, _buf, w.off, _res, &_rlen);
+    if (_st != 0) return (void)_st;
+    VflVkReader r = { _res, 0, _rlen };
+    VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
+    { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pMemoryProperties) vfl_vk_unpack_VkPhysicalDeviceMemoryProperties(&r, pMemoryProperties); }
+    (void)_ret;
+}
 VkResult vkEnumerateDeviceLayerProperties(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkLayerProperties* pProperties) {
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
@@ -4287,6 +4300,7 @@ VkResult vkCreateAccelerationStructure2KHR(VkDevice device, const VkAcceleration
 }
 typedef struct { const char *name; void *fn; } VFLVkGenEntry;
 const VFLVkGenEntry g_vk_gen_entries[] = {
+    { "vkGetPhysicalDeviceMemoryProperties", (void *)vkGetPhysicalDeviceMemoryProperties },
     { "vkEnumerateDeviceLayerProperties", (void *)vkEnumerateDeviceLayerProperties },
     { "vkFlushMappedMemoryRanges", (void *)vkFlushMappedMemoryRanges },
     { "vkInvalidateMappedMemoryRanges", (void *)vkInvalidateMappedMemoryRanges },

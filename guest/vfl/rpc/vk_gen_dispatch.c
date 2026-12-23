@@ -15,6 +15,18 @@ void VFLVkPatchDrmProps(void *pNext);
 void VFLVkMirrorPut(uint64_t id, uint64_t host);
 static uint64_t VFLVkCodecHandle(uint64_t id) { return VFLVkMirrorGet(id); }
 
+static void vfl_vk_disp_vkGetPhysicalDeviceMemoryProperties(VflVkReader *r, VflVkWriter *w) {
+    uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
+    VkPhysicalDevice physicalDevice = (VkPhysicalDevice)VFLVkMirrorGet(_physicalDevice_id);
+    uint32_t _pMemoryProperties_present; vfl_vk_r_u32(r, &_pMemoryProperties_present);
+    VkPhysicalDeviceMemoryProperties pMemoryProperties; memset(&pMemoryProperties, 0, sizeof(pMemoryProperties));
+    if (_pMemoryProperties_present) vfl_vk_unpack_VkPhysicalDeviceMemoryProperties(r, &pMemoryProperties);
+    void *_fn = VFLVkGenLookup("vkGetPhysicalDeviceMemoryProperties");
+    VkResult _ret = VK_SUCCESS;
+    if (_fn) ((void(*)(VkPhysicalDevice, VkPhysicalDeviceMemoryProperties*))_fn)(physicalDevice, &pMemoryProperties); else VFLVkLogMissing("vkGetPhysicalDeviceMemoryProperties");
+    vfl_vk_w_u32(w, (uint32_t)_ret);
+    vfl_vk_w_u32(w, 1); vfl_vk_pack_VkPhysicalDeviceMemoryProperties(w, &pMemoryProperties);
+}
 static void vfl_vk_disp_vkEnumerateDeviceLayerProperties(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
     VkPhysicalDevice physicalDevice = (VkPhysicalDevice)VFLVkMirrorGet(_physicalDevice_id);
@@ -4357,6 +4369,7 @@ static void vfl_vk_disp_vkCreateAccelerationStructure2KHR(VflVkReader *r, VflVkW
 }
 typedef void (*VFLVkGenDispFn)(VflVkReader *, VflVkWriter *);
 const VFLVkGenDispFn g_vk_gen_dispatch[] = {
+    vfl_vk_disp_vkGetPhysicalDeviceMemoryProperties,
     vfl_vk_disp_vkEnumerateDeviceLayerProperties,
     vfl_vk_disp_vkFlushMappedMemoryRanges,
     vfl_vk_disp_vkInvalidateMappedMemoryRanges,

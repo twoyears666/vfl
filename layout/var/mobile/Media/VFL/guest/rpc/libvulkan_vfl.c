@@ -195,20 +195,6 @@ void VKAPI vkGetPhysicalDeviceQueueFamilyProperties(
     *pQueueFamilyPropertyCount = 1;
 }
 
-void VKAPI vkGetPhysicalDeviceMemoryProperties(
-        VkPhysicalDevice physicalDevice,
-        VkPhysicalDeviceMemoryProperties *pMemoryProperties) {
-    (void)physicalDevice;
-    if (!pMemoryProperties) return;
-    memset(pMemoryProperties, 0, sizeof(*pMemoryProperties));
-    pMemoryProperties->memoryTypeCount = 1;
-    pMemoryProperties->memoryTypes[0].propertyFlags =
-        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT |
-        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-    pMemoryProperties->memoryTypes[0].heapIndex = 0;
-    pMemoryProperties->memoryHeapCount = 1;
-    pMemoryProperties->memoryHeaps[0].size = 256ULL * 1024 * 1024;
-}
 
 void VKAPI vkGetPhysicalDeviceFeatures(VkPhysicalDevice physicalDevice,
                                        VkPhysicalDeviceFeatures *pFeatures) {
@@ -752,7 +738,6 @@ static const VFLVkEntry g_instance_entries[] = {
     { "vkEnumeratePhysicalDevices",        VFL_VK_FN(vkEnumeratePhysicalDevices),        VFL_VK_ENUM_PHYSICAL_DEVICES },
     { "vkGetPhysicalDeviceProperties",     VFL_VK_FN(vkGetPhysicalDeviceProperties),     VFL_VK_GET_PHYSICAL_DEVICE_PROPERTIES },
     { "vkGetPhysicalDeviceQueueFamilyProperties", VFL_VK_FN(vkGetPhysicalDeviceQueueFamilyProperties), VFL_VK_GET_QUEUE_FAMILY_PROPERTIES },
-    { "vkGetPhysicalDeviceMemoryProperties", VFL_VK_FN(vkGetPhysicalDeviceMemoryProperties), VFL_VK_GET_MEMORY_PROPERTIES },
     { "vkGetPhysicalDeviceFeatures",       VFL_VK_FN(vkGetPhysicalDeviceFeatures),       VFL_VK_GET_PHYSICAL_DEVICE_FEATURES },
     { "vkGetPhysicalDeviceFormatProperties", VFL_VK_FN(vkGetPhysicalDeviceFormatProperties), 0 },
     { "vkGetPhysicalDeviceImageFormatProperties", VFL_VK_FN(vkGetPhysicalDeviceImageFormatProperties), 0 },
