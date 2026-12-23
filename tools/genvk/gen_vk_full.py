@@ -204,8 +204,10 @@ def gen_struct_codec(name, members, structs, handles):
                          f'if (!s->{m["name"]}) _n = 0; vfl_vk_w_u32(w, _n); '
                          f'for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_{base}(w, &s->{m["name"]}[_i]); }}')
             else:
-                L.append(f'    {{ uint32_t _n = (uint32_t)(s->{ln}); vfl_vk_w_u32(w, _n); '
-                         f'if (_n && s->{m["name"]}) vfl_vk_w_bytes(w, s->{m["name"]}, _n * (uint32_t)sizeof(*s->{m["name"]})); }}')
+                # 指针为 NULL 时必须写 0 个元素（否则 host 驱动写入新 count 而
+                # 没有元素数据，guest 端读流会失步）
+                L.append(f'    {{ uint32_t _n = s->{m["name"]} ? (uint32_t)(s->{ln}) : 0; vfl_vk_w_u32(w, _n); '
+                         f'if (_n) vfl_vk_w_bytes(w, s->{m["name"]}, _n * (uint32_t)sizeof(*s->{m["name"]})); }}')
         elif base == 'char':
             L.append(f'    {{ uint32_t _n = s->{m["name"]} ? (uint32_t)strlen((const char*)s->{m["name"]}) + 1 : 0; '
                      f'vfl_vk_w_u32(w, _n); if (_n) vfl_vk_w_bytes(w, s->{m["name"]}, _n); }}')
@@ -243,7 +245,7 @@ def gen_struct_codec(name, members, structs, handles):
         elif m['len']:
             ln = m['len']
             if ln == 'null-terminated' or base == 'char':
-                L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(r, &_n); '
+                L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 65536) _n = 0; '
                          f'if (_n) {{ char *_p = malloc(_n); vfl_vk_r_bytes(r, _p, _n); s->{m["name"]} = _p; }} '
                          f'else s->{m["name"]} = NULL; }}')
             elif base in handles:
@@ -260,7 +262,7 @@ def gen_struct_codec(name, members, structs, handles):
                          f'for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_unpack_{base}(r, &_p[_i]); '
                          f's->{m["name"]} = _p; }} else s->{m["name"]} = NULL; }}')
             else:
-                L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(r, &_n); '
+                L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 65536) _n = 0; '
                          f'if (_n) {{ void *_p = malloc(_n * sizeof(*s->{m["name"]})); '
                          f'vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->{m["name"]})); s->{m["name"]} = _p; }} '
                          f'else s->{m["name"]} = NULL; }}')
