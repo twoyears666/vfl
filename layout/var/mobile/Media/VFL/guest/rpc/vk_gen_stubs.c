@@ -9,6 +9,8 @@
 int vfl_vk_gen_call(uint32_t opcode, const void *params, uint32_t plen, void *result, uint32_t *rlen) {
     return vfl_vk_rpc_call(opcode, params, plen, result, rlen);
 }
+/* guest 侧 codec 的 handle 字段原样保留（ID 已在 guest 侧）；host 侧转换为真实 handle */
+static uint64_t VFLVkCodecHandle(uint64_t id) { return id; }
 
 #include "vk_gen_codec.c"
 

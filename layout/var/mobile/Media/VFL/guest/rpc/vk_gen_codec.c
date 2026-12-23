@@ -3,6 +3,7 @@
 #include "vulkan_core.h"
 
 /* pNext 链 */
+static uint64_t VFLVkCodecHandle(uint64_t id);
 static void vfl_vk_pack_pnext(VflVkWriter *w, const void *pnext);
 static void *vfl_vk_unpack_pnext(VflVkReader *r, void *orig);
 
@@ -231,6 +232,7 @@ static void vfl_vk_pack_VkMappedMemoryRange(VflVkWriter *w, const VkMappedMemory
 static void vfl_vk_unpack_VkMappedMemoryRange(VflVkReader *r, VkMappedMemoryRange *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->memory = (VkDeviceMemory)VFLVkCodecHandle((uint64_t)s->memory);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkFormatProperties(VflVkWriter *w, const VkFormatProperties *s) {
@@ -253,6 +255,7 @@ static void vfl_vk_pack_VkDescriptorBufferInfo(VflVkWriter *w, const VkDescripto
 
 static void vfl_vk_unpack_VkDescriptorBufferInfo(VflVkReader *r, VkDescriptorBufferInfo *s) {
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->buffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->buffer);
 }
 static void vfl_vk_pack_VkDescriptorImageInfo(VflVkWriter *w, const VkDescriptorImageInfo *s) {
     vfl_vk_w_bytes(w, s, (uint32_t)sizeof(*s));
@@ -260,6 +263,8 @@ static void vfl_vk_pack_VkDescriptorImageInfo(VflVkWriter *w, const VkDescriptor
 
 static void vfl_vk_unpack_VkDescriptorImageInfo(VflVkReader *r, VkDescriptorImageInfo *s) {
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->sampler = (VkSampler)VFLVkCodecHandle((uint64_t)s->sampler);
+    s->imageView = (VkImageView)VFLVkCodecHandle((uint64_t)s->imageView);
 }
 static void vfl_vk_pack_VkWriteDescriptorSet(VflVkWriter *w, const VkWriteDescriptorSet *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -274,6 +279,7 @@ static void vfl_vk_pack_VkWriteDescriptorSet(VflVkWriter *w, const VkWriteDescri
 static void vfl_vk_unpack_VkWriteDescriptorSet(VflVkReader *r, VkWriteDescriptorSet *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->dstSet = (VkDescriptorSet)VFLVkCodecHandle((uint64_t)s->dstSet);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pImageInfo)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pImageInfo)); s->pImageInfo = _p; } else s->pImageInfo = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pBufferInfo)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pBufferInfo)); s->pBufferInfo = _p; } else s->pBufferInfo = NULL; }
@@ -289,6 +295,8 @@ static void vfl_vk_pack_VkCopyDescriptorSet(VflVkWriter *w, const VkCopyDescript
 static void vfl_vk_unpack_VkCopyDescriptorSet(VflVkReader *r, VkCopyDescriptorSet *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->srcSet = (VkDescriptorSet)VFLVkCodecHandle((uint64_t)s->srcSet);
+    s->dstSet = (VkDescriptorSet)VFLVkCodecHandle((uint64_t)s->dstSet);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkBufferCreateInfo(VflVkWriter *w, const VkBufferCreateInfo *s) {
@@ -315,6 +323,7 @@ static void vfl_vk_pack_VkBufferViewCreateInfo(VflVkWriter *w, const VkBufferVie
 static void vfl_vk_unpack_VkBufferViewCreateInfo(VflVkReader *r, VkBufferViewCreateInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->buffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->buffer);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkImageSubresource(VflVkWriter *w, const VkImageSubresource *s) {
@@ -360,6 +369,7 @@ static void vfl_vk_pack_VkBufferMemoryBarrier(VflVkWriter *w, const VkBufferMemo
 static void vfl_vk_unpack_VkBufferMemoryBarrier(VflVkReader *r, VkBufferMemoryBarrier *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->buffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->buffer);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkImageMemoryBarrier(VflVkWriter *w, const VkImageMemoryBarrier *s) {
@@ -372,6 +382,7 @@ static void vfl_vk_pack_VkImageMemoryBarrier(VflVkWriter *w, const VkImageMemory
 static void vfl_vk_unpack_VkImageMemoryBarrier(VflVkReader *r, VkImageMemoryBarrier *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->image = (VkImage)VFLVkCodecHandle((uint64_t)s->image);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkImageCreateInfo(VflVkWriter *w, const VkImageCreateInfo *s) {
@@ -405,6 +416,7 @@ static void vfl_vk_pack_VkImageViewCreateInfo(VflVkWriter *w, const VkImageViewC
 static void vfl_vk_unpack_VkImageViewCreateInfo(VflVkReader *r, VkImageViewCreateInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->image = (VkImage)VFLVkCodecHandle((uint64_t)s->image);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkBufferCopy(VflVkWriter *w, const VkBufferCopy *s) {
@@ -420,6 +432,7 @@ static void vfl_vk_pack_VkSparseMemoryBind(VflVkWriter *w, const VkSparseMemoryB
 
 static void vfl_vk_unpack_VkSparseMemoryBind(VflVkReader *r, VkSparseMemoryBind *s) {
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->memory = (VkDeviceMemory)VFLVkCodecHandle((uint64_t)s->memory);
 }
 static void vfl_vk_pack_VkSparseImageMemoryBind(VflVkWriter *w, const VkSparseImageMemoryBind *s) {
     vfl_vk_w_bytes(w, s, (uint32_t)sizeof(*s));
@@ -427,6 +440,7 @@ static void vfl_vk_pack_VkSparseImageMemoryBind(VflVkWriter *w, const VkSparseIm
 
 static void vfl_vk_unpack_VkSparseImageMemoryBind(VflVkReader *r, VkSparseImageMemoryBind *s) {
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->memory = (VkDeviceMemory)VFLVkCodecHandle((uint64_t)s->memory);
 }
 static void vfl_vk_pack_VkSparseBufferMemoryBindInfo(VflVkWriter *w, const VkSparseBufferMemoryBindInfo *s) {
     vfl_vk_w_bytes(w, s, (uint32_t)sizeof(*s));
@@ -435,6 +449,7 @@ static void vfl_vk_pack_VkSparseBufferMemoryBindInfo(VflVkWriter *w, const VkSpa
 
 static void vfl_vk_unpack_VkSparseBufferMemoryBindInfo(VflVkReader *r, VkSparseBufferMemoryBindInfo *s) {
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->buffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->buffer);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pBinds)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pBinds)); s->pBinds = _p; } else s->pBinds = NULL; }
 }
 static void vfl_vk_pack_VkSparseImageOpaqueMemoryBindInfo(VflVkWriter *w, const VkSparseImageOpaqueMemoryBindInfo *s) {
@@ -444,6 +459,7 @@ static void vfl_vk_pack_VkSparseImageOpaqueMemoryBindInfo(VflVkWriter *w, const 
 
 static void vfl_vk_unpack_VkSparseImageOpaqueMemoryBindInfo(VflVkReader *r, VkSparseImageOpaqueMemoryBindInfo *s) {
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->image = (VkImage)VFLVkCodecHandle((uint64_t)s->image);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pBinds)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pBinds)); s->pBinds = _p; } else s->pBinds = NULL; }
 }
 static void vfl_vk_pack_VkSparseImageMemoryBindInfo(VflVkWriter *w, const VkSparseImageMemoryBindInfo *s) {
@@ -453,6 +469,7 @@ static void vfl_vk_pack_VkSparseImageMemoryBindInfo(VflVkWriter *w, const VkSpar
 
 static void vfl_vk_unpack_VkSparseImageMemoryBindInfo(VflVkReader *r, VkSparseImageMemoryBindInfo *s) {
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->image = (VkImage)VFLVkCodecHandle((uint64_t)s->image);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pBinds)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pBinds)); s->pBinds = _p; } else s->pBinds = NULL; }
 }
 static void vfl_vk_pack_VkBindSparseInfo(VflVkWriter *w, const VkBindSparseInfo *s) {
@@ -528,6 +545,7 @@ static void vfl_vk_pack_VkCopyMemoryToImageIndirectInfoKHR(VflVkWriter *w, const
 static void vfl_vk_unpack_VkCopyMemoryToImageIndirectInfoKHR(VflVkReader *r, VkCopyMemoryToImageIndirectInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->dstImage = (VkImage)VFLVkCodecHandle((uint64_t)s->dstImage);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pImageSubresources)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pImageSubresources)); s->pImageSubresources = _p; } else s->pImageSubresources = NULL; }
 }
@@ -607,6 +625,7 @@ static void vfl_vk_pack_VkDescriptorSetAllocateInfo(VflVkWriter *w, const VkDesc
 static void vfl_vk_unpack_VkDescriptorSetAllocateInfo(VflVkReader *r, VkDescriptorSetAllocateInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->descriptorPool = (VkDescriptorPool)VFLVkCodecHandle((uint64_t)s->descriptorPool);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pSetLayouts)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pSetLayouts)); s->pSetLayouts = _p; } else s->pSetLayouts = NULL; }
 }
@@ -641,6 +660,7 @@ static void vfl_vk_pack_VkPipelineShaderStageCreateInfo(VflVkWriter *w, const Vk
 static void vfl_vk_unpack_VkPipelineShaderStageCreateInfo(VflVkReader *r, VkPipelineShaderStageCreateInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->module = (VkShaderModule)VFLVkCodecHandle((uint64_t)s->module);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { char *_p = malloc(_n); vfl_vk_r_bytes(r, _p, _n); s->pName = _p; } else s->pName = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { char *_p = malloc(_n); vfl_vk_r_bytes(r, _p, _n); s->pName = _p; } else s->pName = NULL; }
@@ -656,6 +676,8 @@ static void vfl_vk_pack_VkComputePipelineCreateInfo(VflVkWriter *w, const VkComp
 static void vfl_vk_unpack_VkComputePipelineCreateInfo(VflVkReader *r, VkComputePipelineCreateInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->layout = (VkPipelineLayout)VFLVkCodecHandle((uint64_t)s->layout);
+    s->basePipelineHandle = (VkPipeline)VFLVkCodecHandle((uint64_t)s->basePipelineHandle);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkVertexInputBindingDescription(VflVkWriter *w, const VkVertexInputBindingDescription *s) {
@@ -829,6 +851,9 @@ static void vfl_vk_pack_VkGraphicsPipelineCreateInfo(VflVkWriter *w, const VkGra
 static void vfl_vk_unpack_VkGraphicsPipelineCreateInfo(VflVkReader *r, VkGraphicsPipelineCreateInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->layout = (VkPipelineLayout)VFLVkCodecHandle((uint64_t)s->layout);
+    s->renderPass = (VkRenderPass)VFLVkCodecHandle((uint64_t)s->renderPass);
+    s->basePipelineHandle = (VkPipeline)VFLVkCodecHandle((uint64_t)s->basePipelineHandle);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pStages)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pStages)); s->pStages = _p; } else s->pStages = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pStages)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pStages)); s->pStages = _p; } else s->pStages = NULL; }
@@ -875,6 +900,7 @@ static void vfl_vk_pack_VkPipelineBinaryCreateInfoKHR(VflVkWriter *w, const VkPi
 static void vfl_vk_unpack_VkPipelineBinaryCreateInfoKHR(VflVkReader *r, VkPipelineBinaryCreateInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->pipeline = (VkPipeline)VFLVkCodecHandle((uint64_t)s->pipeline);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; }
@@ -935,6 +961,7 @@ static void vfl_vk_pack_VkReleaseCapturedPipelineDataInfoKHR(VflVkWriter *w, con
 static void vfl_vk_unpack_VkReleaseCapturedPipelineDataInfoKHR(VflVkReader *r, VkReleaseCapturedPipelineDataInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->pipeline = (VkPipeline)VFLVkCodecHandle((uint64_t)s->pipeline);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkPipelineBinaryDataInfoKHR(VflVkWriter *w, const VkPipelineBinaryDataInfoKHR *s) {
@@ -947,6 +974,7 @@ static void vfl_vk_pack_VkPipelineBinaryDataInfoKHR(VflVkWriter *w, const VkPipe
 static void vfl_vk_unpack_VkPipelineBinaryDataInfoKHR(VflVkReader *r, VkPipelineBinaryDataInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->pipelineBinary = (VkPipelineBinaryKHR)VFLVkCodecHandle((uint64_t)s->pipelineBinary);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkPipelineCreateInfoKHR(VflVkWriter *w, const VkPipelineCreateInfoKHR *s) {
@@ -1011,6 +1039,7 @@ static void vfl_vk_pack_VkCommandBufferAllocateInfo(VflVkWriter *w, const VkComm
 static void vfl_vk_unpack_VkCommandBufferAllocateInfo(VflVkReader *r, VkCommandBufferAllocateInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->commandPool = (VkCommandPool)VFLVkCodecHandle((uint64_t)s->commandPool);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkCommandBufferInheritanceInfo(VflVkWriter *w, const VkCommandBufferInheritanceInfo *s) {
@@ -1023,6 +1052,8 @@ static void vfl_vk_pack_VkCommandBufferInheritanceInfo(VflVkWriter *w, const VkC
 static void vfl_vk_unpack_VkCommandBufferInheritanceInfo(VflVkReader *r, VkCommandBufferInheritanceInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->renderPass = (VkRenderPass)VFLVkCodecHandle((uint64_t)s->renderPass);
+    s->framebuffer = (VkFramebuffer)VFLVkCodecHandle((uint64_t)s->framebuffer);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkCommandBufferBeginInfo(VflVkWriter *w, const VkCommandBufferBeginInfo *s) {
@@ -1050,6 +1081,8 @@ static void vfl_vk_pack_VkRenderPassBeginInfo(VflVkWriter *w, const VkRenderPass
 static void vfl_vk_unpack_VkRenderPassBeginInfo(VflVkReader *r, VkRenderPassBeginInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->renderPass = (VkRenderPass)VFLVkCodecHandle((uint64_t)s->renderPass);
+    s->framebuffer = (VkFramebuffer)VFLVkCodecHandle((uint64_t)s->framebuffer);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pClearValues)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pClearValues)); s->pClearValues = _p; } else s->pClearValues = NULL; }
 }
@@ -1203,6 +1236,7 @@ static void vfl_vk_pack_VkFramebufferCreateInfo(VflVkWriter *w, const VkFramebuf
 static void vfl_vk_unpack_VkFramebufferCreateInfo(VflVkReader *r, VkFramebufferCreateInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->renderPass = (VkRenderPass)VFLVkCodecHandle((uint64_t)s->renderPass);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pAttachments)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pAttachments)); s->pAttachments = _p; } else s->pAttachments = NULL; }
 }
@@ -1233,6 +1267,7 @@ static void vfl_vk_pack_VkDisplayPropertiesKHR(VflVkWriter *w, const VkDisplayPr
 
 static void vfl_vk_unpack_VkDisplayPropertiesKHR(VflVkReader *r, VkDisplayPropertiesKHR *s) {
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->display = (VkDisplayKHR)VFLVkCodecHandle((uint64_t)s->display);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { char *_p = malloc(_n); vfl_vk_r_bytes(r, _p, _n); s->displayName = _p; } else s->displayName = NULL; }
 }
 static void vfl_vk_pack_VkDisplayPlanePropertiesKHR(VflVkWriter *w, const VkDisplayPlanePropertiesKHR *s) {
@@ -1241,6 +1276,7 @@ static void vfl_vk_pack_VkDisplayPlanePropertiesKHR(VflVkWriter *w, const VkDisp
 
 static void vfl_vk_unpack_VkDisplayPlanePropertiesKHR(VflVkReader *r, VkDisplayPlanePropertiesKHR *s) {
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->currentDisplay = (VkDisplayKHR)VFLVkCodecHandle((uint64_t)s->currentDisplay);
 }
 static void vfl_vk_pack_VkDisplayModeParametersKHR(VflVkWriter *w, const VkDisplayModeParametersKHR *s) {
     vfl_vk_w_bytes(w, s, (uint32_t)sizeof(*s));
@@ -1255,6 +1291,7 @@ static void vfl_vk_pack_VkDisplayModePropertiesKHR(VflVkWriter *w, const VkDispl
 
 static void vfl_vk_unpack_VkDisplayModePropertiesKHR(VflVkReader *r, VkDisplayModePropertiesKHR *s) {
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->displayMode = (VkDisplayModeKHR)VFLVkCodecHandle((uint64_t)s->displayMode);
 }
 static void vfl_vk_pack_VkDisplayModeCreateInfoKHR(VflVkWriter *w, const VkDisplayModeCreateInfoKHR *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -1285,6 +1322,7 @@ static void vfl_vk_pack_VkDisplaySurfaceCreateInfoKHR(VflVkWriter *w, const VkDi
 static void vfl_vk_unpack_VkDisplaySurfaceCreateInfoKHR(VflVkReader *r, VkDisplaySurfaceCreateInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->displayMode = (VkDisplayModeKHR)VFLVkCodecHandle((uint64_t)s->displayMode);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkSurfaceCapabilitiesKHR(VflVkWriter *w, const VkSurfaceCapabilitiesKHR *s) {
@@ -1312,6 +1350,9 @@ static void vfl_vk_pack_VkSwapchainCreateInfoKHR(VflVkWriter *w, const VkSwapcha
 static void vfl_vk_unpack_VkSwapchainCreateInfoKHR(VflVkReader *r, VkSwapchainCreateInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->surface = (VkSurfaceKHR)VFLVkCodecHandle((uint64_t)s->surface);
+    s->oldSwapchain = (VkSwapchainKHR)VFLVkCodecHandle((uint64_t)s->oldSwapchain);
+    s->oldSwapchain = (VkSwapchainKHR)VFLVkCodecHandle((uint64_t)s->oldSwapchain);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pQueueFamilyIndices)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pQueueFamilyIndices)); s->pQueueFamilyIndices = _p; } else s->pQueueFamilyIndices = NULL; }
 }
@@ -1508,6 +1549,7 @@ static void vfl_vk_pack_VkMemoryGetFdInfoKHR(VflVkWriter *w, const VkMemoryGetFd
 static void vfl_vk_unpack_VkMemoryGetFdInfoKHR(VflVkReader *r, VkMemoryGetFdInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->memory = (VkDeviceMemory)VFLVkCodecHandle((uint64_t)s->memory);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkPhysicalDeviceExternalSemaphoreInfo(VflVkWriter *w, const VkPhysicalDeviceExternalSemaphoreInfo *s) {
@@ -1544,6 +1586,7 @@ static void vfl_vk_pack_VkImportSemaphoreFdInfoKHR(VflVkWriter *w, const VkImpor
 static void vfl_vk_unpack_VkImportSemaphoreFdInfoKHR(VflVkReader *r, VkImportSemaphoreFdInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->semaphore = (VkSemaphore)VFLVkCodecHandle((uint64_t)s->semaphore);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkSemaphoreGetFdInfoKHR(VflVkWriter *w, const VkSemaphoreGetFdInfoKHR *s) {
@@ -1556,6 +1599,7 @@ static void vfl_vk_pack_VkSemaphoreGetFdInfoKHR(VflVkWriter *w, const VkSemaphor
 static void vfl_vk_unpack_VkSemaphoreGetFdInfoKHR(VflVkReader *r, VkSemaphoreGetFdInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->semaphore = (VkSemaphore)VFLVkCodecHandle((uint64_t)s->semaphore);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkPhysicalDeviceExternalFenceInfo(VflVkWriter *w, const VkPhysicalDeviceExternalFenceInfo *s) {
@@ -1592,6 +1636,7 @@ static void vfl_vk_pack_VkImportFenceFdInfoKHR(VflVkWriter *w, const VkImportFen
 static void vfl_vk_unpack_VkImportFenceFdInfoKHR(VflVkReader *r, VkImportFenceFdInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->fence = (VkFence)VFLVkCodecHandle((uint64_t)s->fence);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkFenceGetFdInfoKHR(VflVkWriter *w, const VkFenceGetFdInfoKHR *s) {
@@ -1604,6 +1649,7 @@ static void vfl_vk_pack_VkFenceGetFdInfoKHR(VflVkWriter *w, const VkFenceGetFdIn
 static void vfl_vk_unpack_VkFenceGetFdInfoKHR(VflVkReader *r, VkFenceGetFdInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->fence = (VkFence)VFLVkCodecHandle((uint64_t)s->fence);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkPhysicalDeviceGroupProperties(VflVkWriter *w, const VkPhysicalDeviceGroupProperties *s) {
@@ -1628,6 +1674,8 @@ static void vfl_vk_pack_VkBindBufferMemoryInfo(VflVkWriter *w, const VkBindBuffe
 static void vfl_vk_unpack_VkBindBufferMemoryInfo(VflVkReader *r, VkBindBufferMemoryInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->buffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->buffer);
+    s->memory = (VkDeviceMemory)VFLVkCodecHandle((uint64_t)s->memory);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkBindImageMemoryInfo(VflVkWriter *w, const VkBindImageMemoryInfo *s) {
@@ -1640,6 +1688,8 @@ static void vfl_vk_pack_VkBindImageMemoryInfo(VflVkWriter *w, const VkBindImageM
 static void vfl_vk_unpack_VkBindImageMemoryInfo(VflVkReader *r, VkBindImageMemoryInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->image = (VkImage)VFLVkCodecHandle((uint64_t)s->image);
+    s->memory = (VkDeviceMemory)VFLVkCodecHandle((uint64_t)s->memory);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkDeviceGroupPresentCapabilitiesKHR(VflVkWriter *w, const VkDeviceGroupPresentCapabilitiesKHR *s) {
@@ -1664,6 +1714,9 @@ static void vfl_vk_pack_VkAcquireNextImageInfoKHR(VflVkWriter *w, const VkAcquir
 static void vfl_vk_unpack_VkAcquireNextImageInfoKHR(VflVkReader *r, VkAcquireNextImageInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->swapchain = (VkSwapchainKHR)VFLVkCodecHandle((uint64_t)s->swapchain);
+    s->semaphore = (VkSemaphore)VFLVkCodecHandle((uint64_t)s->semaphore);
+    s->fence = (VkFence)VFLVkCodecHandle((uint64_t)s->fence);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkDescriptorUpdateTemplateEntry(VflVkWriter *w, const VkDescriptorUpdateTemplateEntry *s) {
@@ -1684,6 +1737,8 @@ static void vfl_vk_pack_VkDescriptorUpdateTemplateCreateInfo(VflVkWriter *w, con
 static void vfl_vk_unpack_VkDescriptorUpdateTemplateCreateInfo(VflVkReader *r, VkDescriptorUpdateTemplateCreateInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->descriptorSetLayout = (VkDescriptorSetLayout)VFLVkCodecHandle((uint64_t)s->descriptorSetLayout);
+    s->pipelineLayout = (VkPipelineLayout)VFLVkCodecHandle((uint64_t)s->pipelineLayout);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pDescriptorUpdateEntries)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pDescriptorUpdateEntries)); s->pDescriptorUpdateEntries = _p; } else s->pDescriptorUpdateEntries = NULL; }
 }
@@ -1709,6 +1764,7 @@ static void vfl_vk_pack_VkPhysicalDeviceSurfaceInfo2KHR(VflVkWriter *w, const Vk
 static void vfl_vk_unpack_VkPhysicalDeviceSurfaceInfo2KHR(VflVkReader *r, VkPhysicalDeviceSurfaceInfo2KHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->surface = (VkSurfaceKHR)VFLVkCodecHandle((uint64_t)s->surface);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkSurfaceCapabilities2KHR(VflVkWriter *w, const VkSurfaceCapabilities2KHR *s) {
@@ -1781,6 +1837,7 @@ static void vfl_vk_pack_VkDisplayPlaneInfo2KHR(VflVkWriter *w, const VkDisplayPl
 static void vfl_vk_unpack_VkDisplayPlaneInfo2KHR(VflVkReader *r, VkDisplayPlaneInfo2KHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->mode = (VkDisplayModeKHR)VFLVkCodecHandle((uint64_t)s->mode);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkDisplayPlaneCapabilities2KHR(VflVkWriter *w, const VkDisplayPlaneCapabilities2KHR *s) {
@@ -1805,6 +1862,7 @@ static void vfl_vk_pack_VkBufferMemoryRequirementsInfo2(VflVkWriter *w, const Vk
 static void vfl_vk_unpack_VkBufferMemoryRequirementsInfo2(VflVkReader *r, VkBufferMemoryRequirementsInfo2 *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->buffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->buffer);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkDeviceBufferMemoryRequirements(VflVkWriter *w, const VkDeviceBufferMemoryRequirements *s) {
@@ -1831,6 +1889,7 @@ static void vfl_vk_pack_VkImageMemoryRequirementsInfo2(VflVkWriter *w, const VkI
 static void vfl_vk_unpack_VkImageMemoryRequirementsInfo2(VflVkReader *r, VkImageMemoryRequirementsInfo2 *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->image = (VkImage)VFLVkCodecHandle((uint64_t)s->image);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkImageSparseMemoryRequirementsInfo2(VflVkWriter *w, const VkImageSparseMemoryRequirementsInfo2 *s) {
@@ -1843,6 +1902,7 @@ static void vfl_vk_pack_VkImageSparseMemoryRequirementsInfo2(VflVkWriter *w, con
 static void vfl_vk_unpack_VkImageSparseMemoryRequirementsInfo2(VflVkReader *r, VkImageSparseMemoryRequirementsInfo2 *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->image = (VkImage)VFLVkCodecHandle((uint64_t)s->image);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkDeviceImageMemoryRequirements(VflVkWriter *w, const VkDeviceImageMemoryRequirements *s) {
@@ -1905,6 +1965,7 @@ static void vfl_vk_pack_VkConditionalRenderingBeginInfoEXT(VflVkWriter *w, const
 static void vfl_vk_unpack_VkConditionalRenderingBeginInfoEXT(VflVkReader *r, VkConditionalRenderingBeginInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->buffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->buffer);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkDeviceQueueInfo2(VflVkWriter *w, const VkDeviceQueueInfo2 *s) {
@@ -2085,6 +2146,7 @@ static void vfl_vk_pack_VkSemaphoreSignalInfo(VflVkWriter *w, const VkSemaphoreS
 static void vfl_vk_unpack_VkSemaphoreSignalInfo(VflVkReader *r, VkSemaphoreSignalInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->semaphore = (VkSemaphore)VFLVkCodecHandle((uint64_t)s->semaphore);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkBufferDeviceAddressInfo(VflVkWriter *w, const VkBufferDeviceAddressInfo *s) {
@@ -2097,6 +2159,7 @@ static void vfl_vk_pack_VkBufferDeviceAddressInfo(VflVkWriter *w, const VkBuffer
 static void vfl_vk_unpack_VkBufferDeviceAddressInfo(VflVkReader *r, VkBufferDeviceAddressInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->buffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->buffer);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkPerformanceCounterKHR(VflVkWriter *w, const VkPerformanceCounterKHR *s) {
@@ -2159,6 +2222,7 @@ static void vfl_vk_pack_VkPipelineInfoKHR(VflVkWriter *w, const VkPipelineInfoKH
 static void vfl_vk_unpack_VkPipelineInfoKHR(VflVkReader *r, VkPipelineInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->pipeline = (VkPipeline)VFLVkCodecHandle((uint64_t)s->pipeline);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkPipelineExecutablePropertiesKHR(VflVkWriter *w, const VkPipelineExecutablePropertiesKHR *s) {
@@ -2183,6 +2247,7 @@ static void vfl_vk_pack_VkPipelineExecutableInfoKHR(VflVkWriter *w, const VkPipe
 static void vfl_vk_unpack_VkPipelineExecutableInfoKHR(VflVkReader *r, VkPipelineExecutableInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->pipeline = (VkPipeline)VFLVkCodecHandle((uint64_t)s->pipeline);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkPipelineExecutableStatisticKHR(VflVkWriter *w, const VkPipelineExecutableStatisticKHR *s) {
@@ -2221,6 +2286,7 @@ static void vfl_vk_pack_VkDeviceMemoryOpaqueCaptureAddressInfo(VflVkWriter *w, c
 static void vfl_vk_unpack_VkDeviceMemoryOpaqueCaptureAddressInfo(VflVkReader *r, VkDeviceMemoryOpaqueCaptureAddressInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->memory = (VkDeviceMemory)VFLVkCodecHandle((uint64_t)s->memory);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkPhysicalDeviceToolProperties(VflVkWriter *w, const VkPhysicalDeviceToolProperties *s) {
@@ -2306,6 +2372,8 @@ static void vfl_vk_pack_VkCopyBufferInfo2(VflVkWriter *w, const VkCopyBufferInfo
 static void vfl_vk_unpack_VkCopyBufferInfo2(VflVkReader *r, VkCopyBufferInfo2 *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->srcBuffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->srcBuffer);
+    s->dstBuffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->dstBuffer);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pRegions)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pRegions)); s->pRegions = _p; } else s->pRegions = NULL; }
 }
@@ -2320,6 +2388,8 @@ static void vfl_vk_pack_VkCopyImageInfo2(VflVkWriter *w, const VkCopyImageInfo2 
 static void vfl_vk_unpack_VkCopyImageInfo2(VflVkReader *r, VkCopyImageInfo2 *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->srcImage = (VkImage)VFLVkCodecHandle((uint64_t)s->srcImage);
+    s->dstImage = (VkImage)VFLVkCodecHandle((uint64_t)s->dstImage);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pRegions)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pRegions)); s->pRegions = _p; } else s->pRegions = NULL; }
 }
@@ -2334,6 +2404,8 @@ static void vfl_vk_pack_VkBlitImageInfo2(VflVkWriter *w, const VkBlitImageInfo2 
 static void vfl_vk_unpack_VkBlitImageInfo2(VflVkReader *r, VkBlitImageInfo2 *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->srcImage = (VkImage)VFLVkCodecHandle((uint64_t)s->srcImage);
+    s->dstImage = (VkImage)VFLVkCodecHandle((uint64_t)s->dstImage);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pRegions)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pRegions)); s->pRegions = _p; } else s->pRegions = NULL; }
 }
@@ -2348,6 +2420,8 @@ static void vfl_vk_pack_VkCopyBufferToImageInfo2(VflVkWriter *w, const VkCopyBuf
 static void vfl_vk_unpack_VkCopyBufferToImageInfo2(VflVkReader *r, VkCopyBufferToImageInfo2 *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->srcBuffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->srcBuffer);
+    s->dstImage = (VkImage)VFLVkCodecHandle((uint64_t)s->dstImage);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pRegions)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pRegions)); s->pRegions = _p; } else s->pRegions = NULL; }
 }
@@ -2362,6 +2436,8 @@ static void vfl_vk_pack_VkCopyImageToBufferInfo2(VflVkWriter *w, const VkCopyIma
 static void vfl_vk_unpack_VkCopyImageToBufferInfo2(VflVkReader *r, VkCopyImageToBufferInfo2 *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->srcImage = (VkImage)VFLVkCodecHandle((uint64_t)s->srcImage);
+    s->dstBuffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->dstBuffer);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pRegions)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pRegions)); s->pRegions = _p; } else s->pRegions = NULL; }
 }
@@ -2376,6 +2452,8 @@ static void vfl_vk_pack_VkResolveImageInfo2(VflVkWriter *w, const VkResolveImage
 static void vfl_vk_unpack_VkResolveImageInfo2(VflVkReader *r, VkResolveImageInfo2 *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->srcImage = (VkImage)VFLVkCodecHandle((uint64_t)s->srcImage);
+    s->dstImage = (VkImage)VFLVkCodecHandle((uint64_t)s->dstImage);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pRegions)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pRegions)); s->pRegions = _p; } else s->pRegions = NULL; }
 }
@@ -2437,6 +2515,7 @@ static void vfl_vk_pack_VkImageMemoryBarrier2(VflVkWriter *w, const VkImageMemor
 static void vfl_vk_unpack_VkImageMemoryBarrier2(VflVkReader *r, VkImageMemoryBarrier2 *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->image = (VkImage)VFLVkCodecHandle((uint64_t)s->image);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkBufferMemoryBarrier2(VflVkWriter *w, const VkBufferMemoryBarrier2 *s) {
@@ -2449,6 +2528,7 @@ static void vfl_vk_pack_VkBufferMemoryBarrier2(VflVkWriter *w, const VkBufferMem
 static void vfl_vk_unpack_VkBufferMemoryBarrier2(VflVkReader *r, VkBufferMemoryBarrier2 *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->buffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->buffer);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkDependencyInfo(VflVkWriter *w, const VkDependencyInfo *s) {
@@ -2479,6 +2559,7 @@ static void vfl_vk_pack_VkSemaphoreSubmitInfo(VflVkWriter *w, const VkSemaphoreS
 static void vfl_vk_unpack_VkSemaphoreSubmitInfo(VflVkReader *r, VkSemaphoreSubmitInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->semaphore = (VkSemaphore)VFLVkCodecHandle((uint64_t)s->semaphore);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkCommandBufferSubmitInfo(VflVkWriter *w, const VkCommandBufferSubmitInfo *s) {
@@ -2491,6 +2572,7 @@ static void vfl_vk_pack_VkCommandBufferSubmitInfo(VflVkWriter *w, const VkComman
 static void vfl_vk_unpack_VkCommandBufferSubmitInfo(VflVkReader *r, VkCommandBufferSubmitInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->commandBuffer = (VkCommandBuffer)VFLVkCodecHandle((uint64_t)s->commandBuffer);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkSubmitInfo2(VflVkWriter *w, const VkSubmitInfo2 *s) {
@@ -2581,6 +2663,7 @@ static void vfl_vk_pack_VkBindVideoSessionMemoryInfoKHR(VflVkWriter *w, const Vk
 static void vfl_vk_unpack_VkBindVideoSessionMemoryInfoKHR(VflVkReader *r, VkBindVideoSessionMemoryInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->memory = (VkDeviceMemory)VFLVkCodecHandle((uint64_t)s->memory);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkVideoPictureResourceInfoKHR(VflVkWriter *w, const VkVideoPictureResourceInfoKHR *s) {
@@ -2593,6 +2676,7 @@ static void vfl_vk_pack_VkVideoPictureResourceInfoKHR(VflVkWriter *w, const VkVi
 static void vfl_vk_unpack_VkVideoPictureResourceInfoKHR(VflVkReader *r, VkVideoPictureResourceInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->imageViewBinding = (VkImageView)VFLVkCodecHandle((uint64_t)s->imageViewBinding);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkVideoReferenceSlotInfoKHR(VflVkWriter *w, const VkVideoReferenceSlotInfoKHR *s) {
@@ -2621,6 +2705,7 @@ static void vfl_vk_pack_VkVideoDecodeInfoKHR(VflVkWriter *w, const VkVideoDecode
 static void vfl_vk_unpack_VkVideoDecodeInfoKHR(VflVkReader *r, VkVideoDecodeInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->srcBuffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->srcBuffer);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pReferenceSlots)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pReferenceSlots)); s->pReferenceSlots = _p; } else s->pReferenceSlots = NULL; }
@@ -2651,6 +2736,8 @@ static void vfl_vk_pack_VkVideoSessionParametersCreateInfoKHR(VflVkWriter *w, co
 static void vfl_vk_unpack_VkVideoSessionParametersCreateInfoKHR(VflVkReader *r, VkVideoSessionParametersCreateInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->videoSessionParametersTemplate = (VkVideoSessionParametersKHR)VFLVkCodecHandle((uint64_t)s->videoSessionParametersTemplate);
+    s->videoSession = (VkVideoSessionKHR)VFLVkCodecHandle((uint64_t)s->videoSession);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkVideoSessionParametersUpdateInfoKHR(VflVkWriter *w, const VkVideoSessionParametersUpdateInfoKHR *s) {
@@ -2675,6 +2762,7 @@ static void vfl_vk_pack_VkVideoEncodeSessionParametersGetInfoKHR(VflVkWriter *w,
 static void vfl_vk_unpack_VkVideoEncodeSessionParametersGetInfoKHR(VflVkReader *r, VkVideoEncodeSessionParametersGetInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->videoSessionParameters = (VkVideoSessionParametersKHR)VFLVkCodecHandle((uint64_t)s->videoSessionParameters);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkVideoEncodeSessionParametersFeedbackInfoKHR(VflVkWriter *w, const VkVideoEncodeSessionParametersFeedbackInfoKHR *s) {
@@ -2700,6 +2788,8 @@ static void vfl_vk_pack_VkVideoBeginCodingInfoKHR(VflVkWriter *w, const VkVideoB
 static void vfl_vk_unpack_VkVideoBeginCodingInfoKHR(VflVkReader *r, VkVideoBeginCodingInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->videoSession = (VkVideoSessionKHR)VFLVkCodecHandle((uint64_t)s->videoSession);
+    s->videoSessionParameters = (VkVideoSessionParametersKHR)VFLVkCodecHandle((uint64_t)s->videoSessionParameters);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pReferenceSlots)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pReferenceSlots)); s->pReferenceSlots = _p; } else s->pReferenceSlots = NULL; }
 }
@@ -2739,6 +2829,7 @@ static void vfl_vk_pack_VkVideoEncodeInfoKHR(VflVkWriter *w, const VkVideoEncode
 static void vfl_vk_unpack_VkVideoEncodeInfoKHR(VflVkReader *r, VkVideoEncodeInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->dstBuffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->dstBuffer);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pReferenceSlots)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pReferenceSlots)); s->pReferenceSlots = _p; } else s->pReferenceSlots = NULL; }
@@ -2809,6 +2900,8 @@ static void vfl_vk_pack_VkRenderingAttachmentInfo(VflVkWriter *w, const VkRender
 static void vfl_vk_unpack_VkRenderingAttachmentInfo(VflVkReader *r, VkRenderingAttachmentInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->imageView = (VkImageView)VFLVkCodecHandle((uint64_t)s->imageView);
+    s->resolveImageView = (VkImageView)VFLVkCodecHandle((uint64_t)s->resolveImageView);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkShaderModuleIdentifierEXT(VflVkWriter *w, const VkShaderModuleIdentifierEXT *s) {
@@ -2898,6 +2991,7 @@ static void vfl_vk_pack_VkReleaseSwapchainImagesInfoKHR(VflVkWriter *w, const Vk
 static void vfl_vk_unpack_VkReleaseSwapchainImagesInfoKHR(VflVkReader *r, VkReleaseSwapchainImagesInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->swapchain = (VkSwapchainKHR)VFLVkCodecHandle((uint64_t)s->swapchain);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pImageIndices)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pImageIndices)); s->pImageIndices = _p; } else s->pImageIndices = NULL; }
 }
@@ -2927,6 +3021,7 @@ static void vfl_vk_pack_VkMemoryMapInfo(VflVkWriter *w, const VkMemoryMapInfo *s
 static void vfl_vk_unpack_VkMemoryMapInfo(VflVkReader *r, VkMemoryMapInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->memory = (VkDeviceMemory)VFLVkCodecHandle((uint64_t)s->memory);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkMemoryUnmapInfo(VflVkWriter *w, const VkMemoryUnmapInfo *s) {
@@ -2939,6 +3034,7 @@ static void vfl_vk_pack_VkMemoryUnmapInfo(VflVkWriter *w, const VkMemoryUnmapInf
 static void vfl_vk_unpack_VkMemoryUnmapInfo(VflVkReader *r, VkMemoryUnmapInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->memory = (VkDeviceMemory)VFLVkCodecHandle((uint64_t)s->memory);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkCooperativeMatrixPropertiesKHR(VflVkWriter *w, const VkCooperativeMatrixPropertiesKHR *s) {
@@ -2965,6 +3061,7 @@ static void vfl_vk_pack_VkBindDescriptorSetsInfo(VflVkWriter *w, const VkBindDes
 static void vfl_vk_unpack_VkBindDescriptorSetsInfo(VflVkReader *r, VkBindDescriptorSetsInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->layout = (VkPipelineLayout)VFLVkCodecHandle((uint64_t)s->layout);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pDescriptorSets)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pDescriptorSets)); s->pDescriptorSets = _p; } else s->pDescriptorSets = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pDynamicOffsets)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pDynamicOffsets)); s->pDynamicOffsets = _p; } else s->pDynamicOffsets = NULL; }
@@ -2980,6 +3077,7 @@ static void vfl_vk_pack_VkPushConstantsInfo(VflVkWriter *w, const VkPushConstant
 static void vfl_vk_unpack_VkPushConstantsInfo(VflVkReader *r, VkPushConstantsInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->layout = (VkPipelineLayout)VFLVkCodecHandle((uint64_t)s->layout);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pValues)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pValues)); s->pValues = _p; } else s->pValues = NULL; }
 }
@@ -2994,6 +3092,7 @@ static void vfl_vk_pack_VkPushDescriptorSetInfo(VflVkWriter *w, const VkPushDesc
 static void vfl_vk_unpack_VkPushDescriptorSetInfo(VflVkReader *r, VkPushDescriptorSetInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->layout = (VkPipelineLayout)VFLVkCodecHandle((uint64_t)s->layout);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pDescriptorWrites)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pDescriptorWrites)); s->pDescriptorWrites = _p; } else s->pDescriptorWrites = NULL; }
 }
@@ -3008,6 +3107,8 @@ static void vfl_vk_pack_VkPushDescriptorSetWithTemplateInfo(VflVkWriter *w, cons
 static void vfl_vk_unpack_VkPushDescriptorSetWithTemplateInfo(VflVkReader *r, VkPushDescriptorSetWithTemplateInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->descriptorUpdateTemplate = (VkDescriptorUpdateTemplate)VFLVkCodecHandle((uint64_t)s->descriptorUpdateTemplate);
+    s->layout = (VkPipelineLayout)VFLVkCodecHandle((uint64_t)s->layout);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; }
 }
@@ -3023,6 +3124,7 @@ static void vfl_vk_pack_VkSetDescriptorBufferOffsetsInfoEXT(VflVkWriter *w, cons
 static void vfl_vk_unpack_VkSetDescriptorBufferOffsetsInfoEXT(VflVkReader *r, VkSetDescriptorBufferOffsetsInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->layout = (VkPipelineLayout)VFLVkCodecHandle((uint64_t)s->layout);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pBufferIndices)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pBufferIndices)); s->pBufferIndices = _p; } else s->pBufferIndices = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pOffsets)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pOffsets)); s->pOffsets = _p; } else s->pOffsets = NULL; }
@@ -3037,6 +3139,7 @@ static void vfl_vk_pack_VkBindDescriptorBufferEmbeddedSamplersInfoEXT(VflVkWrite
 static void vfl_vk_unpack_VkBindDescriptorBufferEmbeddedSamplersInfoEXT(VflVkReader *r, VkBindDescriptorBufferEmbeddedSamplersInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->layout = (VkPipelineLayout)VFLVkCodecHandle((uint64_t)s->layout);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkRenderingAttachmentLocationInfo(VflVkWriter *w, const VkRenderingAttachmentLocationInfo *s) {
@@ -3127,6 +3230,7 @@ static void vfl_vk_pack_VkCopyDeviceMemoryImageInfoKHR(VflVkWriter *w, const VkC
 static void vfl_vk_unpack_VkCopyDeviceMemoryImageInfoKHR(VflVkReader *r, VkCopyDeviceMemoryImageInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->image = (VkImage)VFLVkCodecHandle((uint64_t)s->image);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pRegions)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pRegions)); s->pRegions = _p; } else s->pRegions = NULL; }
 }
@@ -3610,6 +3714,8 @@ static void vfl_vk_pack_VkDedicatedAllocationMemoryAllocateInfoNV(VflVkWriter *w
 static void vfl_vk_unpack_VkDedicatedAllocationMemoryAllocateInfoNV(VflVkReader *r, VkDedicatedAllocationMemoryAllocateInfoNV *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->image = (VkImage)VFLVkCodecHandle((uint64_t)s->image);
+    s->buffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->buffer);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkExternalImageFormatPropertiesNV(VflVkWriter *w, const VkExternalImageFormatPropertiesNV *s) {
@@ -4004,6 +4110,7 @@ static void vfl_vk_pack_VkIndirectCommandsStreamNV(VflVkWriter *w, const VkIndir
 
 static void vfl_vk_unpack_VkIndirectCommandsStreamNV(VflVkReader *r, VkIndirectCommandsStreamNV *s) {
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->buffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->buffer);
 }
 static void vfl_vk_pack_VkIndirectCommandsLayoutTokenNV(VflVkWriter *w, const VkIndirectCommandsLayoutTokenNV *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -4017,6 +4124,7 @@ static void vfl_vk_pack_VkIndirectCommandsLayoutTokenNV(VflVkWriter *w, const Vk
 static void vfl_vk_unpack_VkIndirectCommandsLayoutTokenNV(VflVkReader *r, VkIndirectCommandsLayoutTokenNV *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->pushconstantPipelineLayout = (VkPipelineLayout)VFLVkCodecHandle((uint64_t)s->pushconstantPipelineLayout);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pIndexTypes)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pIndexTypes)); s->pIndexTypes = _p; } else s->pIndexTypes = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pIndexTypeValues)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pIndexTypeValues)); s->pIndexTypeValues = _p; } else s->pIndexTypeValues = NULL; }
@@ -4048,6 +4156,11 @@ static void vfl_vk_pack_VkGeneratedCommandsInfoNV(VflVkWriter *w, const VkGenera
 static void vfl_vk_unpack_VkGeneratedCommandsInfoNV(VflVkReader *r, VkGeneratedCommandsInfoNV *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->pipeline = (VkPipeline)VFLVkCodecHandle((uint64_t)s->pipeline);
+    s->indirectCommandsLayout = (VkIndirectCommandsLayoutNV)VFLVkCodecHandle((uint64_t)s->indirectCommandsLayout);
+    s->preprocessBuffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->preprocessBuffer);
+    s->sequencesCountBuffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->sequencesCountBuffer);
+    s->sequencesIndexBuffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->sequencesIndexBuffer);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pStreams)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pStreams)); s->pStreams = _p; } else s->pStreams = NULL; }
 }
@@ -4061,6 +4174,8 @@ static void vfl_vk_pack_VkGeneratedCommandsMemoryRequirementsInfoNV(VflVkWriter 
 static void vfl_vk_unpack_VkGeneratedCommandsMemoryRequirementsInfoNV(VflVkReader *r, VkGeneratedCommandsMemoryRequirementsInfoNV *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->pipeline = (VkPipeline)VFLVkCodecHandle((uint64_t)s->pipeline);
+    s->indirectCommandsLayout = (VkIndirectCommandsLayoutNV)VFLVkCodecHandle((uint64_t)s->indirectCommandsLayout);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkPipelineIndirectDeviceAddressInfoNV(VflVkWriter *w, const VkPipelineIndirectDeviceAddressInfoNV *s) {
@@ -4073,6 +4188,7 @@ static void vfl_vk_pack_VkPipelineIndirectDeviceAddressInfoNV(VflVkWriter *w, co
 static void vfl_vk_unpack_VkPipelineIndirectDeviceAddressInfoNV(VflVkReader *r, VkPipelineIndirectDeviceAddressInfoNV *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->pipeline = (VkPipeline)VFLVkCodecHandle((uint64_t)s->pipeline);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkBindPipelineIndirectCommandNV(VflVkWriter *w, const VkBindPipelineIndirectCommandNV *s) {
@@ -4774,6 +4890,7 @@ static void vfl_vk_pack_VkImageSwapchainCreateInfoKHR(VflVkWriter *w, const VkIm
 static void vfl_vk_unpack_VkImageSwapchainCreateInfoKHR(VflVkReader *r, VkImageSwapchainCreateInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->swapchain = (VkSwapchainKHR)VFLVkCodecHandle((uint64_t)s->swapchain);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkBindImageMemorySwapchainInfoKHR(VflVkWriter *w, const VkBindImageMemorySwapchainInfoKHR *s) {
@@ -4786,6 +4903,7 @@ static void vfl_vk_pack_VkBindImageMemorySwapchainInfoKHR(VflVkWriter *w, const 
 static void vfl_vk_unpack_VkBindImageMemorySwapchainInfoKHR(VflVkReader *r, VkBindImageMemorySwapchainInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->swapchain = (VkSwapchainKHR)VFLVkCodecHandle((uint64_t)s->swapchain);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkDeviceGroupPresentInfoKHR(VflVkWriter *w, const VkDeviceGroupPresentInfoKHR *s) {
@@ -5001,6 +5119,7 @@ static void vfl_vk_pack_VkPastPresentationTimingInfoEXT(VflVkWriter *w, const Vk
 static void vfl_vk_unpack_VkPastPresentationTimingInfoEXT(VflVkReader *r, VkPastPresentationTimingInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->swapchain = (VkSwapchainKHR)VFLVkCodecHandle((uint64_t)s->swapchain);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkPastPresentationTimingPropertiesEXT(VflVkWriter *w, const VkPastPresentationTimingPropertiesEXT *s) {
@@ -5067,6 +5186,7 @@ static void vfl_vk_pack_VkSwapchainCalibratedTimestampInfoEXT(VflVkWriter *w, co
 static void vfl_vk_unpack_VkSwapchainCalibratedTimestampInfoEXT(VflVkReader *r, VkSwapchainCalibratedTimestampInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->swapchain = (VkSwapchainKHR)VFLVkCodecHandle((uint64_t)s->swapchain);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkHdrMetadataEXT(VflVkWriter *w, const VkHdrMetadataEXT *s) {
@@ -5490,6 +5610,8 @@ static void vfl_vk_pack_VkMemoryDedicatedAllocateInfo(VflVkWriter *w, const VkMe
 static void vfl_vk_unpack_VkMemoryDedicatedAllocateInfo(VflVkReader *r, VkMemoryDedicatedAllocateInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->image = (VkImage)VFLVkCodecHandle((uint64_t)s->image);
+    s->buffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->buffer);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkMemoryDedicatedAllocateInfoKHR(VflVkWriter *w, const VkMemoryDedicatedAllocateInfoKHR *s) {
@@ -5571,6 +5693,7 @@ static void vfl_vk_pack_VkSamplerYcbcrConversionInfo(VflVkWriter *w, const VkSam
 static void vfl_vk_unpack_VkSamplerYcbcrConversionInfo(VflVkReader *r, VkSamplerYcbcrConversionInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->conversion = (VkSamplerYcbcrConversion)VFLVkCodecHandle((uint64_t)s->conversion);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkSamplerYcbcrConversionInfoKHR(VflVkWriter *w, const VkSamplerYcbcrConversionInfoKHR *s) {
@@ -6033,6 +6156,7 @@ static void vfl_vk_pack_VkShaderModuleValidationCacheCreateInfoEXT(VflVkWriter *
 static void vfl_vk_unpack_VkShaderModuleValidationCacheCreateInfoEXT(VflVkReader *r, VkShaderModuleValidationCacheCreateInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->validationCache = (VkValidationCacheEXT)VFLVkCodecHandle((uint64_t)s->validationCache);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkPhysicalDeviceMaintenance3Properties(VflVkWriter *w, const VkPhysicalDeviceMaintenance3Properties *s) {
@@ -7745,6 +7869,8 @@ static void vfl_vk_pack_VkRayTracingPipelineCreateInfoNV(VflVkWriter *w, const V
 static void vfl_vk_unpack_VkRayTracingPipelineCreateInfoNV(VflVkReader *r, VkRayTracingPipelineCreateInfoNV *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->layout = (VkPipelineLayout)VFLVkCodecHandle((uint64_t)s->layout);
+    s->basePipelineHandle = (VkPipeline)VFLVkCodecHandle((uint64_t)s->basePipelineHandle);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pStages)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pStages)); s->pStages = _p; } else s->pStages = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pGroups)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pGroups)); s->pGroups = _p; } else s->pGroups = NULL; }
@@ -7764,6 +7890,8 @@ static void vfl_vk_pack_VkRayTracingPipelineCreateInfoKHR(VflVkWriter *w, const 
 static void vfl_vk_unpack_VkRayTracingPipelineCreateInfoKHR(VflVkReader *r, VkRayTracingPipelineCreateInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->layout = (VkPipelineLayout)VFLVkCodecHandle((uint64_t)s->layout);
+    s->basePipelineHandle = (VkPipeline)VFLVkCodecHandle((uint64_t)s->basePipelineHandle);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pStages)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pStages)); s->pStages = _p; } else s->pStages = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pGroups)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pGroups)); s->pGroups = _p; } else s->pGroups = NULL; }
@@ -7781,6 +7909,9 @@ static void vfl_vk_pack_VkGeometryTrianglesNV(VflVkWriter *w, const VkGeometryTr
 static void vfl_vk_unpack_VkGeometryTrianglesNV(VflVkReader *r, VkGeometryTrianglesNV *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->vertexData = (VkBuffer)VFLVkCodecHandle((uint64_t)s->vertexData);
+    s->indexData = (VkBuffer)VFLVkCodecHandle((uint64_t)s->indexData);
+    s->transformData = (VkBuffer)VFLVkCodecHandle((uint64_t)s->transformData);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkGeometryAABBNV(VflVkWriter *w, const VkGeometryAABBNV *s) {
@@ -7793,6 +7924,7 @@ static void vfl_vk_pack_VkGeometryAABBNV(VflVkWriter *w, const VkGeometryAABBNV 
 static void vfl_vk_unpack_VkGeometryAABBNV(VflVkReader *r, VkGeometryAABBNV *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->aabbData = (VkBuffer)VFLVkCodecHandle((uint64_t)s->aabbData);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkGeometryDataNV(VflVkWriter *w, const VkGeometryDataNV *s) {
@@ -7851,6 +7983,8 @@ static void vfl_vk_pack_VkBindAccelerationStructureMemoryInfoNV(VflVkWriter *w, 
 static void vfl_vk_unpack_VkBindAccelerationStructureMemoryInfoNV(VflVkReader *r, VkBindAccelerationStructureMemoryInfoNV *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->accelerationStructure = (VkAccelerationStructureNV)VFLVkCodecHandle((uint64_t)s->accelerationStructure);
+    s->memory = (VkDeviceMemory)VFLVkCodecHandle((uint64_t)s->memory);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pDeviceIndices)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pDeviceIndices)); s->pDeviceIndices = _p; } else s->pDeviceIndices = NULL; }
 }
@@ -7892,6 +8026,7 @@ static void vfl_vk_pack_VkAccelerationStructureMemoryRequirementsInfoNV(VflVkWri
 static void vfl_vk_unpack_VkAccelerationStructureMemoryRequirementsInfoNV(VflVkReader *r, VkAccelerationStructureMemoryRequirementsInfoNV *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->accelerationStructure = (VkAccelerationStructureNV)VFLVkCodecHandle((uint64_t)s->accelerationStructure);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkPhysicalDeviceAccelerationStructureFeaturesKHR(VflVkWriter *w, const VkPhysicalDeviceAccelerationStructureFeaturesKHR *s) {
@@ -8648,6 +8783,8 @@ static void vfl_vk_pack_VkImageViewHandleInfoNVX(VflVkWriter *w, const VkImageVi
 static void vfl_vk_unpack_VkImageViewHandleInfoNVX(VflVkReader *r, VkImageViewHandleInfoNVX *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->imageView = (VkImageView)VFLVkCodecHandle((uint64_t)s->imageView);
+    s->sampler = (VkSampler)VFLVkCodecHandle((uint64_t)s->sampler);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkImageViewAddressPropertiesNVX(VflVkWriter *w, const VkImageViewAddressPropertiesNVX *s) {
@@ -9205,6 +9342,7 @@ static void vfl_vk_pack_VkSubpassShadingPipelineCreateInfoHUAWEI(VflVkWriter *w,
 static void vfl_vk_unpack_VkSubpassShadingPipelineCreateInfoHUAWEI(VflVkReader *r, VkSubpassShadingPipelineCreateInfoHUAWEI *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->renderPass = (VkRenderPass)VFLVkCodecHandle((uint64_t)s->renderPass);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkPhysicalDeviceSubpassShadingPropertiesHUAWEI(VflVkWriter *w, const VkPhysicalDeviceSubpassShadingPropertiesHUAWEI *s) {
@@ -9578,6 +9716,7 @@ static void vfl_vk_pack_VkGpaSessionCreateInfoAMD(VflVkWriter *w, const VkGpaSes
 static void vfl_vk_unpack_VkGpaSessionCreateInfoAMD(VflVkReader *r, VkGpaSessionCreateInfoAMD *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->secondaryCopySource = (VkGpaSessionAMD)VFLVkCodecHandle((uint64_t)s->secondaryCopySource);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkPhysicalDeviceToolPropertiesEXT(VflVkWriter *w, const VkPhysicalDeviceToolPropertiesEXT *s) {
@@ -9731,6 +9870,8 @@ static void vfl_vk_pack_VkAccelerationStructureBuildGeometryInfoKHR(VflVkWriter 
 static void vfl_vk_unpack_VkAccelerationStructureBuildGeometryInfoKHR(VflVkReader *r, VkAccelerationStructureBuildGeometryInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->srcAccelerationStructure = (VkAccelerationStructureKHR)VFLVkCodecHandle((uint64_t)s->srcAccelerationStructure);
+    s->dstAccelerationStructure = (VkAccelerationStructureKHR)VFLVkCodecHandle((uint64_t)s->dstAccelerationStructure);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pGeometries)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pGeometries)); s->pGeometries = _p; } else s->pGeometries = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->ppGeometries)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->ppGeometries)); s->ppGeometries = _p; } else s->ppGeometries = NULL; }
@@ -9752,6 +9893,7 @@ static void vfl_vk_pack_VkAccelerationStructureCreateInfoKHR(VflVkWriter *w, con
 static void vfl_vk_unpack_VkAccelerationStructureCreateInfoKHR(VflVkReader *r, VkAccelerationStructureCreateInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->buffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->buffer);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkAabbPositionsKHR(VflVkWriter *w, const VkAabbPositionsKHR *s) {
@@ -9806,6 +9948,7 @@ static void vfl_vk_pack_VkAccelerationStructureDeviceAddressInfoKHR(VflVkWriter 
 static void vfl_vk_unpack_VkAccelerationStructureDeviceAddressInfoKHR(VflVkReader *r, VkAccelerationStructureDeviceAddressInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->accelerationStructure = (VkAccelerationStructureKHR)VFLVkCodecHandle((uint64_t)s->accelerationStructure);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkAccelerationStructureVersionInfoKHR(VflVkWriter *w, const VkAccelerationStructureVersionInfoKHR *s) {
@@ -9832,6 +9975,8 @@ static void vfl_vk_pack_VkCopyAccelerationStructureInfoKHR(VflVkWriter *w, const
 static void vfl_vk_unpack_VkCopyAccelerationStructureInfoKHR(VflVkReader *r, VkCopyAccelerationStructureInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->src = (VkAccelerationStructureKHR)VFLVkCodecHandle((uint64_t)s->src);
+    s->dst = (VkAccelerationStructureKHR)VFLVkCodecHandle((uint64_t)s->dst);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkCopyAccelerationStructureToMemoryInfoKHR(VflVkWriter *w, const VkCopyAccelerationStructureToMemoryInfoKHR *s) {
@@ -9844,6 +9989,7 @@ static void vfl_vk_pack_VkCopyAccelerationStructureToMemoryInfoKHR(VflVkWriter *
 static void vfl_vk_unpack_VkCopyAccelerationStructureToMemoryInfoKHR(VflVkReader *r, VkCopyAccelerationStructureToMemoryInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->src = (VkAccelerationStructureKHR)VFLVkCodecHandle((uint64_t)s->src);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkCopyMemoryToAccelerationStructureInfoKHR(VflVkWriter *w, const VkCopyMemoryToAccelerationStructureInfoKHR *s) {
@@ -9856,6 +10002,7 @@ static void vfl_vk_pack_VkCopyMemoryToAccelerationStructureInfoKHR(VflVkWriter *
 static void vfl_vk_unpack_VkCopyMemoryToAccelerationStructureInfoKHR(VflVkReader *r, VkCopyMemoryToAccelerationStructureInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->dst = (VkAccelerationStructureKHR)VFLVkCodecHandle((uint64_t)s->dst);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkRayTracingPipelineInterfaceCreateInfoKHR(VflVkWriter *w, const VkRayTracingPipelineInterfaceCreateInfoKHR *s) {
@@ -10686,6 +10833,7 @@ static void vfl_vk_pack_VkGeneratedCommandsPipelineInfoEXT(VflVkWriter *w, const
 static void vfl_vk_unpack_VkGeneratedCommandsPipelineInfoEXT(VflVkReader *r, VkGeneratedCommandsPipelineInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->pipeline = (VkPipeline)VFLVkCodecHandle((uint64_t)s->pipeline);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkGeneratedCommandsShaderInfoEXT(VflVkWriter *w, const VkGeneratedCommandsShaderInfoEXT *s) {
@@ -10712,6 +10860,8 @@ static void vfl_vk_pack_VkGeneratedCommandsMemoryRequirementsInfoEXT(VflVkWriter
 static void vfl_vk_unpack_VkGeneratedCommandsMemoryRequirementsInfoEXT(VflVkReader *r, VkGeneratedCommandsMemoryRequirementsInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->indirectExecutionSet = (VkIndirectExecutionSetEXT)VFLVkCodecHandle((uint64_t)s->indirectExecutionSet);
+    s->indirectCommandsLayout = (VkIndirectCommandsLayoutEXT)VFLVkCodecHandle((uint64_t)s->indirectCommandsLayout);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkIndirectExecutionSetPipelineInfoEXT(VflVkWriter *w, const VkIndirectExecutionSetPipelineInfoEXT *s) {
@@ -10724,6 +10874,7 @@ static void vfl_vk_pack_VkIndirectExecutionSetPipelineInfoEXT(VflVkWriter *w, co
 static void vfl_vk_unpack_VkIndirectExecutionSetPipelineInfoEXT(VflVkReader *r, VkIndirectExecutionSetPipelineInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->initialPipeline = (VkPipeline)VFLVkCodecHandle((uint64_t)s->initialPipeline);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkIndirectExecutionSetShaderLayoutInfoEXT(VflVkWriter *w, const VkIndirectExecutionSetShaderLayoutInfoEXT *s) {
@@ -10780,6 +10931,8 @@ static void vfl_vk_pack_VkGeneratedCommandsInfoEXT(VflVkWriter *w, const VkGener
 static void vfl_vk_unpack_VkGeneratedCommandsInfoEXT(VflVkReader *r, VkGeneratedCommandsInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->indirectExecutionSet = (VkIndirectExecutionSetEXT)VFLVkCodecHandle((uint64_t)s->indirectExecutionSet);
+    s->indirectCommandsLayout = (VkIndirectCommandsLayoutEXT)VFLVkCodecHandle((uint64_t)s->indirectCommandsLayout);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkWriteIndirectExecutionSetPipelineEXT(VflVkWriter *w, const VkWriteIndirectExecutionSetPipelineEXT *s) {
@@ -10792,6 +10945,7 @@ static void vfl_vk_pack_VkWriteIndirectExecutionSetPipelineEXT(VflVkWriter *w, c
 static void vfl_vk_unpack_VkWriteIndirectExecutionSetPipelineEXT(VflVkReader *r, VkWriteIndirectExecutionSetPipelineEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->pipeline = (VkPipeline)VFLVkCodecHandle((uint64_t)s->pipeline);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkWriteIndirectExecutionSetShaderEXT(VflVkWriter *w, const VkWriteIndirectExecutionSetShaderEXT *s) {
@@ -10804,6 +10958,7 @@ static void vfl_vk_pack_VkWriteIndirectExecutionSetShaderEXT(VflVkWriter *w, con
 static void vfl_vk_unpack_VkWriteIndirectExecutionSetShaderEXT(VflVkReader *r, VkWriteIndirectExecutionSetShaderEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->shader = (VkShaderEXT)VFLVkCodecHandle((uint64_t)s->shader);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkIndirectCommandsLayoutCreateInfoEXT(VflVkWriter *w, const VkIndirectCommandsLayoutCreateInfoEXT *s) {
@@ -10817,6 +10972,7 @@ static void vfl_vk_pack_VkIndirectCommandsLayoutCreateInfoEXT(VflVkWriter *w, co
 static void vfl_vk_unpack_VkIndirectCommandsLayoutCreateInfoEXT(VflVkReader *r, VkIndirectCommandsLayoutCreateInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->pipelineLayout = (VkPipelineLayout)VFLVkCodecHandle((uint64_t)s->pipelineLayout);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pTokens)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pTokens)); s->pTokens = _p; } else s->pTokens = NULL; }
 }
@@ -11194,6 +11350,7 @@ static void vfl_vk_pack_VkCopyMemoryToImageInfo(VflVkWriter *w, const VkCopyMemo
 static void vfl_vk_unpack_VkCopyMemoryToImageInfo(VflVkReader *r, VkCopyMemoryToImageInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->dstImage = (VkImage)VFLVkCodecHandle((uint64_t)s->dstImage);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pRegions)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pRegions)); s->pRegions = _p; } else s->pRegions = NULL; }
 }
@@ -11215,6 +11372,7 @@ static void vfl_vk_pack_VkCopyImageToMemoryInfo(VflVkWriter *w, const VkCopyImag
 static void vfl_vk_unpack_VkCopyImageToMemoryInfo(VflVkReader *r, VkCopyImageToMemoryInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->srcImage = (VkImage)VFLVkCodecHandle((uint64_t)s->srcImage);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pRegions)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pRegions)); s->pRegions = _p; } else s->pRegions = NULL; }
 }
@@ -11236,6 +11394,8 @@ static void vfl_vk_pack_VkCopyImageToImageInfo(VflVkWriter *w, const VkCopyImage
 static void vfl_vk_unpack_VkCopyImageToImageInfo(VflVkReader *r, VkCopyImageToImageInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->srcImage = (VkImage)VFLVkCodecHandle((uint64_t)s->srcImage);
+    s->dstImage = (VkImage)VFLVkCodecHandle((uint64_t)s->dstImage);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pRegions)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pRegions)); s->pRegions = _p; } else s->pRegions = NULL; }
 }
@@ -11256,6 +11416,7 @@ static void vfl_vk_pack_VkHostImageLayoutTransitionInfo(VflVkWriter *w, const Vk
 static void vfl_vk_unpack_VkHostImageLayoutTransitionInfo(VflVkReader *r, VkHostImageLayoutTransitionInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->image = (VkImage)VFLVkCodecHandle((uint64_t)s->image);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkHostImageLayoutTransitionInfoEXT(VflVkWriter *w, const VkHostImageLayoutTransitionInfoEXT *s) {
@@ -11598,6 +11759,7 @@ static void vfl_vk_pack_VkVideoInlineQueryInfoKHR(VflVkWriter *w, const VkVideoI
 static void vfl_vk_unpack_VkVideoInlineQueryInfoKHR(VflVkReader *r, VkVideoInlineQueryInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->queryPool = (VkQueryPool)VFLVkCodecHandle((uint64_t)s->queryPool);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkVideoDecodeH264ProfileInfoKHR(VflVkWriter *w, const VkVideoDecodeH264ProfileInfoKHR *s) {
@@ -11960,6 +12122,7 @@ static void vfl_vk_pack_VkVideoEncodeQuantizationMapInfoKHR(VflVkWriter *w, cons
 static void vfl_vk_unpack_VkVideoEncodeQuantizationMapInfoKHR(VflVkReader *r, VkVideoEncodeQuantizationMapInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->quantizationMap = (VkImageView)VFLVkCodecHandle((uint64_t)s->quantizationMap);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkVideoEncodeQuantizationMapSessionParametersCreateInfoKHR(VflVkWriter *w, const VkVideoEncodeQuantizationMapSessionParametersCreateInfoKHR *s) {
@@ -12915,6 +13078,7 @@ static void vfl_vk_pack_VkCuFunctionCreateInfoNVX(VflVkWriter *w, const VkCuFunc
 static void vfl_vk_unpack_VkCuFunctionCreateInfoNVX(VflVkReader *r, VkCuFunctionCreateInfoNVX *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->module = (VkCuModuleNVX)VFLVkCodecHandle((uint64_t)s->module);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { char *_p = malloc(_n); vfl_vk_r_bytes(r, _p, _n); s->pName = _p; } else s->pName = NULL; }
 }
@@ -12930,6 +13094,7 @@ static void vfl_vk_pack_VkCuLaunchInfoNVX(VflVkWriter *w, const VkCuLaunchInfoNV
 static void vfl_vk_unpack_VkCuLaunchInfoNVX(VflVkReader *r, VkCuLaunchInfoNVX *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->function = (VkCuFunctionNVX)VFLVkCodecHandle((uint64_t)s->function);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pParams)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pParams)); s->pParams = _p; } else s->pParams = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pExtras)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pExtras)); s->pExtras = _p; } else s->pExtras = NULL; }
@@ -13004,6 +13169,7 @@ static void vfl_vk_pack_VkDescriptorBufferBindingPushDescriptorBufferHandleEXT(V
 static void vfl_vk_unpack_VkDescriptorBufferBindingPushDescriptorBufferHandleEXT(VflVkReader *r, VkDescriptorBufferBindingPushDescriptorBufferHandleEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->buffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->buffer);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkDescriptorGetInfoEXT(VflVkWriter *w, const VkDescriptorGetInfoEXT *s) {
@@ -13028,6 +13194,7 @@ static void vfl_vk_pack_VkBufferCaptureDescriptorDataInfoEXT(VflVkWriter *w, con
 static void vfl_vk_unpack_VkBufferCaptureDescriptorDataInfoEXT(VflVkReader *r, VkBufferCaptureDescriptorDataInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->buffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->buffer);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkImageCaptureDescriptorDataInfoEXT(VflVkWriter *w, const VkImageCaptureDescriptorDataInfoEXT *s) {
@@ -13040,6 +13207,7 @@ static void vfl_vk_pack_VkImageCaptureDescriptorDataInfoEXT(VflVkWriter *w, cons
 static void vfl_vk_unpack_VkImageCaptureDescriptorDataInfoEXT(VflVkReader *r, VkImageCaptureDescriptorDataInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->image = (VkImage)VFLVkCodecHandle((uint64_t)s->image);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkImageViewCaptureDescriptorDataInfoEXT(VflVkWriter *w, const VkImageViewCaptureDescriptorDataInfoEXT *s) {
@@ -13052,6 +13220,7 @@ static void vfl_vk_pack_VkImageViewCaptureDescriptorDataInfoEXT(VflVkWriter *w, 
 static void vfl_vk_unpack_VkImageViewCaptureDescriptorDataInfoEXT(VflVkReader *r, VkImageViewCaptureDescriptorDataInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->imageView = (VkImageView)VFLVkCodecHandle((uint64_t)s->imageView);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkSamplerCaptureDescriptorDataInfoEXT(VflVkWriter *w, const VkSamplerCaptureDescriptorDataInfoEXT *s) {
@@ -13064,6 +13233,7 @@ static void vfl_vk_pack_VkSamplerCaptureDescriptorDataInfoEXT(VflVkWriter *w, co
 static void vfl_vk_unpack_VkSamplerCaptureDescriptorDataInfoEXT(VflVkReader *r, VkSamplerCaptureDescriptorDataInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->sampler = (VkSampler)VFLVkCodecHandle((uint64_t)s->sampler);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkAccelerationStructureCaptureDescriptorDataInfoEXT(VflVkWriter *w, const VkAccelerationStructureCaptureDescriptorDataInfoEXT *s) {
@@ -13076,6 +13246,8 @@ static void vfl_vk_pack_VkAccelerationStructureCaptureDescriptorDataInfoEXT(VflV
 static void vfl_vk_unpack_VkAccelerationStructureCaptureDescriptorDataInfoEXT(VflVkReader *r, VkAccelerationStructureCaptureDescriptorDataInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->accelerationStructure = (VkAccelerationStructureKHR)VFLVkCodecHandle((uint64_t)s->accelerationStructure);
+    s->accelerationStructureNV = (VkAccelerationStructureNV)VFLVkCodecHandle((uint64_t)s->accelerationStructureNV);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkOpaqueCaptureDescriptorDataCreateInfoEXT(VflVkWriter *w, const VkOpaqueCaptureDescriptorDataCreateInfoEXT *s) {
@@ -13276,6 +13448,7 @@ static void vfl_vk_pack_VkMemoryGetRemoteAddressInfoNV(VflVkWriter *w, const VkM
 static void vfl_vk_unpack_VkMemoryGetRemoteAddressInfoNV(VflVkReader *r, VkMemoryGetRemoteAddressInfoNV *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->memory = (VkDeviceMemory)VFLVkCodecHandle((uint64_t)s->memory);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkPhysicalDeviceRGBA10X6FormatsFeaturesEXT(VflVkWriter *w, const VkPhysicalDeviceRGBA10X6FormatsFeaturesEXT *s) {
@@ -13394,6 +13567,7 @@ static void vfl_vk_pack_VkRenderingFragmentShadingRateAttachmentInfoKHR(VflVkWri
 static void vfl_vk_unpack_VkRenderingFragmentShadingRateAttachmentInfoKHR(VflVkReader *r, VkRenderingFragmentShadingRateAttachmentInfoKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->imageView = (VkImageView)VFLVkCodecHandle((uint64_t)s->imageView);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkRenderingFragmentDensityMapAttachmentInfoEXT(VflVkWriter *w, const VkRenderingFragmentDensityMapAttachmentInfoEXT *s) {
@@ -13406,6 +13580,7 @@ static void vfl_vk_pack_VkRenderingFragmentDensityMapAttachmentInfoEXT(VflVkWrit
 static void vfl_vk_unpack_VkRenderingFragmentDensityMapAttachmentInfoEXT(VflVkReader *r, VkRenderingFragmentDensityMapAttachmentInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->imageView = (VkImageView)VFLVkCodecHandle((uint64_t)s->imageView);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkPhysicalDeviceDynamicRenderingFeatures(VflVkWriter *w, const VkPhysicalDeviceDynamicRenderingFeatures *s) {
@@ -13690,6 +13865,7 @@ static void vfl_vk_pack_VkDescriptorSetBindingReferenceVALVE(VflVkWriter *w, con
 static void vfl_vk_unpack_VkDescriptorSetBindingReferenceVALVE(VflVkReader *r, VkDescriptorSetBindingReferenceVALVE *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->descriptorSetLayout = (VkDescriptorSetLayout)VFLVkCodecHandle((uint64_t)s->descriptorSetLayout);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkDescriptorSetLayoutHostMappingInfoVALVE(VflVkWriter *w, const VkDescriptorSetLayoutHostMappingInfoVALVE *s) {
@@ -13922,6 +14098,7 @@ static void vfl_vk_pack_VkMicromapBuildInfoEXT(VflVkWriter *w, const VkMicromapB
 static void vfl_vk_unpack_VkMicromapBuildInfoEXT(VflVkReader *r, VkMicromapBuildInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->dstMicromap = (VkMicromapEXT)VFLVkCodecHandle((uint64_t)s->dstMicromap);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pUsageCounts)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pUsageCounts)); s->pUsageCounts = _p; } else s->pUsageCounts = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->ppUsageCounts)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->ppUsageCounts)); s->ppUsageCounts = _p; } else s->ppUsageCounts = NULL; }
@@ -13952,6 +14129,7 @@ static void vfl_vk_pack_VkMicromapCreateInfoEXT(VflVkWriter *w, const VkMicromap
 static void vfl_vk_unpack_VkMicromapCreateInfoEXT(VflVkReader *r, VkMicromapCreateInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->buffer = (VkBuffer)VFLVkCodecHandle((uint64_t)s->buffer);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkMicromapVersionInfoEXT(VflVkWriter *w, const VkMicromapVersionInfoEXT *s) {
@@ -13978,6 +14156,8 @@ static void vfl_vk_pack_VkCopyMicromapInfoEXT(VflVkWriter *w, const VkCopyMicrom
 static void vfl_vk_unpack_VkCopyMicromapInfoEXT(VflVkReader *r, VkCopyMicromapInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->src = (VkMicromapEXT)VFLVkCodecHandle((uint64_t)s->src);
+    s->dst = (VkMicromapEXT)VFLVkCodecHandle((uint64_t)s->dst);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkCopyMicromapToMemoryInfoEXT(VflVkWriter *w, const VkCopyMicromapToMemoryInfoEXT *s) {
@@ -13990,6 +14170,7 @@ static void vfl_vk_pack_VkCopyMicromapToMemoryInfoEXT(VflVkWriter *w, const VkCo
 static void vfl_vk_unpack_VkCopyMicromapToMemoryInfoEXT(VflVkReader *r, VkCopyMicromapToMemoryInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->src = (VkMicromapEXT)VFLVkCodecHandle((uint64_t)s->src);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkCopyMemoryToMicromapInfoEXT(VflVkWriter *w, const VkCopyMemoryToMicromapInfoEXT *s) {
@@ -14002,6 +14183,7 @@ static void vfl_vk_pack_VkCopyMemoryToMicromapInfoEXT(VflVkWriter *w, const VkCo
 static void vfl_vk_unpack_VkCopyMemoryToMicromapInfoEXT(VflVkReader *r, VkCopyMemoryToMicromapInfoEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->dst = (VkMicromapEXT)VFLVkCodecHandle((uint64_t)s->dst);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkMicromapBuildSizesInfoEXT(VflVkWriter *w, const VkMicromapBuildSizesInfoEXT *s) {
@@ -14102,6 +14284,7 @@ static void vfl_vk_pack_VkAccelerationStructureTrianglesOpacityMicromapKHR(VflVk
 static void vfl_vk_unpack_VkAccelerationStructureTrianglesOpacityMicromapKHR(VflVkReader *r, VkAccelerationStructureTrianglesOpacityMicromapKHR *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->micromap = (VkAccelerationStructureKHR)VFLVkCodecHandle((uint64_t)s->micromap);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkAccelerationStructureTrianglesOpacityMicromapEXT(VflVkWriter *w, const VkAccelerationStructureTrianglesOpacityMicromapEXT *s) {
@@ -14116,6 +14299,7 @@ static void vfl_vk_pack_VkAccelerationStructureTrianglesOpacityMicromapEXT(VflVk
 static void vfl_vk_unpack_VkAccelerationStructureTrianglesOpacityMicromapEXT(VflVkReader *r, VkAccelerationStructureTrianglesOpacityMicromapEXT *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->micromap = (VkMicromapEXT)VFLVkCodecHandle((uint64_t)s->micromap);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pUsageCounts)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pUsageCounts)); s->pUsageCounts = _p; } else s->pUsageCounts = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->ppUsageCounts)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->ppUsageCounts)); s->ppUsageCounts = _p; } else s->ppUsageCounts = NULL; }
@@ -14343,6 +14527,7 @@ static void vfl_vk_pack_VkTileMemoryBindInfoQCOM(VflVkWriter *w, const VkTileMem
 static void vfl_vk_unpack_VkTileMemoryBindInfoQCOM(VflVkReader *r, VkTileMemoryBindInfoQCOM *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->memory = (VkDeviceMemory)VFLVkCodecHandle((uint64_t)s->memory);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkPhysicalDeviceAmigoProfilingFeaturesSEC(VflVkWriter *w, const VkPhysicalDeviceAmigoProfilingFeaturesSEC *s) {
@@ -15634,6 +15819,7 @@ static void vfl_vk_pack_VkLatencySleepInfoNV(VflVkWriter *w, const VkLatencySlee
 static void vfl_vk_unpack_VkLatencySleepInfoNV(VflVkReader *r, VkLatencySleepInfoNV *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->signalSemaphore = (VkSemaphore)VFLVkCodecHandle((uint64_t)s->signalSemaphore);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkSetLatencyMarkerInfoNV(VflVkWriter *w, const VkSetLatencyMarkerInfoNV *s) {
@@ -16479,6 +16665,7 @@ static void vfl_vk_pack_VkExternalComputeQueueCreateInfoNV(VflVkWriter *w, const
 static void vfl_vk_unpack_VkExternalComputeQueueCreateInfoNV(VflVkReader *r, VkExternalComputeQueueCreateInfoNV *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->preferredQueue = (VkQueue)VFLVkCodecHandle((uint64_t)s->preferredQueue);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkExternalComputeQueueDataParamsNV(VflVkWriter *w, const VkExternalComputeQueueDataParamsNV *s) {
@@ -16619,6 +16806,7 @@ static void vfl_vk_pack_VkTensorViewCreateInfoARM(VflVkWriter *w, const VkTensor
 static void vfl_vk_unpack_VkTensorViewCreateInfoARM(VflVkReader *r, VkTensorViewCreateInfoARM *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->tensor = (VkTensorARM)VFLVkCodecHandle((uint64_t)s->tensor);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkTensorMemoryRequirementsInfoARM(VflVkWriter *w, const VkTensorMemoryRequirementsInfoARM *s) {
@@ -16631,6 +16819,7 @@ static void vfl_vk_pack_VkTensorMemoryRequirementsInfoARM(VflVkWriter *w, const 
 static void vfl_vk_unpack_VkTensorMemoryRequirementsInfoARM(VflVkReader *r, VkTensorMemoryRequirementsInfoARM *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->tensor = (VkTensorARM)VFLVkCodecHandle((uint64_t)s->tensor);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkBindTensorMemoryInfoARM(VflVkWriter *w, const VkBindTensorMemoryInfoARM *s) {
@@ -16643,6 +16832,8 @@ static void vfl_vk_pack_VkBindTensorMemoryInfoARM(VflVkWriter *w, const VkBindTe
 static void vfl_vk_unpack_VkBindTensorMemoryInfoARM(VflVkReader *r, VkBindTensorMemoryInfoARM *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->tensor = (VkTensorARM)VFLVkCodecHandle((uint64_t)s->tensor);
+    s->memory = (VkDeviceMemory)VFLVkCodecHandle((uint64_t)s->memory);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkWriteDescriptorSetTensorARM(VflVkWriter *w, const VkWriteDescriptorSetTensorARM *s) {
@@ -16693,6 +16884,7 @@ static void vfl_vk_pack_VkTensorMemoryBarrierARM(VflVkWriter *w, const VkTensorM
 static void vfl_vk_unpack_VkTensorMemoryBarrierARM(VflVkReader *r, VkTensorMemoryBarrierARM *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->tensor = (VkTensorARM)VFLVkCodecHandle((uint64_t)s->tensor);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkTensorDependencyInfoARM(VflVkWriter *w, const VkTensorDependencyInfoARM *s) {
@@ -16746,6 +16938,8 @@ static void vfl_vk_pack_VkCopyTensorInfoARM(VflVkWriter *w, const VkCopyTensorIn
 static void vfl_vk_unpack_VkCopyTensorInfoARM(VflVkReader *r, VkCopyTensorInfoARM *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->srcTensor = (VkTensorARM)VFLVkCodecHandle((uint64_t)s->srcTensor);
+    s->dstTensor = (VkTensorARM)VFLVkCodecHandle((uint64_t)s->dstTensor);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pRegions)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pRegions)); s->pRegions = _p; } else s->pRegions = NULL; }
 }
@@ -16777,6 +16971,7 @@ static void vfl_vk_pack_VkMemoryDedicatedAllocateInfoTensorARM(VflVkWriter *w, c
 static void vfl_vk_unpack_VkMemoryDedicatedAllocateInfoTensorARM(VflVkReader *r, VkMemoryDedicatedAllocateInfoTensorARM *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->tensor = (VkTensorARM)VFLVkCodecHandle((uint64_t)s->tensor);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkPhysicalDeviceDescriptorBufferTensorPropertiesARM(VflVkWriter *w, const VkPhysicalDeviceDescriptorBufferTensorPropertiesARM *s) {
@@ -16813,6 +17008,7 @@ static void vfl_vk_pack_VkTensorCaptureDescriptorDataInfoARM(VflVkWriter *w, con
 static void vfl_vk_unpack_VkTensorCaptureDescriptorDataInfoARM(VflVkReader *r, VkTensorCaptureDescriptorDataInfoARM *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->tensor = (VkTensorARM)VFLVkCodecHandle((uint64_t)s->tensor);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkTensorViewCaptureDescriptorDataInfoARM(VflVkWriter *w, const VkTensorViewCaptureDescriptorDataInfoARM *s) {
@@ -16825,6 +17021,7 @@ static void vfl_vk_pack_VkTensorViewCaptureDescriptorDataInfoARM(VflVkWriter *w,
 static void vfl_vk_unpack_VkTensorViewCaptureDescriptorDataInfoARM(VflVkReader *r, VkTensorViewCaptureDescriptorDataInfoARM *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->tensorView = (VkTensorViewARM)VFLVkCodecHandle((uint64_t)s->tensorView);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkDescriptorGetTensorInfoARM(VflVkWriter *w, const VkDescriptorGetTensorInfoARM *s) {
@@ -16837,6 +17034,7 @@ static void vfl_vk_pack_VkDescriptorGetTensorInfoARM(VflVkWriter *w, const VkDes
 static void vfl_vk_unpack_VkDescriptorGetTensorInfoARM(VflVkReader *r, VkDescriptorGetTensorInfoARM *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->tensorView = (VkTensorViewARM)VFLVkCodecHandle((uint64_t)s->tensorView);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkFrameBoundaryTensorsARM(VflVkWriter *w, const VkFrameBoundaryTensorsARM *s) {
@@ -16990,6 +17188,7 @@ static void vfl_vk_pack_VkDataGraphPipelineCreateInfoARM(VflVkWriter *w, const V
 static void vfl_vk_unpack_VkDataGraphPipelineCreateInfoARM(VflVkReader *r, VkDataGraphPipelineCreateInfoARM *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->layout = (VkPipelineLayout)VFLVkCodecHandle((uint64_t)s->layout);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { void *_p = malloc(_n * sizeof(*s->pResourceInfos)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pResourceInfos)); s->pResourceInfos = _p; } else s->pResourceInfos = NULL; }
 }
@@ -17006,6 +17205,7 @@ static void vfl_vk_pack_VkDataGraphPipelineShaderModuleCreateInfoARM(VflVkWriter
 static void vfl_vk_unpack_VkDataGraphPipelineShaderModuleCreateInfoARM(VflVkReader *r, VkDataGraphPipelineShaderModuleCreateInfoARM *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->module = (VkShaderModule)VFLVkCodecHandle((uint64_t)s->module);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { char *_p = malloc(_n); vfl_vk_r_bytes(r, _p, _n); s->pName = _p; } else s->pName = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; }
@@ -17021,6 +17221,7 @@ static void vfl_vk_pack_VkDataGraphPipelineSessionCreateInfoARM(VflVkWriter *w, 
 static void vfl_vk_unpack_VkDataGraphPipelineSessionCreateInfoARM(VflVkReader *r, VkDataGraphPipelineSessionCreateInfoARM *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->dataGraphPipeline = (VkPipeline)VFLVkCodecHandle((uint64_t)s->dataGraphPipeline);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkDataGraphPipelineSessionBindPointRequirementsInfoARM(VflVkWriter *w, const VkDataGraphPipelineSessionBindPointRequirementsInfoARM *s) {
@@ -17033,6 +17234,7 @@ static void vfl_vk_pack_VkDataGraphPipelineSessionBindPointRequirementsInfoARM(V
 static void vfl_vk_unpack_VkDataGraphPipelineSessionBindPointRequirementsInfoARM(VflVkReader *r, VkDataGraphPipelineSessionBindPointRequirementsInfoARM *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->session = (VkDataGraphPipelineSessionARM)VFLVkCodecHandle((uint64_t)s->session);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkDataGraphPipelineSessionBindPointRequirementARM(VflVkWriter *w, const VkDataGraphPipelineSessionBindPointRequirementARM *s) {
@@ -17057,6 +17259,7 @@ static void vfl_vk_pack_VkDataGraphPipelineSessionMemoryRequirementsInfoARM(VflV
 static void vfl_vk_unpack_VkDataGraphPipelineSessionMemoryRequirementsInfoARM(VflVkReader *r, VkDataGraphPipelineSessionMemoryRequirementsInfoARM *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->session = (VkDataGraphPipelineSessionARM)VFLVkCodecHandle((uint64_t)s->session);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkBindDataGraphPipelineSessionMemoryInfoARM(VflVkWriter *w, const VkBindDataGraphPipelineSessionMemoryInfoARM *s) {
@@ -17069,6 +17272,8 @@ static void vfl_vk_pack_VkBindDataGraphPipelineSessionMemoryInfoARM(VflVkWriter 
 static void vfl_vk_unpack_VkBindDataGraphPipelineSessionMemoryInfoARM(VflVkReader *r, VkBindDataGraphPipelineSessionMemoryInfoARM *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->session = (VkDataGraphPipelineSessionARM)VFLVkCodecHandle((uint64_t)s->session);
+    s->memory = (VkDeviceMemory)VFLVkCodecHandle((uint64_t)s->memory);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkDataGraphPipelineInfoARM(VflVkWriter *w, const VkDataGraphPipelineInfoARM *s) {
@@ -17081,6 +17286,7 @@ static void vfl_vk_pack_VkDataGraphPipelineInfoARM(VflVkWriter *w, const VkDataG
 static void vfl_vk_unpack_VkDataGraphPipelineInfoARM(VflVkReader *r, VkDataGraphPipelineInfoARM *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
+    s->dataGraphPipeline = (VkPipeline)VFLVkCodecHandle((uint64_t)s->dataGraphPipeline);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
 }
 static void vfl_vk_pack_VkDataGraphPipelinePropertyQueryResultARM(VflVkWriter *w, const VkDataGraphPipelinePropertyQueryResultARM *s) {

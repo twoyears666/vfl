@@ -192,6 +192,10 @@ def gen_struct_codec(name, members, structs, handles):
         L.append('    void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);')
     L.append(f'    vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));')
     for m in members:
+        # 结构体内的 Vulkan handle 字段：guest ID → host 真实 handle
+        if m['base'] in handles and m['stars'] == 0 and not m['array']:
+            L.append(f'    s->{m["name"]} = ({m["base"]})VFLVkCodecHandle((uint64_t)s->{m["name"]});')
+    for m in members:
         if m['stars'] == 0:
             continue
         if m['name'] == 'pNext':
@@ -656,6 +660,7 @@ def main():
     cf.write('/* Auto-generated Vulkan struct codec - DO NOT EDIT */\n')
     cf.write('#include "vk_marshal.h"\n#include "vulkan_core.h"\n\n')
     cf.write('/* pNext 链 */\n')
+    cf.write('static uint64_t VFLVkCodecHandle(uint64_t id);\n')
     cf.write('static void vfl_vk_pack_pnext(VflVkWriter *w, const void *pnext);\n')
     cf.write('static void *vfl_vk_unpack_pnext(VflVkReader *r, void *orig);\n\n')
     # pNext 表：有 sType 的结构体
@@ -721,7 +726,9 @@ def main():
     gs.write('/* Auto-generated Vulkan guest stubs - DO NOT EDIT */\n')
     gs.write('#include "vk_marshal.h"\n#include "vulkan_core.h"\n#include "vfl_rpc_protocol.h"\n#include "vfl_vk_rpc_client.h"\n#include "vk_handle_map.h"\n#include "vk_gen_opcodes.h"\n#include "vk_gen_handles.h"\n')
     gs.write('int vfl_vk_gen_call(uint32_t opcode, const void *params, uint32_t plen, void *result, uint32_t *rlen) {\n')
-    gs.write('    return vfl_vk_rpc_call(opcode, params, plen, result, rlen);\n}\n\n')
+    gs.write('    return vfl_vk_rpc_call(opcode, params, plen, result, rlen);\n}\n')
+    gs.write('/* guest 侧 codec 的 handle 字段原样保留（ID 已在 guest 侧）；host 侧转换为真实 handle */\n')
+    gs.write('static uint64_t VFLVkCodecHandle(uint64_t id) { return id; }\n\n')
     gs.write('#include "vk_gen_codec.c"\n\n')
     for c in cmds:
         gs.write(gen_guest_cmd(c, structs, handles, handle_type))
@@ -750,7 +757,8 @@ def main():
     hd.write('void VFLVkLogMissing(const char *name);\n')
     hd.write('void VFLVkLogError(const char *name, int result);\n')
     hd.write('void VFLVkPatchDrmProps(void *pNext);\n')
-    hd.write('void VFLVkMirrorPut(uint64_t id, uint64_t host);\n\n')
+    hd.write('void VFLVkMirrorPut(uint64_t id, uint64_t host);\n')
+    hd.write('static uint64_t VFLVkCodecHandle(uint64_t id) { return VFLVkMirrorGet(id); }\n\n')
     for c in cmds:
         hd.write(gen_host_cmd(c, structs, handles))
     hd.write('typedef void (*VFLVkGenDispFn)(VflVkReader *, VflVkWriter *);\n')
