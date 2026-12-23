@@ -4011,9 +4011,6 @@ static void vfl_vk_disp_vkCmdBeginRendering(VflVkReader *r, VflVkWriter *w) {
     uint32_t _pRenderingInfo_present; vfl_vk_r_u32(r, &_pRenderingInfo_present);
     VkRenderingInfo pRenderingInfo; memset(&pRenderingInfo, 0, sizeof(pRenderingInfo));
     if (_pRenderingInfo_present) vfl_vk_unpack_VkRenderingInfo(r, &pRenderingInfo);
-    if (vfl_hook_logf) vfl_hook_logf("[VFL VK] beginRendering ext=%ux%u layers=%u mask=%u colorCount=%u pColor=%p depth=%p stencil=%p pNext=%p", pRenderingInfo.renderArea.extent.width, pRenderingInfo.renderArea.extent.height, pRenderingInfo.layerCount, pRenderingInfo.viewMask, pRenderingInfo.colorAttachmentCount, (void *)pRenderingInfo.pColorAttachments, (void *)pRenderingInfo.pDepthAttachment, (void *)pRenderingInfo.pStencilAttachment, pRenderingInfo.pNext);
-    if (vfl_hook_logf && pRenderingInfo.pColorAttachments && pRenderingInfo.colorAttachmentCount)
-        vfl_hook_logf("[VFL VK] att0 view=%p resolve=%p att_pNext=%p", (void *)pRenderingInfo.pColorAttachments[0].imageView, (void *)pRenderingInfo.pColorAttachments[0].resolveImageView, pRenderingInfo.pColorAttachments[0].pNext);
     void *_fn = VFLVkGenLookup("vkCmdBeginRendering");
     VkResult _ret = VK_SUCCESS;
     if (_fn) ((void(*)(VkCommandBuffer, const VkRenderingInfo*))_fn)(commandBuffer, &pRenderingInfo); else VFLVkLogMissing("vkCmdBeginRendering");

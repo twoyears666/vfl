@@ -145,6 +145,21 @@ def stype_values(root):
 
 # ---------------- 结构体 codec ----------------
 
+
+def struct_has_fnptr(name, structs, _seen=None):
+    """结构体（递归）是否含函数指针成员：含则不做指针序列化。"""
+    if _seen is None:
+        _seen = set()
+    if name in _seen:
+        return False
+    _seen.add(name)
+    for m in structs.get(name, []):
+        if m['base'].startswith('PFN_') or m['name'].lower().startswith('pfn'):
+            return True
+        if m['base'] in structs and struct_has_fnptr(m['base'], structs, _seen):
+            return True
+    return False
+
 def gen_struct_codec(name, members, structs, handles):
     """生成 pack/unpack（按值，不带 present 标志）。"""
     L = []
@@ -186,6 +201,10 @@ def gen_struct_codec(name, members, structs, handles):
         elif base == 'char':
             L.append(f'    {{ uint32_t _n = s->{m["name"]} ? (uint32_t)strlen((const char*)s->{m["name"]}) + 1 : 0; '
                      f'vfl_vk_w_u32(w, _n); if (_n) vfl_vk_w_bytes(w, s->{m["name"]}, _n); }}')
+        elif base in structs and m['stars'] == 1 and not struct_has_fnptr(base, structs):
+            # 单个结构体指针（如 pDepthAttachment）：present 标志 + 递归 pack
+            L.append(f'    {{ vfl_vk_w_u32(w, s->{m["name"]} ? 1 : 0); '
+                     f'if (s->{m["name"]}) vfl_vk_pack_{base}(w, s->{m["name"]}); }}')
         else:
             # 未知指针（如 pAllocationCallbacks）：不传
             L.append('    vfl_vk_w_u32(w, 0);')
@@ -234,6 +253,10 @@ def gen_struct_codec(name, members, structs, handles):
             L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(r, &_n); '
                      f'if (_n) {{ char *_p = malloc(_n); vfl_vk_r_bytes(r, _p, _n); s->{m["name"]} = _p; }} '
                      f'else s->{m["name"]} = NULL; }}')
+        elif base in structs and m['stars'] == 1 and not struct_has_fnptr(base, structs):
+            L.append(f'    {{ uint32_t _p; vfl_vk_r_u32(r, &_p); '
+                     f'if (_p) {{ {base} *_s = calloc(1, sizeof({base})); vfl_vk_unpack_{base}(r, _s); '
+                     f's->{m["name"]} = _s; }} else s->{m["name"]} = NULL; }}')
         else:
             L.append('    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; }')
     L.append('}')
