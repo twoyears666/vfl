@@ -405,14 +405,22 @@ static int op_enum_device_extensions(const uint8_t *p, uint32_t n,
     uint8_t *out = (uint8_t *)result;
     uint32_t off = 0;
     memcpy(out + off, &count, 4); off += 4;
+    uint32_t kept = 0;
     for (uint32_t i = 0; i < count; ++i) {
+        const char *en = props[i].extensionName;
+        /* VK_KHR_external_* 会让 loader 包装 VkDeviceMemory（而我们的 vkMapMemory
+         * 是 ICD 直接导出的），OSMesa+Zink 不需要这些扩展。 */
+        if (strncmp(en, "VK_KHR_external_", 16) == 0)
+            continue;
         memset(out + off, 0, 256);
-        size_t len = strlen(props[i].extensionName);
+        size_t len = strlen(en);
         if (len > 255) len = 255;
-        memcpy(out + off, props[i].extensionName, len);
+        memcpy(out + off, en, len);
         memcpy(out + off + 256, &props[i].specVersion, 4);
         off += 260;
+        ++kept;
     }
+    memcpy(out, &kept, 4);
     *rlen = off;
     return 0;
 }
