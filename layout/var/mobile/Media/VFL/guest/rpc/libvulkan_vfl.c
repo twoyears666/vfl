@@ -772,6 +772,16 @@ void *vk_icdGetInstanceProcAddr(VkInstance instance, const char *pName) {
     }
 }
 
+/* 接口版本 >=4：loader 用它查物理设备级扩展函数（如
+ * vkGetPhysicalDeviceCalibrateableTimeDomainsEXT）。不导出的话 loader
+ * 会把扩展函数当不支持，Zink 的 check_have_device_time 就会崩溃。 */
+__attribute__((visibility("default")))
+void *vk_icdGetPhysicalDeviceProcAddr(VkInstance instance, const char *pName) {
+    (void)instance;
+    if (!pName) return NULL;
+    return lookup(NULL, 0, pName);
+}
+
 __attribute__((visibility("default")))
 VkResult vk_icdNegotiateLoaderICDInterfaceVersion(uint32_t *pSupportedVersion) {
     if (!pSupportedVersion) return VK_ERROR_INITIALIZATION_FAILED;

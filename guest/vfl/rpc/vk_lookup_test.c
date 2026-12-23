@@ -5,7 +5,7 @@ int main(void) {
     if (!h) { printf("dlopen fail: %s\n", dlerror()); return 1; }
     void *(*icd)(void*, const char*) = dlsym(h, "vk_icdGetInstanceProcAddr");
     printf("icd=%p\n", icd); fflush(stdout);
-    const char *names[] = {"vkGetPhysicalDeviceProperties2", "vkGetPhysicalDeviceProperties", "vkGetPhysicalDeviceFeatures2", "vkCreateDevice", NULL};
+    const char *names[] = {"vkGetPhysicalDeviceProperties2", "vkGetPhysicalDeviceProperties", "vkGetPhysicalDeviceFeatures2", "vkCreateDevice", "vkGetPhysicalDeviceCalibrateableTimeDomainsEXT", "vkGetPhysicalDeviceCalibrateableTimeDomainsKHR", NULL};
     for (int i = 0; names[i]; ++i) {
         void *f = icd(NULL, names[i]);
         void *d = dlsym(h, names[i]);

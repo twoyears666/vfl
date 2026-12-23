@@ -571,7 +571,17 @@ def main():
     ht0 = open(header_path0, errors='ignore').read() if os.path.exists(header_path0) else ''
     structs = {k: v for k, v in structs.items() if k in ht0}
     # 排除参数/返回类型引用了未知类型的命令
-    known = set(structs) | set(handles) | {
+    enums = set()
+    for ty in root.find('types'):
+        if ty.get('category') == 'enum':
+            nm = ty.get('name')
+            if nm:
+                enums.add(nm)
+            else:
+                ne = ty.find('name')
+                if ne is not None and ne.text:
+                    enums.add(ne.text)
+    known = set(structs) | set(handles) | enums | {
         'void', 'char', 'uint8_t', 'uint16_t', 'uint32_t', 'uint64_t', 'int32_t', 'int64_t',
         'size_t', 'float', 'double', 'int', 'unsigned', 'long', 'VkBool32', 'VkResult',
         'VkDeviceSize', 'VkSampleCountFlags', 'VkFlags', 'VkStructureType', 'PFN_vkVoidFunction',
