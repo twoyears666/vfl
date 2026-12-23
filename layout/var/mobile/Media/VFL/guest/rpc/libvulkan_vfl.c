@@ -173,14 +173,6 @@ VkResult VKAPI vkEnumeratePhysicalDevices(VkInstance instance,
 
 
 
-VkResult VKAPI vkGetPhysicalDeviceImageFormatProperties(
-        VkPhysicalDevice physicalDevice, VkFormat format, VkImageType type,
-        VkImageTiling tiling, VkFlags usage, VkFlags flags,
-        VkImageFormatProperties *pImageFormatProperties) {
-    (void)physicalDevice; (void)format; (void)type; (void)tiling; (void)usage; (void)flags;
-    if (pImageFormatProperties) memset(pImageFormatProperties, 0, sizeof(*pImageFormatProperties));
-    return VK_SUCCESS;
-}
 
 
 VkResult VKAPI vkEnumerateInstanceVersion(uint32_t *pApiVersion) {

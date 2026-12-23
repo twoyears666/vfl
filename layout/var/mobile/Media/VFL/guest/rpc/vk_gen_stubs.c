@@ -81,6 +81,24 @@ void vkGetPhysicalDeviceFormatProperties(VkPhysicalDevice physicalDevice, VkForm
     { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pFormatProperties) vfl_vk_unpack_VkFormatProperties(&r, pFormatProperties); }
     (void)_ret;
 }
+VkResult vkGetPhysicalDeviceImageFormatProperties(VkPhysicalDevice physicalDevice, VkFormat format, VkImageType type, VkImageTiling tiling, VkImageUsageFlags usage, VkImageCreateFlags flags, VkImageFormatProperties* pImageFormatProperties) {
+    uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
+    vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
+    vfl_vk_w_bytes(&w, &format, (uint32_t)sizeof(format));
+    vfl_vk_w_bytes(&w, &type, (uint32_t)sizeof(type));
+    vfl_vk_w_bytes(&w, &tiling, (uint32_t)sizeof(tiling));
+    vfl_vk_w_bytes(&w, &usage, (uint32_t)sizeof(usage));
+    vfl_vk_w_bytes(&w, &flags, (uint32_t)sizeof(flags));
+    vfl_vk_w_u32(&w, pImageFormatProperties ? 1 : 0);
+    if (pImageFormatProperties) vfl_vk_pack_VkImageFormatProperties(&w, pImageFormatProperties);
+    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
+    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetPhysicalDeviceImageFormatProperties, _buf, w.off, _res, &_rlen);
+    if (_st != 0) return (VkResult)_st;
+    VflVkReader r = { _res, 0, _rlen };
+    VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
+    { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pImageFormatProperties) vfl_vk_unpack_VkImageFormatProperties(&r, pImageFormatProperties); }
+    return (VkResult)_ret;
+}
 VkResult vkEnumerateDeviceLayerProperties(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkLayerProperties* pProperties) {
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
@@ -4378,6 +4396,7 @@ const VFLVkGenEntry g_vk_gen_entries[] = {
     { "vkGetPhysicalDeviceMemoryProperties", (void *)vkGetPhysicalDeviceMemoryProperties },
     { "vkGetPhysicalDeviceFeatures", (void *)vkGetPhysicalDeviceFeatures },
     { "vkGetPhysicalDeviceFormatProperties", (void *)vkGetPhysicalDeviceFormatProperties },
+    { "vkGetPhysicalDeviceImageFormatProperties", (void *)vkGetPhysicalDeviceImageFormatProperties },
     { "vkEnumerateDeviceLayerProperties", (void *)vkEnumerateDeviceLayerProperties },
     { "vkFlushMappedMemoryRanges", (void *)vkFlushMappedMemoryRanges },
     { "vkInvalidateMappedMemoryRanges", (void *)vkInvalidateMappedMemoryRanges },

@@ -81,6 +81,24 @@ static void vfl_vk_disp_vkGetPhysicalDeviceFormatProperties(VflVkReader *r, VflV
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 1); vfl_vk_pack_VkFormatProperties(w, &pFormatProperties);
 }
+static void vfl_vk_disp_vkGetPhysicalDeviceImageFormatProperties(VflVkReader *r, VflVkWriter *w) {
+    uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
+    VkPhysicalDevice physicalDevice = (VkPhysicalDevice)VFLVkMirrorGet(_physicalDevice_id);
+    VkFormat format; vfl_vk_r_bytes(r, &format, (uint32_t)sizeof(format));
+    VkImageType type; vfl_vk_r_bytes(r, &type, (uint32_t)sizeof(type));
+    VkImageTiling tiling; vfl_vk_r_bytes(r, &tiling, (uint32_t)sizeof(tiling));
+    VkImageUsageFlags usage; vfl_vk_r_bytes(r, &usage, (uint32_t)sizeof(usage));
+    VkImageCreateFlags flags; vfl_vk_r_bytes(r, &flags, (uint32_t)sizeof(flags));
+    uint32_t _pImageFormatProperties_present; vfl_vk_r_u32(r, &_pImageFormatProperties_present);
+    VkImageFormatProperties pImageFormatProperties; memset(&pImageFormatProperties, 0, sizeof(pImageFormatProperties));
+    if (_pImageFormatProperties_present) vfl_vk_unpack_VkImageFormatProperties(r, &pImageFormatProperties);
+    void *_fn = VFLVkGenLookup("vkGetPhysicalDeviceImageFormatProperties");
+    VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
+    if (_fn) _ret = ((VkResult(*)(VkPhysicalDevice, VkFormat, VkImageType, VkImageTiling, VkImageUsageFlags, VkImageCreateFlags, VkImageFormatProperties*))_fn)(physicalDevice, format, type, tiling, usage, flags, &pImageFormatProperties); else VFLVkLogMissing("vkGetPhysicalDeviceImageFormatProperties");
+    if ((int)_ret < 0) VFLVkLogError("vkGetPhysicalDeviceImageFormatProperties", (int)_ret);
+    vfl_vk_w_u32(w, (uint32_t)_ret);
+    vfl_vk_w_u32(w, 1); vfl_vk_pack_VkImageFormatProperties(w, &pImageFormatProperties);
+}
 static void vfl_vk_disp_vkEnumerateDeviceLayerProperties(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
     VkPhysicalDevice physicalDevice = (VkPhysicalDevice)VFLVkMirrorGet(_physicalDevice_id);
@@ -4539,6 +4557,7 @@ const VFLVkGenDispFn g_vk_gen_dispatch[] = {
     vfl_vk_disp_vkGetPhysicalDeviceMemoryProperties,
     vfl_vk_disp_vkGetPhysicalDeviceFeatures,
     vfl_vk_disp_vkGetPhysicalDeviceFormatProperties,
+    vfl_vk_disp_vkGetPhysicalDeviceImageFormatProperties,
     vfl_vk_disp_vkEnumerateDeviceLayerProperties,
     vfl_vk_disp_vkFlushMappedMemoryRanges,
     vfl_vk_disp_vkInvalidateMappedMemoryRanges,
