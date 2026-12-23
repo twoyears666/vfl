@@ -911,6 +911,25 @@ static void vfl_vk_disp_vkGetRenderingAreaGranularity(VflVkReader *r, VflVkWrite
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 1); vfl_vk_pack_VkExtent2D(w, &pGranularity);
 }
+static void vfl_vk_disp_vkCreateCommandPool(VflVkReader *r, VflVkWriter *w) {
+    uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
+    VkDevice device = (VkDevice)VFLVkMirrorGet(_device_id);
+    uint32_t _pCreateInfo_present; vfl_vk_r_u32(r, &_pCreateInfo_present);
+    VkCommandPoolCreateInfo pCreateInfo; memset(&pCreateInfo, 0, sizeof(pCreateInfo));
+    if (_pCreateInfo_present) vfl_vk_unpack_VkCommandPoolCreateInfo(r, &pCreateInfo);
+    uint32_t _pAllocator_present; vfl_vk_r_u32(r, &_pAllocator_present);
+    VkAllocationCallbacks pAllocator; memset(&pAllocator, 0, sizeof(pAllocator));
+    if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
+    uint64_t _pCommandPool_id = 0; vfl_vk_r_u64(r, &_pCommandPool_id);
+    VkCommandPool pCommandPool = (VkCommandPool)0;
+    void *_fn = VFLVkGenLookup("vkCreateCommandPool");
+    VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkCommandPoolCreateInfo*, const VkAllocationCallbacks*, VkCommandPool*))_fn)(device, &pCreateInfo, &pAllocator, &pCommandPool); else VFLVkLogMissing("vkCreateCommandPool");
+    if ((int)_ret < 0) VFLVkLogError("vkCreateCommandPool", (int)_ret);
+    if ((int)_ret >= 0) VFLVkMirrorPut(_pCommandPool_id, (uint64_t)pCommandPool);
+    vfl_vk_w_u32(w, (uint32_t)_ret);
+    vfl_vk_w_u32(w, 0);
+}
 static void vfl_vk_disp_vkCmdBindPipeline(VflVkReader *r, VflVkWriter *w) {
     uint64_t _commandBuffer_id; vfl_vk_r_u64(r, &_commandBuffer_id);
     VkCommandBuffer commandBuffer = (VkCommandBuffer)VFLVkMirrorGet(_commandBuffer_id);
@@ -4085,6 +4104,7 @@ const VFLVkGenDispFn g_vk_gen_dispatch[] = {
     vfl_vk_disp_vkDestroyRenderPass,
     vfl_vk_disp_vkGetRenderAreaGranularity,
     vfl_vk_disp_vkGetRenderingAreaGranularity,
+    vfl_vk_disp_vkCreateCommandPool,
     vfl_vk_disp_vkCmdBindPipeline,
     vfl_vk_disp_vkCmdSetViewport,
     vfl_vk_disp_vkCmdSetScissor,

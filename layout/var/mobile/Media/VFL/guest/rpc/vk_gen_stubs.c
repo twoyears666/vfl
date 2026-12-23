@@ -862,6 +862,23 @@ void vkGetRenderingAreaGranularity(VkDevice device, const VkRenderingAreaInfo* p
     { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pGranularity) vfl_vk_unpack_VkExtent2D(&r, pGranularity); }
     (void)_ret;
 }
+VkResult vkCreateCommandPool(VkDevice device, const VkCommandPoolCreateInfo* pCreateInfo, const VkAllocationCallbacks* pAllocator, VkCommandPool* pCommandPool) {
+    uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
+    vfl_vk_w_u64(&w, (uint64_t)device);
+    vfl_vk_w_u32(&w, pCreateInfo ? 1 : 0);
+    if (pCreateInfo) vfl_vk_pack_VkCommandPoolCreateInfo(&w, pCreateInfo);
+    vfl_vk_w_u32(&w, pAllocator ? 1 : 0);
+    if (pAllocator) vfl_vk_pack_VkAllocationCallbacks(&w, pAllocator);
+    uint64_t _pCommandPool_id = 0; vfl_vk_handle_alloc(VFL_VK_HT_VkCommandPool, 0, &_pCommandPool_id);
+    vfl_vk_w_u64(&w, _pCommandPool_id);
+    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
+    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkCreateCommandPool, _buf, w.off, _res, &_rlen);
+    if (_st != 0) return (VkResult)_st;
+    VflVkReader r = { _res, 0, _rlen };
+    VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
+    *pCommandPool = (VkCommandPool)_pCommandPool_id;
+    return (VkResult)_ret;
+}
 void vkCmdBindPipeline(VkCommandBuffer commandBuffer, VkPipelineBindPoint pipelineBindPoint, VkPipeline pipeline) {
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)commandBuffer);
@@ -4007,6 +4024,7 @@ const VFLVkGenEntry g_vk_gen_entries[] = {
     { "vkDestroyRenderPass", (void *)vkDestroyRenderPass },
     { "vkGetRenderAreaGranularity", (void *)vkGetRenderAreaGranularity },
     { "vkGetRenderingAreaGranularity", (void *)vkGetRenderingAreaGranularity },
+    { "vkCreateCommandPool", (void *)vkCreateCommandPool },
     { "vkCmdBindPipeline", (void *)vkCmdBindPipeline },
     { "vkCmdSetViewport", (void *)vkCmdSetViewport },
     { "vkCmdSetScissor", (void *)vkCmdSetScissor },

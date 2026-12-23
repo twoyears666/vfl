@@ -459,26 +459,6 @@ void VKAPI vkFreeMemory(VkDevice device, VkDeviceMemory memory, const void *pAll
     vfl_vk_handle_release(memory);
 }
 
-VkResult VKAPI vkCreateCommandPool(VkDevice device,
-                                   const VkCommandPoolCreateInfo *pCreateInfo,
-                                   const void *pAllocator, VkCommandPool *pCommandPool) {
-    (void)pAllocator;
-    if (!pCommandPool) return VK_ERROR_OUT_OF_HOST_MEMORY;
-    uint64_t pool = 0;
-    if (vfl_vk_handle_alloc(VFL_VK_HANDLE_COMMAND_POOL, device, &pool) != 0)
-        return VK_ERROR_TOO_MANY_OBJECTS;
-    uint8_t payload[24];
-    put_u64(payload, pool);
-    put_u64(payload + 8, device);
-    put_u32(payload + 16, pCreateInfo ? pCreateInfo->queueFamilyIndex : 0);
-    put_u32(payload + 20, pCreateInfo ? pCreateInfo->flags : 0);
-    int st = vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_CREATE_COMMAND_POOL),
-                             payload, sizeof(payload), NULL, NULL);
-    if (st != 0) { vfl_vk_handle_release(pool); return vk_from_status(st); }
-    vfl_vk_handle_mark_valid(pool);
-    *pCommandPool = pool;
-    return VK_SUCCESS;
-}
 
 void VKAPI vkDestroyCommandPool(VkDevice device, VkCommandPool commandPool,
                                 const void *pAllocator) {
@@ -713,7 +693,6 @@ static const VFLVkEntry g_instance_entries[] = {
     { "vkAllocateMemory",                  VFL_VK_FN(vkAllocateMemory),                  VFL_VK_ALLOCATE_MEMORY },
     { "vkBindImageMemory",                 VFL_VK_FN(vkBindImageMemory),                 VFL_VK_BIND_IMAGE_MEMORY },
     { "vkFreeMemory",                      VFL_VK_FN(vkFreeMemory),                      VFL_VK_FREE_MEMORY },
-    { "vkCreateCommandPool",               VFL_VK_FN(vkCreateCommandPool),               VFL_VK_CREATE_COMMAND_POOL },
     { "vkDestroyCommandPool",              VFL_VK_FN(vkDestroyCommandPool),              VFL_VK_DESTROY_COMMAND_POOL },
     { "vkAllocateCommandBuffers",          VFL_VK_FN(vkAllocateCommandBuffers),          VFL_VK_ALLOCATE_COMMAND_BUFFERS },
     { "vkFreeCommandBuffers",              VFL_VK_FN(vkFreeCommandBuffers),              0 },
