@@ -551,8 +551,9 @@ static int op_allocate_memory(const uint8_t *p, uint32_t n) {
     info.memoryTypeIndex = rd32(p + 24);
     VkDeviceMemory mem = VK_NULL_HANDLE;
     VkResult r = p_vkAllocateMemory(dev, &info, NULL, &mem);
-    if (vfl_hook_logf) vfl_hook_logf("[VFL VK] allocMem id=%llu r=%d host=%p",
-        (unsigned long long)mem_id, (int)r, (void *)mem);
+    if (vfl_hook_logf) vfl_hook_logf("[VFL VK] allocMem id=%llu size=%llu type=%u r=%d host=%p",
+        (unsigned long long)mem_id, (unsigned long long)info.allocationSize,
+        info.memoryTypeIndex, (int)r, (void *)mem);
     if (r != VK_SUCCESS) return VFL_VK_STATUS_ERROR_OUT_OF_DEVICE;
     return mirror_put(mem_id, VFL_VK_HANDLE_DEVICE_MEMORY, (uint64_t)mem);
 }
@@ -574,18 +575,8 @@ static int op_map_memory(const uint8_t *p, uint32_t n) {
     VkDeviceMemory mem = (VkDeviceMemory)mirror_get(mem_id, 0);
     if (vfl_hook_logf) vfl_hook_logf("[VFL VK] mapMem id=%llu host=%p pMap=%p",
         (unsigned long long)mem_id, (void *)mem, (void *)p_vkMapMemory);
-    if (!mem) {
-        if (vfl_hook_logf) {
-            vfl_hook_logf("[VFL VK] mapMem MISS id=%llu, dumping mirror:",
-                          (unsigned long long)mem_id);
-            for (uint32_t i = 0; i < MIRROR_CAP; ++i)
-                if (g_mirror[i].id)
-                    vfl_hook_logf("  mirror[%u] id=%llu type=%u host=%p", i,
-                                  (unsigned long long)g_mirror[i].id,
-                                  g_mirror[i].type, (void *)g_mirror[i].host);
-        }
-        return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
-    }
+    if (!mem) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+
     void *ptr = NULL;
     VkResult r = p_vkMapMemory(g_device, mem, off, size, 0, &ptr);
     if (vfl_hook_logf) vfl_hook_logf("[VFL VK] mapMem result=%d ptr=%p", (int)r, ptr);
