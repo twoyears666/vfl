@@ -405,9 +405,17 @@ static int op_enum_device_extensions(const uint8_t *p, uint32_t n,
     uint8_t *out = (uint8_t *)result;
     uint32_t off = 0;
     memcpy(out + off, &count, 4); off += 4;
+    /* Mesa Zink 只在 have_EXT_memory_budget 时才调用
+     * vkGetPhysicalDeviceMemoryProperties2 填充 mem_props；缺该扩展会导致
+     * Zink 认为 heap size=0、给 vkAllocateMemory 传 allocationSize=0。
+     * 这里通告该扩展，vkCreateDevice 会过滤掉 MoltenVK 不支持的扩展。 */
+    int hasBudget = 0;
+    for (uint32_t i = 0; i < count; ++i)
+        if (strcmp(props[i].extensionName, "VK_EXT_memory_budget") == 0) hasBudget = 1;
+    if (!hasBudget && count < 256) ++count;
     uint32_t kept = 0;
     for (uint32_t i = 0; i < count; ++i) {
-        const char *en = props[i].extensionName;
+        const char *en = (i == count - 1 && !hasBudget) ? "VK_EXT_memory_budget" : props[i].extensionName;
         /* VK_KHR_external_* 会让 loader 包装 VkDeviceMemory（而我们的 vkMapMemory
          * 是 ICD 直接导出的），OSMesa+Zink 不需要这些扩展。 */
         if (strncmp(en, "VK_KHR_external_", 16) == 0)
@@ -416,7 +424,8 @@ static int op_enum_device_extensions(const uint8_t *p, uint32_t n,
         size_t len = strlen(en);
         if (len > 255) len = 255;
         memcpy(out + off, en, len);
-        memcpy(out + off + 256, &props[i].specVersion, 4);
+        uint32_t ver = (i == count - 1 && !hasBudget) ? 1u : props[i].specVersion;
+        memcpy(out + off + 256, &ver, 4);
         off += 260;
         ++kept;
     }
