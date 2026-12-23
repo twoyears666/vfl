@@ -118,14 +118,15 @@ def stype_values(root):
                     except ValueError: pass
     # 扩展 sType：vk.xml 用 extnumber + offset 而非 value。
     # 规范公式：1000000000 + (extnumber - 1) * 1000 + offset
-    for ext in root.find('extensions'):
+    # sType 枚举可能出现在 <extensions> 或 <feature> 的 <require> 里
+    # （feature 里的提升枚举带 extnumber 属性）。
+    containers = list(root.find('extensions')) + list(root.findall('feature'))
+    for ext in containers:
         extnum = ext.get('number')
-        if not extnum:
-            continue
         try:
-            base_ext = int(extnum)
+            base_ext = int(extnum) if extnum else 0
         except ValueError:
-            continue
+            base_ext = 0
         for req in ext.findall('require'):
             for v in req.findall('enum'):
                 if v.get('extends') != 'VkStructureType':
@@ -134,7 +135,10 @@ def stype_values(root):
                 if not n or off is None:
                     continue
                 try:
-                    en = int(v.get('extnumber', str(base_ext)))
+                    en_s = v.get('extnumber')
+                    en = int(en_s) if en_s else base_ext
+                    if not en:
+                        continue
                     val = 1000000000 + (en - 1) * 1000 + int(off)
                     if v.get('dir') == '-':
                         val = -val
