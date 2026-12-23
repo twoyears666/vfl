@@ -668,6 +668,11 @@ static uint64_t vfl_vk_unwrap_memory(uint64_t h) {
         uint32_t rty = 0;
         if (vfl_vk_handle_lookup(real, &rty, NULL) == 0 && rty == VFL_VK_HANDLE_DEVICE_MEMORY)
             return real;
+        /* 上游可能把 VkDeviceMemory 放进紧邻的 32 字节 wrapper：
+         * 仅当 h 未登记、且 h-32 是已登记的 DEVICE_MEMORY 时才兼容解包。 */
+        if (h > 32 && vfl_vk_handle_lookup(h - 32, &rty, NULL) == 0 &&
+            rty == VFL_VK_HANDLE_DEVICE_MEMORY)
+            return h - 32;
     }
     return h;
 }
