@@ -440,12 +440,18 @@ def gen_host_cmd(cmd, structs, handles):
             le = len_expr(p, params)
             if le and le != 'STR':
                 L.append(f'    uint32_t _{p["name"]}_n; vfl_vk_r_u32(r, &_{p["name"]}_n);')
+                L.append(f'    if (_{p["name"]}_n > 4096) _{p["name"]}_n = 0;   /* 容量上限保护 */')
                 L.append(f'    {p["base"]} *{p["name"]} = NULL;')
                 if p['const']:
                     L.append(f'    if (_{p["name"]}_n) {{ {p["name"]} = calloc(_{p["name"]}_n, sizeof({p["base"]})); '
                              f'for (uint32_t _i = 0; _i < _{p["name"]}_n; ++_i) vfl_vk_unpack_{p["base"]}(r, &{p["name"]}[_i]); }}')
                 else:
                     L.append(f'    if (_{p["name"]}_n) {p["name"]} = calloc(_{p["name"]}_n, sizeof({p["base"]}));')
+                    # 查询调用（数组为 NULL）时输入 count 无意义（Mesa 会传未初始化值），
+                    # 按 Vulkan 语义置 0，让驱动写入真实总数。
+                    ln = p.get('len')
+                    if ln and re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', ln):
+                        L.append(f'    if (!{p["name"]} && {ln}) *{ln} = 0;')
             else:
                 L.append(f'    uint32_t _{p["name"]}_present; vfl_vk_r_u32(r, &_{p["name"]}_present);')
                 L.append(f'    {p["base"]} {p["name"]}; memset(&{p["name"]}, 0, sizeof({p["name"]}));')
