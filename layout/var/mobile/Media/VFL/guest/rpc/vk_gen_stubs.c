@@ -28,32 +28,6 @@ VkResult vkEnumerateDeviceLayerProperties(VkPhysicalDevice physicalDevice, uint3
     { uint32_t _n; vfl_vk_r_u32(&r, &_n); if (pProperties) for (uint32_t _i = 0; _i < _n && _i < (uint32_t)((*pPropertyCount)); ++_i) vfl_vk_unpack_VkLayerProperties(&r, &pProperties[_i]); }
     return (VkResult)_ret;
 }
-VkResult vkMapMemory(VkDevice device, VkDeviceMemory memory, VkDeviceSize offset, VkDeviceSize size, VkMemoryMapFlags flags, void** ppData) {
-    uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
-    vfl_vk_w_u64(&w, (uint64_t)device);
-    vfl_vk_w_u64(&w, (uint64_t)memory);
-    vfl_vk_w_bytes(&w, &offset, (uint32_t)sizeof(offset));
-    vfl_vk_w_bytes(&w, &size, (uint32_t)sizeof(size));
-    vfl_vk_w_bytes(&w, &flags, (uint32_t)sizeof(flags));
-    vfl_vk_w_u32(&w, 0);
-    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
-    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkMapMemory, _buf, w.off, _res, &_rlen);
-    if (_st != 0) return (VkResult)_st;
-    VflVkReader r = { _res, 0, _rlen };
-    VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    return (VkResult)_ret;
-}
-void vkUnmapMemory(VkDevice device, VkDeviceMemory memory) {
-    uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
-    vfl_vk_w_u64(&w, (uint64_t)device);
-    vfl_vk_w_u64(&w, (uint64_t)memory);
-    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
-    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkUnmapMemory, _buf, w.off, _res, &_rlen);
-    if (_st != 0) return (void)_st;
-    VflVkReader r = { _res, 0, _rlen };
-    VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    (void)_ret;
-}
 VkResult vkFlushMappedMemoryRanges(VkDevice device, uint32_t memoryRangeCount, const VkMappedMemoryRange* pMemoryRanges) {
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)device);
@@ -4314,8 +4288,6 @@ VkResult vkCreateAccelerationStructure2KHR(VkDevice device, const VkAcceleration
 typedef struct { const char *name; void *fn; } VFLVkGenEntry;
 const VFLVkGenEntry g_vk_gen_entries[] = {
     { "vkEnumerateDeviceLayerProperties", (void *)vkEnumerateDeviceLayerProperties },
-    { "vkMapMemory", (void *)vkMapMemory },
-    { "vkUnmapMemory", (void *)vkUnmapMemory },
     { "vkFlushMappedMemoryRanges", (void *)vkFlushMappedMemoryRanges },
     { "vkInvalidateMappedMemoryRanges", (void *)vkInvalidateMappedMemoryRanges },
     { "vkGetDeviceMemoryCommitment", (void *)vkGetDeviceMemoryCommitment },

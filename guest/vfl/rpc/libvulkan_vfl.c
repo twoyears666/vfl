@@ -19,6 +19,7 @@
 #include "vfl_vk_rpc_client.h"
 
 #include <string.h>
+#include <stdlib.h>
 #include <stdio.h>
 
 #define VKAPI /* Linux default cdecl */
@@ -650,6 +651,55 @@ VkResult VKAPI vkWaitForFences(VkDevice device, uint32_t fenceCount,
     return VK_SUCCESS;
 }
 
+/* ---- vkMapMemory / vkUnmapMemory 影子缓冲 ----
+ * host 映射指针不能直接给 guest 用；guest 维护一块影子缓冲，
+ * vkUnmapMemory 时把内容一次性 RPC 回传给 host 写入真实映射内存。 */
+typedef struct { uint64_t mem; void *buf; size_t size; } VflShadowMap;
+static VflShadowMap g_shadows[64];
+
+VkResult VKAPI vkMapMemory(VkDevice device, VkDeviceMemory memory,
+                           VkDeviceSize offset, VkDeviceSize size,
+                           VkMemoryMapFlags flags, void **ppData) {
+    (void)device; (void)flags;
+    if (!ppData) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    uint8_t payload[24];
+    put_u64(payload, memory);
+    put_u64(payload + 8, offset);
+    put_u64(payload + 16, size);
+    int st = vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_MAP_MEMORY),
+                             payload, sizeof(payload), NULL, NULL);
+    if (st != 0) return vk_from_status(st);
+    void *buf = calloc(1, (size_t)size ? (size_t)size : 1);
+    if (!buf) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    for (uint32_t i = 0; i < 64; ++i)
+        if (g_shadows[i].buf == NULL) {
+            g_shadows[i].mem = memory; g_shadows[i].buf = buf; g_shadows[i].size = (size_t)size;
+            break;
+        }
+    *ppData = buf;
+    return VK_SUCCESS;
+}
+
+void VKAPI vkUnmapMemory(VkDevice device, VkDeviceMemory memory) {
+    (void)device;
+    void *buf = NULL; size_t size = 0;
+    for (uint32_t i = 0; i < 64; ++i)
+        if (g_shadows[i].mem == memory && g_shadows[i].buf) {
+            buf = g_shadows[i].buf; size = g_shadows[i].size;
+            g_shadows[i].buf = NULL; g_shadows[i].mem = 0;
+            break;
+        }
+    uint8_t *payload = malloc(16 + size);
+    if (!payload) return;
+    put_u64(payload, memory);
+    put_u64(payload + 8, size);
+    if (size) memcpy(payload + 16, buf, size);
+    vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_UNMAP_MEMORY),
+                    payload, (uint32_t)(16 + size), NULL, NULL);
+    free(payload);
+    free(buf);
+}
+
 /* ==================== 分发表 ==================== */
 
 typedef struct VFLVkEntry {
@@ -683,6 +733,8 @@ static const VFLVkEntry g_instance_entries[] = {
     { "vkGetPhysicalDeviceSparseImageFormatProperties", VFL_VK_FN(vkGetPhysicalDeviceSparseImageFormatProperties), 0 },
     { "vkEnumerateDeviceExtensionProperties", VFL_VK_FN(vkEnumerateDeviceExtensionProperties), VFL_VK_ENUM_DEVICE_EXTENSIONS },
     { "vkCreateDevice",                    VFL_VK_FN(vkCreateDevice),                    VFL_VK_CREATE_DEVICE },
+    { "vkMapMemory",                       VFL_VK_FN(vkMapMemory),                       0 },
+    { "vkUnmapMemory",                     VFL_VK_FN(vkUnmapMemory),                     0 },
     { "vkDestroyDevice",                   VFL_VK_FN(vkDestroyDevice),                   VFL_VK_DESTROY_DEVICE },
     { "vkGetDeviceQueue",                  VFL_VK_FN(vkGetDeviceQueue),                  VFL_VK_GET_DEVICE_QUEUE },
     { "vkDeviceWaitIdle",                  VFL_VK_FN(vkDeviceWaitIdle),                  VFL_VK_DEVICE_WAIT_IDLE },

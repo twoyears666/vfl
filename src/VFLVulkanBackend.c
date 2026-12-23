@@ -213,6 +213,15 @@ static uint64_t rd64(const uint8_t *p) { uint64_t v; memcpy(&v, p, 8); return v;
 static uint32_t rd32(const uint8_t *p) { uint32_t v; memcpy(&v, p, 4); return v; }
 static float rdflt(const uint8_t *p) { float v; memcpy(&v, p, 4); return v; }
 
+/* vkMapMemory 影子缓冲：host 保存真实映射指针，guest 在 vkUnmapMemory 时回传数据 */
+typedef struct { uint64_t mem_id; void *ptr; } VFLVkMapped;
+static VFLVkMapped g_mapped[64];
+
+typedef VkResult (*PFN_vkMapMemory)(VkDevice, VkDeviceMemory, VkDeviceSize, VkDeviceSize, uint32_t, void **);
+typedef void (*PFN_vkUnmapMemory)(VkDevice, VkDeviceMemory);
+static PFN_vkMapMemory p_vkMapMemory = NULL;
+static PFN_vkUnmapMemory p_vkUnmapMemory = NULL;
+
 int VFLVulkanIsReady(void) { return g_ready; }
 
 int VFLVulkanInit(void) {
@@ -260,6 +269,8 @@ static void load_instance_procs(void) {
 #define LOAD_INST(fn) p_##fn = (PFN_##fn)p_vkGetInstanceProcAddr(g_instance, #fn)
 #define LOAD_INST_VOID(fn, type) p_##fn = (type)p_vkGetInstanceProcAddr(g_instance, #fn)
     LOAD_INST(vkEnumeratePhysicalDevices);
+    p_vkMapMemory = (PFN_vkMapMemory)p_vkGetInstanceProcAddr(g_instance, "vkMapMemory");
+    p_vkUnmapMemory = (PFN_vkUnmapMemory)p_vkGetInstanceProcAddr(g_instance, "vkUnmapMemory");
     p_vkEnumerateDeviceExtensionProperties = (PFN_vkEnumerateDeviceExtensionProperties)
         p_vkGetInstanceProcAddr(g_instance, "vkEnumerateDeviceExtensionProperties");
     LOAD_INST(vkCreateDevice);
@@ -555,6 +566,37 @@ static int op_bind_image_memory(const uint8_t *p, uint32_t n) {
     return r == VK_SUCCESS ? 0 : VFL_VK_STATUS_ERROR_OUT_OF_DEVICE;
 }
 
+static int op_map_memory(const uint8_t *p, uint32_t n) {
+    if (n < 24 || !p_vkMapMemory) return VFL_VK_STATUS_NOT_IMPLEMENTED;
+    uint64_t mem_id = rd64(p), off = rd64(p + 8), size = rd64(p + 16);
+    VkDeviceMemory mem = (VkDeviceMemory)mirror_get(mem_id, 0);
+    if (!mem) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+    void *ptr = NULL;
+    VkResult r = p_vkMapMemory(g_device, mem, off, size, 0, &ptr);
+    if (r != VK_SUCCESS || !ptr) return VFL_VK_STATUS_ERROR_OUT_OF_DEVICE;
+    for (uint32_t i = 0; i < 64; ++i)
+        if (g_mapped[i].mem_id == 0 || g_mapped[i].mem_id == mem_id) {
+            g_mapped[i].mem_id = mem_id; g_mapped[i].ptr = ptr;
+            return 0;
+        }
+    p_vkUnmapMemory(g_device, mem);
+    return VFL_VK_STATUS_ERROR_TOO_MANY_OBJECTS;
+}
+
+static int op_unmap_memory(const uint8_t *p, uint32_t n) {
+    if (n < 16 || !p_vkUnmapMemory) return VFL_VK_STATUS_NOT_IMPLEMENTED;
+    uint64_t mem_id = rd64(p), dlen = rd64(p + 8);
+    if (n < 16 + dlen) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
+    void *ptr = NULL;
+    for (uint32_t i = 0; i < 64; ++i)
+        if (g_mapped[i].mem_id == mem_id) { ptr = g_mapped[i].ptr; g_mapped[i].mem_id = 0; g_mapped[i].ptr = NULL; break; }
+    VkDeviceMemory mem = (VkDeviceMemory)mirror_get(mem_id, 0);
+    if (!mem || !ptr) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+    if (dlen) memcpy(ptr, p + 16, (size_t)dlen);
+    p_vkUnmapMemory(g_device, mem);
+    return 0;
+}
+
 static int op_allocate_command_buffers(const uint8_t *p, uint32_t n) {
     if (n < 16 || !p_vkAllocateCommandBuffers) return VFL_VK_STATUS_NOT_IMPLEMENTED;
     uint64_t pool_id = rd64(p);
@@ -725,6 +767,8 @@ int VFLVulkanCall(uint32_t opcode, const void *params, uint32_t plen,
         case VFL_VK_OP(VFL_VK_DEVICE_WAIT_IDLE):
         case VFL_VK_OP(VFL_VK_QUEUE_WAIT_IDLE): return 0; /* TODO */
         case VFL_VK_OP(VFL_VK_READ_PIXELS): return op_read_pixels(p, plen, result, rlen);
+        case VFL_VK_OP(VFL_VK_MAP_MEMORY): return op_map_memory(p, plen);
+        case VFL_VK_OP(VFL_VK_UNMAP_MEMORY): return op_unmap_memory(p, plen);
         default: return VFL_VK_STATUS_NOT_IMPLEMENTED;
     }
 }

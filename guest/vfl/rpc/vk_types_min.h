@@ -23,6 +23,7 @@ typedef uint32_t VkPipelineStageFlags;
 typedef uint32_t VkDependencyFlags;
 typedef uint32_t VkImageAspectFlags;
 typedef uint32_t VkMemoryPropertyFlags;
+typedef uint32_t VkMemoryMapFlags;
 typedef uint32_t VkMemoryHeapFlags;
 typedef uint64_t VkDeviceSize;
 

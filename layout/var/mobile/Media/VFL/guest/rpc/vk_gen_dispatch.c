@@ -30,32 +30,6 @@ static void vfl_vk_disp_vkEnumerateDeviceLayerProperties(VflVkReader *r, VflVkWr
     if (pPropertyCount) vfl_vk_w_bytes(w, pPropertyCount, (uint32_t)sizeof(*pPropertyCount));
     { uint32_t _n = (uint32_t)((*pPropertyCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkLayerProperties(w, &pProperties[_i]); }
 }
-static void vfl_vk_disp_vkMapMemory(VflVkReader *r, VflVkWriter *w) {
-    uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
-    VkDevice device = (VkDevice)VFLVkMirrorGet(_device_id);
-    uint64_t _memory_id; vfl_vk_r_u64(r, &_memory_id);
-    VkDeviceMemory memory = (VkDeviceMemory)VFLVkMirrorGet(_memory_id);
-    VkDeviceSize offset; vfl_vk_r_bytes(r, &offset, (uint32_t)sizeof(offset));
-    VkDeviceSize size; vfl_vk_r_bytes(r, &size, (uint32_t)sizeof(size));
-    VkMemoryMapFlags flags; vfl_vk_r_bytes(r, &flags, (uint32_t)sizeof(flags));
-    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; }
-    void *ppData = NULL;
-    void *_fn = VFLVkGenLookup("vkMapMemory");
-    VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, VkDeviceMemory, VkDeviceSize, VkDeviceSize, VkMemoryMapFlags, void**))_fn)(device, memory, offset, size, flags, ppData); else VFLVkLogMissing("vkMapMemory");
-    if ((int)_ret < 0) VFLVkLogError("vkMapMemory", (int)_ret);
-    vfl_vk_w_u32(w, (uint32_t)_ret);
-}
-static void vfl_vk_disp_vkUnmapMemory(VflVkReader *r, VflVkWriter *w) {
-    uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
-    VkDevice device = (VkDevice)VFLVkMirrorGet(_device_id);
-    uint64_t _memory_id; vfl_vk_r_u64(r, &_memory_id);
-    VkDeviceMemory memory = (VkDeviceMemory)VFLVkMirrorGet(_memory_id);
-    void *_fn = VFLVkGenLookup("vkUnmapMemory");
-    VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkDeviceMemory))_fn)(device, memory); else VFLVkLogMissing("vkUnmapMemory");
-    vfl_vk_w_u32(w, (uint32_t)_ret);
-}
 static void vfl_vk_disp_vkFlushMappedMemoryRanges(VflVkReader *r, VflVkWriter *w) {
     uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
     VkDevice device = (VkDevice)VFLVkMirrorGet(_device_id);
@@ -4381,8 +4355,6 @@ static void vfl_vk_disp_vkCreateAccelerationStructure2KHR(VflVkReader *r, VflVkW
 typedef void (*VFLVkGenDispFn)(VflVkReader *, VflVkWriter *);
 const VFLVkGenDispFn g_vk_gen_dispatch[] = {
     vfl_vk_disp_vkEnumerateDeviceLayerProperties,
-    vfl_vk_disp_vkMapMemory,
-    vfl_vk_disp_vkUnmapMemory,
     vfl_vk_disp_vkFlushMappedMemoryRanges,
     vfl_vk_disp_vkInvalidateMappedMemoryRanges,
     vfl_vk_disp_vkGetDeviceMemoryCommitment,
