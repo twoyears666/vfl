@@ -669,7 +669,8 @@ VkResult VKAPI vkMapMemory(VkDevice device, VkDeviceMemory memory,
     put_u64(payload + 16, size);
     int st = vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_MAP_MEMORY),
                              payload, sizeof(payload), NULL, NULL);
-    fprintf(stderr, "[DIAG] map mem=%llu size=%llu st=%d\n", (unsigned long long)memory, (unsigned long long)size, st);
+    uint32_t _ty = 0; vfl_vk_handle_lookup(memory, &_ty, NULL);
+    fprintf(stderr, "[DIAG] map mem=%llu type=%u size=%llu st=%d\n", (unsigned long long)memory, _ty, (unsigned long long)size, st);
     if (st != 0) return vk_from_status(st);
     void *buf = calloc(1, (size_t)size ? (size_t)size : 1);
     if (!buf) return VK_ERROR_OUT_OF_HOST_MEMORY;

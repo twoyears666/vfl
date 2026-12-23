@@ -399,29 +399,18 @@ static int op_enum_device_extensions(const uint8_t *p, uint32_t n,
     VkExtensionProperties props[256];
     if (count > 0)
         p_vkEnumerateDeviceExtensionProperties(g_physical, NULL, &count, props);
-    /* Zink 的 zink_drm_create_screen 硬要求 VK_KHR_external_memory_fd；
-     * iOS MoltenVK 没有 dma-buf，我们通告该扩展但不支持 dma_buf handle，
-     * host 侧 vkCreateDevice 会过滤掉 MoltenVK 不支持的扩展。 */
-    const char *extraExt = "VK_KHR_external_memory_fd";
-    int hasExtra = 0;
-    for (uint32_t i = 0; i < count; ++i)
-        if (strcmp(props[i].extensionName, extraExt) == 0) hasExtra = 1;
-    if (!hasExtra && count < 256) ++count;
+    /* 不虚报 VK_KHR_external_memory_fd：loader 看到该扩展会包装 VkDeviceMemory，
+     * 而我们的 vkMapMemory 是 ICD 直接导出的（无 loader 解包），会收到 wrapper 地址。
+     * OSMesa+Zink 走无 winsys 的 zink_create_screen，不需要 dma-buf 扩展。 */
     uint8_t *out = (uint8_t *)result;
     uint32_t off = 0;
     memcpy(out + off, &count, 4); off += 4;
     for (uint32_t i = 0; i < count; ++i) {
         memset(out + off, 0, 256);
-        if (!hasExtra && i == count - 1) {
-            memcpy(out + off, extraExt, strlen(extraExt));
-            uint32_t ver = 1;
-            memcpy(out + off + 256, &ver, 4);
-        } else {
-            size_t len = strlen(props[i].extensionName);
-            if (len > 255) len = 255;
-            memcpy(out + off, props[i].extensionName, len);
-            memcpy(out + off + 256, &props[i].specVersion, 4);
-        }
+        size_t len = strlen(props[i].extensionName);
+        if (len > 255) len = 255;
+        memcpy(out + off, props[i].extensionName, len);
+        memcpy(out + off + 256, &props[i].specVersion, 4);
         off += 260;
     }
     *rlen = off;
