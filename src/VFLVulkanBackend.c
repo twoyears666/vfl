@@ -361,7 +361,7 @@ static int op_create_instance(const uint8_t *p, uint32_t n) {
 static int op_enum_physical_devices(const uint8_t *p, uint32_t n) {
     if (n < 24 || !p_vkEnumeratePhysicalDevices) return VFL_VK_STATUS_NOT_IMPLEMENTED;
     uint64_t inst_id = rd64(p);
-    VkInstance inst = (VkInstance)mirror_get(inst_id, VFL_VK_HANDLE_INSTANCE);
+    VkInstance inst = (VkInstance)mirror_get(inst_id, 0);
     if (!inst) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
     uint32_t count = 0;
     VkResult r = p_vkEnumeratePhysicalDevices(inst, &count, NULL);
@@ -419,7 +419,7 @@ static int op_create_device(const uint8_t *p, uint32_t n) {
     uint64_t pd_id = rd64(p), dev_id = rd64(p + 8);
     uint32_t fam = rd32(p + 16), nqueue = rd32(p + 20);
     if (nqueue == 0) nqueue = 1;
-    VkPhysicalDevice pd = (VkPhysicalDevice)mirror_get(pd_id, VFL_VK_HANDLE_PHYSICAL_DEV);
+    VkPhysicalDevice pd = (VkPhysicalDevice)mirror_get(pd_id, 0);
     if (!pd) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
     float prio = 1.0f;
     VkDeviceQueueCreateInfo qinfo;
@@ -492,7 +492,7 @@ static int op_get_device_queue(const uint8_t *p, uint32_t n) {
     if (n < 24 || !p_vkGetDeviceQueue) return VFL_VK_STATUS_NOT_IMPLEMENTED;
     uint64_t dev_id = rd64(p), q_id = rd64(p + 8);
     uint32_t fam = rd32(p + 16), idx = rd32(p + 20);
-    VkDevice dev = (VkDevice)mirror_get(dev_id, VFL_VK_HANDLE_DEVICE);
+    VkDevice dev = (VkDevice)mirror_get(dev_id, 0);
     if (!dev) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
     VkQueue q = VK_NULL_HANDLE;
     p_vkGetDeviceQueue(dev, fam, idx, &q);
@@ -503,7 +503,7 @@ static int op_get_device_queue(const uint8_t *p, uint32_t n) {
 static int op_create_image(const uint8_t *p, uint32_t n) {
     if (n < 56 || !p_vkCreateImage) return VFL_VK_STATUS_NOT_IMPLEMENTED;
     uint64_t img_id = rd64(p), dev_id = rd64(p + 8);
-    VkDevice dev = (VkDevice)mirror_get(dev_id, VFL_VK_HANDLE_DEVICE);
+    VkDevice dev = (VkDevice)mirror_get(dev_id, 0);
     if (!dev) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
     VkImageCreateInfo info;
     memset(&info, 0, sizeof(info));
@@ -531,7 +531,7 @@ static int op_create_image(const uint8_t *p, uint32_t n) {
 static int op_allocate_memory(const uint8_t *p, uint32_t n) {
     if (n < 28 || !p_vkAllocateMemory) return VFL_VK_STATUS_NOT_IMPLEMENTED;
     uint64_t mem_id = rd64(p), dev_id = rd64(p + 8);
-    VkDevice dev = (VkDevice)mirror_get(dev_id, VFL_VK_HANDLE_DEVICE);
+    VkDevice dev = (VkDevice)mirror_get(dev_id, 0);
     if (!dev) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
     VkMemoryAllocateInfo info;
     memset(&info, 0, sizeof(info));
@@ -547,9 +547,9 @@ static int op_allocate_memory(const uint8_t *p, uint32_t n) {
 static int op_bind_image_memory(const uint8_t *p, uint32_t n) {
     if (n < 32 || !p_vkBindImageMemory) return VFL_VK_STATUS_NOT_IMPLEMENTED;
     uint64_t dev_id = rd64(p), img_id = rd64(p + 8), mem_id = rd64(p + 16);
-    VkDevice dev = (VkDevice)mirror_get(dev_id, VFL_VK_HANDLE_DEVICE);
-    VkImage img = (VkImage)mirror_get(img_id, VFL_VK_HANDLE_IMAGE);
-    VkDeviceMemory mem = (VkDeviceMemory)mirror_get(mem_id, VFL_VK_HANDLE_DEVICE_MEMORY);
+    VkDevice dev = (VkDevice)mirror_get(dev_id, 0);
+    VkImage img = (VkImage)mirror_get(img_id, 0);
+    VkDeviceMemory mem = (VkDeviceMemory)mirror_get(mem_id, 0);
     if (!dev || !img || !mem) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
     VkResult r = p_vkBindImageMemory(dev, img, mem, rd64(p + 24));
     return r == VK_SUCCESS ? 0 : VFL_VK_STATUS_ERROR_OUT_OF_DEVICE;
@@ -560,7 +560,7 @@ static int op_allocate_command_buffers(const uint8_t *p, uint32_t n) {
     uint64_t pool_id = rd64(p);
     uint32_t count = rd32(p + 8);
     if (count > 64 || n < 16 + 8 * count) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
-    VkCommandPool pool = (VkCommandPool)mirror_get(pool_id, VFL_VK_HANDLE_COMMAND_POOL);
+    VkCommandPool pool = (VkCommandPool)mirror_get(pool_id, 0);
     if (!pool) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
     /* 设备从 pool 的父 device 取；P0 全局只有一个 device。 */
     VkCommandBuffer cbs[64];
@@ -590,7 +590,7 @@ static int replay_command_stream(VkCommandBuffer cb, const VFLVkBlob *blob) {
             VFLVkCmdBarrierPacked b;
             memcpy(&b, payload, sizeof(b));
             uint64_t img_id = ((uint64_t)b.imageHandleHi << 32) | b.imageHandleLo;
-            VkImage img = (VkImage)mirror_get(img_id, VFL_VK_HANDLE_IMAGE);
+            VkImage img = (VkImage)mirror_get(img_id, 0);
             if (!img) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
             VkImageSubresourceRange range;
             memset(&range, 0, sizeof(range));
@@ -614,7 +614,7 @@ static int replay_command_stream(VkCommandBuffer cb, const VFLVkBlob *blob) {
             VFLVkCmdClearPacked c;
             memcpy(&c, payload, sizeof(c));
             uint64_t img_id = ((uint64_t)c.imageHandleHi << 32) | c.imageHandleLo;
-            VkImage img = (VkImage)mirror_get(img_id, VFL_VK_HANDLE_IMAGE);
+            VkImage img = (VkImage)mirror_get(img_id, 0);
             if (!img) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
             VkClearColorValue color;
             memcpy(color.float32, c.color, sizeof(color.float32));
@@ -639,7 +639,7 @@ static int op_end_command_buffer(const uint8_t *p, uint32_t n) {
     if (n < 20 || !p_vkEndCommandBuffer) return VFL_VK_STATUS_NOT_IMPLEMENTED;
     uint64_t cb_id = rd64(p);
     uint32_t blob_id = rd32(p + 12);
-    VkCommandBuffer cb = (VkCommandBuffer)mirror_get(cb_id, VFL_VK_HANDLE_COMMAND_BUFFER);
+    VkCommandBuffer cb = (VkCommandBuffer)mirror_get(cb_id, 0);
     VFLVkBlob *b = blob_find(blob_id);
     if (!cb || !b) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
     int rc = replay_command_stream(cb, b);
@@ -652,7 +652,7 @@ static int op_queue_submit(const uint8_t *p, uint32_t n) {
     if (n < 24 || !p_vkQueueSubmit) return VFL_VK_STATUS_NOT_IMPLEMENTED;
     uint64_t q_id = rd64(p);
     uint32_t count = rd32(p + 16);
-    VkQueue q = (VkQueue)mirror_get(q_id, VFL_VK_HANDLE_QUEUE);
+    VkQueue q = (VkQueue)mirror_get(q_id, 0);
     if (!q || count > 16 || n < 24 + 8 * count) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
     VkCommandBuffer cbs[16];
     for (uint32_t i = 0; i < count; ++i)
