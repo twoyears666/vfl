@@ -269,8 +269,11 @@ static void load_instance_procs(void) {
 #define LOAD_INST(fn) p_##fn = (PFN_##fn)p_vkGetInstanceProcAddr(g_instance, #fn)
 #define LOAD_INST_VOID(fn, type) p_##fn = (type)p_vkGetInstanceProcAddr(g_instance, #fn)
     LOAD_INST(vkEnumeratePhysicalDevices);
-    p_vkMapMemory = (PFN_vkMapMemory)p_vkGetInstanceProcAddr(g_instance, "vkMapMemory");
-    p_vkUnmapMemory = (PFN_vkUnmapMemory)p_vkGetInstanceProcAddr(g_instance, "vkUnmapMemory");
+    p_vkMapMemory = (PFN_vkMapMemory)dlsym(g_vklib, "vkMapMemory");
+    p_vkUnmapMemory = (PFN_vkUnmapMemory)dlsym(g_vklib, "vkUnmapMemory");
+    if (vfl_hook_logf)
+        vfl_hook_logf("[VFL VK] mapMemory=%p unmapMemory=%p",
+                      (void *)p_vkMapMemory, (void *)p_vkUnmapMemory);
     p_vkEnumerateDeviceExtensionProperties = (PFN_vkEnumerateDeviceExtensionProperties)
         p_vkGetInstanceProcAddr(g_instance, "vkEnumerateDeviceExtensionProperties");
     LOAD_INST(vkCreateDevice);
