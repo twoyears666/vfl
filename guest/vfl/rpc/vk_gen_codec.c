@@ -22796,24 +22796,20 @@ static void *vfl_vk_unpack_pnext(VflVkReader *r, void *orig) {
     _pnext_depth++;
     void *head = NULL, **tail = &head;
     uint8_t *cur_orig = (uint8_t *)orig;
+    uint32_t _orig_st[32]; void *_orig_ptr[32]; int _orig_n = 0;
+    { uint8_t *p = cur_orig; while (p && _orig_n < 32) { uint32_t ost; memcpy(&ost, p, 4); _orig_st[_orig_n] = ost; _orig_ptr[_orig_n] = p; _orig_n++; memcpy(&p, p + 8, 8); } }
     for (uint32_t i = 0; i < n; ++i) {
         uint32_t st; vfl_vk_r_u32(r, &st);
         const VflVkStructInfo *info = vfl_vk_struct_find(st);
         if (!info) break;
         /* 写回调用方提供的链节点（按 sType 在整条原链里找，避免顺序错位），无则分配 */
         void *s = NULL;
-        if (cur_orig) {
-            uint8_t *p = cur_orig;
-            for (int _k = 0; p && _k < 32; ++_k) {
-                uint32_t ost; memcpy(&ost, p, 4);
-                if (ost == st) { s = p; break; }
-                memcpy(&p, p + 8, 8);
-            }
-        }
+        for (int _k = 0; _k < _orig_n; ++_k)
+            if (_orig_st[_k] == st) { s = _orig_ptr[_k]; break; }
         if (!s) s = calloc(1, info->size);
         info->unpack(r, s);
         *tail = s; tail = (void **)((uint8_t *)s + 8);
-        if (cur_orig) memcpy(&cur_orig, cur_orig + 8, 8);
+        (void)cur_orig;
     }
     _pnext_depth--;
     return head;
