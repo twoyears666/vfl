@@ -3535,7 +3535,7 @@ static void vfl_vk_pack_VkWriteDescriptorSet(VflVkWriter *w, const VkWriteDescri
     vfl_vk_pack_pnext(w, s->pNext);
     { uint32_t _n = (uint32_t)(s->descriptorCount); if (!s->pImageInfo) _n = 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkDescriptorImageInfo(w, &s->pImageInfo[_i]); }
     { uint32_t _n = (uint32_t)(s->descriptorCount); if (!s->pBufferInfo) _n = 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkDescriptorBufferInfo(w, &s->pBufferInfo[_i]); }
-    { uint32_t _n = (uint32_t)(s->descriptorCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pTexelBufferView[_i]); }
+    { uint32_t _n = s->pTexelBufferView ? (uint32_t)(s->descriptorCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pTexelBufferView[_i]); }
 }
 
 static void vfl_vk_unpack_VkWriteDescriptorSet(VflVkReader *r, VkWriteDescriptorSet *s) {
@@ -3739,11 +3739,11 @@ static void vfl_vk_pack_VkBindSparseInfo(VflVkWriter *w, const VkBindSparseInfo 
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->waitSemaphoreCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pWaitSemaphores[_i]); }
+    { uint32_t _n = s->pWaitSemaphores ? (uint32_t)(s->waitSemaphoreCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pWaitSemaphores[_i]); }
     { uint32_t _n = (uint32_t)(s->bufferBindCount); if (!s->pBufferBinds) _n = 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkSparseBufferMemoryBindInfo(w, &s->pBufferBinds[_i]); }
     { uint32_t _n = (uint32_t)(s->imageOpaqueBindCount); if (!s->pImageOpaqueBinds) _n = 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkSparseImageOpaqueMemoryBindInfo(w, &s->pImageOpaqueBinds[_i]); }
     { uint32_t _n = (uint32_t)(s->imageBindCount); if (!s->pImageBinds) _n = 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkSparseImageMemoryBindInfo(w, &s->pImageBinds[_i]); }
-    { uint32_t _n = (uint32_t)(s->signalSemaphoreCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pSignalSemaphores[_i]); }
+    { uint32_t _n = s->pSignalSemaphores ? (uint32_t)(s->signalSemaphoreCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pSignalSemaphores[_i]); }
 }
 
 static void vfl_vk_unpack_VkBindSparseInfo(VflVkReader *r, VkBindSparseInfo *s) {
@@ -3834,7 +3834,7 @@ static void vfl_vk_unpack_VkShaderModuleCreateInfo(VflVkReader *r, VkShaderModul
 }
 static void vfl_vk_pack_VkDescriptorSetLayoutBinding(VflVkWriter *w, const VkDescriptorSetLayoutBinding *s) {
     vfl_vk_w_bytes(w, s, (uint32_t)sizeof(*s));
-    { uint32_t _n = (uint32_t)(s->descriptorCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pImmutableSamplers[_i]); }
+    { uint32_t _n = s->pImmutableSamplers ? (uint32_t)(s->descriptorCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pImmutableSamplers[_i]); }
 }
 
 static void vfl_vk_unpack_VkDescriptorSetLayoutBinding(VflVkReader *r, VkDescriptorSetLayoutBinding *s) {
@@ -3881,7 +3881,7 @@ static void vfl_vk_pack_VkDescriptorSetAllocateInfo(VflVkWriter *w, const VkDesc
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->descriptorSetCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pSetLayouts[_i]); }
+    { uint32_t _n = s->pSetLayouts ? (uint32_t)(s->descriptorSetCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pSetLayouts[_i]); }
 }
 
 static void vfl_vk_unpack_VkDescriptorSetAllocateInfo(VflVkReader *r, VkDescriptorSetAllocateInfo *s) {
@@ -4172,7 +4172,7 @@ static void vfl_vk_pack_VkPipelineBinaryHandlesInfoKHR(VflVkWriter *w, const VkP
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->pipelineBinaryCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pPipelineBinaries[_i]); }
+    { uint32_t _n = s->pPipelineBinaries ? (uint32_t)(s->pipelineBinaryCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pPipelineBinaries[_i]); }
 }
 
 static void vfl_vk_unpack_VkPipelineBinaryHandlesInfoKHR(VflVkReader *r, VkPipelineBinaryHandlesInfoKHR *s) {
@@ -4256,7 +4256,7 @@ static void vfl_vk_pack_VkPipelineLayoutCreateInfo(VflVkWriter *w, const VkPipel
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->setLayoutCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pSetLayouts[_i]); }
+    { uint32_t _n = s->pSetLayouts ? (uint32_t)(s->setLayoutCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pSetLayouts[_i]); }
     { uint32_t _n = (uint32_t)(s->pushConstantRangeCount); if (!s->pPushConstantRanges) _n = 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPushConstantRange(w, &s->pPushConstantRanges[_i]); }
 }
 
@@ -4492,7 +4492,7 @@ static void vfl_vk_pack_VkFramebufferCreateInfo(VflVkWriter *w, const VkFramebuf
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->attachmentCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pAttachments[_i]); }
+    { uint32_t _n = s->pAttachments ? (uint32_t)(s->attachmentCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pAttachments[_i]); }
 }
 
 static void vfl_vk_unpack_VkFramebufferCreateInfo(VflVkReader *r, VkFramebufferCreateInfo *s) {
@@ -4507,10 +4507,10 @@ static void vfl_vk_pack_VkSubmitInfo(VflVkWriter *w, const VkSubmitInfo *s) {
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->waitSemaphoreCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pWaitSemaphores[_i]); }
+    { uint32_t _n = s->pWaitSemaphores ? (uint32_t)(s->waitSemaphoreCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pWaitSemaphores[_i]); }
     { uint32_t _n = (uint32_t)(s->waitSemaphoreCount); vfl_vk_w_u32(w, _n); if (_n && s->pWaitDstStageMask) vfl_vk_w_bytes(w, s->pWaitDstStageMask, _n * (uint32_t)sizeof(*s->pWaitDstStageMask)); }
-    { uint32_t _n = (uint32_t)(s->commandBufferCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pCommandBuffers[_i]); }
-    { uint32_t _n = (uint32_t)(s->signalSemaphoreCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pSignalSemaphores[_i]); }
+    { uint32_t _n = s->pCommandBuffers ? (uint32_t)(s->commandBufferCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pCommandBuffers[_i]); }
+    { uint32_t _n = s->pSignalSemaphores ? (uint32_t)(s->signalSemaphoreCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pSignalSemaphores[_i]); }
 }
 
 static void vfl_vk_unpack_VkSubmitInfo(VflVkReader *r, VkSubmitInfo *s) {
@@ -4623,8 +4623,8 @@ static void vfl_vk_pack_VkPresentInfoKHR(VflVkWriter *w, const VkPresentInfoKHR 
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->waitSemaphoreCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pWaitSemaphores[_i]); }
-    { uint32_t _n = (uint32_t)(s->swapchainCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pSwapchains[_i]); }
+    { uint32_t _n = s->pWaitSemaphores ? (uint32_t)(s->waitSemaphoreCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pWaitSemaphores[_i]); }
+    { uint32_t _n = s->pSwapchains ? (uint32_t)(s->swapchainCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pSwapchains[_i]); }
     { uint32_t _n = (uint32_t)(s->swapchainCount); vfl_vk_w_u32(w, _n); if (_n && s->pImageIndices) vfl_vk_w_bytes(w, s->pImageIndices, _n * (uint32_t)sizeof(*s->pImageIndices)); }
     { uint32_t _n = (uint32_t)(s->swapchainCount); vfl_vk_w_u32(w, _n); if (_n && s->pResults) vfl_vk_w_bytes(w, s->pResults, _n * (uint32_t)sizeof(*s->pResults)); }
 }
@@ -5387,7 +5387,7 @@ static void vfl_vk_pack_VkSemaphoreWaitInfo(VflVkWriter *w, const VkSemaphoreWai
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->semaphoreCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pSemaphores[_i]); }
+    { uint32_t _n = s->pSemaphores ? (uint32_t)(s->semaphoreCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pSemaphores[_i]); }
     { uint32_t _n = (uint32_t)(s->semaphoreCount); vfl_vk_w_u32(w, _n); if (_n && s->pValues) vfl_vk_w_bytes(w, s->pValues, _n * (uint32_t)sizeof(*s->pValues)); }
 }
 
@@ -6316,7 +6316,7 @@ static void vfl_vk_pack_VkBindDescriptorSetsInfo(VflVkWriter *w, const VkBindDes
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->descriptorSetCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pDescriptorSets[_i]); }
+    { uint32_t _n = s->pDescriptorSets ? (uint32_t)(s->descriptorSetCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pDescriptorSets[_i]); }
     { uint32_t _n = (uint32_t)(s->dynamicOffsetCount); vfl_vk_w_u32(w, _n); if (_n && s->pDynamicOffsets) vfl_vk_w_bytes(w, s->pDynamicOffsets, _n * (uint32_t)sizeof(*s->pDynamicOffsets)); }
 }
 
@@ -6749,7 +6749,7 @@ static void vfl_vk_pack_VkPipelineBinaryInfoKHR(VflVkWriter *w, const VkPipeline
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->binaryCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pPipelineBinaries[_i]); }
+    { uint32_t _n = s->pPipelineBinaries ? (uint32_t)(s->binaryCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pPipelineBinaries[_i]); }
 }
 
 static void vfl_vk_unpack_VkPipelineBinaryInfoKHR(VflVkReader *r, VkPipelineBinaryInfoKHR *s) {
@@ -7328,7 +7328,7 @@ static void vfl_vk_pack_VkGraphicsPipelineShaderGroupsCreateInfoNV(VflVkWriter *
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
     { uint32_t _n = (uint32_t)(s->groupCount); if (!s->pGroups) _n = 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkGraphicsShaderGroupCreateInfoNV(w, &s->pGroups[_i]); }
-    { uint32_t _n = (uint32_t)(s->pipelineCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pPipelines[_i]); }
+    { uint32_t _n = s->pPipelines ? (uint32_t)(s->pipelineCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pPipelines[_i]); }
 }
 
 static void vfl_vk_unpack_VkGraphicsPipelineShaderGroupsCreateInfoNV(VflVkReader *r, VkGraphicsPipelineShaderGroupsCreateInfoNV *s) {
@@ -8187,7 +8187,7 @@ static void vfl_vk_pack_VkDeviceGroupDeviceCreateInfo(VflVkWriter *w, const VkDe
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->physicalDeviceCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pPhysicalDevices[_i]); }
+    { uint32_t _n = s->pPhysicalDevices ? (uint32_t)(s->physicalDeviceCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pPhysicalDevices[_i]); }
 }
 
 static void vfl_vk_unpack_VkDeviceGroupDeviceCreateInfo(VflVkReader *r, VkDeviceGroupDeviceCreateInfo *s) {
@@ -11255,7 +11255,7 @@ static void vfl_vk_pack_VkWriteDescriptorSetAccelerationStructureKHR(VflVkWriter
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->accelerationStructureCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pAccelerationStructures[_i]); }
+    { uint32_t _n = s->pAccelerationStructures ? (uint32_t)(s->accelerationStructureCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pAccelerationStructures[_i]); }
 }
 
 static void vfl_vk_unpack_VkWriteDescriptorSetAccelerationStructureKHR(VflVkReader *r, VkWriteDescriptorSetAccelerationStructureKHR *s) {
@@ -11269,7 +11269,7 @@ static void vfl_vk_pack_VkWriteDescriptorSetAccelerationStructureNV(VflVkWriter 
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->accelerationStructureCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pAccelerationStructures[_i]); }
+    { uint32_t _n = s->pAccelerationStructures ? (uint32_t)(s->accelerationStructureCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pAccelerationStructures[_i]); }
 }
 
 static void vfl_vk_unpack_VkWriteDescriptorSetAccelerationStructureNV(VflVkReader *r, VkWriteDescriptorSetAccelerationStructureNV *s) {
@@ -11928,7 +11928,7 @@ static void vfl_vk_pack_VkRenderPassAttachmentBeginInfo(VflVkWriter *w, const Vk
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->attachmentCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pAttachments[_i]); }
+    { uint32_t _n = s->pAttachments ? (uint32_t)(s->attachmentCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pAttachments[_i]); }
 }
 
 static void vfl_vk_unpack_VkRenderPassAttachmentBeginInfo(VflVkReader *r, VkRenderPassAttachmentBeginInfo *s) {
@@ -13284,7 +13284,7 @@ static void vfl_vk_pack_VkPipelineLibraryCreateInfoKHR(VflVkWriter *w, const VkP
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->libraryCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pLibraries[_i]); }
+    { uint32_t _n = s->pLibraries ? (uint32_t)(s->libraryCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pLibraries[_i]); }
 }
 
 static void vfl_vk_unpack_VkPipelineLibraryCreateInfoKHR(VflVkReader *r, VkPipelineLibraryCreateInfoKHR *s) {
@@ -14103,7 +14103,7 @@ static void vfl_vk_pack_VkGeneratedCommandsShaderInfoEXT(VflVkWriter *w, const V
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->shaderCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pShaders[_i]); }
+    { uint32_t _n = s->pShaders ? (uint32_t)(s->shaderCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pShaders[_i]); }
 }
 
 static void vfl_vk_unpack_VkGeneratedCommandsShaderInfoEXT(VflVkReader *r, VkGeneratedCommandsShaderInfoEXT *s) {
@@ -14144,7 +14144,7 @@ static void vfl_vk_pack_VkIndirectExecutionSetShaderLayoutInfoEXT(VflVkWriter *w
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->setLayoutCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pSetLayouts[_i]); }
+    { uint32_t _n = s->pSetLayouts ? (uint32_t)(s->setLayoutCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pSetLayouts[_i]); }
 }
 
 static void vfl_vk_unpack_VkIndirectExecutionSetShaderLayoutInfoEXT(VflVkReader *r, VkIndirectExecutionSetShaderLayoutInfoEXT *s) {
@@ -14158,7 +14158,7 @@ static void vfl_vk_pack_VkIndirectExecutionSetShaderInfoEXT(VflVkWriter *w, cons
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->shaderCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pInitialShaders[_i]); }
+    { uint32_t _n = s->pInitialShaders ? (uint32_t)(s->shaderCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pInitialShaders[_i]); }
     { uint32_t _n = (uint32_t)(s->shaderCount); if (!s->pSetLayoutInfos) _n = 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkIndirectExecutionSetShaderLayoutInfoEXT(w, &s->pSetLayoutInfos[_i]); }
     { uint32_t _n = (uint32_t)(s->pushConstantRangeCount); if (!s->pPushConstantRanges) _n = 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPushConstantRange(w, &s->pPushConstantRanges[_i]); }
 }
@@ -18215,8 +18215,8 @@ static void vfl_vk_pack_VkFrameBoundaryEXT(VflVkWriter *w, const VkFrameBoundary
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->imageCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pImages[_i]); }
-    { uint32_t _n = (uint32_t)(s->bufferCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pBuffers[_i]); }
+    { uint32_t _n = s->pImages ? (uint32_t)(s->imageCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pImages[_i]); }
+    { uint32_t _n = s->pBuffers ? (uint32_t)(s->bufferCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pBuffers[_i]); }
     { uint32_t _n = (uint32_t)(s->tagSize); vfl_vk_w_u32(w, _n); if (_n && s->pTag) vfl_vk_w_bytes(w, s->pTag, _n * (uint32_t)sizeof(*s->pTag)); }
 }
 
@@ -18347,7 +18347,7 @@ static void vfl_vk_pack_VkSwapchainPresentFenceInfoKHR(VflVkWriter *w, const VkS
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->swapchainCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pFences[_i]); }
+    { uint32_t _n = s->pFences ? (uint32_t)(s->swapchainCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pFences[_i]); }
 }
 
 static void vfl_vk_unpack_VkSwapchainPresentFenceInfoKHR(VflVkReader *r, VkSwapchainPresentFenceInfoKHR *s) {
@@ -18669,7 +18669,7 @@ static void vfl_vk_pack_VkShaderCreateInfoEXT(VflVkWriter *w, const VkShaderCrea
     vfl_vk_pack_pnext(w, s->pNext);
     { uint32_t _n = (uint32_t)(s->codeSize); vfl_vk_w_u32(w, _n); if (_n && s->pCode) vfl_vk_w_bytes(w, s->pCode, _n * (uint32_t)sizeof(*s->pCode)); }
     { uint32_t _n = s->pName ? (uint32_t)strlen((const char*)s->pName) + 1 : 0; vfl_vk_w_u32(w, _n); if (_n) vfl_vk_w_bytes(w, s->pName, _n); }
-    { uint32_t _n = (uint32_t)(s->setLayoutCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pSetLayouts[_i]); }
+    { uint32_t _n = s->pSetLayouts ? (uint32_t)(s->setLayoutCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pSetLayouts[_i]); }
     { uint32_t _n = (uint32_t)(s->pushConstantRangeCount); if (!s->pPushConstantRanges) _n = 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPushConstantRange(w, &s->pPushConstantRanges[_i]); }
     { vfl_vk_w_u32(w, s->pSpecializationInfo ? 1 : 0); if (s->pSpecializationInfo) vfl_vk_pack_VkSpecializationInfo(w, s->pSpecializationInfo); }
 }
@@ -20103,7 +20103,7 @@ static void vfl_vk_pack_VkWriteDescriptorSetTensorARM(VflVkWriter *w, const VkWr
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->tensorViewCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pTensorViews[_i]); }
+    { uint32_t _n = s->pTensorViews ? (uint32_t)(s->tensorViewCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pTensorViews[_i]); }
 }
 
 static void vfl_vk_unpack_VkWriteDescriptorSetTensorARM(VflVkReader *r, VkWriteDescriptorSetTensorARM *s) {
@@ -20304,7 +20304,7 @@ static void vfl_vk_pack_VkFrameBoundaryTensorsARM(VflVkWriter *w, const VkFrameB
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    { uint32_t _n = (uint32_t)(s->tensorCount); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pTensors[_i]); }
+    { uint32_t _n = s->pTensors ? (uint32_t)(s->tensorCount) : 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->pTensors[_i]); }
 }
 
 static void vfl_vk_unpack_VkFrameBoundaryTensorsARM(VflVkReader *r, VkFrameBoundaryTensorsARM *s) {

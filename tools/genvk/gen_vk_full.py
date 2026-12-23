@@ -192,7 +192,7 @@ def gen_struct_codec(name, members, structs, handles):
                          f'vfl_vk_w_u32(w, _n); if (_n) vfl_vk_w_bytes(w, s->{m["name"]}, _n); }}')
             elif base in handles:
                 # handle 数组（如 VkSemaphoreWaitInfo.pSemaphores）：按 guest ID 逐个写
-                L.append(f'    {{ uint32_t _n = (uint32_t)(s->{ln}); vfl_vk_w_u32(w, _n); '
+                L.append(f'    {{ uint32_t _n = s->{m["name"]} ? (uint32_t)(s->{ln}) : 0; vfl_vk_w_u32(w, _n); '
                          f'for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->{m["name"]}[_i]); }}')
             elif base in structs and m['stars'] == 1:
                 # 结构体数组：逐元素 pack（内部 handle 需转换、pNext 需序列化）
