@@ -190,6 +190,10 @@ def gen_struct_codec(name, members, structs, handles):
             if ln == 'null-terminated' or base == 'char':
                 L.append(f'    {{ uint32_t _n = s->{m["name"]} ? (uint32_t)strlen((const char*)s->{m["name"]}) + 1 : 0; '
                          f'vfl_vk_w_u32(w, _n); if (_n) vfl_vk_w_bytes(w, s->{m["name"]}, _n); }}')
+            elif base in handles:
+                # handle 数组（如 VkSemaphoreWaitInfo.pSemaphores）：按 guest ID 逐个写
+                L.append(f'    {{ uint32_t _n = (uint32_t)(s->{ln}); vfl_vk_w_u32(w, _n); '
+                         f'for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->{m["name"]}[_i]); }}')
             elif base in structs and m['stars'] == 1:
                 # 结构体数组：逐元素 pack（内部 handle 需转换、pNext 需序列化）
                 L.append(f'    {{ uint32_t _n = (uint32_t)(s->{ln}); '
@@ -237,6 +241,13 @@ def gen_struct_codec(name, members, structs, handles):
             if ln == 'null-terminated' or base == 'char':
                 L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(r, &_n); '
                          f'if (_n) {{ char *_p = malloc(_n); vfl_vk_r_bytes(r, _p, _n); s->{m["name"]} = _p; }} '
+                         f'else s->{m["name"]} = NULL; }}')
+            elif base in handles:
+                # handle 数组：读 guest ID 并转成 host 真实 handle
+                L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 4096) _n = 0; '
+                         f'if (_n) {{ {base} *_p = calloc(_n, sizeof({base})); '
+                         f'for (uint32_t _i = 0; _i < _n; ++_i) {{ uint64_t _id; vfl_vk_r_u64(r, &_id); '
+                         f'_p[_i] = ({base})VFLVkCodecHandle(_id); }} s->{m["name"]} = _p; }} '
                          f'else s->{m["name"]} = NULL; }}')
             elif base in structs and m['stars'] == 1:
                 L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(r, &_n); '
