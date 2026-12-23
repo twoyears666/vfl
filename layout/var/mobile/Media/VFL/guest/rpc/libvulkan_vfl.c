@@ -534,18 +534,53 @@ void VKAPI vkCmdClearColorImage(VkCommandBuffer commandBuffer, VkImage image,
 
 VkResult VKAPI vkQueueSubmit(VkQueue queue, uint32_t submitCount,
                              const VkSubmitInfo *pSubmits, VkFence fence) {
-    if (submitCount == 0 || !pSubmits) return VK_SUCCESS;
-    /* P0：只取第一个 submit 的 command buffers；wait/signal semaphore 属 P1。 */
-    uint8_t payload[32 + 8 * 16];
+    if (submitCount == 0) return VK_SUCCESS;
+    if (!pSubmits) return VK_ERROR_INITIALIZATION_FAILED;
+    const VkSubmitInfo *si = &pSubmits[0];
+    /* timeline 值在 pNext 的 VkTimelineSemaphoreSubmitInfo 里 */
+    const VkTimelineSemaphoreSubmitInfo *ts = NULL;
+    for (const void *p = si->pNext; p; ) {
+        uint32_t st;
+        memcpy(&st, p, 4);
+        if (st == VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO) {
+            ts = (const VkTimelineSemaphoreSubmitInfo *)p;
+            break;
+        }
+        memcpy(&p, (const uint8_t *)p + 8, 8);
+    }
+    uint8_t payload[1024];
     memset(payload, 0, sizeof(payload));
-    put_u64(payload, queue);
-    put_u64(payload + 8, fence);
-    uint32_t n = pSubmits[0].commandBufferCount;
-    put_u32(payload + 16, n > 16 ? 16 : n);
-    for (uint32_t i = 0; i < n && i < 16; ++i)
-        put_u64(payload + 24 + 8 * i, pSubmits[0].pCommandBuffers[i]);
+    uint32_t off = 0;
+    put_u64(payload + off, queue); off += 8;
+    put_u64(payload + off, fence); off += 8;
+    uint32_t cbCount = si->commandBufferCount;
+    if (cbCount > 16) cbCount = 16;
+    uint32_t waitCount = si->waitSemaphoreCount;
+    if (waitCount > 16) waitCount = 16;
+    put_u32(payload + off, cbCount); off += 4;
+    put_u32(payload + off, waitCount); off += 4;
+    for (uint32_t i = 0; i < waitCount; ++i) {
+        put_u64(payload + off, si->pWaitSemaphores ? si->pWaitSemaphores[i] : 0); off += 8;
+        uint64_t v = (ts && ts->pWaitSemaphoreValues && i < ts->waitSemaphoreValueCount)
+                     ? ts->pWaitSemaphoreValues[i] : 0;
+        put_u64(payload + off, v); off += 8;
+        uint32_t stg = si->pWaitDstStageMask ? (uint32_t)si->pWaitDstStageMask[i] : 0;
+        put_u32(payload + off, stg); off += 4;
+    }
+    uint32_t sigCount = si->signalSemaphoreCount;
+    if (sigCount > 16) sigCount = 16;
+    put_u32(payload + off, sigCount); off += 4;
+    for (uint32_t i = 0; i < sigCount; ++i) {
+        put_u64(payload + off, si->pSignalSemaphores ? si->pSignalSemaphores[i] : 0); off += 8;
+        uint64_t v = (ts && ts->pSignalSemaphoreValues && i < ts->signalSemaphoreValueCount)
+                     ? ts->pSignalSemaphoreValues[i] : 0;
+        put_u64(payload + off, v); off += 8;
+    }
+    for (uint32_t i = 0; i < cbCount; ++i) {
+        put_u64(payload + off, si->pCommandBuffers ? si->pCommandBuffers[i] : 0); off += 8;
+    }
     int st = vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_QUEUE_SUBMIT),
-                             payload, 24 + 8 * n, NULL, NULL);
+                             payload, off, NULL, NULL);
     return st == 0 ? VK_SUCCESS : vk_from_status(st);
 }
 

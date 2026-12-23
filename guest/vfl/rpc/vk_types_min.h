@@ -320,6 +320,17 @@ typedef struct VkSubmitInfo {
     const VkSemaphore *pSignalSemaphores;
 } VkSubmitInfo;
 
+#define VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO 1000207003u
+
+typedef struct VkTimelineSemaphoreSubmitInfo {
+    VkStructureType sType;
+    const void *pNext;
+    uint32_t waitSemaphoreValueCount;
+    const uint64_t *pWaitSemaphoreValues;
+    uint32_t signalSemaphoreValueCount;
+    const uint64_t *pSignalSemaphoreValues;
+} VkTimelineSemaphoreSubmitInfo;
+
 typedef struct VkFenceCreateInfo {
     VkStructureType sType;
     const void *pNext;
