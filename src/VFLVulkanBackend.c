@@ -176,6 +176,7 @@ void VFLVkLogError(const char *name, int result) {
 }
 
 uint64_t VFLVkMirrorGet(uint64_t id) { return mirror_get(id, 0); }
+void VFLVkMirrorPut(uint64_t id, uint64_t host) { mirror_put(id, 0, host); }
 
 void *VFLVkGenLookup(const char *name) {
     if (!name) return NULL;

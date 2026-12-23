@@ -425,6 +425,10 @@ def gen_host_cmd(cmd, structs, handles):
                 L.append(f'    uint64_t _{p["name"]}_ids[64]; {p["base"]} _{p["name"]}_arr[64];')
                 L.append(f'    if (_{p["name"]}_n > 64) _{p["name"]}_n = 64;')
                 L.append(f'    for (uint32_t _i = 0; _i < _{p["name"]}_n; ++_i) {{ vfl_vk_r_u64(r, &_{p["name"]}_ids[_i]); _{p["name"]}_arr[_i] = ({p["base"]})VFLVkMirrorGet(_{p["name"]}_ids[_i]); }}')
+            elif name.startswith('vkCreate') and not p['const'] and le is None:
+                # vkCreate* 的输出 handle：尚未创建，初始化为 0，创建后写入 mirror
+                L.append(f'    uint64_t _{p["name"]}_id = 0; vfl_vk_r_u64(r, &_{p["name"]}_id);')
+                L.append(f'    {p["base"]} {p["name"]} = ({p["base"]})0;')
             else:
                 L.append(f'    uint64_t _{p["name"]}_id = 0; vfl_vk_r_u64(r, &_{p["name"]}_id);')
                 L.append(f'    {p["base"]} {p["name"]} = ({p["base"]})VFLVkMirrorGet(_{p["name"]}_id);')
@@ -496,6 +500,10 @@ def gen_host_cmd(cmd, structs, handles):
         L = s2.split('\n')
         L.append('    pProperties.pNext = _saved_pnext;')
         L.append('    VFLVkPatchDrmProps(pProperties.pNext);')
+    for p in params:
+        if name.startswith('vkCreate') and kind_of(p, structs, handles) == 'handleptr' \
+           and not p['const'] and len_expr(p, params) is None:
+            L.append(f'    if ((int)_ret >= 0) VFLVkMirrorPut(_{p["name"]}_id, (uint64_t){p["name"]});')
     L.append('    vfl_vk_w_u32(w, (uint32_t)_ret);')
     for p in params:
         if p['stars'] == 0 or p['const']:
@@ -741,7 +749,8 @@ def main():
     hd.write('void *VFLVkGenLookup(const char *name);\n')
     hd.write('void VFLVkLogMissing(const char *name);\n')
     hd.write('void VFLVkLogError(const char *name, int result);\n')
-    hd.write('void VFLVkPatchDrmProps(void *pNext);\n\n')
+    hd.write('void VFLVkPatchDrmProps(void *pNext);\n')
+    hd.write('void VFLVkMirrorPut(uint64_t id, uint64_t host);\n\n')
     for c in cmds:
         hd.write(gen_host_cmd(c, structs, handles))
     hd.write('typedef void (*VFLVkGenDispFn)(VflVkReader *, VflVkWriter *);\n')
