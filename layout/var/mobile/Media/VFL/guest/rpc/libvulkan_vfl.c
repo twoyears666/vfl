@@ -447,31 +447,36 @@ void VKAPI vkFreeCommandBuffers(VkDevice device, VkCommandPool commandPool,
 
 VkResult VKAPI vkBeginCommandBuffer(VkCommandBuffer commandBuffer,
                                     const VkCommandBufferBeginInfo *pBeginInfo) {
-    (void)pBeginInfo;
     VFLVkCmdStream *s = stream_get(commandBuffer, 1);
     if (!s) return VK_ERROR_OUT_OF_HOST_MEMORY;
     s->off = 0;
     s->cmd_count = 0;
+    uint8_t payload[16];
+    put_u64(payload, commandBuffer);
+    put_u32(payload + 8, pBeginInfo ? pBeginInfo->flags : 0);
+    put_u32(payload + 12, 0);
     return vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_BEGIN_COMMAND_BUFFER),
-                           &commandBuffer, 8, NULL, NULL) == 0
+                           payload, sizeof(payload), NULL, NULL) == 0
            ? VK_SUCCESS : VK_ERROR_INITIALIZATION_FAILED;
 }
 
 VkResult VKAPI vkEndCommandBuffer(VkCommandBuffer commandBuffer) {
     VFLVkCmdStream *s = stream_get(commandBuffer, 0);
-    if (!s || s->off == 0) return VK_SUCCESS;
+    /* 即使没有流式录制命令，也要通知 host 调 vkEndCommandBuffer：
+     * 生成函数是即时转发的，host 侧的命令缓冲仍处于录制状态。 */
     uint32_t blob = 0;
-    if (vfl_vk_rpc_blob_send(s->buf, s->off, &blob) != 0)
-        return VK_ERROR_OUT_OF_HOST_MEMORY;
+    if (s && s->off > 0) {
+        if (vfl_vk_rpc_blob_send(s->buf, s->off, &blob) != 0)
+            return VK_ERROR_OUT_OF_HOST_MEMORY;
+    }
     uint8_t payload[20];
     put_u64(payload, commandBuffer);
-    put_u32(payload + 8, s->cmd_count);
+    put_u32(payload + 8, s ? s->cmd_count : 0);
     put_u32(payload + 12, blob);
-    put_u32(payload + 16, s->off);
+    put_u32(payload + 16, s ? s->off : 0);
     int st = vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_END_COMMAND_BUFFER),
                              payload, sizeof(payload), NULL, NULL);
-    s->off = 0;
-    s->cmd_count = 0;
+    if (s) { s->off = 0; s->cmd_count = 0; }
     return st == 0 ? VK_SUCCESS : vk_from_status(st);
 }
 

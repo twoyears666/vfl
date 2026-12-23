@@ -684,16 +684,38 @@ static int replay_command_stream(VkCommandBuffer cb, const VFLVkBlob *blob) {
     return 0;
 }
 
+static int op_begin_command_buffer(const uint8_t *p, uint32_t n) {
+    if (n < 8 || !p_vkBeginCommandBuffer) return VFL_VK_STATUS_NOT_IMPLEMENTED;
+    uint64_t cb_id = rd64(p);
+    uint32_t flags = n >= 12 ? rd32(p + 8) : 0;
+    VkCommandBuffer cb = (VkCommandBuffer)mirror_get(cb_id, 0);
+    if (!cb) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+    VkCommandBufferBeginInfo info;
+    memset(&info, 0, sizeof(info));
+    info.sType = 42;   /* VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO */
+    info.flags = flags;
+    VkResult r = p_vkBeginCommandBuffer(cb, &info);
+    if (r != VK_SUCCESS && vfl_hook_logf)
+        vfl_hook_logf("[VFL VK] vkBeginCommandBuffer failed: %d", (int)r);
+    return r == VK_SUCCESS ? 0 : VFL_VK_STATUS_ERROR_DEVICE_LOST;
+}
+
 static int op_end_command_buffer(const uint8_t *p, uint32_t n) {
     if (n < 20 || !p_vkEndCommandBuffer) return VFL_VK_STATUS_NOT_IMPLEMENTED;
     uint64_t cb_id = rd64(p);
     uint32_t blob_id = rd32(p + 12);
     VkCommandBuffer cb = (VkCommandBuffer)mirror_get(cb_id, 0);
-    VFLVkBlob *b = blob_find(blob_id);
-    if (!cb || !b) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
-    int rc = replay_command_stream(cb, b);
-    if (rc != 0) return rc;
+    if (!cb) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+    /* blob 为 0 表示没有流式录制的命令（其余命令已即时转发），仍需结束录制 */
+    if (blob_id) {
+        VFLVkBlob *b = blob_find(blob_id);
+        if (!b) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+        int rc = replay_command_stream(cb, b);
+        if (rc != 0) return rc;
+    }
     VkResult r = p_vkEndCommandBuffer(cb);
+    if (r != VK_SUCCESS && vfl_hook_logf)
+        vfl_hook_logf("[VFL VK] vkEndCommandBuffer failed: %d", (int)r);
     return r == VK_SUCCESS ? 0 : VFL_VK_STATUS_ERROR_DEVICE_LOST;
 }
 
@@ -768,7 +790,7 @@ int VFLVulkanCall(uint32_t opcode, const void *params, uint32_t plen,
         case VFL_VK_OP(VFL_VK_BIND_IMAGE_MEMORY): return op_bind_image_memory(p, plen);
         case VFL_VK_OP(VFL_VK_CREATE_COMMAND_POOL): return 0; /* TODO(P0 补全) */
         case VFL_VK_OP(VFL_VK_ALLOCATE_COMMAND_BUFFERS): return op_allocate_command_buffers(p, plen);
-        case VFL_VK_OP(VFL_VK_BEGIN_COMMAND_BUFFER): return 0; /* TODO(P0 补全) */
+        case VFL_VK_OP(VFL_VK_BEGIN_COMMAND_BUFFER): return op_begin_command_buffer(p, plen);
         case VFL_VK_OP(VFL_VK_END_COMMAND_BUFFER): return op_end_command_buffer(p, plen);
         case VFL_VK_OP(VFL_VK_QUEUE_SUBMIT): return op_queue_submit(p, plen);
         case VFL_VK_OP(VFL_VK_DEVICE_WAIT_IDLE):
