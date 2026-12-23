@@ -427,6 +427,10 @@ VkResult VKAPI vkAllocateMemory(VkDevice device,
     uint64_t mem = 0;
     if (vfl_vk_handle_alloc(VFL_VK_HANDLE_DEVICE_MEMORY, device, &mem) != 0)
         return VK_ERROR_TOO_MANY_OBJECTS;
+    fprintf(stderr, "[VFL_ALLOC] pInfo=%p st=%u size=%llu idx=%u\n",
+            (const void *)pAllocateInfo, (unsigned)pAllocateInfo->sType,
+            (unsigned long long)pAllocateInfo->allocationSize,
+            pAllocateInfo->memoryTypeIndex);
     uint8_t payload[32];
     put_u64(payload, mem);
     put_u64(payload + 8, device);

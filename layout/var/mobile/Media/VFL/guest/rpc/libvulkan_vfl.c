@@ -427,6 +427,10 @@ VkResult VKAPI vkAllocateMemory(VkDevice device,
     uint64_t mem = 0;
     if (vfl_vk_handle_alloc(VFL_VK_HANDLE_DEVICE_MEMORY, device, &mem) != 0)
         return VK_ERROR_TOO_MANY_OBJECTS;
+    fprintf(stderr, "[VFL_ALLOC] pInfo=%p st=%u size=%llu idx=%u\n",
+            (const void *)pAllocateInfo, (unsigned)pAllocateInfo->sType,
+            (unsigned long long)pAllocateInfo->allocationSize,
+            pAllocateInfo->memoryTypeIndex);
     uint8_t payload[32];
     put_u64(payload, mem);
     put_u64(payload + 8, device);
@@ -657,11 +661,32 @@ VkResult VKAPI vkWaitForFences(VkDevice device, uint32_t fenceCount,
 typedef struct { uint64_t mem; void *buf; size_t size; } VflShadowMap;
 static VflShadowMap g_shadows[64];
 
+/* Vulkan loader 可能把 VkDeviceMemory 包进 wrapper（首字为 ICD 真实 handle），
+ * 此时直接传给 ICD 的 vkMapMemory 的是 wrapper 地址而非我们分配的 handle。 */
+static uint64_t vfl_vk_unwrap_memory(uint64_t h) {
+    uint32_t ty = 0;
+    if (vfl_vk_handle_lookup(h, &ty, NULL) == 0 && ty == VFL_VK_HANDLE_DEVICE_MEMORY)
+        return h;
+    if (h) {
+        uint64_t real = *(const uint64_t *)(uintptr_t)h;
+        uint32_t rty = 0;
+        if (vfl_vk_handle_lookup(real, &rty, NULL) == 0 && rty == VFL_VK_HANDLE_DEVICE_MEMORY)
+            return real;
+        /* 上游可能把 VkDeviceMemory 放进紧邻的 32 字节 wrapper：
+         * 仅当 h 未登记、且 h-32 是已登记的 DEVICE_MEMORY 时才兼容解包。 */
+        if (h > 32 && vfl_vk_handle_lookup(h - 32, &rty, NULL) == 0 &&
+            rty == VFL_VK_HANDLE_DEVICE_MEMORY)
+            return h - 32;
+    }
+    return h;
+}
+
 VkResult VKAPI vkMapMemory(VkDevice device, VkDeviceMemory memory,
                            VkDeviceSize offset, VkDeviceSize size,
                            VkMemoryMapFlags flags, void **ppData) {
     (void)device; (void)flags;
     if (!ppData) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    memory = (VkDeviceMemory)vfl_vk_unwrap_memory((uint64_t)memory);
     uint8_t payload[24];
     put_u64(payload, memory);
     put_u64(payload + 8, offset);
@@ -682,6 +707,7 @@ VkResult VKAPI vkMapMemory(VkDevice device, VkDeviceMemory memory,
 
 void VKAPI vkUnmapMemory(VkDevice device, VkDeviceMemory memory) {
     (void)device;
+    memory = (VkDeviceMemory)vfl_vk_unwrap_memory((uint64_t)memory);
     void *buf = NULL; size_t size = 0;
     for (uint32_t i = 0; i < 64; ++i)
         if (g_shadows[i].mem == memory && g_shadows[i].buf) {

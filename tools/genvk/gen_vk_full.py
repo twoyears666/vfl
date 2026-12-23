@@ -521,6 +521,10 @@ def gen_host_cmd(cmd, structs, handles):
         if name.startswith('vkCreate') and kind_of(p, structs, handles) == 'handleptr' \
            and not p['const'] and len_expr(p, params) is None:
             L.append(f'    if ((int)_ret >= 0) VFLVkMirrorPut(_{p["name"]}_id, (uint64_t){p["name"]});')
+    if name == 'vkCreateBuffer':
+        L.append('    if (vfl_hook_logf) vfl_hook_logf("[VFL VK] createBuffer size=%llu usage=%u pBuffer=%p ret=%d", (unsigned long long)pCreateInfo.size, pCreateInfo.usage, (void *)pBuffer, (int)_ret);')
+    if name == 'vkGetBufferMemoryRequirements':
+        L.append('    if (vfl_hook_logf) vfl_hook_logf("[VFL VK] bufMemReq buffer=%p size=%llu bits=%u", (void *)buffer, (unsigned long long)pMemoryRequirements.size, pMemoryRequirements.memoryTypeBits);')
     L.append('    vfl_vk_w_u32(w, (uint32_t)_ret);')
     for p in params:
         if p['stars'] == 0 or p['const']:
@@ -783,7 +787,8 @@ def main():
     hd = open(os.path.join(outdir, 'vk_gen_dispatch.c'), 'w')
     hd.write('/* Auto-generated Vulkan host dispatch - DO NOT EDIT */\n')
     hd.write('#include "vk_marshal.h"\n#include "vulkan_core.h"\n#include "vfl_rpc_protocol.h"\n#include "vk_gen_opcodes.h"\n#include "vk_gen_handles.h"\n')
-    hd.write('#include "vk_gen_codec.c"\n\n')
+    hd.write('#include "vk_gen_codec.c"\n')
+    hd.write('extern void (*vfl_hook_logf)(const char *fmt, ...);\n\n')
     hd.write('uint64_t VFLVkMirrorGet(uint64_t id);\n')
     hd.write('void *VFLVkGenLookup(const char *name);\n')
     hd.write('void VFLVkLogMissing(const char *name);\n')

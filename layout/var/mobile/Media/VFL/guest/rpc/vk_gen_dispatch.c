@@ -5,6 +5,7 @@
 #include "vk_gen_opcodes.h"
 #include "vk_gen_handles.h"
 #include "vk_gen_codec.c"
+extern void (*vfl_hook_logf)(const char *fmt, ...);
 
 uint64_t VFLVkMirrorGet(uint64_t id);
 void *VFLVkGenLookup(const char *name);
@@ -80,6 +81,7 @@ static void vfl_vk_disp_vkGetBufferMemoryRequirements(VflVkReader *r, VflVkWrite
     void *_fn = VFLVkGenLookup("vkGetBufferMemoryRequirements");
     VkResult _ret = VK_SUCCESS;
     if (_fn) ((void(*)(VkDevice, VkBuffer, VkMemoryRequirements*))_fn)(device, buffer, &pMemoryRequirements); else VFLVkLogMissing("vkGetBufferMemoryRequirements");
+    if (vfl_hook_logf) vfl_hook_logf("[VFL VK] bufMemReq buffer=%p size=%llu bits=%u", (void *)buffer, (unsigned long long)pMemoryRequirements.size, pMemoryRequirements.memoryTypeBits);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 1); vfl_vk_pack_VkMemoryRequirements(w, &pMemoryRequirements);
 }
@@ -315,6 +317,7 @@ static void vfl_vk_disp_vkCreateBuffer(VflVkReader *r, VflVkWriter *w) {
     if (_fn) _ret = ((VkResult(*)(VkDevice, const VkBufferCreateInfo*, const VkAllocationCallbacks*, VkBuffer*))_fn)(device, &pCreateInfo, &pAllocator, &pBuffer); else VFLVkLogMissing("vkCreateBuffer");
     if ((int)_ret < 0) VFLVkLogError("vkCreateBuffer", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pBuffer_id, (uint64_t)pBuffer);
+    if (vfl_hook_logf) vfl_hook_logf("[VFL VK] createBuffer size=%llu usage=%u pBuffer=%p ret=%d", (unsigned long long)pCreateInfo.size, pCreateInfo.usage, (void *)pBuffer, (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 0);
 }
