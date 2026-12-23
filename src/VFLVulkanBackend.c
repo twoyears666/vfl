@@ -384,15 +384,29 @@ static int op_enum_device_extensions(const uint8_t *p, uint32_t n,
     VkExtensionProperties props[256];
     if (count > 0)
         p_vkEnumerateDeviceExtensionProperties(g_physical, NULL, &count, props);
+    /* Zink 的 zink_drm_create_screen 硬要求 VK_KHR_external_memory_fd；
+     * iOS MoltenVK 没有 dma-buf，我们通告该扩展但不支持 dma_buf handle，
+     * host 侧 vkCreateDevice 会过滤掉 MoltenVK 不支持的扩展。 */
+    const char *extraExt = "VK_KHR_external_memory_fd";
+    int hasExtra = 0;
+    for (uint32_t i = 0; i < count; ++i)
+        if (strcmp(props[i].extensionName, extraExt) == 0) hasExtra = 1;
+    if (!hasExtra && count < 256) ++count;
     uint8_t *out = (uint8_t *)result;
     uint32_t off = 0;
     memcpy(out + off, &count, 4); off += 4;
     for (uint32_t i = 0; i < count; ++i) {
         memset(out + off, 0, 256);
-        size_t len = strlen(props[i].extensionName);
-        if (len > 255) len = 255;
-        memcpy(out + off, props[i].extensionName, len);
-        memcpy(out + off + 256, &props[i].specVersion, 4);
+        if (!hasExtra && i == count - 1) {
+            memcpy(out + off, extraExt, strlen(extraExt));
+            uint32_t ver = 1;
+            memcpy(out + off + 256, &ver, 4);
+        } else {
+            size_t len = strlen(props[i].extensionName);
+            if (len > 255) len = 255;
+            memcpy(out + off, props[i].extensionName, len);
+            memcpy(out + off + 256, &props[i].specVersion, 4);
+        }
         off += 260;
     }
     *rlen = off;
@@ -435,16 +449,37 @@ static int op_create_device(const uint8_t *p, uint32_t n) {
             exts[extCount++] = nm;
         }
     }
+    /* 只把 MoltenVK 真正支持的扩展传给底层：guest 可能请求我们虚拟通告的
+     * 扩展（如 VK_KHR_external_memory_fd），原样转发会导致 vkCreateDevice 失败。 */
+    const char *filtered[64];
+    uint32_t nFiltered = 0;
+    uint32_t supCount = 0;
+    if (p_vkEnumerateDeviceExtensionProperties)
+        p_vkEnumerateDeviceExtensionProperties(pd, NULL, &supCount, NULL);
+    if (supCount > 256) supCount = 256;
+    VkExtensionProperties *sup = supCount ? calloc(supCount, sizeof(VkExtensionProperties)) : NULL;
+    if (sup)
+        p_vkEnumerateDeviceExtensionProperties(pd, NULL, &supCount, sup);
+    for (uint32_t i = 0; i < extCount; ++i) {
+        int ok = 0;
+        for (uint32_t j = 0; j < supCount; ++j)
+            if (strcmp(exts[i], sup[j].extensionName) == 0) { ok = 1; break; }
+        if (ok) filtered[nFiltered++] = exts[i];
+    }
+    free(sup);
     VkDeviceCreateInfo info;
     memset(&info, 0, sizeof(info));
     info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     info.queueCreateInfoCount = 1;
     info.pQueueCreateInfos = &qinfo;
     if (hasFeatures) info.pEnabledFeatures = &features;
-    info.enabledExtensionCount = extCount;
-    info.ppEnabledExtensionNames = (const char *const *)exts;
+    info.enabledExtensionCount = nFiltered;
+    info.ppEnabledExtensionNames = (const char *const *)filtered;
     VkDevice dev = VK_NULL_HANDLE;
     VkResult r = p_vkCreateDevice(pd, &info, NULL, &dev);
+    if (r != VK_SUCCESS && vfl_hook_logf)
+        vfl_hook_logf("[VFL VK] createDevice failed %d (guest_ext=%u filtered=%u)",
+                      (int)r, extCount, nFiltered);
     for (uint32_t i = 0; i < extCount; ++i) free((void *)exts[i]);
     if (r != VK_SUCCESS) return VFL_VK_STATUS_ERROR_INITIALIZATION_FAILED;
     g_device = dev;
