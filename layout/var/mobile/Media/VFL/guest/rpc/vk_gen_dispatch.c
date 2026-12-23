@@ -40,7 +40,7 @@ static void vfl_vk_disp_vkGetPhysicalDeviceQueueFamilyProperties(VflVkReader *r,
     if (_fn) ((void(*)(VkPhysicalDevice, uint32_t*, VkQueueFamilyProperties*))_fn)(physicalDevice, pQueueFamilyPropertyCount, pQueueFamilyProperties); else VFLVkLogMissing("vkGetPhysicalDeviceQueueFamilyProperties");
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pQueueFamilyPropertyCount) vfl_vk_w_bytes(w, pQueueFamilyPropertyCount, (uint32_t)sizeof(*pQueueFamilyPropertyCount));
-    { uint32_t _n = (uint32_t)((*pQueueFamilyPropertyCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkQueueFamilyProperties(w, &pQueueFamilyProperties[_i]); }
+    { uint32_t _n = (uint32_t)((*pQueueFamilyPropertyCount)); if (_n > _pQueueFamilyProperties_n) _n = _pQueueFamilyProperties_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkQueueFamilyProperties(w, &pQueueFamilyProperties[_i]); }
 }
 static void vfl_vk_disp_vkGetPhysicalDeviceMemoryProperties(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
@@ -93,7 +93,7 @@ static void vfl_vk_disp_vkEnumerateDeviceLayerProperties(VflVkReader *r, VflVkWr
     if ((int)_ret < 0) VFLVkLogError("vkEnumerateDeviceLayerProperties", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pPropertyCount) vfl_vk_w_bytes(w, pPropertyCount, (uint32_t)sizeof(*pPropertyCount));
-    { uint32_t _n = (uint32_t)((*pPropertyCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkLayerProperties(w, &pProperties[_i]); }
+    { uint32_t _n = (uint32_t)((*pPropertyCount)); if (_n > _pProperties_n) _n = _pProperties_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkLayerProperties(w, &pProperties[_i]); }
 }
 static void vfl_vk_disp_vkFlushMappedMemoryRanges(VflVkReader *r, VflVkWriter *w) {
     uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
@@ -177,7 +177,7 @@ static void vfl_vk_disp_vkGetImageSparseMemoryRequirements(VflVkReader *r, VflVk
     if (_fn) ((void(*)(VkDevice, VkImage, uint32_t*, VkSparseImageMemoryRequirements*))_fn)(device, image, pSparseMemoryRequirementCount, pSparseMemoryRequirements); else VFLVkLogMissing("vkGetImageSparseMemoryRequirements");
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pSparseMemoryRequirementCount) vfl_vk_w_bytes(w, pSparseMemoryRequirementCount, (uint32_t)sizeof(*pSparseMemoryRequirementCount));
-    { uint32_t _n = (uint32_t)((*pSparseMemoryRequirementCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkSparseImageMemoryRequirements(w, &pSparseMemoryRequirements[_i]); }
+    { uint32_t _n = (uint32_t)((*pSparseMemoryRequirementCount)); if (_n > _pSparseMemoryRequirements_n) _n = _pSparseMemoryRequirements_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkSparseImageMemoryRequirements(w, &pSparseMemoryRequirements[_i]); }
 }
 static void vfl_vk_disp_vkGetPhysicalDeviceSparseImageFormatProperties(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
@@ -197,7 +197,7 @@ static void vfl_vk_disp_vkGetPhysicalDeviceSparseImageFormatProperties(VflVkRead
     if (_fn) ((void(*)(VkPhysicalDevice, VkFormat, VkImageType, VkSampleCountFlagBits, VkImageUsageFlags, VkImageTiling, uint32_t*, VkSparseImageFormatProperties*))_fn)(physicalDevice, format, type, samples, usage, tiling, pPropertyCount, pProperties); else VFLVkLogMissing("vkGetPhysicalDeviceSparseImageFormatProperties");
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pPropertyCount) vfl_vk_w_bytes(w, pPropertyCount, (uint32_t)sizeof(*pPropertyCount));
-    { uint32_t _n = (uint32_t)((*pPropertyCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkSparseImageFormatProperties(w, &pProperties[_i]); }
+    { uint32_t _n = (uint32_t)((*pPropertyCount)); if (_n > _pProperties_n) _n = _pProperties_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkSparseImageFormatProperties(w, &pProperties[_i]); }
 }
 static void vfl_vk_disp_vkQueueBindSparse(VflVkReader *r, VflVkWriter *w) {
     uint64_t _queue_id; vfl_vk_r_u64(r, &_queue_id);
@@ -1678,7 +1678,7 @@ static void vfl_vk_disp_vkGetPhysicalDeviceDisplayPropertiesKHR(VflVkReader *r, 
     if ((int)_ret < 0) VFLVkLogError("vkGetPhysicalDeviceDisplayPropertiesKHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pPropertyCount) vfl_vk_w_bytes(w, pPropertyCount, (uint32_t)sizeof(*pPropertyCount));
-    { uint32_t _n = (uint32_t)((*pPropertyCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkDisplayPropertiesKHR(w, &pProperties[_i]); }
+    { uint32_t _n = (uint32_t)((*pPropertyCount)); if (_n > _pProperties_n) _n = _pProperties_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkDisplayPropertiesKHR(w, &pProperties[_i]); }
 }
 static void vfl_vk_disp_vkGetPhysicalDeviceDisplayPlanePropertiesKHR(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
@@ -1694,7 +1694,7 @@ static void vfl_vk_disp_vkGetPhysicalDeviceDisplayPlanePropertiesKHR(VflVkReader
     if ((int)_ret < 0) VFLVkLogError("vkGetPhysicalDeviceDisplayPlanePropertiesKHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pPropertyCount) vfl_vk_w_bytes(w, pPropertyCount, (uint32_t)sizeof(*pPropertyCount));
-    { uint32_t _n = (uint32_t)((*pPropertyCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkDisplayPlanePropertiesKHR(w, &pProperties[_i]); }
+    { uint32_t _n = (uint32_t)((*pPropertyCount)); if (_n > _pProperties_n) _n = _pProperties_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkDisplayPlanePropertiesKHR(w, &pProperties[_i]); }
 }
 static void vfl_vk_disp_vkGetDisplayPlaneSupportedDisplaysKHR(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
@@ -1730,7 +1730,7 @@ static void vfl_vk_disp_vkGetDisplayModePropertiesKHR(VflVkReader *r, VflVkWrite
     if ((int)_ret < 0) VFLVkLogError("vkGetDisplayModePropertiesKHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pPropertyCount) vfl_vk_w_bytes(w, pPropertyCount, (uint32_t)sizeof(*pPropertyCount));
-    { uint32_t _n = (uint32_t)((*pPropertyCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkDisplayModePropertiesKHR(w, &pProperties[_i]); }
+    { uint32_t _n = (uint32_t)((*pPropertyCount)); if (_n > _pProperties_n) _n = _pProperties_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkDisplayModePropertiesKHR(w, &pProperties[_i]); }
 }
 static void vfl_vk_disp_vkCreateDisplayModeKHR(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
@@ -1868,7 +1868,7 @@ static void vfl_vk_disp_vkGetPhysicalDeviceSurfaceFormatsKHR(VflVkReader *r, Vfl
     if ((int)_ret < 0) VFLVkLogError("vkGetPhysicalDeviceSurfaceFormatsKHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pSurfaceFormatCount) vfl_vk_w_bytes(w, pSurfaceFormatCount, (uint32_t)sizeof(*pSurfaceFormatCount));
-    { uint32_t _n = (uint32_t)((*pSurfaceFormatCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkSurfaceFormatKHR(w, &pSurfaceFormats[_i]); }
+    { uint32_t _n = (uint32_t)((*pSurfaceFormatCount)); if (_n > _pSurfaceFormats_n) _n = _pSurfaceFormats_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkSurfaceFormatKHR(w, &pSurfaceFormats[_i]); }
 }
 static void vfl_vk_disp_vkGetPhysicalDeviceSurfacePresentModesKHR(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
@@ -2048,7 +2048,7 @@ static void vfl_vk_disp_vkGetPhysicalDeviceQueueFamilyProperties2(VflVkReader *r
     if (_fn) ((void(*)(VkPhysicalDevice, uint32_t*, VkQueueFamilyProperties2*))_fn)(physicalDevice, pQueueFamilyPropertyCount, pQueueFamilyProperties); else VFLVkLogMissing("vkGetPhysicalDeviceQueueFamilyProperties2");
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pQueueFamilyPropertyCount) vfl_vk_w_bytes(w, pQueueFamilyPropertyCount, (uint32_t)sizeof(*pQueueFamilyPropertyCount));
-    { uint32_t _n = (uint32_t)((*pQueueFamilyPropertyCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkQueueFamilyProperties2(w, &pQueueFamilyProperties[_i]); }
+    { uint32_t _n = (uint32_t)((*pQueueFamilyPropertyCount)); if (_n > _pQueueFamilyProperties_n) _n = _pQueueFamilyProperties_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkQueueFamilyProperties2(w, &pQueueFamilyProperties[_i]); }
 }
 static void vfl_vk_disp_vkGetPhysicalDeviceMemoryProperties2(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
@@ -2078,7 +2078,7 @@ static void vfl_vk_disp_vkGetPhysicalDeviceSparseImageFormatProperties2(VflVkRea
     if (_fn) ((void(*)(VkPhysicalDevice, const VkPhysicalDeviceSparseImageFormatInfo2*, uint32_t*, VkSparseImageFormatProperties2*))_fn)(physicalDevice, &pFormatInfo, pPropertyCount, pProperties); else VFLVkLogMissing("vkGetPhysicalDeviceSparseImageFormatProperties2");
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pPropertyCount) vfl_vk_w_bytes(w, pPropertyCount, (uint32_t)sizeof(*pPropertyCount));
-    { uint32_t _n = (uint32_t)((*pPropertyCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkSparseImageFormatProperties2(w, &pProperties[_i]); }
+    { uint32_t _n = (uint32_t)((*pPropertyCount)); if (_n > _pProperties_n) _n = _pProperties_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkSparseImageFormatProperties2(w, &pProperties[_i]); }
 }
 static void vfl_vk_disp_vkCmdPushDescriptorSet(VflVkReader *r, VflVkWriter *w) {
     uint64_t _commandBuffer_id; vfl_vk_r_u64(r, &_commandBuffer_id);
@@ -2250,7 +2250,7 @@ static void vfl_vk_disp_vkEnumeratePhysicalDeviceGroups(VflVkReader *r, VflVkWri
     if ((int)_ret < 0) VFLVkLogError("vkEnumeratePhysicalDeviceGroups", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pPhysicalDeviceGroupCount) vfl_vk_w_bytes(w, pPhysicalDeviceGroupCount, (uint32_t)sizeof(*pPhysicalDeviceGroupCount));
-    { uint32_t _n = (uint32_t)((*pPhysicalDeviceGroupCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPhysicalDeviceGroupProperties(w, &pPhysicalDeviceGroupProperties[_i]); }
+    { uint32_t _n = (uint32_t)((*pPhysicalDeviceGroupCount)); if (_n > _pPhysicalDeviceGroupProperties_n) _n = _pPhysicalDeviceGroupProperties_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPhysicalDeviceGroupProperties(w, &pPhysicalDeviceGroupProperties[_i]); }
 }
 static void vfl_vk_disp_vkGetDeviceGroupPeerMemoryFeatures(VflVkReader *r, VflVkWriter *w) {
     uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
@@ -2373,7 +2373,7 @@ static void vfl_vk_disp_vkGetPhysicalDevicePresentRectanglesKHR(VflVkReader *r, 
     if ((int)_ret < 0) VFLVkLogError("vkGetPhysicalDevicePresentRectanglesKHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pRectCount) vfl_vk_w_bytes(w, pRectCount, (uint32_t)sizeof(*pRectCount));
-    { uint32_t _n = (uint32_t)((*pRectCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkRect2D(w, &pRects[_i]); }
+    { uint32_t _n = (uint32_t)((*pRectCount)); if (_n > _pRects_n) _n = _pRects_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkRect2D(w, &pRects[_i]); }
 }
 static void vfl_vk_disp_vkCreateDescriptorUpdateTemplate(VflVkReader *r, VflVkWriter *w) {
     uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
@@ -2480,7 +2480,7 @@ static void vfl_vk_disp_vkGetPhysicalDeviceSurfaceFormats2KHR(VflVkReader *r, Vf
     if ((int)_ret < 0) VFLVkLogError("vkGetPhysicalDeviceSurfaceFormats2KHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pSurfaceFormatCount) vfl_vk_w_bytes(w, pSurfaceFormatCount, (uint32_t)sizeof(*pSurfaceFormatCount));
-    { uint32_t _n = (uint32_t)((*pSurfaceFormatCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkSurfaceFormat2KHR(w, &pSurfaceFormats[_i]); }
+    { uint32_t _n = (uint32_t)((*pSurfaceFormatCount)); if (_n > _pSurfaceFormats_n) _n = _pSurfaceFormats_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkSurfaceFormat2KHR(w, &pSurfaceFormats[_i]); }
 }
 static void vfl_vk_disp_vkGetPhysicalDeviceDisplayProperties2KHR(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
@@ -2496,7 +2496,7 @@ static void vfl_vk_disp_vkGetPhysicalDeviceDisplayProperties2KHR(VflVkReader *r,
     if ((int)_ret < 0) VFLVkLogError("vkGetPhysicalDeviceDisplayProperties2KHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pPropertyCount) vfl_vk_w_bytes(w, pPropertyCount, (uint32_t)sizeof(*pPropertyCount));
-    { uint32_t _n = (uint32_t)((*pPropertyCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkDisplayProperties2KHR(w, &pProperties[_i]); }
+    { uint32_t _n = (uint32_t)((*pPropertyCount)); if (_n > _pProperties_n) _n = _pProperties_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkDisplayProperties2KHR(w, &pProperties[_i]); }
 }
 static void vfl_vk_disp_vkGetPhysicalDeviceDisplayPlaneProperties2KHR(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
@@ -2512,7 +2512,7 @@ static void vfl_vk_disp_vkGetPhysicalDeviceDisplayPlaneProperties2KHR(VflVkReade
     if ((int)_ret < 0) VFLVkLogError("vkGetPhysicalDeviceDisplayPlaneProperties2KHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pPropertyCount) vfl_vk_w_bytes(w, pPropertyCount, (uint32_t)sizeof(*pPropertyCount));
-    { uint32_t _n = (uint32_t)((*pPropertyCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkDisplayPlaneProperties2KHR(w, &pProperties[_i]); }
+    { uint32_t _n = (uint32_t)((*pPropertyCount)); if (_n > _pProperties_n) _n = _pProperties_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkDisplayPlaneProperties2KHR(w, &pProperties[_i]); }
 }
 static void vfl_vk_disp_vkGetDisplayModeProperties2KHR(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
@@ -2530,7 +2530,7 @@ static void vfl_vk_disp_vkGetDisplayModeProperties2KHR(VflVkReader *r, VflVkWrit
     if ((int)_ret < 0) VFLVkLogError("vkGetDisplayModeProperties2KHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pPropertyCount) vfl_vk_w_bytes(w, pPropertyCount, (uint32_t)sizeof(*pPropertyCount));
-    { uint32_t _n = (uint32_t)((*pPropertyCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkDisplayModeProperties2KHR(w, &pProperties[_i]); }
+    { uint32_t _n = (uint32_t)((*pPropertyCount)); if (_n > _pProperties_n) _n = _pProperties_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkDisplayModeProperties2KHR(w, &pProperties[_i]); }
 }
 static void vfl_vk_disp_vkGetDisplayPlaneCapabilities2KHR(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
@@ -2594,7 +2594,7 @@ static void vfl_vk_disp_vkGetImageSparseMemoryRequirements2(VflVkReader *r, VflV
     if (_fn) ((void(*)(VkDevice, const VkImageSparseMemoryRequirementsInfo2*, uint32_t*, VkSparseImageMemoryRequirements2*))_fn)(device, &pInfo, pSparseMemoryRequirementCount, pSparseMemoryRequirements); else VFLVkLogMissing("vkGetImageSparseMemoryRequirements2");
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pSparseMemoryRequirementCount) vfl_vk_w_bytes(w, pSparseMemoryRequirementCount, (uint32_t)sizeof(*pSparseMemoryRequirementCount));
-    { uint32_t _n = (uint32_t)((*pSparseMemoryRequirementCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkSparseImageMemoryRequirements2(w, &pSparseMemoryRequirements[_i]); }
+    { uint32_t _n = (uint32_t)((*pSparseMemoryRequirementCount)); if (_n > _pSparseMemoryRequirements_n) _n = _pSparseMemoryRequirements_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkSparseImageMemoryRequirements2(w, &pSparseMemoryRequirements[_i]); }
 }
 static void vfl_vk_disp_vkGetDeviceBufferMemoryRequirements(VflVkReader *r, VflVkWriter *w) {
     uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
@@ -2642,7 +2642,7 @@ static void vfl_vk_disp_vkGetDeviceImageSparseMemoryRequirements(VflVkReader *r,
     if (_fn) ((void(*)(VkDevice, const VkDeviceImageMemoryRequirements*, uint32_t*, VkSparseImageMemoryRequirements2*))_fn)(device, &pInfo, pSparseMemoryRequirementCount, pSparseMemoryRequirements); else VFLVkLogMissing("vkGetDeviceImageSparseMemoryRequirements");
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pSparseMemoryRequirementCount) vfl_vk_w_bytes(w, pSparseMemoryRequirementCount, (uint32_t)sizeof(*pSparseMemoryRequirementCount));
-    { uint32_t _n = (uint32_t)((*pSparseMemoryRequirementCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkSparseImageMemoryRequirements2(w, &pSparseMemoryRequirements[_i]); }
+    { uint32_t _n = (uint32_t)((*pSparseMemoryRequirementCount)); if (_n > _pSparseMemoryRequirements_n) _n = _pSparseMemoryRequirements_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkSparseImageMemoryRequirements2(w, &pSparseMemoryRequirements[_i]); }
 }
 static void vfl_vk_disp_vkCreateSamplerYcbcrConversion(VflVkReader *r, VflVkWriter *w) {
     uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
@@ -2983,8 +2983,8 @@ static void vfl_vk_disp_vkEnumeratePhysicalDeviceQueueFamilyPerformanceQueryCoun
     if ((int)_ret < 0) VFLVkLogError("vkEnumeratePhysicalDeviceQueueFamilyPerformanceQueryCountersKHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pCounterCount) vfl_vk_w_bytes(w, pCounterCount, (uint32_t)sizeof(*pCounterCount));
-    { uint32_t _n = (uint32_t)((*pCounterCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPerformanceCounterKHR(w, &pCounters[_i]); }
-    { uint32_t _n = (uint32_t)((*pCounterCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPerformanceCounterDescriptionKHR(w, &pCounterDescriptions[_i]); }
+    { uint32_t _n = (uint32_t)((*pCounterCount)); if (_n > _pCounters_n) _n = _pCounters_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPerformanceCounterKHR(w, &pCounters[_i]); }
+    { uint32_t _n = (uint32_t)((*pCounterCount)); if (_n > _pCounterDescriptions_n) _n = _pCounterDescriptions_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPerformanceCounterDescriptionKHR(w, &pCounterDescriptions[_i]); }
 }
 static void vfl_vk_disp_vkGetPhysicalDeviceQueueFamilyPerformanceQueryPassesKHR(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
@@ -3070,7 +3070,7 @@ static void vfl_vk_disp_vkGetPipelineExecutablePropertiesKHR(VflVkReader *r, Vfl
     if ((int)_ret < 0) VFLVkLogError("vkGetPipelineExecutablePropertiesKHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pExecutableCount) vfl_vk_w_bytes(w, pExecutableCount, (uint32_t)sizeof(*pExecutableCount));
-    { uint32_t _n = (uint32_t)((*pExecutableCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPipelineExecutablePropertiesKHR(w, &pProperties[_i]); }
+    { uint32_t _n = (uint32_t)((*pExecutableCount)); if (_n > _pProperties_n) _n = _pProperties_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPipelineExecutablePropertiesKHR(w, &pProperties[_i]); }
 }
 static void vfl_vk_disp_vkGetPipelineExecutableStatisticsKHR(VflVkReader *r, VflVkWriter *w) {
     uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
@@ -3089,7 +3089,7 @@ static void vfl_vk_disp_vkGetPipelineExecutableStatisticsKHR(VflVkReader *r, Vfl
     if ((int)_ret < 0) VFLVkLogError("vkGetPipelineExecutableStatisticsKHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pStatisticCount) vfl_vk_w_bytes(w, pStatisticCount, (uint32_t)sizeof(*pStatisticCount));
-    { uint32_t _n = (uint32_t)((*pStatisticCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPipelineExecutableStatisticKHR(w, &pStatistics[_i]); }
+    { uint32_t _n = (uint32_t)((*pStatisticCount)); if (_n > _pStatistics_n) _n = _pStatistics_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPipelineExecutableStatisticKHR(w, &pStatistics[_i]); }
 }
 static void vfl_vk_disp_vkGetPipelineExecutableInternalRepresentationsKHR(VflVkReader *r, VflVkWriter *w) {
     uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
@@ -3108,7 +3108,7 @@ static void vfl_vk_disp_vkGetPipelineExecutableInternalRepresentationsKHR(VflVkR
     if ((int)_ret < 0) VFLVkLogError("vkGetPipelineExecutableInternalRepresentationsKHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pInternalRepresentationCount) vfl_vk_w_bytes(w, pInternalRepresentationCount, (uint32_t)sizeof(*pInternalRepresentationCount));
-    { uint32_t _n = (uint32_t)((*pInternalRepresentationCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPipelineExecutableInternalRepresentationKHR(w, &pInternalRepresentations[_i]); }
+    { uint32_t _n = (uint32_t)((*pInternalRepresentationCount)); if (_n > _pInternalRepresentations_n) _n = _pInternalRepresentations_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPipelineExecutableInternalRepresentationKHR(w, &pInternalRepresentations[_i]); }
 }
 static void vfl_vk_disp_vkCmdSetLineStipple(VflVkReader *r, VflVkWriter *w) {
     uint64_t _commandBuffer_id; vfl_vk_r_u64(r, &_commandBuffer_id);
@@ -3134,7 +3134,7 @@ static void vfl_vk_disp_vkGetPhysicalDeviceToolProperties(VflVkReader *r, VflVkW
     if ((int)_ret < 0) VFLVkLogError("vkGetPhysicalDeviceToolProperties", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pToolCount) vfl_vk_w_bytes(w, pToolCount, (uint32_t)sizeof(*pToolCount));
-    { uint32_t _n = (uint32_t)((*pToolCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPhysicalDeviceToolProperties(w, &pToolProperties[_i]); }
+    { uint32_t _n = (uint32_t)((*pToolCount)); if (_n > _pToolProperties_n) _n = _pToolProperties_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPhysicalDeviceToolProperties(w, &pToolProperties[_i]); }
 }
 static void vfl_vk_disp_vkCreateDeferredOperationKHR(VflVkReader *r, VflVkWriter *w) {
     uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
@@ -3539,7 +3539,7 @@ static void vfl_vk_disp_vkGetPhysicalDeviceFragmentShadingRatesKHR(VflVkReader *
     if ((int)_ret < 0) VFLVkLogError("vkGetPhysicalDeviceFragmentShadingRatesKHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pFragmentShadingRateCount) vfl_vk_w_bytes(w, pFragmentShadingRateCount, (uint32_t)sizeof(*pFragmentShadingRateCount));
-    { uint32_t _n = (uint32_t)((*pFragmentShadingRateCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPhysicalDeviceFragmentShadingRateKHR(w, &pFragmentShadingRates[_i]); }
+    { uint32_t _n = (uint32_t)((*pFragmentShadingRateCount)); if (_n > _pFragmentShadingRates_n) _n = _pFragmentShadingRates_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPhysicalDeviceFragmentShadingRateKHR(w, &pFragmentShadingRates[_i]); }
 }
 static void vfl_vk_disp_vkCmdSetVertexInputEXT(VflVkReader *r, VflVkWriter *w) {
     uint64_t _commandBuffer_id; vfl_vk_r_u64(r, &_commandBuffer_id);
@@ -3668,7 +3668,7 @@ static void vfl_vk_disp_vkGetPhysicalDeviceVideoFormatPropertiesKHR(VflVkReader 
     if ((int)_ret < 0) VFLVkLogError("vkGetPhysicalDeviceVideoFormatPropertiesKHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pVideoFormatPropertyCount) vfl_vk_w_bytes(w, pVideoFormatPropertyCount, (uint32_t)sizeof(*pVideoFormatPropertyCount));
-    { uint32_t _n = (uint32_t)((*pVideoFormatPropertyCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkVideoFormatPropertiesKHR(w, &pVideoFormatProperties[_i]); }
+    { uint32_t _n = (uint32_t)((*pVideoFormatPropertyCount)); if (_n > _pVideoFormatProperties_n) _n = _pVideoFormatProperties_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkVideoFormatPropertiesKHR(w, &pVideoFormatProperties[_i]); }
 }
 static void vfl_vk_disp_vkGetPhysicalDeviceVideoEncodeQualityLevelPropertiesKHR(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
@@ -3801,7 +3801,7 @@ static void vfl_vk_disp_vkGetVideoSessionMemoryRequirementsKHR(VflVkReader *r, V
     if ((int)_ret < 0) VFLVkLogError("vkGetVideoSessionMemoryRequirementsKHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pMemoryRequirementsCount) vfl_vk_w_bytes(w, pMemoryRequirementsCount, (uint32_t)sizeof(*pMemoryRequirementsCount));
-    { uint32_t _n = (uint32_t)((*pMemoryRequirementsCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkVideoSessionMemoryRequirementsKHR(w, &pMemoryRequirements[_i]); }
+    { uint32_t _n = (uint32_t)((*pMemoryRequirementsCount)); if (_n > _pMemoryRequirements_n) _n = _pMemoryRequirements_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkVideoSessionMemoryRequirementsKHR(w, &pMemoryRequirements[_i]); }
 }
 static void vfl_vk_disp_vkBindVideoSessionMemoryKHR(VflVkReader *r, VflVkWriter *w) {
     uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
@@ -3991,7 +3991,7 @@ static void vfl_vk_disp_vkGetDeviceFaultReportsKHR(VflVkReader *r, VflVkWriter *
     if ((int)_ret < 0) VFLVkLogError("vkGetDeviceFaultReportsKHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pFaultCounts) vfl_vk_w_bytes(w, pFaultCounts, (uint32_t)sizeof(*pFaultCounts));
-    { uint32_t _n = (uint32_t)((*pFaultCounts)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkDeviceFaultInfoKHR(w, &pFaultInfo[_i]); }
+    { uint32_t _n = (uint32_t)((*pFaultCounts)); if (_n > _pFaultInfo_n) _n = _pFaultInfo_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkDeviceFaultInfoKHR(w, &pFaultInfo[_i]); }
 }
 static void vfl_vk_disp_vkGetDeviceFaultDebugInfoKHR(VflVkReader *r, VflVkWriter *w) {
     uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
@@ -4073,7 +4073,7 @@ static void vfl_vk_disp_vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR(VflVkR
     if ((int)_ret < 0) VFLVkLogError("vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pPropertyCount) vfl_vk_w_bytes(w, pPropertyCount, (uint32_t)sizeof(*pPropertyCount));
-    { uint32_t _n = (uint32_t)((*pPropertyCount)); vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkCooperativeMatrixPropertiesKHR(w, &pProperties[_i]); }
+    { uint32_t _n = (uint32_t)((*pPropertyCount)); if (_n > _pProperties_n) _n = _pProperties_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkCooperativeMatrixPropertiesKHR(w, &pProperties[_i]); }
 }
 static void vfl_vk_disp_vkCmdBindDescriptorSets2(VflVkReader *r, VflVkWriter *w) {
     uint64_t _commandBuffer_id; vfl_vk_r_u64(r, &_commandBuffer_id);

@@ -529,7 +529,10 @@ def gen_host_cmd(cmd, structs, handles):
         if k == 'structptr':
             le = len_expr(p, params)
             if le and le != 'STR':
-                L.append(f'    {{ uint32_t _n = (uint32_t)({le}); vfl_vk_w_u32(w, _n); '
+                # 数组输出：主机可能把 *count 更新得比调用方传入的容量大（如
+                # vkGetPhysicalDeviceQueueFamilyProperties 的 count 查询调用），
+                # 只能回传实际分配的元素个数，否则会越界读 NULL。
+                L.append(f'    {{ uint32_t _n = (uint32_t)({le}); if (_n > _{p["name"]}_n) _n = _{p["name"]}_n; vfl_vk_w_u32(w, _n); '
                          f'for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_{p["base"]}(w, &{p["name"]}[_i]); }}')
             else:
                 L.append(f'    vfl_vk_w_u32(w, 1); vfl_vk_pack_{p["base"]}(w, &{p["name"]});')
