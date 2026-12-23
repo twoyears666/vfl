@@ -2,17 +2,8 @@
  * Vulkan 冒烟测试：逐步调用 ICD，打印每一步结果。 */
 #include <stdio.h>
 #include <string.h>
-#include "vk_types_min.h"
+#include "vulkan_core.h"
 
-VkResult vkCreateInstance(const VkInstanceCreateInfo *, const void *, VkInstance *);
-VkResult vkEnumeratePhysicalDevices(VkInstance, uint32_t *, VkPhysicalDevice *);
-void vkGetPhysicalDeviceProperties(VkPhysicalDevice, VkPhysicalDeviceProperties *);
-void vkGetPhysicalDeviceFeatures(VkPhysicalDevice, VkPhysicalDeviceFeatures *);
-void vkGetPhysicalDeviceQueueFamilyProperties(VkPhysicalDevice, uint32_t *, VkQueueFamilyProperties *);
-void vkGetPhysicalDeviceMemoryProperties(VkPhysicalDevice, VkPhysicalDeviceMemoryProperties *);
-VkResult vkCreateDevice(VkPhysicalDevice, const VkDeviceCreateInfo *, const void *, VkDevice *);
-void vkDestroyDevice(VkDevice, const void *);
-void vkDestroyInstance(VkInstance, const void *);
 
 int main(void) {
     VkApplicationInfo app;
@@ -39,6 +30,9 @@ int main(void) {
     memset(&props, 0, sizeof(props));
     vkGetPhysicalDeviceProperties(pd, &props);
     printf("4 props api=%u vendor=%x name=%s\n", props.apiVersion, props.vendorID, props.deviceName); fflush(stdout);
+    printf("   limits minMemoryMapAlignment=%zu minUniformBufferOffsetAlignment=%zu maxPushConstantsSize=%u\n",
+           props.limits.minMemoryMapAlignment, props.limits.minUniformBufferOffsetAlignment,
+           props.limits.maxPushConstantsSize); fflush(stdout);
 
     VkPhysicalDeviceFeatures feats;
     vkGetPhysicalDeviceFeatures(pd, &feats);

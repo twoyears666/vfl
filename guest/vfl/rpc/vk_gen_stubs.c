@@ -14,6 +14,33 @@ static uint64_t VFLVkCodecHandle(uint64_t id) { return id; }
 
 #include "vk_gen_codec.c"
 
+void vkGetPhysicalDeviceProperties(VkPhysicalDevice physicalDevice, VkPhysicalDeviceProperties* pProperties) {
+    uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
+    vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
+    vfl_vk_w_u32(&w, pProperties ? 1 : 0);
+    if (pProperties) vfl_vk_pack_VkPhysicalDeviceProperties(&w, pProperties);
+    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
+    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetPhysicalDeviceProperties, _buf, w.off, _res, &_rlen);
+    if (_st != 0) return (void)_st;
+    VflVkReader r = { _res, 0, _rlen };
+    VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
+    { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pProperties) vfl_vk_unpack_VkPhysicalDeviceProperties(&r, pProperties); }
+    (void)_ret;
+}
+void vkGetPhysicalDeviceQueueFamilyProperties(VkPhysicalDevice physicalDevice, uint32_t* pQueueFamilyPropertyCount, VkQueueFamilyProperties* pQueueFamilyProperties) {
+    uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
+    vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
+    { uint8_t _z[sizeof(*pQueueFamilyPropertyCount)] = {0}; vfl_vk_w_bytes(&w, pQueueFamilyPropertyCount ? (const void *)pQueueFamilyPropertyCount : (const void *)_z, (uint32_t)sizeof(*pQueueFamilyPropertyCount)); }
+    { uint32_t _n = (uint32_t)((*pQueueFamilyPropertyCount)); vfl_vk_w_u32(&w, _n); }
+    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
+    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetPhysicalDeviceQueueFamilyProperties, _buf, w.off, _res, &_rlen);
+    if (_st != 0) return (void)_st;
+    VflVkReader r = { _res, 0, _rlen };
+    VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
+    if (pQueueFamilyPropertyCount) vfl_vk_r_bytes(&r, pQueueFamilyPropertyCount, (uint32_t)sizeof(*pQueueFamilyPropertyCount));
+    { uint32_t _n; vfl_vk_r_u32(&r, &_n); if (pQueueFamilyProperties) for (uint32_t _i = 0; _i < _n && _i < (uint32_t)((*pQueueFamilyPropertyCount)); ++_i) vfl_vk_unpack_VkQueueFamilyProperties(&r, &pQueueFamilyProperties[_i]); }
+    (void)_ret;
+}
 void vkGetPhysicalDeviceMemoryProperties(VkPhysicalDevice physicalDevice, VkPhysicalDeviceMemoryProperties* pMemoryProperties) {
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
@@ -25,6 +52,33 @@ void vkGetPhysicalDeviceMemoryProperties(VkPhysicalDevice physicalDevice, VkPhys
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
     { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pMemoryProperties) vfl_vk_unpack_VkPhysicalDeviceMemoryProperties(&r, pMemoryProperties); }
+    (void)_ret;
+}
+void vkGetPhysicalDeviceFeatures(VkPhysicalDevice physicalDevice, VkPhysicalDeviceFeatures* pFeatures) {
+    uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
+    vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
+    vfl_vk_w_u32(&w, pFeatures ? 1 : 0);
+    if (pFeatures) vfl_vk_pack_VkPhysicalDeviceFeatures(&w, pFeatures);
+    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
+    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetPhysicalDeviceFeatures, _buf, w.off, _res, &_rlen);
+    if (_st != 0) return (void)_st;
+    VflVkReader r = { _res, 0, _rlen };
+    VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
+    { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pFeatures) vfl_vk_unpack_VkPhysicalDeviceFeatures(&r, pFeatures); }
+    (void)_ret;
+}
+void vkGetPhysicalDeviceFormatProperties(VkPhysicalDevice physicalDevice, VkFormat format, VkFormatProperties* pFormatProperties) {
+    uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
+    vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
+    vfl_vk_w_bytes(&w, &format, (uint32_t)sizeof(format));
+    vfl_vk_w_u32(&w, pFormatProperties ? 1 : 0);
+    if (pFormatProperties) vfl_vk_pack_VkFormatProperties(&w, pFormatProperties);
+    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
+    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetPhysicalDeviceFormatProperties, _buf, w.off, _res, &_rlen);
+    if (_st != 0) return (void)_st;
+    VflVkReader r = { _res, 0, _rlen };
+    VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
+    { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pFormatProperties) vfl_vk_unpack_VkFormatProperties(&r, pFormatProperties); }
     (void)_ret;
 }
 VkResult vkEnumerateDeviceLayerProperties(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkLayerProperties* pProperties) {
@@ -118,6 +172,25 @@ void vkGetImageSparseMemoryRequirements(VkDevice device, VkImage image, uint32_t
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
     if (pSparseMemoryRequirementCount) vfl_vk_r_bytes(&r, pSparseMemoryRequirementCount, (uint32_t)sizeof(*pSparseMemoryRequirementCount));
     { uint32_t _n; vfl_vk_r_u32(&r, &_n); if (pSparseMemoryRequirements) for (uint32_t _i = 0; _i < _n && _i < (uint32_t)((*pSparseMemoryRequirementCount)); ++_i) vfl_vk_unpack_VkSparseImageMemoryRequirements(&r, &pSparseMemoryRequirements[_i]); }
+    (void)_ret;
+}
+void vkGetPhysicalDeviceSparseImageFormatProperties(VkPhysicalDevice physicalDevice, VkFormat format, VkImageType type, VkSampleCountFlagBits samples, VkImageUsageFlags usage, VkImageTiling tiling, uint32_t* pPropertyCount, VkSparseImageFormatProperties* pProperties) {
+    uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
+    vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
+    vfl_vk_w_bytes(&w, &format, (uint32_t)sizeof(format));
+    vfl_vk_w_bytes(&w, &type, (uint32_t)sizeof(type));
+    vfl_vk_w_bytes(&w, &samples, (uint32_t)sizeof(samples));
+    vfl_vk_w_bytes(&w, &usage, (uint32_t)sizeof(usage));
+    vfl_vk_w_bytes(&w, &tiling, (uint32_t)sizeof(tiling));
+    { uint8_t _z[sizeof(*pPropertyCount)] = {0}; vfl_vk_w_bytes(&w, pPropertyCount ? (const void *)pPropertyCount : (const void *)_z, (uint32_t)sizeof(*pPropertyCount)); }
+    { uint32_t _n = (uint32_t)((*pPropertyCount)); vfl_vk_w_u32(&w, _n); }
+    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
+    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetPhysicalDeviceSparseImageFormatProperties, _buf, w.off, _res, &_rlen);
+    if (_st != 0) return (void)_st;
+    VflVkReader r = { _res, 0, _rlen };
+    VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
+    if (pPropertyCount) vfl_vk_r_bytes(&r, pPropertyCount, (uint32_t)sizeof(*pPropertyCount));
+    { uint32_t _n; vfl_vk_r_u32(&r, &_n); if (pProperties) for (uint32_t _i = 0; _i < _n && _i < (uint32_t)((*pPropertyCount)); ++_i) vfl_vk_unpack_VkSparseImageFormatProperties(&r, &pProperties[_i]); }
     (void)_ret;
 }
 VkResult vkQueueBindSparse(VkQueue queue, uint32_t bindInfoCount, const VkBindSparseInfo* pBindInfo, VkFence fence) {
@@ -4300,7 +4373,11 @@ VkResult vkCreateAccelerationStructure2KHR(VkDevice device, const VkAcceleration
 }
 typedef struct { const char *name; void *fn; } VFLVkGenEntry;
 const VFLVkGenEntry g_vk_gen_entries[] = {
+    { "vkGetPhysicalDeviceProperties", (void *)vkGetPhysicalDeviceProperties },
+    { "vkGetPhysicalDeviceQueueFamilyProperties", (void *)vkGetPhysicalDeviceQueueFamilyProperties },
     { "vkGetPhysicalDeviceMemoryProperties", (void *)vkGetPhysicalDeviceMemoryProperties },
+    { "vkGetPhysicalDeviceFeatures", (void *)vkGetPhysicalDeviceFeatures },
+    { "vkGetPhysicalDeviceFormatProperties", (void *)vkGetPhysicalDeviceFormatProperties },
     { "vkEnumerateDeviceLayerProperties", (void *)vkEnumerateDeviceLayerProperties },
     { "vkFlushMappedMemoryRanges", (void *)vkFlushMappedMemoryRanges },
     { "vkInvalidateMappedMemoryRanges", (void *)vkInvalidateMappedMemoryRanges },
@@ -4308,6 +4385,7 @@ const VFLVkGenEntry g_vk_gen_entries[] = {
     { "vkGetBufferMemoryRequirements", (void *)vkGetBufferMemoryRequirements },
     { "vkBindBufferMemory", (void *)vkBindBufferMemory },
     { "vkGetImageSparseMemoryRequirements", (void *)vkGetImageSparseMemoryRequirements },
+    { "vkGetPhysicalDeviceSparseImageFormatProperties", (void *)vkGetPhysicalDeviceSparseImageFormatProperties },
     { "vkQueueBindSparse", (void *)vkQueueBindSparse },
     { "vkGetFenceStatus", (void *)vkGetFenceStatus },
     { "vkCreateSemaphore", (void *)vkCreateSemaphore },

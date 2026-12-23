@@ -168,46 +168,10 @@ VkResult VKAPI vkEnumeratePhysicalDevices(VkInstance instance,
     return VK_SUCCESS;
 }
 
-void VKAPI vkGetPhysicalDeviceProperties(VkPhysicalDevice physicalDevice,
-                                         VkPhysicalDeviceProperties *pProperties) {
-    (void)physicalDevice;
-    if (!pProperties) return;
-    memset(pProperties, 0, sizeof(*pProperties));
-    pProperties->apiVersion = VK_API_VERSION_1_0;
-    pProperties->vendorID = 0x5646;         /* "VF" */
-    pProperties->deviceID = 0x0001;
-    pProperties->deviceType = VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU;
-    strcpy(pProperties->deviceName, "VFL Virtual GPU (MoltenVK)");
-    /* TODO(P1): 用 VFL_VK_GET_PHYSICAL_DEVICE_PROPERTIES 的 packed 结果替换静态值 */
-}
-
-void VKAPI vkGetPhysicalDeviceQueueFamilyProperties(
-        VkPhysicalDevice physicalDevice, uint32_t *pQueueFamilyPropertyCount,
-        VkQueueFamilyProperties *pQueueFamilyProperties) {
-    (void)physicalDevice;
-    if (!pQueueFamilyPropertyCount) return;
-    if (!pQueueFamilyProperties) { *pQueueFamilyPropertyCount = 1; return; }
-    if (*pQueueFamilyPropertyCount < 1) { *pQueueFamilyPropertyCount = 1; return; }
-    memset(&pQueueFamilyProperties[0], 0, sizeof(pQueueFamilyProperties[0]));
-    pQueueFamilyProperties[0].queueFlags = 0x7;   /* GRAPHICS | COMPUTE | TRANSFER */
-    pQueueFamilyProperties[0].queueCount = 1;
-    pQueueFamilyProperties[0].timestampValidBits = 64;
-    *pQueueFamilyPropertyCount = 1;
-}
 
 
-void VKAPI vkGetPhysicalDeviceFeatures(VkPhysicalDevice physicalDevice,
-                                       VkPhysicalDeviceFeatures *pFeatures) {
-    (void)physicalDevice;
-    if (pFeatures) memset(pFeatures, 0, sizeof(*pFeatures));
-}
 
-void VKAPI vkGetPhysicalDeviceFormatProperties(VkPhysicalDevice physicalDevice,
-                                               VkFormat format,
-                                               VkFormatProperties *pFormatProperties) {
-    (void)physicalDevice; (void)format;
-    if (pFormatProperties) memset(pFormatProperties, 0, sizeof(*pFormatProperties));
-}
+
 
 VkResult VKAPI vkGetPhysicalDeviceImageFormatProperties(
         VkPhysicalDevice physicalDevice, VkFormat format, VkImageType type,
@@ -218,14 +182,6 @@ VkResult VKAPI vkGetPhysicalDeviceImageFormatProperties(
     return VK_SUCCESS;
 }
 
-void VKAPI vkGetPhysicalDeviceSparseImageFormatProperties(
-        VkPhysicalDevice physicalDevice, VkFormat format, VkImageType type,
-        uint32_t samples, VkFlags usage, VkImageTiling tiling,
-        uint32_t *pPropertyCount, VkSparseImageFormatProperties *pProperties) {
-    (void)physicalDevice; (void)format; (void)type; (void)samples; (void)usage; (void)tiling;
-    (void)pProperties;
-    if (pPropertyCount) *pPropertyCount = 0;
-}
 
 VkResult VKAPI vkEnumerateInstanceVersion(uint32_t *pApiVersion) {
     if (!pApiVersion) return VK_ERROR_OUT_OF_HOST_MEMORY;
@@ -732,12 +688,6 @@ static const VFLVkEntry g_instance_entries[] = {
     { "vkGetDeviceProcAddr",               VFL_VK_FN(vkGetDeviceProcAddr),               0 },
     { "vkGetInstanceProcAddr",             VFL_VK_FN(vkGetInstanceProcAddr),             0 },
     { "vkEnumeratePhysicalDevices",        VFL_VK_FN(vkEnumeratePhysicalDevices),        VFL_VK_ENUM_PHYSICAL_DEVICES },
-    { "vkGetPhysicalDeviceProperties",     VFL_VK_FN(vkGetPhysicalDeviceProperties),     VFL_VK_GET_PHYSICAL_DEVICE_PROPERTIES },
-    { "vkGetPhysicalDeviceQueueFamilyProperties", VFL_VK_FN(vkGetPhysicalDeviceQueueFamilyProperties), VFL_VK_GET_QUEUE_FAMILY_PROPERTIES },
-    { "vkGetPhysicalDeviceFeatures",       VFL_VK_FN(vkGetPhysicalDeviceFeatures),       VFL_VK_GET_PHYSICAL_DEVICE_FEATURES },
-    { "vkGetPhysicalDeviceFormatProperties", VFL_VK_FN(vkGetPhysicalDeviceFormatProperties), 0 },
-    { "vkGetPhysicalDeviceImageFormatProperties", VFL_VK_FN(vkGetPhysicalDeviceImageFormatProperties), 0 },
-    { "vkGetPhysicalDeviceSparseImageFormatProperties", VFL_VK_FN(vkGetPhysicalDeviceSparseImageFormatProperties), 0 },
     { "vkEnumerateDeviceExtensionProperties", VFL_VK_FN(vkEnumerateDeviceExtensionProperties), VFL_VK_ENUM_DEVICE_EXTENSIONS },
     { "vkCreateDevice",                    VFL_VK_FN(vkCreateDevice),                    VFL_VK_CREATE_DEVICE },
     { "vkMapMemory",                       VFL_VK_FN(vkMapMemory),                       0 },
