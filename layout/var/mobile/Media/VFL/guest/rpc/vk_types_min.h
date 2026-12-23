@@ -221,13 +221,16 @@ typedef struct VkQueueFamilyProperties {
     VkExtent3D minImageTransferGranularity;
 } VkQueueFamilyProperties;
 
+#define VK_MAX_MEMORY_TYPES 32
+#define VK_MAX_MEMORY_HEAPS 32
+
 typedef struct VkMemoryType { VkMemoryPropertyFlags propertyFlags; uint32_t heapIndex; } VkMemoryType;
 typedef struct VkMemoryHeap { VkDeviceSize size; VkFlags flags; } VkMemoryHeap;
 typedef struct VkPhysicalDeviceMemoryProperties {
     uint32_t memoryTypeCount;
     VkMemoryType memoryTypes[32];
     uint32_t memoryHeapCount;
-    VkMemoryHeap memoryHeaps[16];
+    VkMemoryHeap memoryHeaps[32];
 } VkPhysicalDeviceMemoryProperties;
 
 typedef struct VkPhysicalDeviceFeatures { uint32_t _reserved[55]; } VkPhysicalDeviceFeatures;
