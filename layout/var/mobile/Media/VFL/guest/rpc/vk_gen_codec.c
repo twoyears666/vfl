@@ -22800,9 +22800,16 @@ static void *vfl_vk_unpack_pnext(VflVkReader *r, void *orig) {
         uint32_t st; vfl_vk_r_u32(r, &st);
         const VflVkStructInfo *info = vfl_vk_struct_find(st);
         if (!info) break;
-        /* 写回调用方提供的链节点，保持指针不变；无原节点时才分配 */
+        /* 写回调用方提供的链节点（按 sType 在整条原链里找，避免顺序错位），无则分配 */
         void *s = NULL;
-        if (cur_orig) { uint32_t ost; memcpy(&ost, cur_orig, 4); if (ost == st) s = cur_orig; }
+        if (cur_orig) {
+            uint8_t *p = cur_orig;
+            for (int _k = 0; p && _k < 32; ++_k) {
+                uint32_t ost; memcpy(&ost, p, 4);
+                if (ost == st) { s = p; break; }
+                memcpy(&p, p + 8, 8);
+            }
+        }
         if (!s) s = calloc(1, info->size);
         info->unpack(r, s);
         *tail = s; tail = (void **)((uint8_t *)s + 8);
