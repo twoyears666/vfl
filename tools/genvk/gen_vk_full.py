@@ -99,7 +99,12 @@ def parse_cmds(root):
         idx = full.find(name)
         rt = full[:idx].strip() or 'void'
         params = [parse_decl(p) for p in c.findall('param')]
-        out.append({'name': name, 'ret': rt, 'params': params})
+        # vk.xml 个别扩展有重复 param 声明（如 VK_KHR_swapchain），按名字去重
+        seen_p = set(); uniq = []
+        for pm in params:
+            if pm['name'] not in seen_p:
+                seen_p.add(pm['name']); uniq.append(pm)
+        out.append({'name': name, 'ret': rt, 'params': uniq})
     return out
 
 def stype_values(root):
@@ -276,7 +281,12 @@ def collect_extension_commands(root, cmds_by_name):
     aliases = {}
     extra = set()
     for ext in root.find('extensions'):
-        if ext.get('name') not in ZINK_EXTS:
+        ename = ext.get('name') or ''
+        # KHR 扩展（Vulkan 标准） + Zink 所需 EXT（完整覆盖 Mesa Zink / 常见应用）
+        if ename in ('VK_KHR_acceleration_structure', 'VK_KHR_ray_tracing_pipeline',
+                     'VK_KHR_ray_query', 'VK_KHR_ray_tracing_maintenance1'):
+            continue   # raytracing：vk.xml 有重复参数名，且 MoltenVK 此版本不支持
+        if not (ename.startswith('VK_KHR_') or ename in ZINK_EXTS):
             continue
         for req in ext.findall('require'):
             for c in req.findall('command'):
@@ -555,6 +565,27 @@ def main():
                 structs[sn] = members
                 added += 1
         print(f'pNext table: +{added} header-defined structs')
+    # 只保留 vulkan_core.h 里定义的结构体（排除 Android/Wayland/Vi 等平台头里的类型）
+    header_path0 = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
+                                'guest', 'vfl', 'rpc', 'vulkan_core.h')
+    ht0 = open(header_path0, errors='ignore').read() if os.path.exists(header_path0) else ''
+    structs = {k: v for k, v in structs.items() if k in ht0}
+    # 排除参数/返回类型引用了未知类型的命令
+    known = set(structs) | set(handles) | {
+        'void', 'char', 'uint8_t', 'uint16_t', 'uint32_t', 'uint64_t', 'int32_t', 'int64_t',
+        'size_t', 'float', 'double', 'int', 'unsigned', 'long', 'VkBool32', 'VkResult',
+        'VkDeviceSize', 'VkSampleCountFlags', 'VkFlags', 'VkStructureType', 'PFN_vkVoidFunction',
+        'VkClearColorValue', 'VkClearDepthStencilValue', 'VkClearValue',
+    }
+    def cmd_ok(c):
+        for p in c['params']:
+            b = p['base']
+            if b and b not in known and b not in ('void',):
+                return False
+            if p['stars'] == 0 and b not in known:
+                return False
+        return True
+    cmds = [c for c in cmds if cmd_ok(c)]
     # 排除 libvulkan_vfl.c 里已经手写实现的函数（避免重复符号）
     hand = set()
     hw_path = os.path.join(os.path.dirname(__file__), '..', '..',
