@@ -489,7 +489,13 @@ def gen_guest_cmd(cmd, structs, handles, handle_type):
             if le and le != 'STR':
                 L.append(f'    uint32_t _{p["name"]}_n = (uint32_t)({le});')
                 L.append(f'    uint64_t _{p["name"]}_ids[_{p["name"]}_n ? _{p["name"]}_n : 1];')
-                L.append(f'    for (uint32_t _i = 0; _i < _{p["name"]}_n; ++_i) vfl_vk_handle_alloc({handle_type.get(p["base"], "VFL_VK_HANDLE_LAST")}, 0, &_{p["name"]}_ids[_i]);')
+                if p['const']:
+                    # 输入句柄数组：直接发应用传入的句柄值（guest 侧 ID）
+                    L.append(f'    for (uint32_t _i = 0; _i < _{p["name"]}_n; ++_i) '
+                             f'_{p["name"]}_ids[_i] = (uint64_t)({p["name"]} ? {p["name"]}[_i] : 0);')
+                else:
+                    # 输出句柄数组（如 vkAllocateDescriptorSets）：分配新 ID，返回后写回
+                    L.append(f'    for (uint32_t _i = 0; _i < _{p["name"]}_n; ++_i) vfl_vk_handle_alloc({handle_type.get(p["base"], "VFL_VK_HANDLE_LAST")}, 0, &_{p["name"]}_ids[_i]);')
                 L.append(f'    vfl_vk_w_u32(&w, _{p["name"]}_n);')
                 L.append(f'    for (uint32_t _i = 0; _i < _{p["name"]}_n; ++_i) vfl_vk_w_u64(&w, _{p["name"]}_ids[_i]);')
             else:

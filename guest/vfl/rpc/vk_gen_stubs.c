@@ -575,7 +575,7 @@ VkResult vkMergePipelineCaches(VkDevice device, VkPipelineCache dstCache, uint32
     vfl_vk_w_bytes(&w, &srcCacheCount, (uint32_t)sizeof(srcCacheCount));
     uint32_t _pSrcCaches_n = (uint32_t)(srcCacheCount);
     uint64_t _pSrcCaches_ids[_pSrcCaches_n ? _pSrcCaches_n : 1];
-    for (uint32_t _i = 0; _i < _pSrcCaches_n; ++_i) vfl_vk_handle_alloc(VFL_VK_HT_VkPipelineCache, 0, &_pSrcCaches_ids[_i]);
+    for (uint32_t _i = 0; _i < _pSrcCaches_n; ++_i) _pSrcCaches_ids[_i] = (uint64_t)(pSrcCaches ? pSrcCaches[_i] : 0);
     vfl_vk_w_u32(&w, _pSrcCaches_n);
     for (uint32_t _i = 0; _i < _pSrcCaches_n; ++_i) vfl_vk_w_u64(&w, _pSrcCaches_ids[_i]);
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
@@ -874,7 +874,7 @@ VkResult vkFreeDescriptorSets(VkDevice device, VkDescriptorPool descriptorPool, 
     vfl_vk_w_bytes(&w, &descriptorSetCount, (uint32_t)sizeof(descriptorSetCount));
     uint32_t _pDescriptorSets_n = (uint32_t)(descriptorSetCount);
     uint64_t _pDescriptorSets_ids[_pDescriptorSets_n ? _pDescriptorSets_n : 1];
-    for (uint32_t _i = 0; _i < _pDescriptorSets_n; ++_i) vfl_vk_handle_alloc(VFL_VK_HT_VkDescriptorSet, 0, &_pDescriptorSets_ids[_i]);
+    for (uint32_t _i = 0; _i < _pDescriptorSets_n; ++_i) _pDescriptorSets_ids[_i] = (uint64_t)(pDescriptorSets ? pDescriptorSets[_i] : 0);
     vfl_vk_w_u32(&w, _pDescriptorSets_n);
     for (uint32_t _i = 0; _i < _pDescriptorSets_n; ++_i) vfl_vk_w_u64(&w, _pDescriptorSets_ids[_i]);
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
@@ -1168,7 +1168,7 @@ void vkCmdBindDescriptorSets(VkCommandBuffer commandBuffer, VkPipelineBindPoint 
     vfl_vk_w_bytes(&w, &descriptorSetCount, (uint32_t)sizeof(descriptorSetCount));
     uint32_t _pDescriptorSets_n = (uint32_t)(descriptorSetCount);
     uint64_t _pDescriptorSets_ids[_pDescriptorSets_n ? _pDescriptorSets_n : 1];
-    for (uint32_t _i = 0; _i < _pDescriptorSets_n; ++_i) vfl_vk_handle_alloc(VFL_VK_HT_VkDescriptorSet, 0, &_pDescriptorSets_ids[_i]);
+    for (uint32_t _i = 0; _i < _pDescriptorSets_n; ++_i) _pDescriptorSets_ids[_i] = (uint64_t)(pDescriptorSets ? pDescriptorSets[_i] : 0);
     vfl_vk_w_u32(&w, _pDescriptorSets_n);
     for (uint32_t _i = 0; _i < _pDescriptorSets_n; ++_i) vfl_vk_w_u64(&w, _pDescriptorSets_ids[_i]);
     vfl_vk_w_bytes(&w, &dynamicOffsetCount, (uint32_t)sizeof(dynamicOffsetCount));
@@ -1200,7 +1200,7 @@ void vkCmdBindVertexBuffers(VkCommandBuffer commandBuffer, uint32_t firstBinding
     vfl_vk_w_bytes(&w, &bindingCount, (uint32_t)sizeof(bindingCount));
     uint32_t _pBuffers_n = (uint32_t)(bindingCount);
     uint64_t _pBuffers_ids[_pBuffers_n ? _pBuffers_n : 1];
-    for (uint32_t _i = 0; _i < _pBuffers_n; ++_i) vfl_vk_handle_alloc(VFL_VK_HT_VkBuffer, 0, &_pBuffers_ids[_i]);
+    for (uint32_t _i = 0; _i < _pBuffers_n; ++_i) _pBuffers_ids[_i] = (uint64_t)(pBuffers ? pBuffers[_i] : 0);
     vfl_vk_w_u32(&w, _pBuffers_n);
     for (uint32_t _i = 0; _i < _pBuffers_n; ++_i) vfl_vk_w_u64(&w, _pBuffers_ids[_i]);
     { uint32_t _n = (uint32_t)(bindingCount); vfl_vk_w_u32(&w, _n); if (_n && pOffsets) vfl_vk_w_bytes(&w, pOffsets, _n * (uint32_t)sizeof(*pOffsets)); }
@@ -1529,7 +1529,7 @@ void vkCmdWaitEvents(VkCommandBuffer commandBuffer, uint32_t eventCount, const V
     vfl_vk_w_bytes(&w, &eventCount, (uint32_t)sizeof(eventCount));
     uint32_t _pEvents_n = (uint32_t)(eventCount);
     uint64_t _pEvents_ids[_pEvents_n ? _pEvents_n : 1];
-    for (uint32_t _i = 0; _i < _pEvents_n; ++_i) vfl_vk_handle_alloc(VFL_VK_HT_VkEvent, 0, &_pEvents_ids[_i]);
+    for (uint32_t _i = 0; _i < _pEvents_n; ++_i) _pEvents_ids[_i] = (uint64_t)(pEvents ? pEvents[_i] : 0);
     vfl_vk_w_u32(&w, _pEvents_n);
     for (uint32_t _i = 0; _i < _pEvents_n; ++_i) vfl_vk_w_u64(&w, _pEvents_ids[_i]);
     vfl_vk_w_bytes(&w, &srcStageMask, (uint32_t)sizeof(srcStageMask));
@@ -1692,7 +1692,7 @@ void vkCmdExecuteCommands(VkCommandBuffer commandBuffer, uint32_t commandBufferC
     vfl_vk_w_bytes(&w, &commandBufferCount, (uint32_t)sizeof(commandBufferCount));
     uint32_t _pCommandBuffers_n = (uint32_t)(commandBufferCount);
     uint64_t _pCommandBuffers_ids[_pCommandBuffers_n ? _pCommandBuffers_n : 1];
-    for (uint32_t _i = 0; _i < _pCommandBuffers_n; ++_i) vfl_vk_handle_alloc(VFL_VK_HT_VkCommandBuffer, 0, &_pCommandBuffers_ids[_i]);
+    for (uint32_t _i = 0; _i < _pCommandBuffers_n; ++_i) _pCommandBuffers_ids[_i] = (uint64_t)(pCommandBuffers ? pCommandBuffers[_i] : 0);
     vfl_vk_w_u32(&w, _pCommandBuffers_n);
     for (uint32_t _i = 0; _i < _pCommandBuffers_n; ++_i) vfl_vk_w_u64(&w, _pCommandBuffers_ids[_i]);
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
@@ -2745,7 +2745,7 @@ void vkCmdBindTransformFeedbackBuffersEXT(VkCommandBuffer commandBuffer, uint32_
     vfl_vk_w_bytes(&w, &bindingCount, (uint32_t)sizeof(bindingCount));
     uint32_t _pBuffers_n = (uint32_t)(bindingCount);
     uint64_t _pBuffers_ids[_pBuffers_n ? _pBuffers_n : 1];
-    for (uint32_t _i = 0; _i < _pBuffers_n; ++_i) vfl_vk_handle_alloc(VFL_VK_HT_VkBuffer, 0, &_pBuffers_ids[_i]);
+    for (uint32_t _i = 0; _i < _pBuffers_n; ++_i) _pBuffers_ids[_i] = (uint64_t)(pBuffers ? pBuffers[_i] : 0);
     vfl_vk_w_u32(&w, _pBuffers_n);
     for (uint32_t _i = 0; _i < _pBuffers_n; ++_i) vfl_vk_w_u64(&w, _pBuffers_ids[_i]);
     { uint32_t _n = (uint32_t)(bindingCount); vfl_vk_w_u32(&w, _n); if (_n && pOffsets) vfl_vk_w_bytes(&w, pOffsets, _n * (uint32_t)sizeof(*pOffsets)); }
@@ -2764,7 +2764,7 @@ void vkCmdBeginTransformFeedbackEXT(VkCommandBuffer commandBuffer, uint32_t firs
     vfl_vk_w_bytes(&w, &counterBufferCount, (uint32_t)sizeof(counterBufferCount));
     uint32_t _pCounterBuffers_n = (uint32_t)(counterBufferCount);
     uint64_t _pCounterBuffers_ids[_pCounterBuffers_n ? _pCounterBuffers_n : 1];
-    for (uint32_t _i = 0; _i < _pCounterBuffers_n; ++_i) vfl_vk_handle_alloc(VFL_VK_HT_VkBuffer, 0, &_pCounterBuffers_ids[_i]);
+    for (uint32_t _i = 0; _i < _pCounterBuffers_n; ++_i) _pCounterBuffers_ids[_i] = (uint64_t)(pCounterBuffers ? pCounterBuffers[_i] : 0);
     vfl_vk_w_u32(&w, _pCounterBuffers_n);
     for (uint32_t _i = 0; _i < _pCounterBuffers_n; ++_i) vfl_vk_w_u64(&w, _pCounterBuffers_ids[_i]);
     { uint32_t _n = (uint32_t)(counterBufferCount); vfl_vk_w_u32(&w, _n); if (_n && pCounterBufferOffsets) vfl_vk_w_bytes(&w, pCounterBufferOffsets, _n * (uint32_t)sizeof(*pCounterBufferOffsets)); }
@@ -2782,7 +2782,7 @@ void vkCmdEndTransformFeedbackEXT(VkCommandBuffer commandBuffer, uint32_t firstC
     vfl_vk_w_bytes(&w, &counterBufferCount, (uint32_t)sizeof(counterBufferCount));
     uint32_t _pCounterBuffers_n = (uint32_t)(counterBufferCount);
     uint64_t _pCounterBuffers_ids[_pCounterBuffers_n ? _pCounterBuffers_n : 1];
-    for (uint32_t _i = 0; _i < _pCounterBuffers_n; ++_i) vfl_vk_handle_alloc(VFL_VK_HT_VkBuffer, 0, &_pCounterBuffers_ids[_i]);
+    for (uint32_t _i = 0; _i < _pCounterBuffers_n; ++_i) _pCounterBuffers_ids[_i] = (uint64_t)(pCounterBuffers ? pCounterBuffers[_i] : 0);
     vfl_vk_w_u32(&w, _pCounterBuffers_n);
     for (uint32_t _i = 0; _i < _pCounterBuffers_n; ++_i) vfl_vk_w_u64(&w, _pCounterBuffers_ids[_i]);
     { uint32_t _n = (uint32_t)(counterBufferCount); vfl_vk_w_u32(&w, _n); if (_n && pCounterBufferOffsets) vfl_vk_w_bytes(&w, pCounterBufferOffsets, _n * (uint32_t)sizeof(*pCounterBufferOffsets)); }
@@ -3152,7 +3152,7 @@ void vkCmdBindVertexBuffers2(VkCommandBuffer commandBuffer, uint32_t firstBindin
     vfl_vk_w_bytes(&w, &bindingCount, (uint32_t)sizeof(bindingCount));
     uint32_t _pBuffers_n = (uint32_t)(bindingCount);
     uint64_t _pBuffers_ids[_pBuffers_n ? _pBuffers_n : 1];
-    for (uint32_t _i = 0; _i < _pBuffers_n; ++_i) vfl_vk_handle_alloc(VFL_VK_HT_VkBuffer, 0, &_pBuffers_ids[_i]);
+    for (uint32_t _i = 0; _i < _pBuffers_n; ++_i) _pBuffers_ids[_i] = (uint64_t)(pBuffers ? pBuffers[_i] : 0);
     vfl_vk_w_u32(&w, _pBuffers_n);
     for (uint32_t _i = 0; _i < _pBuffers_n; ++_i) vfl_vk_w_u64(&w, _pBuffers_ids[_i]);
     { uint32_t _n = (uint32_t)(bindingCount); vfl_vk_w_u32(&w, _n); if (_n && pOffsets) vfl_vk_w_bytes(&w, pOffsets, _n * (uint32_t)sizeof(*pOffsets)); }
@@ -3872,7 +3872,7 @@ void vkCmdWaitEvents2(VkCommandBuffer commandBuffer, uint32_t eventCount, const 
     vfl_vk_w_bytes(&w, &eventCount, (uint32_t)sizeof(eventCount));
     uint32_t _pEvents_n = (uint32_t)(eventCount);
     uint64_t _pEvents_ids[_pEvents_n ? _pEvents_n : 1];
-    for (uint32_t _i = 0; _i < _pEvents_n; ++_i) vfl_vk_handle_alloc(VFL_VK_HT_VkEvent, 0, &_pEvents_ids[_i]);
+    for (uint32_t _i = 0; _i < _pEvents_n; ++_i) _pEvents_ids[_i] = (uint64_t)(pEvents ? pEvents[_i] : 0);
     vfl_vk_w_u32(&w, _pEvents_n);
     for (uint32_t _i = 0; _i < _pEvents_n; ++_i) vfl_vk_w_u64(&w, _pEvents_ids[_i]);
     { uint32_t _n = (uint32_t)(eventCount); vfl_vk_w_u32(&w, _n); for (uint32_t _i = 0; _i < _n; ++_i) if (pDependencyInfos) vfl_vk_pack_VkDependencyInfo(&w, &pDependencyInfos[_i]); }
@@ -4563,7 +4563,7 @@ void vkCmdBindShadersEXT(VkCommandBuffer commandBuffer, uint32_t stageCount, con
     { uint32_t _n = (uint32_t)(stageCount); vfl_vk_w_u32(&w, _n); if (_n && pStages) vfl_vk_w_bytes(&w, pStages, _n * (uint32_t)sizeof(*pStages)); }
     uint32_t _pShaders_n = (uint32_t)(stageCount);
     uint64_t _pShaders_ids[_pShaders_n ? _pShaders_n : 1];
-    for (uint32_t _i = 0; _i < _pShaders_n; ++_i) vfl_vk_handle_alloc(VFL_VK_HT_VkShaderEXT, 0, &_pShaders_ids[_i]);
+    for (uint32_t _i = 0; _i < _pShaders_n; ++_i) _pShaders_ids[_i] = (uint64_t)(pShaders ? pShaders[_i] : 0);
     vfl_vk_w_u32(&w, _pShaders_n);
     for (uint32_t _i = 0; _i < _pShaders_n; ++_i) vfl_vk_w_u64(&w, _pShaders_ids[_i]);
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
