@@ -55,6 +55,10 @@ def parse_decl(e):
     if ln:
         first = ln.split(',')[0].strip()
         ln = first if re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', first) else None
+    al = e.get('altlen')
+    if al:
+        first = al.split(',')[0].strip()
+        al = first if re.match(r'^[A-Za-z_][A-Za-z0-9_ /]*$', first) else None
     stars = prefix.count('*')
     return {
         'name': nm, 'base': base,
@@ -62,6 +66,7 @@ def parse_decl(e):
         'const': prefix.strip().startswith('const'),
         'array': arr,
         'len': ln,
+        'altlen': al,
         'optional': e.get('optional'),
         'values': e.get('values'),   # sType 常量名（pNext 表构建必需）
     }
@@ -183,30 +188,31 @@ def gen_struct_codec(name, members, structs, handles):
             continue
         base = m['base']
         if base == 'char' and m['stars'] >= 2:
-            ln = m['len'] or '0'
-            L.append(f'    {{ uint32_t _n = (uint32_t)(s->{ln}); vfl_vk_w_u32(w, _n); '
+            ln = ('s->' + m['len']) if m['len'] else '0'
+            L.append(f'    {{ uint32_t _n = (uint32_t)({ln}); vfl_vk_w_u32(w, _n); '
                      f'for (uint32_t _i = 0; _i < _n; ++_i) {{ '
                      f'const char *_s = s->{m["name"]} ? s->{m["name"]}[_i] : NULL; '
                      f'uint32_t _l = _s ? (uint32_t)strlen(_s) + 1 : 0; vfl_vk_w_u32(w, _l); '
                      f'if (_l) vfl_vk_w_bytes(w, _s, _l); }} }}')
-        elif m['len']:
-            ln = m['len']
-            if ln == 'null-terminated' or base == 'char':
+        elif m['len'] or m.get('altlen'):
+            ln = ('s->' + m['len']) if m['len'] else re.sub(
+                r'\b([A-Za-z_][A-Za-z0-9_]*)\b', r's->\1', m['altlen'])
+            if m['len'] == 'null-terminated' or base == 'char':
                 L.append(f'    {{ uint32_t _n = s->{m["name"]} ? (uint32_t)strlen((const char*)s->{m["name"]}) + 1 : 0; '
                          f'vfl_vk_w_u32(w, _n); if (_n) vfl_vk_w_bytes(w, s->{m["name"]}, _n); }}')
             elif base in handles:
                 # handle 数组（如 VkSemaphoreWaitInfo.pSemaphores）：按 guest ID 逐个写
-                L.append(f'    {{ uint32_t _n = s->{m["name"]} ? (uint32_t)(s->{ln}) : 0; vfl_vk_w_u32(w, _n); '
+                L.append(f'    {{ uint32_t _n = s->{m["name"]} ? (uint32_t)({ln}) : 0; vfl_vk_w_u32(w, _n); '
                          f'for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_w_u64(w, (uint64_t)s->{m["name"]}[_i]); }}')
             elif base in structs and m['stars'] == 1:
                 # 结构体数组：逐元素 pack（内部 handle 需转换、pNext 需序列化）
-                L.append(f'    {{ uint32_t _n = (uint32_t)(s->{ln}); '
+                L.append(f'    {{ uint32_t _n = (uint32_t)({ln}); '
                          f'if (!s->{m["name"]}) _n = 0; vfl_vk_w_u32(w, _n); '
                          f'for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_{base}(w, &s->{m["name"]}[_i]); }}')
             else:
                 # 指针为 NULL 时必须写 0 个元素（否则 host 驱动写入新 count 而
                 # 没有元素数据，guest 端读流会失步）
-                L.append(f'    {{ uint32_t _n = s->{m["name"]} ? (uint32_t)(s->{ln}) : 0; vfl_vk_w_u32(w, _n); '
+                L.append(f'    {{ uint32_t _n = s->{m["name"]} ? (uint32_t)({ln}) : 0; vfl_vk_w_u32(w, _n); '
                          f'if (_n) vfl_vk_w_bytes(w, s->{m["name"]}, _n * (uint32_t)sizeof(*s->{m["name"]})); }}')
         elif base == 'char':
             L.append(f'    {{ uint32_t _n = s->{m["name"]} ? (uint32_t)strlen((const char*)s->{m["name"]}) + 1 : 0; '
@@ -242,7 +248,7 @@ def gen_struct_codec(name, members, structs, handles):
                      f'for (uint32_t _i = 0; _i < _n; ++_i) {{ uint32_t _l; vfl_vk_r_u32(r, &_l); '
                      f'if (_l) {{ char *_s = malloc(_l); vfl_vk_r_bytes(r, _s, _l); _arr[_i] = _s; }} }} '
                      f's->{m["name"]} = (const char *const *)_arr; }} else s->{m["name"]} = NULL; }}')
-        elif m['len']:
+        elif m['len'] or m.get('altlen'):
             ln = m['len']
             if ln == 'null-terminated' or base == 'char':
                 L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 65536) _n = 0; '

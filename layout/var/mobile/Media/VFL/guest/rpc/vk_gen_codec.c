@@ -3823,14 +3823,14 @@ static void vfl_vk_pack_VkShaderModuleCreateInfo(VflVkWriter *w, const VkShaderM
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    vfl_vk_w_u32(w, 0);
+    { uint32_t _n = s->pCode ? (uint32_t)(s->codeSize / 4) : 0; vfl_vk_w_u32(w, _n); if (_n) vfl_vk_w_bytes(w, s->pCode, _n * (uint32_t)sizeof(*s->pCode)); }
 }
 
 static void vfl_vk_unpack_VkShaderModuleCreateInfo(VflVkReader *r, VkShaderModuleCreateInfo *s) {
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 65536) _n = 0; if (_n) { void *_p = malloc(_n * sizeof(*s->pCode)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pCode)); s->pCode = _p; } else s->pCode = NULL; }
 }
 static void vfl_vk_pack_VkDescriptorSetLayoutBinding(VflVkWriter *w, const VkDescriptorSetLayoutBinding *s) {
     vfl_vk_w_bytes(w, s, (uint32_t)sizeof(*s));

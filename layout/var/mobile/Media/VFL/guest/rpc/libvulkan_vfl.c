@@ -375,6 +375,25 @@ void VKAPI vkGetImageMemoryRequirements(VkDevice device, VkImage image,
     pMemoryRequirements->memoryTypeBits = get_u32(result + 16);
 }
 
+/* 记录每个 VkDeviceMemory 的分配大小：vkMapMemory 的 VK_WHOLE_SIZE 需要它 */
+typedef struct VflMemSize { uint64_t handle; uint64_t size; } VflMemSize;
+static VflMemSize g_vfl_mem_size[128];
+
+static void vfl_mem_size_put(uint64_t h, uint64_t sz) {
+    for (int i = 0; i < 128; ++i)
+        if (g_vfl_mem_size[i].handle == 0 || g_vfl_mem_size[i].handle == h) {
+            g_vfl_mem_size[i].handle = h;
+            g_vfl_mem_size[i].size = sz;
+            return;
+        }
+}
+
+static uint64_t vfl_mem_size_get(uint64_t h) {
+    for (int i = 0; i < 128; ++i)
+        if (g_vfl_mem_size[i].handle == h) return g_vfl_mem_size[i].size;
+    return 0;
+}
+
 VkResult VKAPI vkAllocateMemory(VkDevice device,
                                 const VkMemoryAllocateInfo *pAllocateInfo,
                                 const void *pAllocator, VkDeviceMemory *pMemory) {
@@ -393,6 +412,7 @@ VkResult VKAPI vkAllocateMemory(VkDevice device,
                              payload, sizeof(payload), NULL, NULL);
     if (st != 0) { vfl_vk_handle_release(mem); return vk_from_status(st); }
     vfl_vk_handle_mark_valid(mem);
+    vfl_mem_size_put(mem, pAllocateInfo->allocationSize);
     *pMemory = mem;
     return VK_SUCCESS;
 }
@@ -683,6 +703,10 @@ VkResult VKAPI vkMapMemory(VkDevice device, VkDeviceMemory memory,
     (void)device; (void)flags;
     if (!ppData) return VK_ERROR_OUT_OF_HOST_MEMORY;
     memory = (VkDeviceMemory)vfl_vk_unwrap_memory((uint64_t)memory);
+    if (size == (VkDeviceSize)~0ULL) {   /* VK_WHOLE_SIZE */
+        uint64_t total = vfl_mem_size_get(memory);
+        size = total > offset ? total - offset : 0;
+    }
     uint8_t payload[24];
     put_u64(payload, memory);
     put_u64(payload + 8, offset);
