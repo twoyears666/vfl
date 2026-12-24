@@ -43,6 +43,7 @@ VkResult VKAPI vkGetMemoryFdPropertiesKHR(VkDevice, uint32_t, int, VkMemoryFdPro
 VkResult VKAPI vkImportMemoryFdKHR(VkDevice, const VkImportMemoryFdInfoKHR *, VkDeviceMemory *);
 VkResult VKAPI vkGetMemoryFdKHR(VkDevice, const VkMemoryGetFdInfoKHR *, int *);
 static void vfl_extmem_flush(void);
+static VkResult vfl_extmem_import(VkDevice, int, VkDeviceMemory *);
 
 /* WSI 前向声明 */
 VkResult VKAPI vkCreateXlibSurfaceKHR(VkInstance, const VkXlibSurfaceCreateInfoKHR *, const void *, VkSurfaceKHR *);
@@ -415,6 +416,22 @@ VkResult VKAPI vkAllocateMemory(VkDevice device,
                                 const void *pAllocator, VkDeviceMemory *pMemory) {
     (void)pAllocator;
     if (!pAllocateInfo || !pMemory) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    {
+        /* dma-buf/fd 导入：VkImportMemoryFdInfoKHR 在 pNext 链里 */
+        const VkImportMemoryFdInfoKHR *imp = NULL;
+        for (const void *pp = pAllocateInfo->pNext; pp; ) {
+            uint32_t st;
+            memcpy(&st, pp, 4);
+            if (st == VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR) {
+                imp = (const VkImportMemoryFdInfoKHR *)pp;
+                break;
+            }
+            memcpy(&pp, (const uint8_t *)pp + 8, 8);
+        }
+        if (imp && imp->fd >= 0) {
+            return vfl_extmem_import(device, imp->fd, pMemory);
+        }
+    }
     uint64_t mem = 0;
     if (vfl_vk_handle_alloc(VFL_VK_HANDLE_DEVICE_MEMORY, device, &mem) != 0)
         return VK_ERROR_TOO_MANY_OBJECTS;
@@ -930,11 +947,8 @@ VkResult VKAPI vkGetMemoryFdPropertiesKHR(VkDevice device, uint32_t handleType, 
     return VK_SUCCESS;
 }
 
-VkResult VKAPI vkImportMemoryFdKHR(VkDevice device,
-                                   const VkImportMemoryFdInfoKHR *pImportMemoryFdInfo,
-                                   VkDeviceMemory *pMemory) {
-    if (!pImportMemoryFdInfo || !pMemory) return VK_ERROR_OUT_OF_HOST_MEMORY;
-    int fd = pImportMemoryFdInfo->fd;
+static VkResult vfl_extmem_import(VkDevice device, int fd, VkDeviceMemory *pMemory) {
+    if (!pMemory) return VK_ERROR_OUT_OF_HOST_MEMORY;
     if (fd < 0) return VK_ERROR_INVALID_EXTERNAL_HANDLE;
     struct stat st;
     if (fstat(fd, &st) != 0 || st.st_size <= 0) return VK_ERROR_INVALID_EXTERNAL_HANDLE;
@@ -974,6 +988,13 @@ VkResult VKAPI vkImportMemoryFdKHR(VkDevice device,
         }
     *pMemory = mem;
     return VK_SUCCESS;
+}
+
+VkResult VKAPI vkImportMemoryFdKHR(VkDevice device,
+                                   const VkImportMemoryFdInfoKHR *pImportMemoryFdInfo,
+                                   VkDeviceMemory *pMemory) {
+    if (!pImportMemoryFdInfo) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    return vfl_extmem_import(device, pImportMemoryFdInfo->fd, pMemory);
 }
 
 VkResult VKAPI vkGetMemoryFdKHR(VkDevice device, const VkMemoryGetFdInfoKHR *pGetFdInfo, int *pFd) {
