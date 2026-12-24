@@ -22764,12 +22764,22 @@ static const VflVkStructInfo *vfl_vk_struct_find(uint32_t st) {
         if (g_vk_structs[i].sType == st) return &g_vk_structs[i];
     return NULL;
 }
+static int vfl_vk_pnext_skip(uint32_t st) {
+    switch (st) {
+    case 1000071000u: case 1000071002u: case 1000071003u:
+    case 1000072000u: case 1000072001u: case 1000072002u:
+    case 1000074000u: case 1000074001u:
+        return 1;
+    default: return 0;
+    }
+}
 static uint32_t vfl_vk_pnext_count(const void *pnext) {
     uint32_t n = 0; const uint8_t *cur = (const uint8_t *)pnext;
     while (cur && n < 32) {
         uint32_t st; memcpy(&st, cur, 4);
         const VflVkStructInfo *info = vfl_vk_struct_find(st);
         if (!info) break;
+        if (vfl_vk_pnext_skip(st)) { memcpy(&cur, cur + 8, 8); continue; }
         ++n; memcpy(&cur, cur + 8, 8);
     }
     return n;
@@ -22783,6 +22793,7 @@ static void vfl_vk_pack_pnext(VflVkWriter *w, const void *pnext) {
     for (uint32_t i = 0; i < n; ++i) {
         uint32_t st; memcpy(&st, cur, 4);
         const VflVkStructInfo *info = vfl_vk_struct_find(st);
+        if (vfl_vk_pnext_skip(st)) { memcpy(&cur, cur + 8, 8); continue; }
         vfl_vk_w_u32(w, st); info->pack(w, cur);
         memcpy(&cur, cur + 8, 8);
     }

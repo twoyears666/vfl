@@ -1970,50 +1970,6 @@ void vkTrimCommandPool(VkDevice device, VkCommandPool commandPool, VkCommandPool
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
     (void)_ret;
 }
-void vkGetPhysicalDeviceExternalBufferProperties(VkPhysicalDevice physicalDevice, const VkPhysicalDeviceExternalBufferInfo* pExternalBufferInfo, VkExternalBufferProperties* pExternalBufferProperties) {
-    uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
-    vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
-    vfl_vk_w_u32(&w, pExternalBufferInfo ? 1 : 0);
-    if (pExternalBufferInfo) vfl_vk_pack_VkPhysicalDeviceExternalBufferInfo(&w, pExternalBufferInfo);
-    vfl_vk_w_u32(&w, pExternalBufferProperties ? 1 : 0);
-    if (pExternalBufferProperties) vfl_vk_pack_VkExternalBufferProperties(&w, pExternalBufferProperties);
-    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
-    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetPhysicalDeviceExternalBufferProperties, _buf, w.off, _res, &_rlen);
-    if (_st != 0) return (void)_st;
-    VflVkReader r = { _res, 0, _rlen };
-    VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pExternalBufferProperties) vfl_vk_unpack_VkExternalBufferProperties(&r, pExternalBufferProperties); }
-    (void)_ret;
-}
-VkResult vkGetMemoryFdKHR(VkDevice device, const VkMemoryGetFdInfoKHR* pGetFdInfo, int* pFd) {
-    uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
-    vfl_vk_w_u64(&w, (uint64_t)device);
-    vfl_vk_w_u32(&w, pGetFdInfo ? 1 : 0);
-    if (pGetFdInfo) vfl_vk_pack_VkMemoryGetFdInfoKHR(&w, pGetFdInfo);
-    { uint8_t _z[sizeof(*pFd)] = {0}; vfl_vk_w_bytes(&w, pFd ? (const void *)pFd : (const void *)_z, (uint32_t)sizeof(*pFd)); }
-    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
-    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetMemoryFdKHR, _buf, w.off, _res, &_rlen);
-    if (_st != 0) return (VkResult)_st;
-    VflVkReader r = { _res, 0, _rlen };
-    VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    if (pFd) vfl_vk_r_bytes(&r, pFd, (uint32_t)sizeof(*pFd));
-    return (VkResult)_ret;
-}
-VkResult vkGetMemoryFdPropertiesKHR(VkDevice device, VkExternalMemoryHandleTypeFlagBits handleType, int fd, VkMemoryFdPropertiesKHR* pMemoryFdProperties) {
-    uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
-    vfl_vk_w_u64(&w, (uint64_t)device);
-    vfl_vk_w_bytes(&w, &handleType, (uint32_t)sizeof(handleType));
-    vfl_vk_w_bytes(&w, &fd, (uint32_t)sizeof(fd));
-    vfl_vk_w_u32(&w, pMemoryFdProperties ? 1 : 0);
-    if (pMemoryFdProperties) vfl_vk_pack_VkMemoryFdPropertiesKHR(&w, pMemoryFdProperties);
-    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
-    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetMemoryFdPropertiesKHR, _buf, w.off, _res, &_rlen);
-    if (_st != 0) return (VkResult)_st;
-    VflVkReader r = { _res, 0, _rlen };
-    VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pMemoryFdProperties) vfl_vk_unpack_VkMemoryFdPropertiesKHR(&r, pMemoryFdProperties); }
-    return (VkResult)_ret;
-}
 void vkGetPhysicalDeviceExternalSemaphoreProperties(VkPhysicalDevice physicalDevice, const VkPhysicalDeviceExternalSemaphoreInfo* pExternalSemaphoreInfo, VkExternalSemaphoreProperties* pExternalSemaphoreProperties) {
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
@@ -5121,9 +5077,6 @@ const VFLVkGenEntry g_vk_gen_entries[] = {
     { "vkGetPhysicalDeviceSparseImageFormatProperties2", (void *)vkGetPhysicalDeviceSparseImageFormatProperties2 },
     { "vkCmdPushDescriptorSet", (void *)vkCmdPushDescriptorSet },
     { "vkTrimCommandPool", (void *)vkTrimCommandPool },
-    { "vkGetPhysicalDeviceExternalBufferProperties", (void *)vkGetPhysicalDeviceExternalBufferProperties },
-    { "vkGetMemoryFdKHR", (void *)vkGetMemoryFdKHR },
-    { "vkGetMemoryFdPropertiesKHR", (void *)vkGetMemoryFdPropertiesKHR },
     { "vkGetPhysicalDeviceExternalSemaphoreProperties", (void *)vkGetPhysicalDeviceExternalSemaphoreProperties },
     { "vkGetSemaphoreFdKHR", (void *)vkGetSemaphoreFdKHR },
     { "vkImportSemaphoreFdKHR", (void *)vkImportSemaphoreFdKHR },

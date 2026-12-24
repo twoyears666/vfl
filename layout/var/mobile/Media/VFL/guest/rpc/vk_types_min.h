@@ -65,6 +65,7 @@ enum {
     VK_EVENT_RESET                    = 4,
     VK_INCOMPLETE                     = 5,
     VK_ERROR_OUT_OF_HOST_MEMORY       = -1,
+    VK_ERROR_INVALID_EXTERNAL_HANDLE = -1000072003,
     VK_ERROR_OUT_OF_DEVICE_MEMORY     = -2,
     VK_ERROR_INITIALIZATION_FAILED    = -3,
     VK_ERROR_DEVICE_LOST              = -4,
@@ -370,6 +371,7 @@ typedef struct VkImageMemoryBarrier {
 /* ---- buffer / copy ---- */
 typedef uint32_t VkBufferUsageFlags;
 typedef uint32_t VkImageUsageFlags;
+typedef uint32_t VkBufferCreateFlags;
 typedef struct VkBufferCreateInfo {
     VkStructureType sType;
     const void *pNext;
@@ -487,6 +489,88 @@ typedef struct VkXcbSurfaceCreateInfoKHR {
     void *connection;
     uint32_t window;
 } VkXcbSurfaceCreateInfoKHR;
+
+
+/* ---- external memory (dma-buf / fd) ---- */
+#define VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO 1000071000u
+#define VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_BUFFER_INFO 1000071002u
+#define VK_STRUCTURE_TYPE_EXTERNAL_BUFFER_PROPERTIES 1000071003u
+#define VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO 1000072000u
+#define VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO 1000072001u
+#define VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO 1000072002u
+#define VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR 1000074000u
+#define VK_STRUCTURE_TYPE_MEMORY_FD_PROPERTIES_KHR 1000074001u
+
+#define VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT 0x00000001u
+#define VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT 0x00000200u
+#define VK_EXTERNAL_MEMORY_FEATURE_DEDICATED_ONLY_BIT 0x00000001u
+#define VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT 0x00000002u
+#define VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT 0x00000004u
+
+typedef struct VkPhysicalDeviceExternalBufferInfo {
+    VkStructureType sType;
+    const void *pNext;
+    VkBufferCreateFlags flags;
+    VkBufferUsageFlags usage;
+    uint32_t handleType;
+} VkPhysicalDeviceExternalBufferInfo;
+
+typedef struct VkExternalMemoryProperties {
+    uint32_t externalMemoryFeatures;
+    uint32_t exportFromImportedHandleTypes;
+    uint32_t compatibleHandleTypes;
+    VkBool32 dedicatedOnly;
+} VkExternalMemoryProperties;
+
+typedef struct VkExternalBufferProperties {
+    VkStructureType sType;
+    void *pNext;
+    VkExternalMemoryProperties externalMemoryProperties;
+} VkExternalBufferProperties;
+
+typedef struct VkMemoryFdPropertiesKHR {
+    VkStructureType sType;
+    void *pNext;
+    uint32_t memoryTypeBits;
+} VkMemoryFdPropertiesKHR;
+
+typedef struct VkImportMemoryFdInfoKHR {
+    VkStructureType sType;
+    const void *pNext;
+    uint32_t handleType;
+    int fd;
+} VkImportMemoryFdInfoKHR;
+
+typedef struct VkMemoryGetFdInfoKHR {
+    VkStructureType sType;
+    const void *pNext;
+    VkDeviceMemory memory;
+    uint32_t handleType;
+} VkMemoryGetFdInfoKHR;
+
+typedef struct VkExternalMemoryImageCreateInfo {
+    VkStructureType sType;
+    const void *pNext;
+    uint32_t handleTypes;
+} VkExternalMemoryImageCreateInfo;
+
+typedef struct VkExternalMemoryBufferCreateInfo {
+    VkStructureType sType;
+    const void *pNext;
+    uint32_t handleTypes;
+} VkExternalMemoryBufferCreateInfo;
+
+typedef struct VkExportMemoryAllocateInfo {
+    VkStructureType sType;
+    const void *pNext;
+    uint32_t handleTypes;
+} VkExportMemoryAllocateInfo;
+
+typedef struct VkPhysicalDeviceExternalImageFormatInfo {
+    VkStructureType sType;
+    const void *pNext;
+    uint32_t handleType;
+} VkPhysicalDeviceExternalImageFormatInfo;
 
 #ifdef __cplusplus
 }

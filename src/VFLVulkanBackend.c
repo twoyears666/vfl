@@ -451,6 +451,23 @@ static int op_enum_device_extensions(const uint8_t *p, uint32_t n,
         off += 260;
         ++kept;
     }
+    /* 虚拟通告：guest 侧模拟的 dma-buf 外部内存（zink DRM winsys / glamor 需要） */
+    static const char *kVirtual[] = {
+        "VK_KHR_external_memory_fd",
+        "VK_EXT_external_memory_dma_buf",
+        "VK_KHR_external_memory",
+    };
+    for (uint32_t i = 0; i < sizeof(kVirtual) / sizeof(kVirtual[0]); ++i) {
+        if (off + 260 > VFL_VK_RESULT_LIMIT) break;
+        memset(out + off, 0, 260);
+        size_t len = strlen(kVirtual[i]);
+        if (len > 255) len = 255;
+        memcpy(out + off, kVirtual[i], len);
+        uint32_t ver = 1;
+        memcpy(out + off + 256, &ver, 4);
+        off += 260;
+        ++kept;
+    }
     memcpy(out, &kept, 4);
     *rlen = off;
     return 0;

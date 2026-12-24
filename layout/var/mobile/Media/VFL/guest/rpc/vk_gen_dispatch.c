@@ -2055,51 +2055,6 @@ static void vfl_vk_disp_vkTrimCommandPool(VflVkReader *r, VflVkWriter *w) {
     if (_fn) ((void(*)(VkDevice, VkCommandPool, VkCommandPoolTrimFlags))_fn)(device, commandPool, flags); else VFLVkLogMissing("vkTrimCommandPool");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
-static void vfl_vk_disp_vkGetPhysicalDeviceExternalBufferProperties(VflVkReader *r, VflVkWriter *w) {
-    uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
-    VkPhysicalDevice physicalDevice = (VkPhysicalDevice)VFLVkMirrorGet(_physicalDevice_id);
-    uint32_t _pExternalBufferInfo_present; vfl_vk_r_u32(r, &_pExternalBufferInfo_present);
-    VkPhysicalDeviceExternalBufferInfo pExternalBufferInfo; memset(&pExternalBufferInfo, 0, sizeof(pExternalBufferInfo));
-    if (_pExternalBufferInfo_present) vfl_vk_unpack_VkPhysicalDeviceExternalBufferInfo(r, &pExternalBufferInfo);
-    uint32_t _pExternalBufferProperties_present; vfl_vk_r_u32(r, &_pExternalBufferProperties_present);
-    VkExternalBufferProperties pExternalBufferProperties; memset(&pExternalBufferProperties, 0, sizeof(pExternalBufferProperties));
-    if (_pExternalBufferProperties_present) vfl_vk_unpack_VkExternalBufferProperties(r, &pExternalBufferProperties);
-    void *_fn = VFLVkGenLookup("vkGetPhysicalDeviceExternalBufferProperties");
-    VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkPhysicalDevice, const VkPhysicalDeviceExternalBufferInfo*, VkExternalBufferProperties*))_fn)(physicalDevice, &pExternalBufferInfo, &pExternalBufferProperties); else VFLVkLogMissing("vkGetPhysicalDeviceExternalBufferProperties");
-    vfl_vk_w_u32(w, (uint32_t)_ret);
-    vfl_vk_w_u32(w, 1); vfl_vk_pack_VkExternalBufferProperties(w, &pExternalBufferProperties);
-}
-static void vfl_vk_disp_vkGetMemoryFdKHR(VflVkReader *r, VflVkWriter *w) {
-    uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
-    VkDevice device = (VkDevice)VFLVkMirrorGet(_device_id);
-    uint32_t _pGetFdInfo_present; vfl_vk_r_u32(r, &_pGetFdInfo_present);
-    VkMemoryGetFdInfoKHR pGetFdInfo; memset(&pGetFdInfo, 0, sizeof(pGetFdInfo));
-    if (_pGetFdInfo_present) vfl_vk_unpack_VkMemoryGetFdInfoKHR(r, &pGetFdInfo);
-    int _pFd_v; vfl_vk_r_bytes(r, &_pFd_v, (uint32_t)sizeof(_pFd_v));
-    int *pFd = &_pFd_v;
-    void *_fn = VFLVkGenLookup("vkGetMemoryFdKHR");
-    VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkMemoryGetFdInfoKHR*, int*))_fn)(device, &pGetFdInfo, pFd); else VFLVkLogMissing("vkGetMemoryFdKHR");
-    if ((int)_ret < 0) VFLVkLogError("vkGetMemoryFdKHR", (int)_ret);
-    vfl_vk_w_u32(w, (uint32_t)_ret);
-    if (pFd) vfl_vk_w_bytes(w, pFd, (uint32_t)sizeof(*pFd));
-}
-static void vfl_vk_disp_vkGetMemoryFdPropertiesKHR(VflVkReader *r, VflVkWriter *w) {
-    uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
-    VkDevice device = (VkDevice)VFLVkMirrorGet(_device_id);
-    VkExternalMemoryHandleTypeFlagBits handleType; vfl_vk_r_bytes(r, &handleType, (uint32_t)sizeof(handleType));
-    int fd; vfl_vk_r_bytes(r, &fd, (uint32_t)sizeof(fd));
-    uint32_t _pMemoryFdProperties_present; vfl_vk_r_u32(r, &_pMemoryFdProperties_present);
-    VkMemoryFdPropertiesKHR pMemoryFdProperties; memset(&pMemoryFdProperties, 0, sizeof(pMemoryFdProperties));
-    if (_pMemoryFdProperties_present) vfl_vk_unpack_VkMemoryFdPropertiesKHR(r, &pMemoryFdProperties);
-    void *_fn = VFLVkGenLookup("vkGetMemoryFdPropertiesKHR");
-    VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, VkExternalMemoryHandleTypeFlagBits, int, VkMemoryFdPropertiesKHR*))_fn)(device, handleType, fd, &pMemoryFdProperties); else VFLVkLogMissing("vkGetMemoryFdPropertiesKHR");
-    if ((int)_ret < 0) VFLVkLogError("vkGetMemoryFdPropertiesKHR", (int)_ret);
-    vfl_vk_w_u32(w, (uint32_t)_ret);
-    vfl_vk_w_u32(w, 1); vfl_vk_pack_VkMemoryFdPropertiesKHR(w, &pMemoryFdProperties);
-}
 static void vfl_vk_disp_vkGetPhysicalDeviceExternalSemaphoreProperties(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
     VkPhysicalDevice physicalDevice = (VkPhysicalDevice)VFLVkMirrorGet(_physicalDevice_id);
@@ -5234,9 +5189,6 @@ const VFLVkGenDispFn g_vk_gen_dispatch[] = {
     vfl_vk_disp_vkGetPhysicalDeviceSparseImageFormatProperties2,
     vfl_vk_disp_vkCmdPushDescriptorSet,
     vfl_vk_disp_vkTrimCommandPool,
-    vfl_vk_disp_vkGetPhysicalDeviceExternalBufferProperties,
-    vfl_vk_disp_vkGetMemoryFdKHR,
-    vfl_vk_disp_vkGetMemoryFdPropertiesKHR,
     vfl_vk_disp_vkGetPhysicalDeviceExternalSemaphoreProperties,
     vfl_vk_disp_vkGetSemaphoreFdKHR,
     vfl_vk_disp_vkImportSemaphoreFdKHR,

@@ -22,12 +22,27 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <dlfcn.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/syscall.h>
+#ifndef SYS_memfd_create
+#define SYS_memfd_create 279
+#endif
 
 #define VKAPI /* Linux default cdecl */
 
 /* 前向声明：分发表里互相引用 */
 void *vkGetInstanceProcAddr(VkInstance instance, const char *pName);
 void *vkGetDeviceProcAddr(VkDevice device, const char *pName);
+
+/* 外部内存前向声明 */
+VkResult VKAPI vkGetPhysicalDeviceExternalBufferProperties(VkPhysicalDevice, const VkPhysicalDeviceExternalBufferInfo *, VkExternalBufferProperties *);
+VkResult VKAPI vkGetMemoryFdPropertiesKHR(VkDevice, uint32_t, int, VkMemoryFdPropertiesKHR *);
+VkResult VKAPI vkImportMemoryFdKHR(VkDevice, const VkImportMemoryFdInfoKHR *, VkDeviceMemory *);
+VkResult VKAPI vkGetMemoryFdKHR(VkDevice, const VkMemoryGetFdInfoKHR *, int *);
+static void vfl_extmem_flush(void);
 
 /* WSI 前向声明 */
 VkResult VKAPI vkCreateXlibSurfaceKHR(VkInstance, const VkXlibSurfaceCreateInfoKHR *, const void *, VkSurfaceKHR *);
@@ -141,9 +156,10 @@ VkResult VKAPI vkEnumerateInstanceExtensionProperties(
         VkExtensionProperties *pProperties) {
     (void)pLayerName;
     static const char *kExts[] = {
-        "VK_KHR_surface", "VK_KHR_xlib_surface", "VK_KHR_xcb_surface"
+        "VK_KHR_surface", "VK_KHR_xlib_surface", "VK_KHR_xcb_surface",
+        "VK_KHR_get_physical_device_properties2", "VK_KHR_external_memory_capabilities"
     };
-    const uint32_t kExtCount = 3;
+    const uint32_t kExtCount = 5;
     if (!pPropertyCount) return VK_ERROR_OUT_OF_HOST_MEMORY;
     if (!pProperties) { *pPropertyCount = kExtCount; return VK_SUCCESS; }
     if (*pPropertyCount < kExtCount) { *pPropertyCount = kExtCount; return VK_INCOMPLETE; }
@@ -627,6 +643,7 @@ VkResult VKAPI vkQueueSubmit(VkQueue queue, uint32_t submitCount,
     }
     int st = vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_QUEUE_SUBMIT),
                              payload, off, NULL, NULL);
+    if (st == 0) vfl_extmem_flush();
     return st == 0 ? VK_SUCCESS : vk_from_status(st);
 }
 
@@ -811,6 +828,10 @@ static const VFLVkEntry g_instance_entries[] = {
     { "vkGetSwapchainImagesKHR",           VFL_VK_FN(vkGetSwapchainImagesKHR),           0 },
     { "vkAcquireNextImageKHR",             VFL_VK_FN(vkAcquireNextImageKHR),             0 },
     { "vkQueuePresentKHR",                 VFL_VK_FN(vkQueuePresentKHR),                 0 },
+    { "vkGetPhysicalDeviceExternalBufferProperties", VFL_VK_FN(vkGetPhysicalDeviceExternalBufferProperties), 0 },
+    { "vkGetMemoryFdPropertiesKHR",        VFL_VK_FN(vkGetMemoryFdPropertiesKHR),        0 },
+    { "vkImportMemoryFdKHR",               VFL_VK_FN(vkImportMemoryFdKHR),               0 },
+    { "vkGetMemoryFdKHR",                  VFL_VK_FN(vkGetMemoryFdKHR),                  0 },
 };
 
 static void *lookup(const VFLVkEntry *table, size_t count, const char *name) {
@@ -877,6 +898,116 @@ VkResult vk_icdNegotiateLoaderICDInterfaceVersion(uint32_t *pSupportedVersion) {
 }
 
 __attribute__((visibility("default")))
+
+/* ==================== 外部内存（dma-buf / fd）模拟 ==================== */
+typedef struct VflExtMem {
+    uint64_t mem;
+    uint64_t device;
+    void *map;
+    uint64_t size;
+    int fd;
+} VflExtMem;
+static VflExtMem g_vfl_extmem[32];
+
+VkResult VKAPI vkGetPhysicalDeviceExternalBufferProperties(
+        VkPhysicalDevice physicalDevice,
+        const VkPhysicalDeviceExternalBufferInfo *pExternalBufferInfo,
+        VkExternalBufferProperties *pExternalBufferProperties) {
+    (void)physicalDevice; (void)pExternalBufferInfo;
+    if (!pExternalBufferProperties) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    pExternalBufferProperties->externalMemoryProperties.externalMemoryFeatures = 0x1 | 0x2 | 0x4;
+    pExternalBufferProperties->externalMemoryProperties.exportFromImportedHandleTypes = 0x1 | 0x200;
+    pExternalBufferProperties->externalMemoryProperties.compatibleHandleTypes = 0x1 | 0x200;
+    pExternalBufferProperties->externalMemoryProperties.dedicatedOnly = VK_FALSE;
+    return VK_SUCCESS;
+}
+
+VkResult VKAPI vkGetMemoryFdPropertiesKHR(VkDevice device, uint32_t handleType, int fd,
+                                          VkMemoryFdPropertiesKHR *pMemoryFdProperties) {
+    (void)device; (void)handleType; (void)fd;
+    if (!pMemoryFdProperties) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    pMemoryFdProperties->memoryTypeBits = 0xFFFFFFFFu;
+    return VK_SUCCESS;
+}
+
+VkResult VKAPI vkImportMemoryFdKHR(VkDevice device,
+                                   const VkImportMemoryFdInfoKHR *pImportMemoryFdInfo,
+                                   VkDeviceMemory *pMemory) {
+    if (!pImportMemoryFdInfo || !pMemory) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    int fd = pImportMemoryFdInfo->fd;
+    if (fd < 0) return VK_ERROR_INVALID_EXTERNAL_HANDLE;
+    struct stat st;
+    if (fstat(fd, &st) != 0 || st.st_size <= 0) return VK_ERROR_INVALID_EXTERNAL_HANDLE;
+    uint64_t size = (uint64_t)st.st_size;
+    void *map = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (map == MAP_FAILED) return VK_ERROR_INVALID_EXTERNAL_HANDLE;
+    VkPhysicalDeviceMemoryProperties mp;
+    memset(&mp, 0, sizeof(mp));
+    if (g_vfl_pd) {
+        extern void vkGetPhysicalDeviceMemoryProperties(VkPhysicalDevice, VkPhysicalDeviceMemoryProperties *);
+        vkGetPhysicalDeviceMemoryProperties(g_vfl_pd, &mp);
+    }
+    uint32_t mt = 0;
+    for (uint32_t i = 0; i < mp.memoryTypeCount && i < 32; ++i)
+        if ((mp.memoryTypes[i].propertyFlags & 0x6) == 0x6) { mt = i; break; }
+    VkMemoryAllocateInfo mai;
+    memset(&mai, 0, sizeof(mai));
+    mai.sType = 5;
+    mai.allocationSize = size;
+    mai.memoryTypeIndex = mt;
+    VkDeviceMemory mem = 0;
+    VkResult r = vkAllocateMemory(device, &mai, NULL, &mem);
+    if (r != VK_SUCCESS) { munmap(map, size); return r; }
+    void *ptr = NULL;
+    if (vkMapMemory(device, mem, 0, size, 0, &ptr) == VK_SUCCESS && ptr) {
+        memcpy(ptr, map, size);
+        vkUnmapMemory(device, mem);
+    }
+    for (int i = 0; i < 32; ++i)
+        if (g_vfl_extmem[i].mem == 0) {
+            g_vfl_extmem[i].mem = mem;
+            g_vfl_extmem[i].device = device;
+            g_vfl_extmem[i].map = map;
+            g_vfl_extmem[i].size = size;
+            g_vfl_extmem[i].fd = fd;
+            break;
+        }
+    *pMemory = mem;
+    return VK_SUCCESS;
+}
+
+VkResult VKAPI vkGetMemoryFdKHR(VkDevice device, const VkMemoryGetFdInfoKHR *pGetFdInfo, int *pFd) {
+    if (!pGetFdInfo || !pFd) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    uint64_t mem = vfl_vk_unwrap_memory((uint64_t)pGetFdInfo->memory);
+    uint64_t size = vfl_mem_size_get(mem);
+    if (!size) size = 4096;
+    int fd = (int)syscall(SYS_memfd_create, "vfl-mem", 0);
+    if (fd < 0) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    if (ftruncate(fd, (off_t)size) != 0) { close(fd); return VK_ERROR_OUT_OF_HOST_MEMORY; }
+    void *map = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (map != MAP_FAILED) {
+        void *ptr = NULL;
+        if (vkMapMemory(device, mem, 0, size, 0, &ptr) == VK_SUCCESS && ptr) {
+            memcpy(map, ptr, size);
+            vkUnmapMemory(device, mem);
+        }
+        munmap(map, size);
+    }
+    *pFd = fd;
+    return VK_SUCCESS;
+}
+
+/* 渲染完成后把 host 内存内容同步回导入的 dma-buf/fd 映射 */
+static void vfl_extmem_flush(void) {
+    for (int i = 0; i < 32; ++i) {
+        if (!g_vfl_extmem[i].mem || !g_vfl_extmem[i].map) continue;
+        void *ptr = NULL;
+        if (vkMapMemory(g_vfl_extmem[i].device, g_vfl_extmem[i].mem, 0, g_vfl_extmem[i].size, 0, &ptr) == VK_SUCCESS && ptr) {
+            memcpy(g_vfl_extmem[i].map, ptr, g_vfl_extmem[i].size);
+            vkUnmapMemory(g_vfl_extmem[i].device, g_vfl_extmem[i].mem);
+        }
+    }
+}
 
 /* ==================== 虚拟 WSI（X11 surface + swapchain + present） ==================== */
 typedef struct VflSurface {
