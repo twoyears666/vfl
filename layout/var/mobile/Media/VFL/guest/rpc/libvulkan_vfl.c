@@ -882,8 +882,6 @@ static void *x11_sym(const char *n) {
     return g_x11lib ? dlsym(g_x11lib, n) : NULL;
 }
 
-extern void vkGetPhysicalDeviceMemoryProperties(VkPhysicalDevice, VkPhysicalDeviceMemoryProperties *);
-
 VkResult VKAPI vkCreateXlibSurfaceKHR(VkInstance instance,
                                       const VkXlibSurfaceCreateInfoKHR *pCreateInfo,
                                       const void *pAllocator, VkSurfaceKHR *pSurface) {
@@ -1005,7 +1003,12 @@ VkResult VKAPI vkCreateSwapchainKHR(VkDevice device, const VkSwapchainCreateInfo
     if (n > 8) n = 8;
     VkPhysicalDeviceMemoryProperties mp;
     memset(&mp, 0, sizeof(mp));
-    if (g_vfl_pd) vkGetPhysicalDeviceMemoryProperties(g_vfl_pd, &mp);
+    if (g_vfl_pd) {
+        /* 块内声明：避免生成器把手写检测误判为已实现（顶层声明会被匹配） */
+        extern void vkGetPhysicalDeviceMemoryProperties(VkPhysicalDevice,
+                                                       VkPhysicalDeviceMemoryProperties *);
+        vkGetPhysicalDeviceMemoryProperties(g_vfl_pd, &mp);
+    }
     for (uint32_t i = 0; i < n; ++i) {
         VkImageCreateInfo ici;
         memset(&ici, 0, sizeof(ici));

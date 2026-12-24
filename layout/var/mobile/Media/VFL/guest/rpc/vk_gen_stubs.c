@@ -41,6 +41,19 @@ void vkGetPhysicalDeviceQueueFamilyProperties(VkPhysicalDevice physicalDevice, u
     { uint32_t _n; vfl_vk_r_u32(&r, &_n); if (pQueueFamilyProperties) for (uint32_t _i = 0; _i < _n && _i < (uint32_t)((*pQueueFamilyPropertyCount)); ++_i) vfl_vk_unpack_VkQueueFamilyProperties(&r, &pQueueFamilyProperties[_i]); }
     (void)_ret;
 }
+void vkGetPhysicalDeviceMemoryProperties(VkPhysicalDevice physicalDevice, VkPhysicalDeviceMemoryProperties* pMemoryProperties) {
+    uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
+    vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
+    vfl_vk_w_u32(&w, pMemoryProperties ? 1 : 0);
+    if (pMemoryProperties) vfl_vk_pack_VkPhysicalDeviceMemoryProperties(&w, pMemoryProperties);
+    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
+    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetPhysicalDeviceMemoryProperties, _buf, w.off, _res, &_rlen);
+    if (_st != 0) return (void)_st;
+    VflVkReader r = { _res, 0, _rlen };
+    VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
+    { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pMemoryProperties) vfl_vk_unpack_VkPhysicalDeviceMemoryProperties(&r, pMemoryProperties); }
+    (void)_ret;
+}
 void vkGetPhysicalDeviceFeatures(VkPhysicalDevice physicalDevice, VkPhysicalDeviceFeatures* pFeatures) {
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
@@ -4971,6 +4984,7 @@ typedef struct { const char *name; void *fn; } VFLVkGenEntry;
 const VFLVkGenEntry g_vk_gen_entries[] = {
     { "vkGetPhysicalDeviceProperties", (void *)vkGetPhysicalDeviceProperties },
     { "vkGetPhysicalDeviceQueueFamilyProperties", (void *)vkGetPhysicalDeviceQueueFamilyProperties },
+    { "vkGetPhysicalDeviceMemoryProperties", (void *)vkGetPhysicalDeviceMemoryProperties },
     { "vkGetPhysicalDeviceFeatures", (void *)vkGetPhysicalDeviceFeatures },
     { "vkGetPhysicalDeviceFormatProperties", (void *)vkGetPhysicalDeviceFormatProperties },
     { "vkGetPhysicalDeviceImageFormatProperties", (void *)vkGetPhysicalDeviceImageFormatProperties },

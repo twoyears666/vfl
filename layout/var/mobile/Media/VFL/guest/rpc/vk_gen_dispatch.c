@@ -44,6 +44,18 @@ static void vfl_vk_disp_vkGetPhysicalDeviceQueueFamilyProperties(VflVkReader *r,
     if (pQueueFamilyPropertyCount) vfl_vk_w_bytes(w, pQueueFamilyPropertyCount, (uint32_t)sizeof(*pQueueFamilyPropertyCount));
     { uint32_t _n = (uint32_t)((*pQueueFamilyPropertyCount)); if (_n > _pQueueFamilyProperties_n) _n = _pQueueFamilyProperties_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkQueueFamilyProperties(w, &pQueueFamilyProperties[_i]); }
 }
+static void vfl_vk_disp_vkGetPhysicalDeviceMemoryProperties(VflVkReader *r, VflVkWriter *w) {
+    uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
+    VkPhysicalDevice physicalDevice = (VkPhysicalDevice)VFLVkMirrorGet(_physicalDevice_id);
+    uint32_t _pMemoryProperties_present; vfl_vk_r_u32(r, &_pMemoryProperties_present);
+    VkPhysicalDeviceMemoryProperties pMemoryProperties; memset(&pMemoryProperties, 0, sizeof(pMemoryProperties));
+    if (_pMemoryProperties_present) vfl_vk_unpack_VkPhysicalDeviceMemoryProperties(r, &pMemoryProperties);
+    void *_fn = VFLVkGenLookup("vkGetPhysicalDeviceMemoryProperties");
+    VkResult _ret = VK_SUCCESS;
+    if (_fn) ((void(*)(VkPhysicalDevice, VkPhysicalDeviceMemoryProperties*))_fn)(physicalDevice, &pMemoryProperties); else VFLVkLogMissing("vkGetPhysicalDeviceMemoryProperties");
+    vfl_vk_w_u32(w, (uint32_t)_ret);
+    vfl_vk_w_u32(w, 1); vfl_vk_pack_VkPhysicalDeviceMemoryProperties(w, &pMemoryProperties);
+}
 static void vfl_vk_disp_vkGetPhysicalDeviceFeatures(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
     VkPhysicalDevice physicalDevice = (VkPhysicalDevice)VFLVkMirrorGet(_physicalDevice_id);
@@ -5080,6 +5092,7 @@ typedef void (*VFLVkGenDispFn)(VflVkReader *, VflVkWriter *);
 const VFLVkGenDispFn g_vk_gen_dispatch[] = {
     vfl_vk_disp_vkGetPhysicalDeviceProperties,
     vfl_vk_disp_vkGetPhysicalDeviceQueueFamilyProperties,
+    vfl_vk_disp_vkGetPhysicalDeviceMemoryProperties,
     vfl_vk_disp_vkGetPhysicalDeviceFeatures,
     vfl_vk_disp_vkGetPhysicalDeviceFormatProperties,
     vfl_vk_disp_vkGetPhysicalDeviceImageFormatProperties,
