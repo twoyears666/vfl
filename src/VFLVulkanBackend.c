@@ -53,6 +53,9 @@ typedef void (*PFN_vkCmdCopyImageToBuffer)(VkCommandBuffer, VkImage, VkImageLayo
         VkBuffer, uint32_t, const VkBufferImageCopy *);
 typedef void (*PFN_vkFreeMemory)(VkDevice, VkDeviceMemory, const void *);
 typedef void (*PFN_vkGetPhysicalDeviceMemoryProperties)(VkPhysicalDevice, VkPhysicalDeviceMemoryProperties *);
+PFN_DECLARE(vkGetImageMemoryRequirements)(VkDevice, VkImage, VkMemoryRequirements *);
+typedef void (*PFN_vkDestroyImage)(VkDevice, VkImage, const void *);
+typedef void (*PFN_vkDestroyCommandPool)(VkDevice, VkCommandPool, const void *);
 
 typedef void (*PFN_vkGetDeviceQueue)(VkDevice, uint32_t, uint32_t, VkQueue *);
 typedef void (*PFN_vkCmdPipelineBarrier)(VkCommandBuffer, VkPipelineStageFlags,
@@ -90,6 +93,9 @@ static PFN_vkDestroyBuffer                  p_vkDestroyBuffer = NULL;
 static PFN_vkCmdCopyImageToBuffer           p_vkCmdCopyImageToBuffer = NULL;
 static PFN_vkFreeMemory                     p_vkFreeMemory = NULL;
 static PFN_vkGetPhysicalDeviceMemoryProperties p_vkGetPhysicalDeviceMemoryProperties = NULL;
+static PFN_vkGetImageMemoryRequirements   p_vkGetImageMemoryRequirements = NULL;
+static PFN_vkDestroyImage                 p_vkDestroyImage = NULL;
+static PFN_vkDestroyCommandPool           p_vkDestroyCommandPool = NULL;
 
 static VkInstance g_instance = VK_NULL_HANDLE;
 static VkPhysicalDevice g_physical = VK_NULL_HANDLE;
@@ -315,6 +321,9 @@ static void load_instance_procs(void) {
     LOAD_INST_VOID(vkCmdCopyImageToBuffer, PFN_vkCmdCopyImageToBuffer);
     LOAD_INST_VOID(vkFreeMemory, PFN_vkFreeMemory);
     LOAD_INST_VOID(vkGetPhysicalDeviceMemoryProperties, PFN_vkGetPhysicalDeviceMemoryProperties);
+    LOAD_INST(vkGetImageMemoryRequirements);
+    LOAD_INST_VOID(vkDestroyImage, PFN_vkDestroyImage);
+    LOAD_INST_VOID(vkDestroyCommandPool, PFN_vkDestroyCommandPool);
 #undef LOAD_INST
 #undef LOAD_INST_VOID
 }
@@ -711,6 +720,44 @@ static int replay_command_stream(VkCommandBuffer cb, const VFLVkBlob *blob) {
     return 0;
 }
 
+static int op_get_image_memory_requirements(const uint8_t *p, uint32_t n,
+                                            void *result, uint32_t *rlen) {
+    if (n < 8 || !p_vkGetImageMemoryRequirements || !result || !rlen)
+        return VFL_VK_STATUS_NOT_IMPLEMENTED;
+    uint64_t img_id = rd64(p);
+    VkImage img = (VkImage)mirror_get(img_id, 0);
+    if (!img) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+    VkMemoryRequirements req;
+    memset(&req, 0, sizeof(req));
+    p_vkGetImageMemoryRequirements(g_device, img, &req);
+    memcpy(result, &req.size, 8);
+    memcpy((uint8_t *)result + 8, &req.alignment, 8);
+    memcpy((uint8_t *)result + 16, &req.memoryTypeBits, 4);
+    *rlen = 20;
+    return 0;
+}
+
+static int op_destroy_image(const uint8_t *p, uint32_t n) {
+    if (n < 8 || !p_vkDestroyImage) return 0;
+    VkImage img = (VkImage)mirror_get(rd64(p), 0);
+    if (img) p_vkDestroyImage(g_device, img, NULL);
+    return 0;
+}
+
+static int op_free_memory(const uint8_t *p, uint32_t n) {
+    if (n < 8 || !p_vkFreeMemory) return 0;
+    VkDeviceMemory mem = (VkDeviceMemory)mirror_get(rd64(p), 0);
+    if (mem) p_vkFreeMemory(g_device, mem, NULL);
+    return 0;
+}
+
+static int op_destroy_command_pool(const uint8_t *p, uint32_t n) {
+    if (n < 8 || !p_vkDestroyCommandPool) return 0;
+    VkCommandPool pool = (VkCommandPool)mirror_get(rd64(p), 0);
+    if (pool) p_vkDestroyCommandPool(g_device, pool, NULL);
+    return 0;
+}
+
 static int op_create_fence(const uint8_t *p, uint32_t n) {
     if (n < 20 || !p_vkCreateFence) return VFL_VK_STATUS_NOT_IMPLEMENTED;
     uint64_t fid = rd64(p), dev_id = rd64(p + 8);
@@ -1009,6 +1056,10 @@ int VFLVulkanCall(uint32_t opcode, const void *params, uint32_t plen,
         case VFL_VK_OP(VFL_VK_BEGIN_COMMAND_BUFFER): return op_begin_command_buffer(p, plen);
         case VFL_VK_OP(VFL_VK_END_COMMAND_BUFFER): return op_end_command_buffer(p, plen);
         case VFL_VK_OP(VFL_VK_QUEUE_SUBMIT): return op_queue_submit(p, plen);
+        case VFL_VK_OP(VFL_VK_GET_IMAGE_MEMORY_REQUIREMENTS): return op_get_image_memory_requirements(p, plen, result, rlen);
+        case VFL_VK_OP(VFL_VK_DESTROY_IMAGE): return op_destroy_image(p, plen);
+        case VFL_VK_OP(VFL_VK_FREE_MEMORY): return op_free_memory(p, plen);
+        case VFL_VK_OP(VFL_VK_DESTROY_COMMAND_POOL): return op_destroy_command_pool(p, plen);
         case VFL_VK_OP(VFL_VK_CREATE_FENCE): return op_create_fence(p, plen);
         case VFL_VK_OP(VFL_VK_DEVICE_WAIT_IDLE): return op_wait_idle(p, plen, 0);
         case VFL_VK_OP(VFL_VK_QUEUE_WAIT_IDLE): return op_wait_idle(p, plen, 1);
