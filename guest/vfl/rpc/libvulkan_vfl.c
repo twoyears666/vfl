@@ -52,6 +52,8 @@ VkResult VKAPI vkGetMemoryFdKHR(VkDevice, const VkMemoryGetFdInfoKHR *, int *);
 static void vfl_extmem_flush(void);
 static VkResult vfl_extmem_import(VkDevice, int, VkDeviceMemory *);
 static void vfl_img_mod_put(uint64_t, uint64_t);
+static void vfl_img_info_put(uint64_t, uint32_t, uint32_t);
+static void vfl_bind_put(uint64_t, uint64_t);
 static uint64_t vfl_img_mod_get(uint64_t);
 VkResult VKAPI vkGetImageDrmFormatModifierPropertiesEXT(VkDevice, VkImage, VkImageDrmFormatModifierPropertiesEXT *);
 
@@ -392,6 +394,7 @@ VkResult VKAPI vkCreateImage(VkDevice device, const VkImageCreateInfo *pCreateIn
                              payload, sizeof(payload), NULL, NULL);
     if (st != 0) { vfl_vk_handle_release(img); return vk_from_status(st); }
     vfl_vk_handle_mark_valid(img);
+    vfl_img_info_put(img, pCreateInfo->extent.width, pCreateInfo->extent.height);
     *pImage = img;
     return VK_SUCCESS;
 }
@@ -491,6 +494,7 @@ VkResult VKAPI vkBindImageMemory(VkDevice device, VkImage image,
     put_u64(payload + 24, memoryOffset);
     int st = vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_BIND_IMAGE_MEMORY),
                              payload, sizeof(payload), NULL, NULL);
+    if (st == 0) vfl_bind_put(image, memory);
     return st == 0 ? VK_SUCCESS : vk_from_status(st);
 }
 
@@ -949,6 +953,82 @@ VkResult vk_icdNegotiateLoaderICDInterfaceVersion(uint32_t *pSupportedVersion) {
 
 __attribute__((visibility("default")))
 
+/* ---- DRM dumb buffer 导出（virtio-gpu 能导入的 GEM 对象） ---- */
+struct vfl_drm_create_dumb { uint32_t height, width, bpp, flags, handle, pitch; uint64_t size; };
+struct vfl_drm_map_dumb { uint32_t handle, pad; uint64_t offset; };
+struct vfl_drm_prime_handle { uint32_t handle, flags; int32_t fd; };
+#define VFL_DRM_IOWR(nr, type) _IOWR('d', nr, type)
+#define VFL_DRM_IOCTL_MODE_CREATE_DUMB VFL_DRM_IOWR(0xB2, struct vfl_drm_create_dumb)
+#define VFL_DRM_IOCTL_MODE_MAP_DUMB VFL_DRM_IOWR(0xB3, struct vfl_drm_map_dumb)
+#define VFL_DRM_IOCTL_PRIME_HANDLE_TO_FD VFL_DRM_IOWR(0x2D, struct vfl_drm_prime_handle)
+
+typedef struct VflImgInfo { uint64_t image; uint32_t width, height; } VflImgInfo;
+static VflImgInfo g_vfl_img_info[64];
+typedef struct VflBindInfo { uint64_t image; uint64_t memory; } VflBindInfo;
+static VflBindInfo g_vfl_bind[64];
+typedef struct VflDumbExp { uint64_t mem; uint64_t device; void *map; uint64_t size; uint32_t pitch, width, height; } VflDumbExp;
+static VflDumbExp g_vfl_dumb[32];
+
+static void vfl_img_info_put(uint64_t img, uint32_t w, uint32_t h) {
+    for (int i = 0; i < 64; ++i)
+        if (g_vfl_img_info[i].image == 0 || g_vfl_img_info[i].image == img) {
+            g_vfl_img_info[i].image = img;
+            g_vfl_img_info[i].width = w;
+            g_vfl_img_info[i].height = h;
+            return;
+        }
+}
+
+static int vfl_img_info_get(uint64_t img, uint32_t *w, uint32_t *h) {
+    for (int i = 0; i < 64; ++i)
+        if (g_vfl_img_info[i].image == img) { *w = g_vfl_img_info[i].width; *h = g_vfl_img_info[i].height; return 1; }
+    return 0;
+}
+
+static void vfl_bind_put(uint64_t img, uint64_t mem) {
+    for (int i = 0; i < 64; ++i)
+        if (g_vfl_bind[i].image == 0 || g_vfl_bind[i].image == img) {
+            g_vfl_bind[i].image = img;
+            g_vfl_bind[i].memory = mem;
+            return;
+        }
+}
+
+static uint64_t vfl_mem_to_image(uint64_t mem) {
+    for (int i = 0; i < 64; ++i)
+        if (g_vfl_bind[i].memory == mem) return g_vfl_bind[i].image;
+    return 0;
+}
+
+static int vfl_drm_dumb_export(uint32_t width, uint32_t height, void **out_map, uint32_t *out_pitch) {
+    int fd = open("/dev/dri/card0", O_RDWR);
+    if (fd < 0) fd = open("/dev/dri/renderD128", O_RDWR);
+    if (fd < 0) return -1;
+    struct vfl_drm_create_dumb c;
+    memset(&c, 0, sizeof(c));
+    c.width = width; c.height = height; c.bpp = 32;
+    if (ioctl(fd, VFL_DRM_IOCTL_MODE_CREATE_DUMB, &c) != 0) { close(fd); return -1; }
+    struct vfl_drm_map_dumb m;
+    memset(&m, 0, sizeof(m));
+    m.handle = c.handle;
+    void *map = MAP_FAILED;
+    if (ioctl(fd, VFL_DRM_IOCTL_MODE_MAP_DUMB, &m) == 0)
+        map = mmap(NULL, c.size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, (off_t)m.offset);
+    struct vfl_drm_prime_handle p;
+    memset(&p, 0, sizeof(p));
+    p.handle = c.handle;
+    p.fd = -1;
+    if (ioctl(fd, VFL_DRM_IOCTL_PRIME_HANDLE_TO_FD, &p) != 0 || p.fd < 0) {
+        if (map != MAP_FAILED) munmap(map, c.size);
+        close(fd);
+        return -1;
+    }
+    close(fd);
+    *out_map = (map == MAP_FAILED) ? NULL : map;
+    *out_pitch = c.pitch;
+    return p.fd;
+}
+
 /* memfd → udmabuf（真正的 dma-buf），失败返回 -1 */
 struct vfl_udmabuf_create { uint32_t memfd; uint32_t flags; uint64_t offset; uint64_t size; };
 #ifndef UDMABUF_CREATE
@@ -1080,6 +1160,45 @@ VkResult VKAPI vkGetMemoryFdKHR(VkDevice device, const VkMemoryGetFdInfoKHR *pGe
     uint64_t mem = vfl_vk_unwrap_memory((uint64_t)pGetFdInfo->memory);
     uint64_t size = vfl_mem_size_get(mem);
     if (!size) size = 4096;
+    /* 若内存绑定到 image：用 DRM dumb buffer（virtio-gpu GEM）导出，drmPrimeFDToHandle 可用 */
+    {
+        uint64_t img = vfl_mem_to_image(mem);
+        uint32_t w = 0, h = 0;
+        if (img && vfl_img_info_get(img, &w, &h) && w && h) {
+            void *dmap = NULL;
+            uint32_t pitch = 0;
+            int dfd = vfl_drm_dumb_export(w, h, &dmap, &pitch);
+            if (dfd >= 0) {
+                if (dmap) {
+                    void *ptr = NULL;
+                    if (vkMapMemory(device, mem, 0, size, 0, &ptr) == VK_SUCCESS && ptr) {
+                        uint32_t row = w * 4;
+                        uint32_t copy = row < pitch ? row : pitch;
+                        for (uint32_t y = 0; y < h; ++y) {
+                            uint64_t src = (uint64_t)y * row;
+                            uint64_t dst = (uint64_t)y * pitch;
+                            if (src + copy <= size && dst + copy <= size)
+                                memcpy((uint8_t *)dmap + dst, (const uint8_t *)ptr + src, copy);
+                        }
+                        vkUnmapMemory(device, mem);
+                    }
+                    for (int i = 0; i < 32; ++i)
+                        if (g_vfl_dumb[i].mem == 0 || g_vfl_dumb[i].mem == mem) {
+                            g_vfl_dumb[i].mem = mem;
+                            g_vfl_dumb[i].device = device;
+                            g_vfl_dumb[i].map = dmap;
+                            g_vfl_dumb[i].size = size;
+                            g_vfl_dumb[i].pitch = pitch;
+                            g_vfl_dumb[i].width = w;
+                            g_vfl_dumb[i].height = h;
+                            break;
+                        }
+                }
+                *pFd = dfd;
+                return VK_SUCCESS;
+            }
+        }
+    }
     int fd = (int)syscall(SYS_memfd_create, "vfl-mem", 0);
     if (fd < 0) return VK_ERROR_OUT_OF_HOST_MEMORY;
     if (ftruncate(fd, (off_t)size) != 0) { close(fd); return VK_ERROR_OUT_OF_HOST_MEMORY; }
@@ -1106,6 +1225,21 @@ VkResult VKAPI vkGetMemoryFdKHR(VkDevice device, const VkMemoryGetFdInfoKHR *pGe
 
 /* 渲染完成后把 host 内存内容同步回导入的 dma-buf/fd 映射 */
 static void vfl_extmem_flush(void) {
+    for (int i = 0; i < 32; ++i) {
+        if (!g_vfl_dumb[i].mem || !g_vfl_dumb[i].map) continue;
+        void *ptr = NULL;
+        if (vkMapMemory(g_vfl_dumb[i].device, g_vfl_dumb[i].mem, 0, g_vfl_dumb[i].size, 0, &ptr) == VK_SUCCESS && ptr) {
+            uint32_t row = g_vfl_dumb[i].width * 4;
+            uint32_t copy = row < g_vfl_dumb[i].pitch ? row : g_vfl_dumb[i].pitch;
+            for (uint32_t y = 0; y < g_vfl_dumb[i].height; ++y) {
+                uint64_t src = (uint64_t)y * row;
+                uint64_t dst = (uint64_t)y * g_vfl_dumb[i].pitch;
+                if (src + copy <= g_vfl_dumb[i].size && dst + copy <= g_vfl_dumb[i].size)
+                    memcpy((uint8_t *)g_vfl_dumb[i].map + dst, (const uint8_t *)ptr + src, copy);
+            }
+            vkUnmapMemory(g_vfl_dumb[i].device, g_vfl_dumb[i].mem);
+        }
+    }
     for (int i = 0; i < 32; ++i) {
         if (!g_vfl_extmem[i].mem || !g_vfl_extmem[i].map) continue;
         void *ptr = NULL;
