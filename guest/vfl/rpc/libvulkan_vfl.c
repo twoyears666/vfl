@@ -200,18 +200,25 @@ VkResult VKAPI vkEnumeratePhysicalDevices(VkInstance instance,
     if (!pPhysicalDevices) { *pPhysicalDeviceCount = 1; return VK_SUCCESS; }
     if (*pPhysicalDeviceCount < 1) { *pPhysicalDeviceCount = 1; return VK_INCOMPLETE; }
 
-    uint64_t pd = 0;
-    if (vfl_vk_handle_alloc(VFL_VK_HANDLE_PHYSICAL_DEV, instance, &pd) != 0)
-        return VK_ERROR_TOO_MANY_OBJECTS;
-    uint8_t payload[24];
-    put_u64(payload, instance);
-    put_u32(payload + 8, 1);          /* device count */
-    put_u64(payload + 16, pd);        /* 我们预先分配的 ID，host 直接使用 */
-    int st = vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_ENUM_PHYSICAL_DEVICES),
-                             payload, sizeof(payload), NULL, NULL);
-    if (st != 0) { vfl_vk_handle_release(pd); return vk_from_status(st); }
-    vfl_vk_handle_mark_valid(pd);
-    pPhysicalDevices[0] = pd;
+    /* physical device 句柄必须稳定：loader 按句柄值复用它的包装对象，
+     * 每次返回新 ID 会让 loader 重建列表、旧包装失效（zink 手里的 pdev 变
+     * 成 invalid → loader 校验直接 abort）。 */
+    static uint64_t g_vfl_pd_handle = 0;
+    if (g_vfl_pd_handle == 0) {
+        uint64_t pd = 0;
+        if (vfl_vk_handle_alloc(VFL_VK_HANDLE_PHYSICAL_DEV, instance, &pd) != 0)
+            return VK_ERROR_TOO_MANY_OBJECTS;
+        uint8_t payload[24];
+        put_u64(payload, instance);
+        put_u32(payload + 8, 1);          /* device count */
+        put_u64(payload + 16, pd);        /* 我们预先分配的 ID，host 直接使用 */
+        int st = vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_ENUM_PHYSICAL_DEVICES),
+                                 payload, sizeof(payload), NULL, NULL);
+        if (st != 0) { vfl_vk_handle_release(pd); return vk_from_status(st); }
+        vfl_vk_handle_mark_valid(pd);
+        g_vfl_pd_handle = pd;
+    }
+    pPhysicalDevices[0] = g_vfl_pd_handle;
     *pPhysicalDeviceCount = 1;
     return VK_SUCCESS;
 }
