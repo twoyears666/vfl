@@ -456,6 +456,7 @@ static int op_enum_device_extensions(const uint8_t *p, uint32_t n,
         "VK_KHR_external_memory_fd",
         "VK_EXT_external_memory_dma_buf",
         "VK_KHR_external_memory",
+        "VK_EXT_image_drm_format_modifier",
     };
     for (uint32_t i = 0; i < sizeof(kVirtual) / sizeof(kVirtual[0]); ++i) {
         if (off + 260 > VFL_VK_RESULT_LIMIT) break;

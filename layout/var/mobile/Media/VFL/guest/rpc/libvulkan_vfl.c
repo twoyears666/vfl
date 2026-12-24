@@ -27,6 +27,13 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/syscall.h>
+#include <sys/ioctl.h>
+#ifndef F_ADD_SEALS
+#define F_ADD_SEALS 1033
+#endif
+#ifndef F_SEAL_SHRINK
+#define F_SEAL_SHRINK 0x0002
+#endif
 #ifndef SYS_memfd_create
 #define SYS_memfd_create 279
 #endif
@@ -44,6 +51,9 @@ VkResult VKAPI vkImportMemoryFdKHR(VkDevice, const VkImportMemoryFdInfoKHR *, Vk
 VkResult VKAPI vkGetMemoryFdKHR(VkDevice, const VkMemoryGetFdInfoKHR *, int *);
 static void vfl_extmem_flush(void);
 static VkResult vfl_extmem_import(VkDevice, int, VkDeviceMemory *);
+static void vfl_img_mod_put(uint64_t, uint64_t);
+static uint64_t vfl_img_mod_get(uint64_t);
+VkResult VKAPI vkGetImageDrmFormatModifierPropertiesEXT(VkDevice, VkImage, VkImageDrmFormatModifierPropertiesEXT *);
 
 /* WSI 前向声明 */
 VkResult VKAPI vkCreateXlibSurfaceKHR(VkInstance, const VkXlibSurfaceCreateInfoKHR *, const void *, VkSurfaceKHR *);
@@ -342,6 +352,28 @@ VkResult VKAPI vkCreateImage(VkDevice device, const VkImageCreateInfo *pCreateIn
     uint64_t img = 0;
     if (vfl_vk_handle_alloc(VFL_VK_HANDLE_IMAGE, device, &img) != 0)
         return VK_ERROR_TOO_MANY_OBJECTS;
+    uint32_t tiling = (uint32_t)pCreateInfo->tiling;
+    if (tiling == (uint32_t)VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT) {
+        /* host/MoltenVK 不认识 DRM modifier tiling：记录 modifier，按 OPTIMAL 创建 */
+        uint64_t modifier = 0;
+        for (const void *pp = pCreateInfo->pNext; pp; ) {
+            uint32_t st;
+            memcpy(&st, pp, 4);
+            if (st == VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_LIST_CREATE_INFO_EXT) {
+                const uint64_t *mods;
+                memcpy(&mods, (const uint8_t *)pp + 24, 8);
+                if (mods) modifier = mods[0];
+                break;
+            }
+            if (st == VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_EXPLICIT_CREATE_INFO_EXT) {
+                memcpy(&modifier, (const uint8_t *)pp + 16, 8);
+                break;
+            }
+            memcpy(&pp, (const uint8_t *)pp + 8, 8);
+        }
+        vfl_img_mod_put(img, modifier);
+        tiling = (uint32_t)VK_IMAGE_TILING_OPTIMAL;
+    }
     uint8_t payload[56];
     memset(payload, 0, sizeof(payload));
     put_u64(payload, img);
@@ -351,7 +383,7 @@ VkResult VKAPI vkCreateImage(VkDevice device, const VkImageCreateInfo *pCreateIn
     put_u32(payload + 24, pCreateInfo->extent.height);
     put_u32(payload + 28, pCreateInfo->extent.depth);
     put_u32(payload + 32, pCreateInfo->usage);
-    put_u32(payload + 36, (uint32_t)pCreateInfo->tiling);
+    put_u32(payload + 36, tiling);
     put_u32(payload + 40, (uint32_t)pCreateInfo->initialLayout);
     put_u32(payload + 44, (uint32_t)pCreateInfo->imageType);
     put_u32(payload + 48, pCreateInfo->mipLevels);
@@ -849,6 +881,7 @@ static const VFLVkEntry g_instance_entries[] = {
     { "vkGetMemoryFdPropertiesKHR",        VFL_VK_FN(vkGetMemoryFdPropertiesKHR),        0 },
     { "vkImportMemoryFdKHR",               VFL_VK_FN(vkImportMemoryFdKHR),               0 },
     { "vkGetMemoryFdKHR",                  VFL_VK_FN(vkGetMemoryFdKHR),                  0 },
+    { "vkGetImageDrmFormatModifierPropertiesEXT", VFL_VK_FN(vkGetImageDrmFormatModifierPropertiesEXT), 0 },
 };
 
 static void *lookup(const VFLVkEntry *table, size_t count, const char *name) {
@@ -915,6 +948,42 @@ VkResult vk_icdNegotiateLoaderICDInterfaceVersion(uint32_t *pSupportedVersion) {
 }
 
 __attribute__((visibility("default")))
+
+/* memfd → udmabuf（真正的 dma-buf），失败返回 -1 */
+struct vfl_udmabuf_create { uint32_t memfd; uint32_t flags; uint64_t offset; uint64_t size; };
+#ifndef UDMABUF_CREATE
+#define UDMABUF_CREATE _IOW('u', 0x42, struct vfl_udmabuf_create)
+#endif
+static int vfl_memfd_to_udmabuf(int memfd, uint64_t size) {
+    int dev = open("/dev/udmabuf", O_RDWR);
+    if (dev < 0) return -1;
+    struct vfl_udmabuf_create c;
+    memset(&c, 0, sizeof(c));
+    c.memfd = (uint32_t)memfd;
+    c.size = size;
+    int fd = ioctl(dev, UDMABUF_CREATE, &c);
+    close(dev);
+    return fd;
+}
+
+/* image → drm format modifier 记录（vkGetImageDrmFormatModifierPropertiesEXT 用） */
+typedef struct VflImgMod { uint64_t image; uint64_t modifier; } VflImgMod;
+static VflImgMod g_vfl_img_mod[64];
+
+static void vfl_img_mod_put(uint64_t img, uint64_t mod) {
+    for (int i = 0; i < 64; ++i)
+        if (g_vfl_img_mod[i].image == 0 || g_vfl_img_mod[i].image == img) {
+            g_vfl_img_mod[i].image = img;
+            g_vfl_img_mod[i].modifier = mod;
+            return;
+        }
+}
+
+static uint64_t vfl_img_mod_get(uint64_t img) {
+    for (int i = 0; i < 64; ++i)
+        if (g_vfl_img_mod[i].image == img) return g_vfl_img_mod[i].modifier;
+    return 0;   /* DRM_FORMAT_MOD_LINEAR */
+}
 
 /* ==================== 外部内存（dma-buf / fd）模拟 ==================== */
 typedef struct VflExtMem {
@@ -997,6 +1066,15 @@ VkResult VKAPI vkImportMemoryFdKHR(VkDevice device,
     return vfl_extmem_import(device, pImportMemoryFdInfo->fd, pMemory);
 }
 
+VkResult VKAPI vkGetImageDrmFormatModifierPropertiesEXT(
+        VkDevice device, VkImage image,
+        VkImageDrmFormatModifierPropertiesEXT *pProperties) {
+    (void)device;
+    if (!pProperties) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    pProperties->drmFormatModifier = vfl_img_mod_get((uint64_t)image);
+    return VK_SUCCESS;
+}
+
 VkResult VKAPI vkGetMemoryFdKHR(VkDevice device, const VkMemoryGetFdInfoKHR *pGetFdInfo, int *pFd) {
     if (!pGetFdInfo || !pFd) return VK_ERROR_OUT_OF_HOST_MEMORY;
     uint64_t mem = vfl_vk_unwrap_memory((uint64_t)pGetFdInfo->memory);
@@ -1014,7 +1092,15 @@ VkResult VKAPI vkGetMemoryFdKHR(VkDevice device, const VkMemoryGetFdInfoKHR *pGe
         }
         munmap(map, size);
     }
-    *pFd = fd;
+    /* 封住 memfd 让 udmabuf 能接受，再转成 dma-buf fd */
+    fcntl(fd, F_ADD_SEALS, F_SEAL_SHRINK);
+    int dmabuf = vfl_memfd_to_udmabuf(fd, size);
+    if (dmabuf >= 0) {
+        close(fd);
+        *pFd = dmabuf;
+    } else {
+        *pFd = fd;
+    }
     return VK_SUCCESS;
 }
 

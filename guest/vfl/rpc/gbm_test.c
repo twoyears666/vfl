@@ -21,5 +21,11 @@ int main(void) {
     printf("bo3(write|scanout)=%p\n", bo3);
     void *bo4 = bo_create(dev, 1600, 1200, 0x34325241, 0);
     printf("bo4(usage0)=%p\n", bo4);
+    void *bo5 = bo_create(dev, 1600, 1200, 0x34325258 /* XRGB8888 */, 1 /* SCANOUT */);
+    printf("bo5(XRGB8888,scanout)=%p\n", bo5);
+    void *bo6 = bo_create(dev, 1600, 1200, 0x34325258, 4 | 1 /* RENDERING|SCANOUT */);
+    printf("bo6(XRGB8888,rend|scanout)=%p\n", bo6);
+    void *bo7 = bo_create(dev, 1600, 1200, 0x34325258, 8 | 1 /* WRITE|SCANOUT */);
+    printf("bo7(XRGB8888,write|scanout)=%p\n", bo7);
     return 0;
 }

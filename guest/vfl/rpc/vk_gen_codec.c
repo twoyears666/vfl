@@ -22769,6 +22769,8 @@ static int vfl_vk_pnext_skip(uint32_t st) {
     case 1000071000u: case 1000071002u: case 1000071003u:
     case 1000072000u: case 1000072001u: case 1000072002u:
     case 1000074000u: case 1000074001u:
+    case 1000158000u: case 1000158002u: case 1000158003u:
+    case 1000158004u: case 1000158005u:
         return 1;
     default: return 0;
     }

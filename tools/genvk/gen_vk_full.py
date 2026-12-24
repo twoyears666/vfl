@@ -510,8 +510,19 @@ def gen_guest_cmd(cmd, structs, handles, handle_type):
                 else:
                     L.append(f'    {{ uint32_t _n = (uint32_t)({le}); vfl_vk_w_u32(&w, _n); }}')
             else:
-                L.append(f'    vfl_vk_w_u32(&w, {p["name"]} ? 1 : 0);')
-                L.append(f'    if ({p["name"]}) vfl_vk_pack_{p["base"]}(&w, {p["name"]});')
+                if name in ('vkGetPhysicalDeviceImageFormatProperties2',
+                            'vkGetPhysicalDeviceImageFormatProperties2KHR') \
+                   and p['name'] == 'pImageFormatInfo':
+                    # DRM format modifier tiling → OPTIMAL（MoltenVK 不认识该 tiling）
+                    L.append('    VkPhysicalDeviceImageFormatInfo2 _ifmt_local;')
+                    L.append('    if (pImageFormatInfo) { _ifmt_local = *pImageFormatInfo; '
+                             'if (_ifmt_local.tiling == (VkImageTiling)1000158000) '
+                             '_ifmt_local.tiling = VK_IMAGE_TILING_OPTIMAL; }')
+                    L.append('    vfl_vk_w_u32(&w, pImageFormatInfo ? 1 : 0);')
+                    L.append('    if (pImageFormatInfo) vfl_vk_pack_VkPhysicalDeviceImageFormatInfo2(&w, &_ifmt_local);')
+                else:
+                    L.append(f'    vfl_vk_w_u32(&w, {p["name"]} ? 1 : 0);')
+                    L.append(f'    if ({p["name"]}) vfl_vk_pack_{p["base"]}(&w, {p["name"]});')
         elif k == 'string':
             L.append(f'    {{ uint32_t _n = {p["name"]} ? (uint32_t)strlen((const char*){p["name"]}) + 1 : 0; vfl_vk_w_u32(&w, _n); '
                      f'if (_n) vfl_vk_w_bytes(&w, {p["name"]}, _n); }}')
@@ -528,8 +539,12 @@ def gen_guest_cmd(cmd, structs, handles, handle_type):
             L.append('    vfl_vk_w_u32(&w, 0);')
     ext_imgfmt = name in ('vkGetPhysicalDeviceImageFormatProperties2',
                           'vkGetPhysicalDeviceImageFormatProperties2KHR')
+    ext_fmtprops = name in ('vkGetPhysicalDeviceFormatProperties2',
+                            'vkGetPhysicalDeviceFormatProperties2KHR')
     if ext_imgfmt:
         L.append('    void *_saved_pnext = pImageFormatProperties ? pImageFormatProperties->pNext : NULL;')
+    if ext_fmtprops:
+        L.append('    void *_saved_pnext = pFormatProperties ? pFormatProperties->pNext : NULL;')
     L.append('    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);')
     L.append(f'    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_{name}, _buf, w.off, _res, &_rlen);')
     L.append('    if (_st != 0) return ' + ('(VkResult)_st;' if ret != 'void' else '(void)_st;'))
@@ -554,17 +569,40 @@ def gen_guest_cmd(cmd, structs, handles, handle_type):
                 L.append(f'    *{p["name"]} = ({p["base"]})_{p["name"]}_id;')
         elif k == 'scalarptr':
             L.append(f'    if ({p["name"]}) vfl_vk_r_bytes(&r, {p["name"]}, (uint32_t)sizeof(*{p["name"]}));')
+    modfill = [
+        '        for (void *_pp = _chain; _pp; ) {',
+        '            uint32_t _st; memcpy(&_st, _pp, 4);',
+        '            if (_st == 1000158000u) {   /* VkDrmFormatModifierPropertiesListEXT */',
+        '                void *_arr = NULL; memcpy(&_arr, (uint8_t *)_pp + 24, 8);',
+        '                uint32_t _cnt = 0;',
+        '                if (_arr) {',
+        '                    uint64_t _mod = 0; uint32_t _pc = 1, _tf = 0xFFFFFFFFu;',
+        '                    memcpy(_arr, &_mod, 8);',
+        '                    memcpy((uint8_t *)_arr + 8, &_pc, 4);',
+        '                    memcpy((uint8_t *)_arr + 12, &_tf, 4);',
+        '                    _cnt = 1; }',
+        '                memcpy((uint8_t *)_pp + 16, &_cnt, 4); }',
+        '            memcpy(&_pp, (const uint8_t *)_pp + 8, 8); }',
+    ]
     if ext_imgfmt:
-        # host/MoltenVK 不支持 external memory：保留调用方链并补外部内存属性
+        # host/MoltenVK 不支持 external memory / DRM modifier：保留调用方链并补属性
         L.append('    if (pImageFormatProperties) {')
         L.append('        pImageFormatProperties->pNext = _saved_pnext;')
-        L.append('        for (void *_pp = pImageFormatProperties->pNext; _pp; ) {')
+        L.append('        void *_chain = pImageFormatProperties->pNext;')
+        L.append('        for (void *_pp = _chain; _pp; ) {')
         L.append('            uint32_t _st; memcpy(&_st, _pp, 4);')
         L.append('            if (_st == 1000071001u) {')
         L.append('                uint32_t *_f = (uint32_t *)((uint8_t *)_pp + 16);')
         L.append('                _f[0] = 0x2 | 0x4; _f[1] = 0x1 | 0x200; _f[2] = 0x1 | 0x200; _f[3] = 0;')
         L.append('                break; }')
         L.append('            memcpy(&_pp, (const uint8_t *)_pp + 8, 8); }')
+        L.extend(modfill)
+        L.append('    }')
+    if ext_fmtprops:
+        L.append('    if (pFormatProperties) {')
+        L.append('        pFormatProperties->pNext = _saved_pnext;')
+        L.append('        void *_chain = pFormatProperties->pNext;')
+        L.extend(modfill)
         L.append('    }')
     if ret != 'void':
         L.append(f'    return ({ret})_ret;')
@@ -905,6 +943,8 @@ def main():
     cf.write('    case 1000071000u: case 1000071002u: case 1000071003u:\n')
     cf.write('    case 1000072000u: case 1000072001u: case 1000072002u:\n')
     cf.write('    case 1000074000u: case 1000074001u:\n')
+    cf.write('    case 1000158000u: case 1000158002u: case 1000158003u:\n')
+    cf.write('    case 1000158004u: case 1000158005u:\n')
     cf.write('        return 1;\n')
     cf.write('    default: return 0;\n')
     cf.write('    }\n}\n')

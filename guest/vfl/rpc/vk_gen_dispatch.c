@@ -2986,21 +2986,6 @@ static void vfl_vk_disp_vkReleaseProfilingLockKHR(VflVkReader *r, VflVkWriter *w
     if (_fn) ((void(*)(VkDevice))_fn)(device); else VFLVkLogMissing("vkReleaseProfilingLockKHR");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
-static void vfl_vk_disp_vkGetImageDrmFormatModifierPropertiesEXT(VflVkReader *r, VflVkWriter *w) {
-    uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
-    VkDevice device = (VkDevice)VFLVkMirrorGet(_device_id);
-    uint64_t _image_id; vfl_vk_r_u64(r, &_image_id);
-    VkImage image = (VkImage)VFLVkMirrorGet(_image_id);
-    uint32_t _pProperties_present; vfl_vk_r_u32(r, &_pProperties_present);
-    VkImageDrmFormatModifierPropertiesEXT pProperties; memset(&pProperties, 0, sizeof(pProperties));
-    if (_pProperties_present) vfl_vk_unpack_VkImageDrmFormatModifierPropertiesEXT(r, &pProperties);
-    void *_fn = VFLVkGenLookup("vkGetImageDrmFormatModifierPropertiesEXT");
-    VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, VkImage, VkImageDrmFormatModifierPropertiesEXT*))_fn)(device, image, &pProperties); else VFLVkLogMissing("vkGetImageDrmFormatModifierPropertiesEXT");
-    if ((int)_ret < 0) VFLVkLogError("vkGetImageDrmFormatModifierPropertiesEXT", (int)_ret);
-    vfl_vk_w_u32(w, (uint32_t)_ret);
-    vfl_vk_w_u32(w, 1); vfl_vk_pack_VkImageDrmFormatModifierPropertiesEXT(w, &pProperties);
-}
 static void vfl_vk_disp_vkGetBufferOpaqueCaptureAddress(VflVkReader *r, VflVkWriter *w) {
     uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
     VkDevice device = (VkDevice)VFLVkMirrorGet(_device_id);
@@ -5250,7 +5235,6 @@ const VFLVkGenDispFn g_vk_gen_dispatch[] = {
     vfl_vk_disp_vkGetPhysicalDeviceQueueFamilyPerformanceQueryPassesKHR,
     vfl_vk_disp_vkAcquireProfilingLockKHR,
     vfl_vk_disp_vkReleaseProfilingLockKHR,
-    vfl_vk_disp_vkGetImageDrmFormatModifierPropertiesEXT,
     vfl_vk_disp_vkGetBufferOpaqueCaptureAddress,
     vfl_vk_disp_vkGetBufferDeviceAddress,
     vfl_vk_disp_vkGetDeviceMemoryOpaqueCaptureAddress,
