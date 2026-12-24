@@ -58,7 +58,10 @@ int main(void) {
                                  .memory = mem,
                                  .handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT };
     int outfd = -1;
-    r = vkGetMemoryFdKHR(dev, &gfi, &outfd);
+    PFN_vkGetMemoryFdKHR pGetMemoryFdKHR =
+        (PFN_vkGetMemoryFdKHR)vkGetDeviceProcAddr(dev, "vkGetMemoryFdKHR");
+    printf("pGetMemoryFdKHR=%p\n", (void *)pGetMemoryFdKHR);
+    r = pGetMemoryFdKHR ? pGetMemoryFdKHR(dev, &gfi, &outfd) : VK_ERROR_FEATURE_NOT_PRESENT;
     printf("export rc=%d fd=%d\n", (int)r, outfd);
     if (r == VK_SUCCESS && outfd >= 0) {
         unsigned char *om = mmap(NULL, 4096, PROT_READ, MAP_SHARED, outfd, 0);
