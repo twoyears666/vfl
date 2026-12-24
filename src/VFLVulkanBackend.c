@@ -569,25 +569,28 @@ static int op_bind_image_memory(const uint8_t *p, uint32_t n) {
     return r == VK_SUCCESS ? 0 : VFL_VK_STATUS_ERROR_OUT_OF_DEVICE;
 }
 
-static int op_map_memory(const uint8_t *p, uint32_t n) {
+static int op_map_memory(const uint8_t *p, uint32_t n, void *result, uint32_t *rlen) {
     if (n < 24 || !p_vkMapMemory) return VFL_VK_STATUS_NOT_IMPLEMENTED;
     uint64_t mem_id = rd64(p), off = rd64(p + 8), size = rd64(p + 16);
     VkDeviceMemory mem = (VkDeviceMemory)mirror_get(mem_id, 0);
-    if (vfl_hook_logf) vfl_hook_logf("[VFL VK] mapMem id=%llu host=%p pMap=%p",
-        (unsigned long long)mem_id, (void *)mem, (void *)p_vkMapMemory);
     if (!mem) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
-
     void *ptr = NULL;
     VkResult r = p_vkMapMemory(g_device, mem, off, size, 0, &ptr);
-    if (vfl_hook_logf) vfl_hook_logf("[VFL VK] mapMem result=%d ptr=%p", (int)r, ptr);
     if (r != VK_SUCCESS || !ptr) return VFL_VK_STATUS_ERROR_OUT_OF_DEVICE;
     for (uint32_t i = 0; i < 64; ++i)
         if (g_mapped[i].mem_id == 0 || g_mapped[i].mem_id == mem_id) {
             g_mapped[i].mem_id = mem_id; g_mapped[i].ptr = ptr;
-            return 0;
+            break;
         }
-    p_vkUnmapMemory(g_device, mem);
-    return VFL_VK_STATUS_ERROR_TOO_MANY_OBJECTS;
+    /* 回传当前内容：guest 侧用影子缓冲，读回（glReadPixels / 拷贝到 buffer）
+     * 需要把 host 映射内存的内容先同步过去。 */
+    if (result && rlen) {
+        uint32_t cap = *rlen;
+        uint32_t len = (uint32_t)(size < (VkDeviceSize)cap ? size : (VkDeviceSize)cap);
+        if (len) memcpy(result, ptr, len);
+        *rlen = len;
+    }
+    return 0;
 }
 
 static int op_unmap_memory(const uint8_t *p, uint32_t n) {
@@ -841,7 +844,7 @@ int VFLVulkanCall(uint32_t opcode, const void *params, uint32_t plen,
         case VFL_VK_OP(VFL_VK_DEVICE_WAIT_IDLE):
         case VFL_VK_OP(VFL_VK_QUEUE_WAIT_IDLE): return 0; /* TODO */
         case VFL_VK_OP(VFL_VK_READ_PIXELS): return op_read_pixels(p, plen, result, rlen);
-        case VFL_VK_OP(VFL_VK_MAP_MEMORY): return op_map_memory(p, plen);
+        case VFL_VK_OP(VFL_VK_MAP_MEMORY): return op_map_memory(p, plen, result, rlen);
         case VFL_VK_OP(VFL_VK_UNMAP_MEMORY): return op_unmap_memory(p, plen);
         default: return VFL_VK_STATUS_NOT_IMPLEMENTED;
     }
