@@ -711,6 +711,22 @@ static int replay_command_stream(VkCommandBuffer cb, const VFLVkBlob *blob) {
     return 0;
 }
 
+static int op_create_fence(const uint8_t *p, uint32_t n) {
+    if (n < 20 || !p_vkCreateFence) return VFL_VK_STATUS_NOT_IMPLEMENTED;
+    uint64_t fid = rd64(p), dev_id = rd64(p + 8);
+    uint32_t flags = rd32(p + 16);
+    VkDevice dev = (VkDevice)mirror_get(dev_id, 0);
+    if (!dev) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+    VkFenceCreateInfo ci;
+    memset(&ci, 0, sizeof(ci));
+    ci.sType = 8;   /* VK_STRUCTURE_TYPE_FENCE_CREATE_INFO */
+    ci.flags = flags;
+    VkFence f = VK_NULL_HANDLE;
+    if (p_vkCreateFence(dev, &ci, NULL, &f) != VK_SUCCESS)
+        return VFL_VK_STATUS_ERROR_DEVICE_LOST;
+    return mirror_put(fid, VFL_VK_HANDLE_FENCE, (uint64_t)f);
+}
+
 static int op_wait_idle(const uint8_t *p, uint32_t n, int is_queue) {
     if (n < 8) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
     uint64_t id = rd64(p);
@@ -993,6 +1009,7 @@ int VFLVulkanCall(uint32_t opcode, const void *params, uint32_t plen,
         case VFL_VK_OP(VFL_VK_BEGIN_COMMAND_BUFFER): return op_begin_command_buffer(p, plen);
         case VFL_VK_OP(VFL_VK_END_COMMAND_BUFFER): return op_end_command_buffer(p, plen);
         case VFL_VK_OP(VFL_VK_QUEUE_SUBMIT): return op_queue_submit(p, plen);
+        case VFL_VK_OP(VFL_VK_CREATE_FENCE): return op_create_fence(p, plen);
         case VFL_VK_OP(VFL_VK_DEVICE_WAIT_IDLE): return op_wait_idle(p, plen, 0);
         case VFL_VK_OP(VFL_VK_QUEUE_WAIT_IDLE): return op_wait_idle(p, plen, 1);
         case VFL_VK_OP(VFL_VK_READ_PIXELS): return op_read_pixels(p, plen, result, rlen);
