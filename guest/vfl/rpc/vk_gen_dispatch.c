@@ -44,18 +44,6 @@ static void vfl_vk_disp_vkGetPhysicalDeviceQueueFamilyProperties(VflVkReader *r,
     if (pQueueFamilyPropertyCount) vfl_vk_w_bytes(w, pQueueFamilyPropertyCount, (uint32_t)sizeof(*pQueueFamilyPropertyCount));
     { uint32_t _n = (uint32_t)((*pQueueFamilyPropertyCount)); if (_n > _pQueueFamilyProperties_n) _n = _pQueueFamilyProperties_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkQueueFamilyProperties(w, &pQueueFamilyProperties[_i]); }
 }
-static void vfl_vk_disp_vkGetPhysicalDeviceMemoryProperties(VflVkReader *r, VflVkWriter *w) {
-    uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
-    VkPhysicalDevice physicalDevice = (VkPhysicalDevice)VFLVkMirrorGet(_physicalDevice_id);
-    uint32_t _pMemoryProperties_present; vfl_vk_r_u32(r, &_pMemoryProperties_present);
-    VkPhysicalDeviceMemoryProperties pMemoryProperties; memset(&pMemoryProperties, 0, sizeof(pMemoryProperties));
-    if (_pMemoryProperties_present) vfl_vk_unpack_VkPhysicalDeviceMemoryProperties(r, &pMemoryProperties);
-    void *_fn = VFLVkGenLookup("vkGetPhysicalDeviceMemoryProperties");
-    VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkPhysicalDevice, VkPhysicalDeviceMemoryProperties*))_fn)(physicalDevice, &pMemoryProperties); else VFLVkLogMissing("vkGetPhysicalDeviceMemoryProperties");
-    vfl_vk_w_u32(w, (uint32_t)_ret);
-    vfl_vk_w_u32(w, 1); vfl_vk_pack_VkPhysicalDeviceMemoryProperties(w, &pMemoryProperties);
-}
 static void vfl_vk_disp_vkGetPhysicalDeviceFeatures(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
     VkPhysicalDevice physicalDevice = (VkPhysicalDevice)VFLVkMirrorGet(_physicalDevice_id);
@@ -1905,169 +1893,6 @@ static void vfl_vk_disp_vkCreateSharedSwapchainsKHR(VflVkReader *r, VflVkWriter 
     if ((int)_ret < 0) VFLVkLogError("vkCreateSharedSwapchainsKHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 0);
-}
-static void vfl_vk_disp_vkDestroySurfaceKHR(VflVkReader *r, VflVkWriter *w) {
-    uint64_t _instance_id; vfl_vk_r_u64(r, &_instance_id);
-    VkInstance instance = (VkInstance)VFLVkMirrorGet(_instance_id);
-    uint64_t _surface_id; vfl_vk_r_u64(r, &_surface_id);
-    VkSurfaceKHR surface = (VkSurfaceKHR)VFLVkMirrorGet(_surface_id);
-    uint32_t _pAllocator_present; vfl_vk_r_u32(r, &_pAllocator_present);
-    VkAllocationCallbacks pAllocator; memset(&pAllocator, 0, sizeof(pAllocator));
-    if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
-    void *_fn = VFLVkGenLookup("vkDestroySurfaceKHR");
-    VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkInstance, VkSurfaceKHR, const VkAllocationCallbacks*))_fn)(instance, surface, &pAllocator); else VFLVkLogMissing("vkDestroySurfaceKHR");
-    vfl_vk_w_u32(w, (uint32_t)_ret);
-}
-static void vfl_vk_disp_vkGetPhysicalDeviceSurfaceSupportKHR(VflVkReader *r, VflVkWriter *w) {
-    uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
-    VkPhysicalDevice physicalDevice = (VkPhysicalDevice)VFLVkMirrorGet(_physicalDevice_id);
-    uint32_t queueFamilyIndex; vfl_vk_r_bytes(r, &queueFamilyIndex, (uint32_t)sizeof(queueFamilyIndex));
-    uint64_t _surface_id; vfl_vk_r_u64(r, &_surface_id);
-    VkSurfaceKHR surface = (VkSurfaceKHR)VFLVkMirrorGet(_surface_id);
-    VkBool32 _pSupported_v; vfl_vk_r_bytes(r, &_pSupported_v, (uint32_t)sizeof(_pSupported_v));
-    VkBool32 *pSupported = &_pSupported_v;
-    void *_fn = VFLVkGenLookup("vkGetPhysicalDeviceSurfaceSupportKHR");
-    VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkPhysicalDevice, uint32_t, VkSurfaceKHR, VkBool32*))_fn)(physicalDevice, queueFamilyIndex, surface, pSupported); else VFLVkLogMissing("vkGetPhysicalDeviceSurfaceSupportKHR");
-    if ((int)_ret < 0) VFLVkLogError("vkGetPhysicalDeviceSurfaceSupportKHR", (int)_ret);
-    vfl_vk_w_u32(w, (uint32_t)_ret);
-    if (pSupported) vfl_vk_w_bytes(w, pSupported, (uint32_t)sizeof(*pSupported));
-}
-static void vfl_vk_disp_vkGetPhysicalDeviceSurfaceCapabilitiesKHR(VflVkReader *r, VflVkWriter *w) {
-    uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
-    VkPhysicalDevice physicalDevice = (VkPhysicalDevice)VFLVkMirrorGet(_physicalDevice_id);
-    uint64_t _surface_id; vfl_vk_r_u64(r, &_surface_id);
-    VkSurfaceKHR surface = (VkSurfaceKHR)VFLVkMirrorGet(_surface_id);
-    uint32_t _pSurfaceCapabilities_present; vfl_vk_r_u32(r, &_pSurfaceCapabilities_present);
-    VkSurfaceCapabilitiesKHR pSurfaceCapabilities; memset(&pSurfaceCapabilities, 0, sizeof(pSurfaceCapabilities));
-    if (_pSurfaceCapabilities_present) vfl_vk_unpack_VkSurfaceCapabilitiesKHR(r, &pSurfaceCapabilities);
-    void *_fn = VFLVkGenLookup("vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
-    VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkPhysicalDevice, VkSurfaceKHR, VkSurfaceCapabilitiesKHR*))_fn)(physicalDevice, surface, &pSurfaceCapabilities); else VFLVkLogMissing("vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
-    if ((int)_ret < 0) VFLVkLogError("vkGetPhysicalDeviceSurfaceCapabilitiesKHR", (int)_ret);
-    vfl_vk_w_u32(w, (uint32_t)_ret);
-    vfl_vk_w_u32(w, 1); vfl_vk_pack_VkSurfaceCapabilitiesKHR(w, &pSurfaceCapabilities);
-}
-static void vfl_vk_disp_vkGetPhysicalDeviceSurfaceFormatsKHR(VflVkReader *r, VflVkWriter *w) {
-    uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
-    VkPhysicalDevice physicalDevice = (VkPhysicalDevice)VFLVkMirrorGet(_physicalDevice_id);
-    uint64_t _surface_id; vfl_vk_r_u64(r, &_surface_id);
-    VkSurfaceKHR surface = (VkSurfaceKHR)VFLVkMirrorGet(_surface_id);
-    uint32_t _pSurfaceFormatCount_v; vfl_vk_r_bytes(r, &_pSurfaceFormatCount_v, (uint32_t)sizeof(_pSurfaceFormatCount_v));
-    uint32_t *pSurfaceFormatCount = &_pSurfaceFormatCount_v;
-    uint32_t _pSurfaceFormats_n; vfl_vk_r_u32(r, &_pSurfaceFormats_n);
-    if (_pSurfaceFormats_n > 4096) _pSurfaceFormats_n = 0;   /* 容量上限保护 */
-    VkSurfaceFormatKHR *pSurfaceFormats = NULL;
-    if (_pSurfaceFormats_n) pSurfaceFormats = calloc(_pSurfaceFormats_n, sizeof(VkSurfaceFormatKHR));
-    if (!pSurfaceFormats && pSurfaceFormatCount) *pSurfaceFormatCount = 0;
-    void *_fn = VFLVkGenLookup("vkGetPhysicalDeviceSurfaceFormatsKHR");
-    VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkPhysicalDevice, VkSurfaceKHR, uint32_t*, VkSurfaceFormatKHR*))_fn)(physicalDevice, surface, pSurfaceFormatCount, pSurfaceFormats); else VFLVkLogMissing("vkGetPhysicalDeviceSurfaceFormatsKHR");
-    if ((int)_ret < 0) VFLVkLogError("vkGetPhysicalDeviceSurfaceFormatsKHR", (int)_ret);
-    vfl_vk_w_u32(w, (uint32_t)_ret);
-    if (pSurfaceFormatCount) vfl_vk_w_bytes(w, pSurfaceFormatCount, (uint32_t)sizeof(*pSurfaceFormatCount));
-    { uint32_t _n = (uint32_t)((*pSurfaceFormatCount)); if (_n > _pSurfaceFormats_n) _n = _pSurfaceFormats_n; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkSurfaceFormatKHR(w, &pSurfaceFormats[_i]); }
-}
-static void vfl_vk_disp_vkGetPhysicalDeviceSurfacePresentModesKHR(VflVkReader *r, VflVkWriter *w) {
-    uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
-    VkPhysicalDevice physicalDevice = (VkPhysicalDevice)VFLVkMirrorGet(_physicalDevice_id);
-    uint64_t _surface_id; vfl_vk_r_u64(r, &_surface_id);
-    VkSurfaceKHR surface = (VkSurfaceKHR)VFLVkMirrorGet(_surface_id);
-    uint32_t _pPresentModeCount_v; vfl_vk_r_bytes(r, &_pPresentModeCount_v, (uint32_t)sizeof(_pPresentModeCount_v));
-    uint32_t *pPresentModeCount = &_pPresentModeCount_v;
-    uint32_t _pPresentModes_n; vfl_vk_r_u32(r, &_pPresentModes_n);
-    VkPresentModeKHR *pPresentModes = NULL;
-    if (_pPresentModes_n) { pPresentModes = malloc(_pPresentModes_n * sizeof(VkPresentModeKHR)); vfl_vk_r_bytes(r, pPresentModes, _pPresentModes_n * (uint32_t)sizeof(VkPresentModeKHR)); }
-    void *_fn = VFLVkGenLookup("vkGetPhysicalDeviceSurfacePresentModesKHR");
-    VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkPhysicalDevice, VkSurfaceKHR, uint32_t*, VkPresentModeKHR*))_fn)(physicalDevice, surface, pPresentModeCount, pPresentModes); else VFLVkLogMissing("vkGetPhysicalDeviceSurfacePresentModesKHR");
-    if ((int)_ret < 0) VFLVkLogError("vkGetPhysicalDeviceSurfacePresentModesKHR", (int)_ret);
-    vfl_vk_w_u32(w, (uint32_t)_ret);
-    if (pPresentModeCount) vfl_vk_w_bytes(w, pPresentModeCount, (uint32_t)sizeof(*pPresentModeCount));
-    if (pPresentModes) vfl_vk_w_bytes(w, pPresentModes, (uint32_t)sizeof(*pPresentModes));
-}
-static void vfl_vk_disp_vkCreateSwapchainKHR(VflVkReader *r, VflVkWriter *w) {
-    uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
-    VkDevice device = (VkDevice)VFLVkMirrorGet(_device_id);
-    uint32_t _pCreateInfo_present; vfl_vk_r_u32(r, &_pCreateInfo_present);
-    VkSwapchainCreateInfoKHR pCreateInfo; memset(&pCreateInfo, 0, sizeof(pCreateInfo));
-    if (_pCreateInfo_present) vfl_vk_unpack_VkSwapchainCreateInfoKHR(r, &pCreateInfo);
-    uint32_t _pAllocator_present; vfl_vk_r_u32(r, &_pAllocator_present);
-    VkAllocationCallbacks pAllocator; memset(&pAllocator, 0, sizeof(pAllocator));
-    if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
-    uint64_t _pSwapchain_id = 0; vfl_vk_r_u64(r, &_pSwapchain_id);
-    VkSwapchainKHR pSwapchain = (VkSwapchainKHR)0;
-    void *_fn = VFLVkGenLookup("vkCreateSwapchainKHR");
-    VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkSwapchainCreateInfoKHR*, const VkAllocationCallbacks*, VkSwapchainKHR*))_fn)(device, &pCreateInfo, &pAllocator, &pSwapchain); else VFLVkLogMissing("vkCreateSwapchainKHR");
-    if ((int)_ret < 0) VFLVkLogError("vkCreateSwapchainKHR", (int)_ret);
-    if ((int)_ret >= 0) VFLVkMirrorPut(_pSwapchain_id, (uint64_t)pSwapchain);
-    vfl_vk_w_u32(w, (uint32_t)_ret);
-    vfl_vk_w_u32(w, 0);
-}
-static void vfl_vk_disp_vkDestroySwapchainKHR(VflVkReader *r, VflVkWriter *w) {
-    uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
-    VkDevice device = (VkDevice)VFLVkMirrorGet(_device_id);
-    uint64_t _swapchain_id; vfl_vk_r_u64(r, &_swapchain_id);
-    VkSwapchainKHR swapchain = (VkSwapchainKHR)VFLVkMirrorGet(_swapchain_id);
-    uint32_t _pAllocator_present; vfl_vk_r_u32(r, &_pAllocator_present);
-    VkAllocationCallbacks pAllocator; memset(&pAllocator, 0, sizeof(pAllocator));
-    if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
-    void *_fn = VFLVkGenLookup("vkDestroySwapchainKHR");
-    VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkSwapchainKHR, const VkAllocationCallbacks*))_fn)(device, swapchain, &pAllocator); else VFLVkLogMissing("vkDestroySwapchainKHR");
-    vfl_vk_w_u32(w, (uint32_t)_ret);
-}
-static void vfl_vk_disp_vkGetSwapchainImagesKHR(VflVkReader *r, VflVkWriter *w) {
-    uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
-    VkDevice device = (VkDevice)VFLVkMirrorGet(_device_id);
-    uint64_t _swapchain_id; vfl_vk_r_u64(r, &_swapchain_id);
-    VkSwapchainKHR swapchain = (VkSwapchainKHR)VFLVkMirrorGet(_swapchain_id);
-    uint32_t _pSwapchainImageCount_v; vfl_vk_r_bytes(r, &_pSwapchainImageCount_v, (uint32_t)sizeof(_pSwapchainImageCount_v));
-    uint32_t *pSwapchainImageCount = &_pSwapchainImageCount_v;
-    uint32_t _pSwapchainImages_n; vfl_vk_r_u32(r, &_pSwapchainImages_n);
-    uint64_t _pSwapchainImages_ids[64]; VkImage _pSwapchainImages_arr[64];
-    if (_pSwapchainImages_n > 64) _pSwapchainImages_n = 64;
-    for (uint32_t _i = 0; _i < _pSwapchainImages_n; ++_i) { vfl_vk_r_u64(r, &_pSwapchainImages_ids[_i]); _pSwapchainImages_arr[_i] = (VkImage)VFLVkMirrorGet(_pSwapchainImages_ids[_i]); }
-    void *_fn = VFLVkGenLookup("vkGetSwapchainImagesKHR");
-    VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, VkSwapchainKHR, uint32_t*, VkImage*))_fn)(device, swapchain, pSwapchainImageCount, _pSwapchainImages_arr); else VFLVkLogMissing("vkGetSwapchainImagesKHR");
-    if ((int)_ret < 0) VFLVkLogError("vkGetSwapchainImagesKHR", (int)_ret);
-    vfl_vk_w_u32(w, (uint32_t)_ret);
-    if (pSwapchainImageCount) vfl_vk_w_bytes(w, pSwapchainImageCount, (uint32_t)sizeof(*pSwapchainImageCount));
-    vfl_vk_w_u32(w, 0);
-}
-static void vfl_vk_disp_vkAcquireNextImageKHR(VflVkReader *r, VflVkWriter *w) {
-    uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
-    VkDevice device = (VkDevice)VFLVkMirrorGet(_device_id);
-    uint64_t _swapchain_id; vfl_vk_r_u64(r, &_swapchain_id);
-    VkSwapchainKHR swapchain = (VkSwapchainKHR)VFLVkMirrorGet(_swapchain_id);
-    uint64_t timeout; vfl_vk_r_bytes(r, &timeout, (uint32_t)sizeof(timeout));
-    uint64_t _semaphore_id; vfl_vk_r_u64(r, &_semaphore_id);
-    VkSemaphore semaphore = (VkSemaphore)VFLVkMirrorGet(_semaphore_id);
-    uint64_t _fence_id; vfl_vk_r_u64(r, &_fence_id);
-    VkFence fence = (VkFence)VFLVkMirrorGet(_fence_id);
-    uint32_t _pImageIndex_v; vfl_vk_r_bytes(r, &_pImageIndex_v, (uint32_t)sizeof(_pImageIndex_v));
-    uint32_t *pImageIndex = &_pImageIndex_v;
-    void *_fn = VFLVkGenLookup("vkAcquireNextImageKHR");
-    VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, VkSwapchainKHR, uint64_t, VkSemaphore, VkFence, uint32_t*))_fn)(device, swapchain, timeout, semaphore, fence, pImageIndex); else VFLVkLogMissing("vkAcquireNextImageKHR");
-    if ((int)_ret < 0) VFLVkLogError("vkAcquireNextImageKHR", (int)_ret);
-    vfl_vk_w_u32(w, (uint32_t)_ret);
-    if (pImageIndex) vfl_vk_w_bytes(w, pImageIndex, (uint32_t)sizeof(*pImageIndex));
-}
-static void vfl_vk_disp_vkQueuePresentKHR(VflVkReader *r, VflVkWriter *w) {
-    uint64_t _queue_id; vfl_vk_r_u64(r, &_queue_id);
-    VkQueue queue = (VkQueue)VFLVkMirrorGet(_queue_id);
-    uint32_t _pPresentInfo_present; vfl_vk_r_u32(r, &_pPresentInfo_present);
-    VkPresentInfoKHR pPresentInfo; memset(&pPresentInfo, 0, sizeof(pPresentInfo));
-    if (_pPresentInfo_present) vfl_vk_unpack_VkPresentInfoKHR(r, &pPresentInfo);
-    void *_fn = VFLVkGenLookup("vkQueuePresentKHR");
-    VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkQueue, const VkPresentInfoKHR*))_fn)(queue, &pPresentInfo); else VFLVkLogMissing("vkQueuePresentKHR");
-    if ((int)_ret < 0) VFLVkLogError("vkQueuePresentKHR", (int)_ret);
-    vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkGetPhysicalDeviceWin32PresentationSupportKHR(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
@@ -5255,7 +5080,6 @@ typedef void (*VFLVkGenDispFn)(VflVkReader *, VflVkWriter *);
 const VFLVkGenDispFn g_vk_gen_dispatch[] = {
     vfl_vk_disp_vkGetPhysicalDeviceProperties,
     vfl_vk_disp_vkGetPhysicalDeviceQueueFamilyProperties,
-    vfl_vk_disp_vkGetPhysicalDeviceMemoryProperties,
     vfl_vk_disp_vkGetPhysicalDeviceFeatures,
     vfl_vk_disp_vkGetPhysicalDeviceFormatProperties,
     vfl_vk_disp_vkGetPhysicalDeviceImageFormatProperties,
@@ -5379,16 +5203,6 @@ const VFLVkGenDispFn g_vk_gen_dispatch[] = {
     vfl_vk_disp_vkGetDisplayPlaneCapabilitiesKHR,
     vfl_vk_disp_vkCreateDisplayPlaneSurfaceKHR,
     vfl_vk_disp_vkCreateSharedSwapchainsKHR,
-    vfl_vk_disp_vkDestroySurfaceKHR,
-    vfl_vk_disp_vkGetPhysicalDeviceSurfaceSupportKHR,
-    vfl_vk_disp_vkGetPhysicalDeviceSurfaceCapabilitiesKHR,
-    vfl_vk_disp_vkGetPhysicalDeviceSurfaceFormatsKHR,
-    vfl_vk_disp_vkGetPhysicalDeviceSurfacePresentModesKHR,
-    vfl_vk_disp_vkCreateSwapchainKHR,
-    vfl_vk_disp_vkDestroySwapchainKHR,
-    vfl_vk_disp_vkGetSwapchainImagesKHR,
-    vfl_vk_disp_vkAcquireNextImageKHR,
-    vfl_vk_disp_vkQueuePresentKHR,
     vfl_vk_disp_vkGetPhysicalDeviceWin32PresentationSupportKHR,
     vfl_vk_disp_vkGetPhysicalDeviceFeatures2,
     vfl_vk_disp_vkGetPhysicalDeviceProperties2,

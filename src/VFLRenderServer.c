@@ -54,7 +54,7 @@ static void handle_request(int client, const VFLRpcRequestHeader *req,
     /* 像素回传缓冲：动态大小，先支持到 640x480 RGBA（1.2MB），堆分配避免栈溢出 */
     static uint8_t *s_result = NULL;
     static uint32_t s_result_cap = 0;
-    const uint32_t kNeedCap = 640 * 480 * 4;
+    const uint32_t kNeedCap = 1600 * 1200 * 4;
     if (!s_result || s_result_cap < kNeedCap) {
         free(s_result);
         s_result = malloc(kNeedCap);

@@ -21,12 +21,27 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <dlfcn.h>
 
 #define VKAPI /* Linux default cdecl */
 
 /* 前向声明：分发表里互相引用 */
 void *vkGetInstanceProcAddr(VkInstance instance, const char *pName);
 void *vkGetDeviceProcAddr(VkDevice device, const char *pName);
+
+/* WSI 前向声明 */
+VkResult VKAPI vkCreateXlibSurfaceKHR(VkInstance, const VkXlibSurfaceCreateInfoKHR *, const void *, VkSurfaceKHR *);
+VkResult VKAPI vkCreateXcbSurfaceKHR(VkInstance, const VkXcbSurfaceCreateInfoKHR *, const void *, VkSurfaceKHR *);
+void VKAPI vkDestroySurfaceKHR(VkInstance, VkSurfaceKHR, const void *);
+VkResult VKAPI vkGetPhysicalDeviceSurfaceSupportKHR(VkPhysicalDevice, uint32_t, VkSurfaceKHR, VkBool32 *);
+VkResult VKAPI vkGetPhysicalDeviceSurfaceCapabilitiesKHR(VkPhysicalDevice, VkSurfaceKHR, VkSurfaceCapabilitiesKHR *);
+VkResult VKAPI vkGetPhysicalDeviceSurfaceFormatsKHR(VkPhysicalDevice, VkSurfaceKHR, uint32_t *, VkSurfaceFormatKHR *);
+VkResult VKAPI vkGetPhysicalDeviceSurfacePresentModesKHR(VkPhysicalDevice, VkSurfaceKHR, uint32_t *, VkPresentModeKHR *);
+VkResult VKAPI vkCreateSwapchainKHR(VkDevice, const VkSwapchainCreateInfoKHR *, const void *, VkSwapchainKHR *);
+void VKAPI vkDestroySwapchainKHR(VkDevice, VkSwapchainKHR, const void *);
+VkResult VKAPI vkGetSwapchainImagesKHR(VkDevice, VkSwapchainKHR, uint32_t *, VkImage *);
+VkResult VKAPI vkAcquireNextImageKHR(VkDevice, VkSwapchainKHR, uint64_t, VkSemaphore, VkFence, uint32_t *);
+VkResult VKAPI vkQueuePresentKHR(VkQueue, const VkPresentInfoKHR *);
 
 /* ---- 小工具：把 RPC status 映射回 VkResult ---- */
 static VkResult vk_from_status(int st) {
@@ -125,15 +140,19 @@ VkResult VKAPI vkEnumerateInstanceExtensionProperties(
         const char *pLayerName, uint32_t *pPropertyCount,
         VkExtensionProperties *pProperties) {
     (void)pLayerName;
-    /* P0 只声明 VK_KHR_surface；WSI 平台扩展留到 P1。 */
-    static const char kSurface[] = "VK_KHR_surface";
+    static const char *kExts[] = {
+        "VK_KHR_surface", "VK_KHR_xlib_surface", "VK_KHR_xcb_surface"
+    };
+    const uint32_t kExtCount = 3;
     if (!pPropertyCount) return VK_ERROR_OUT_OF_HOST_MEMORY;
-    if (!pProperties) { *pPropertyCount = 1; return VK_SUCCESS; }
-    if (*pPropertyCount < 1) { *pPropertyCount = 1; return VK_INCOMPLETE; }
-    memset(&pProperties[0], 0, sizeof(pProperties[0]));
-    memcpy(pProperties[0].extensionName, kSurface, sizeof(kSurface));
-    pProperties[0].specVersion = 1;
-    *pPropertyCount = 1;
+    if (!pProperties) { *pPropertyCount = kExtCount; return VK_SUCCESS; }
+    if (*pPropertyCount < kExtCount) { *pPropertyCount = kExtCount; return VK_INCOMPLETE; }
+    for (uint32_t i = 0; i < kExtCount; ++i) {
+        memset(&pProperties[i], 0, sizeof(pProperties[i]));
+        memcpy(pProperties[i].extensionName, kExts[i], strlen(kExts[i]));
+        pProperties[i].specVersion = 1;
+    }
+    *pPropertyCount = kExtCount;
     return VK_SUCCESS;
 }
 
@@ -207,10 +226,13 @@ VkResult VKAPI vkEnumerateDeviceExtensionProperties(
     return n < count ? VK_INCOMPLETE : VK_SUCCESS;
 }
 
+static VkPhysicalDevice g_vfl_pd = 0;
+
 VkResult VKAPI vkCreateDevice(VkPhysicalDevice physicalDevice,
                               const VkDeviceCreateInfo *pCreateInfo,
                               const void *pAllocator, VkDevice *pDevice) {
     (void)pAllocator;
+    g_vfl_pd = physicalDevice;
     if (!pDevice) return VK_ERROR_OUT_OF_HOST_MEMORY;
     uint64_t dev = 0;
     if (vfl_vk_handle_alloc(VFL_VK_HANDLE_DEVICE, physicalDevice, &dev) != 0)
@@ -753,6 +775,18 @@ static const VFLVkEntry g_instance_entries[] = {
     { "vkDestroyFence",                    VFL_VK_FN(vkDestroyFence),                    VFL_VK_DESTROY_FENCE },
     { "vkResetFences",                     VFL_VK_FN(vkResetFences),                     VFL_VK_RESET_FENCES },
     { "vkWaitForFences",                   VFL_VK_FN(vkWaitForFences),                   VFL_VK_WAIT_FOR_FENCES },
+    { "vkCreateXlibSurfaceKHR",            VFL_VK_FN(vkCreateXlibSurfaceKHR),            0 },
+    { "vkCreateXcbSurfaceKHR",             VFL_VK_FN(vkCreateXcbSurfaceKHR),             0 },
+    { "vkDestroySurfaceKHR",               VFL_VK_FN(vkDestroySurfaceKHR),               0 },
+    { "vkGetPhysicalDeviceSurfaceSupportKHR", VFL_VK_FN(vkGetPhysicalDeviceSurfaceSupportKHR), 0 },
+    { "vkGetPhysicalDeviceSurfaceCapabilitiesKHR", VFL_VK_FN(vkGetPhysicalDeviceSurfaceCapabilitiesKHR), 0 },
+    { "vkGetPhysicalDeviceSurfaceFormatsKHR", VFL_VK_FN(vkGetPhysicalDeviceSurfaceFormatsKHR), 0 },
+    { "vkGetPhysicalDeviceSurfacePresentModesKHR", VFL_VK_FN(vkGetPhysicalDeviceSurfacePresentModesKHR), 0 },
+    { "vkCreateSwapchainKHR",              VFL_VK_FN(vkCreateSwapchainKHR),              0 },
+    { "vkDestroySwapchainKHR",             VFL_VK_FN(vkDestroySwapchainKHR),             0 },
+    { "vkGetSwapchainImagesKHR",           VFL_VK_FN(vkGetSwapchainImagesKHR),           0 },
+    { "vkAcquireNextImageKHR",             VFL_VK_FN(vkAcquireNextImageKHR),             0 },
+    { "vkQueuePresentKHR",                 VFL_VK_FN(vkQueuePresentKHR),                 0 },
 };
 
 static void *lookup(const VFLVkEntry *table, size_t count, const char *name) {
@@ -819,6 +853,312 @@ VkResult vk_icdNegotiateLoaderICDInterfaceVersion(uint32_t *pSupportedVersion) {
 }
 
 __attribute__((visibility("default")))
+
+/* ==================== 虚拟 WSI（X11 surface + swapchain + present） ==================== */
+typedef struct VflSurface {
+    void *dpy;
+    unsigned long win;
+    int is_xcb;
+    uint32_t width, height;
+} VflSurface;
+
+typedef struct VflSwapchain {
+    uint64_t device;
+    uint64_t surface;
+    uint64_t images[8];
+    uint64_t mems[8];
+    uint32_t count;
+    uint32_t format;
+    uint32_t width, height;
+    uint32_t next;
+    int used;
+} VflSwapchain;
+
+static VflSwapchain g_vfl_sw[8];
+static void *g_x11lib;
+
+static void *x11_sym(const char *n) {
+    if (!g_x11lib) g_x11lib = dlopen("libX11.so.6", RTLD_NOW | RTLD_GLOBAL);
+    return g_x11lib ? dlsym(g_x11lib, n) : NULL;
+}
+
+extern void vkGetPhysicalDeviceMemoryProperties(VkPhysicalDevice, VkPhysicalDeviceMemoryProperties *);
+
+VkResult VKAPI vkCreateXlibSurfaceKHR(VkInstance instance,
+                                      const VkXlibSurfaceCreateInfoKHR *pCreateInfo,
+                                      const void *pAllocator, VkSurfaceKHR *pSurface) {
+    (void)instance; (void)pAllocator;
+    if (!pCreateInfo || !pSurface) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    VflSurface *sf = (VflSurface *)calloc(1, sizeof(VflSurface));
+    if (!sf) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    sf->dpy = pCreateInfo->dpy;
+    sf->win = pCreateInfo->window;
+    sf->width = 1600; sf->height = 1200;
+    typedef int (*PFN_XGetGeometry)(void *, unsigned long, unsigned long *, int *, int *,
+                                    unsigned *, unsigned *, unsigned *, unsigned *);
+    PFN_XGetGeometry fg = (PFN_XGetGeometry)x11_sym("XGetGeometry");
+    if (fg && sf->dpy) {
+        unsigned long root = 0; int x = 0, y = 0;
+        unsigned w = 0, h = 0, bw = 0, depth = 0;
+        if (fg(sf->dpy, sf->win, &root, &x, &y, &w, &h, &bw, &depth) && w && h) {
+            sf->width = w; sf->height = h;
+        }
+    }
+    *pSurface = (VkSurfaceKHR)(uintptr_t)sf;
+    return VK_SUCCESS;
+}
+
+VkResult VKAPI vkCreateXcbSurfaceKHR(VkInstance instance,
+                                     const VkXcbSurfaceCreateInfoKHR *pCreateInfo,
+                                     const void *pAllocator, VkSurfaceKHR *pSurface) {
+    (void)instance; (void)pAllocator;
+    if (!pCreateInfo || !pSurface) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    VflSurface *sf = (VflSurface *)calloc(1, sizeof(VflSurface));
+    if (!sf) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    sf->dpy = pCreateInfo->connection;
+    sf->win = pCreateInfo->window;
+    sf->is_xcb = 1;
+    sf->width = 1600; sf->height = 1200;
+    *pSurface = (VkSurfaceKHR)(uintptr_t)sf;
+    return VK_SUCCESS;
+}
+
+void VKAPI vkDestroySurfaceKHR(VkInstance instance, VkSurfaceKHR surface, const void *pAllocator) {
+    (void)instance; (void)pAllocator;
+    VflSurface *sf = (VflSurface *)(uintptr_t)surface;
+    if (sf) free(sf);
+}
+
+VkResult VKAPI vkGetPhysicalDeviceSurfaceSupportKHR(VkPhysicalDevice pd, uint32_t qfi,
+                                                    VkSurfaceKHR surface, VkBool32 *pSupported) {
+    (void)pd; (void)qfi; (void)surface;
+    if (!pSupported) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    *pSupported = VK_TRUE;
+    return VK_SUCCESS;
+}
+
+VkResult VKAPI vkGetPhysicalDeviceSurfaceCapabilitiesKHR(VkPhysicalDevice pd, VkSurfaceKHR surface,
+                                                         VkSurfaceCapabilitiesKHR *caps) {
+    (void)pd;
+    if (!caps) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    VflSurface *sf = (VflSurface *)(uintptr_t)surface;
+    memset(caps, 0, sizeof(*caps));
+    caps->minImageCount = 2;
+    caps->maxImageCount = 8;
+    caps->currentExtent.width = sf ? sf->width : 1600;
+    caps->currentExtent.height = sf ? sf->height : 1200;
+    caps->minImageExtent.width = 1; caps->minImageExtent.height = 1;
+    caps->maxImageExtent.width = 4096; caps->maxImageExtent.height = 4096;
+    caps->maxImageArrayLayers = 1;
+    caps->supportedTransforms = 1;
+    caps->currentTransform = 1;
+    caps->supportedCompositeAlpha = 1;
+    caps->supportedUsageFlags = 0x1 | 0x2 | 0x4 | 0x10;
+    return VK_SUCCESS;
+}
+
+VkResult VKAPI vkGetPhysicalDeviceSurfaceFormatsKHR(VkPhysicalDevice pd, VkSurfaceKHR surface,
+                                                    uint32_t *pCount, VkSurfaceFormatKHR *pFormats) {
+    (void)pd; (void)surface;
+    if (!pCount) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    if (!pFormats) { *pCount = 2; return VK_SUCCESS; }
+    if (*pCount < 1) { *pCount = 2; return VK_INCOMPLETE; }
+    pFormats[0].format = 44; pFormats[0].colorSpace = 0;   /* B8G8R8A8_UNORM */
+    if (*pCount >= 2) {
+        pFormats[1].format = 37; pFormats[1].colorSpace = 0;  /* R8G8B8A8_UNORM */
+        *pCount = 2;
+    } else {
+        *pCount = 1;
+    }
+    return VK_SUCCESS;
+}
+
+VkResult VKAPI vkGetPhysicalDeviceSurfacePresentModesKHR(VkPhysicalDevice pd, VkSurfaceKHR surface,
+                                                         uint32_t *pCount, VkPresentModeKHR *pModes) {
+    (void)pd; (void)surface;
+    if (!pCount) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    if (!pModes) { *pCount = 1; return VK_SUCCESS; }
+    if (*pCount < 1) { *pCount = 1; return VK_INCOMPLETE; }
+    pModes[0] = VK_PRESENT_MODE_FIFO_KHR;
+    *pCount = 1;
+    return VK_SUCCESS;
+}
+
+VkResult VKAPI vkCreateSwapchainKHR(VkDevice device, const VkSwapchainCreateInfoKHR *ci,
+                                    const void *pAllocator, VkSwapchainKHR *pSwapchain) {
+    (void)pAllocator;
+    if (!ci || !pSwapchain) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    VflSwapchain *sc = NULL;
+    for (int i = 0; i < 8; ++i)
+        if (!g_vfl_sw[i].used) { sc = &g_vfl_sw[i]; break; }
+    if (!sc) return VK_ERROR_TOO_MANY_OBJECTS;
+    memset(sc, 0, sizeof(*sc));
+    sc->device = device;
+    sc->surface = ci->surface;
+    sc->format = ci->imageFormat;
+    sc->width = ci->imageExtent.width;
+    sc->height = ci->imageExtent.height;
+    if (!sc->width) sc->width = 1600;
+    if (!sc->height) sc->height = 1200;
+    uint32_t n = ci->minImageCount;
+    if (n < 2) n = 2;
+    if (n > 8) n = 8;
+    VkPhysicalDeviceMemoryProperties mp;
+    memset(&mp, 0, sizeof(mp));
+    if (g_vfl_pd) vkGetPhysicalDeviceMemoryProperties(g_vfl_pd, &mp);
+    for (uint32_t i = 0; i < n; ++i) {
+        VkImageCreateInfo ici;
+        memset(&ici, 0, sizeof(ici));
+        ici.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+        ici.imageType = VK_IMAGE_TYPE_2D;
+        ici.format = (VkFormat)ci->imageFormat;
+        ici.extent.width = sc->width;
+        ici.extent.height = sc->height;
+        ici.extent.depth = 1;
+        ici.mipLevels = 1;
+        ici.arrayLayers = 1;
+        ici.samples = 1;
+        ici.tiling = VK_IMAGE_TILING_OPTIMAL;
+        ici.usage = ci->imageUsage ? ci->imageUsage : (0x1 | 0x10);
+        ici.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+        ici.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        VkImage img = 0;
+        if (vkCreateImage(device, &ici, NULL, &img) != VK_SUCCESS)
+            return VK_ERROR_OUT_OF_HOST_MEMORY;
+        VkMemoryRequirements req;
+        memset(&req, 0, sizeof(req));
+        vkGetImageMemoryRequirements(device, img, &req);
+        uint32_t mt = UINT32_MAX;
+        for (uint32_t j = 0; j < mp.memoryTypeCount && j < 32; ++j) {
+            if (!(req.memoryTypeBits & (1u << j))) continue;
+            if (mp.memoryTypes[j].propertyFlags & 0x1) { mt = j; break; }
+        }
+        if (mt == UINT32_MAX)
+            for (uint32_t j = 0; j < mp.memoryTypeCount && j < 32; ++j)
+                if (req.memoryTypeBits & (1u << j)) { mt = j; break; }
+        if (mt == UINT32_MAX) return VK_ERROR_OUT_OF_DEVICE_MEMORY;
+        VkMemoryAllocateInfo mai;
+        memset(&mai, 0, sizeof(mai));
+        mai.sType = 5;
+        mai.allocationSize = req.size;
+        mai.memoryTypeIndex = mt;
+        VkDeviceMemory mem = 0;
+        if (vkAllocateMemory(device, &mai, NULL, &mem) != VK_SUCCESS)
+            return VK_ERROR_OUT_OF_DEVICE_MEMORY;
+        vkBindImageMemory(device, img, mem, 0);
+        sc->images[sc->count] = img;
+        sc->mems[sc->count] = mem;
+        sc->count++;
+    }
+    sc->used = 1;
+    *pSwapchain = (VkSwapchainKHR)(uintptr_t)sc;
+    return VK_SUCCESS;
+}
+
+void VKAPI vkDestroySwapchainKHR(VkDevice device, VkSwapchainKHR swapchain, const void *pAllocator) {
+    (void)device; (void)pAllocator;
+    VflSwapchain *sc = (VflSwapchain *)(uintptr_t)swapchain;
+    if (sc) memset(sc, 0, sizeof(*sc));
+}
+
+VkResult VKAPI vkGetSwapchainImagesKHR(VkDevice device, VkSwapchainKHR swapchain,
+                                       uint32_t *pCount, VkImage *pImages) {
+    (void)device;
+    VflSwapchain *sc = (VflSwapchain *)(uintptr_t)swapchain;
+    if (!sc || !pCount) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    if (!pImages) { *pCount = sc->count; return VK_SUCCESS; }
+    uint32_t n = *pCount < sc->count ? *pCount : sc->count;
+    for (uint32_t i = 0; i < n; ++i) pImages[i] = (VkImage)sc->images[i];
+    *pCount = n;
+    return n < sc->count ? VK_INCOMPLETE : VK_SUCCESS;
+}
+
+VkResult VKAPI vkAcquireNextImageKHR(VkDevice device, VkSwapchainKHR swapchain, uint64_t timeout,
+                                     VkSemaphore semaphore, VkFence fence, uint32_t *pImageIndex) {
+    (void)timeout; (void)fence;
+    VflSwapchain *sc = (VflSwapchain *)(uintptr_t)swapchain;
+    if (!sc || !sc->used || !pImageIndex) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    *pImageIndex = sc->next % sc->count;
+    sc->next = (sc->next + 1) % sc->count;
+    if (semaphore) {
+        VkQueue q = 0;
+        vkGetDeviceQueue(device, 0, 0, &q);
+        if (q) {
+            VkSubmitInfo si;
+            memset(&si, 0, sizeof(si));
+            si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+            si.signalSemaphoreCount = 1;
+            si.pSignalSemaphores = &semaphore;
+            vkQueueSubmit(q, 1, &si, 0);
+        }
+    }
+    return VK_SUCCESS;
+}
+
+VkResult VKAPI vkQueuePresentKHR(VkQueue queue, const VkPresentInfoKHR *pi) {
+    if (!pi) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    for (uint32_t i = 0; i < pi->swapchainCount; ++i) {
+        VflSwapchain *sc = (VflSwapchain *)(uintptr_t)pi->pSwapchains[i];
+        if (!sc || !sc->used) continue;
+        uint32_t idx = pi->pImageIndices ? pi->pImageIndices[i] : 0;
+        if (idx >= sc->count) idx = 0;
+        vkQueueWaitIdle(queue);
+        uint32_t w = sc->width, h = sc->height;
+        uint32_t need = w * h * 4;
+        uint8_t *buf = (uint8_t *)malloc(need);
+        if (!buf) continue;
+        uint8_t payload[24];
+        put_u64(payload, sc->images[idx]);
+        int32_t rx = 0, ry = 0;
+        memcpy(payload + 8, &rx, 4);
+        memcpy(payload + 12, &ry, 4);
+        memcpy(payload + 16, &w, 4);
+        memcpy(payload + 20, &h, 4);
+        uint32_t rlen = need;
+        int st = vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_READ_PIXELS), payload, 24, buf, &rlen);
+        if (st == 0 && rlen == need) {
+            VflSurface *sf = (VflSurface *)(uintptr_t)sc->surface;
+            if (sf && sf->dpy && !sf->is_xcb) {
+                typedef void *(*PFN_XCreateGC)(void *, unsigned long, unsigned long, void *);
+                typedef int (*PFN_XPutImage)(void *, unsigned long, void *, void *, int, int, int, int, unsigned, unsigned);
+                typedef void *(*PFN_XCreateImage)(void *, void *, unsigned, int, int, void *, unsigned, unsigned, int, int);
+                typedef int (*PFN_XDefaultScreen)(void *);
+                typedef void *(*PFN_XDefaultVisual)(void *, int);
+                typedef int (*PFN_XDefaultDepth)(void *, int);
+                typedef int (*PFN_XFlush)(void *);
+                typedef int (*PFN_XFreeGC)(void *, void *);
+                typedef int (*PFN_XDestroyImage)(void *);
+                PFN_XCreateGC fgc = (PFN_XCreateGC)x11_sym("XCreateGC");
+                PFN_XPutImage fput = (PFN_XPutImage)x11_sym("XPutImage");
+                PFN_XCreateImage fimg = (PFN_XCreateImage)x11_sym("XCreateImage");
+                PFN_XDefaultScreen fscr = (PFN_XDefaultScreen)x11_sym("XDefaultScreen");
+                PFN_XDefaultVisual fvis = (PFN_XDefaultVisual)x11_sym("XDefaultVisual");
+                PFN_XDefaultDepth fdep = (PFN_XDefaultDepth)x11_sym("XDefaultDepth");
+                PFN_XFlush fflush_ = (PFN_XFlush)x11_sym("XFlush");
+                PFN_XFreeGC ffreegc = (PFN_XFreeGC)x11_sym("XFreeGC");
+                PFN_XDestroyImage fdimg = (PFN_XDestroyImage)x11_sym("XDestroyImage");
+                if (fgc && fput && fimg && fscr && fvis && fdep && fflush_ && fdimg) {
+                    int scr = fscr(sf->dpy);
+                    void *vis = fvis(sf->dpy, scr);
+                    int depth = fdep(sf->dpy, scr);
+                    void *img = fimg(sf->dpy, vis, (unsigned)depth, 2 /* ZPixmap */, 0,
+                                     (char *)buf, w, h, 32, (int)(w * 4));
+                    void *gc = fgc(sf->dpy, sf->win, 0, NULL);
+                    if (img && gc) {
+                        fput(sf->dpy, sf->win, gc, img, 0, 0, 0, 0, w, h);
+                        fflush_(sf->dpy);
+                    }
+                    if (gc && ffreegc) ffreegc(sf->dpy, gc);
+                    if (img) { fdimg(img); buf = NULL; }
+                }
+            }
+        }
+        if (buf) free(buf);
+        if (pi->pResults) pi->pResults[i] = VK_SUCCESS;
+    }
+    return VK_SUCCESS;
+}
+
 void *vkGetInstanceProcAddr(VkInstance instance, const char *pName) {
     return vk_icdGetInstanceProcAddr(instance, pName);
 }
