@@ -526,6 +526,10 @@ def gen_guest_cmd(cmd, structs, handles, handle_type):
                          f'(uint32_t)sizeof(*{p["name"]})); }}')
         else:
             L.append('    vfl_vk_w_u32(&w, 0);')
+    ext_imgfmt = name in ('vkGetPhysicalDeviceImageFormatProperties2',
+                          'vkGetPhysicalDeviceImageFormatProperties2KHR')
+    if ext_imgfmt:
+        L.append('    void *_saved_pnext = pImageFormatProperties ? pImageFormatProperties->pNext : NULL;')
     L.append('    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);')
     L.append(f'    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_{name}, _buf, w.off, _res, &_rlen);')
     L.append('    if (_st != 0) return ' + ('(VkResult)_st;' if ret != 'void' else '(void)_st;'))
@@ -550,6 +554,18 @@ def gen_guest_cmd(cmd, structs, handles, handle_type):
                 L.append(f'    *{p["name"]} = ({p["base"]})_{p["name"]}_id;')
         elif k == 'scalarptr':
             L.append(f'    if ({p["name"]}) vfl_vk_r_bytes(&r, {p["name"]}, (uint32_t)sizeof(*{p["name"]}));')
+    if ext_imgfmt:
+        # host/MoltenVK 不支持 external memory：保留调用方链并补外部内存属性
+        L.append('    if (pImageFormatProperties) {')
+        L.append('        pImageFormatProperties->pNext = _saved_pnext;')
+        L.append('        for (void *_pp = pImageFormatProperties->pNext; _pp; ) {')
+        L.append('            uint32_t _st; memcpy(&_st, _pp, 4);')
+        L.append('            if (_st == 1000071001u) {')
+        L.append('                uint32_t *_f = (uint32_t *)((uint8_t *)_pp + 16);')
+        L.append('                _f[0] = 0x2 | 0x4; _f[1] = 0x1 | 0x200; _f[2] = 0x1 | 0x200; _f[3] = 0;')
+        L.append('                break; }')
+        L.append('            memcpy(&_pp, (const uint8_t *)_pp + 8, 8); }')
+        L.append('    }')
     if ret != 'void':
         L.append(f'    return ({ret})_ret;')
     else:

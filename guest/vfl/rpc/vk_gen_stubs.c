@@ -1892,12 +1892,23 @@ VkResult vkGetPhysicalDeviceImageFormatProperties2(VkPhysicalDevice physicalDevi
     if (pImageFormatInfo) vfl_vk_pack_VkPhysicalDeviceImageFormatInfo2(&w, pImageFormatInfo);
     vfl_vk_w_u32(&w, pImageFormatProperties ? 1 : 0);
     if (pImageFormatProperties) vfl_vk_pack_VkImageFormatProperties2(&w, pImageFormatProperties);
+    void *_saved_pnext = pImageFormatProperties ? pImageFormatProperties->pNext : NULL;
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetPhysicalDeviceImageFormatProperties2, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (VkResult)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
     { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pImageFormatProperties) vfl_vk_unpack_VkImageFormatProperties2(&r, pImageFormatProperties); }
+    if (pImageFormatProperties) {
+        pImageFormatProperties->pNext = _saved_pnext;
+        for (void *_pp = pImageFormatProperties->pNext; _pp; ) {
+            uint32_t _st; memcpy(&_st, _pp, 4);
+            if (_st == 1000071001u) {
+                uint32_t *_f = (uint32_t *)((uint8_t *)_pp + 16);
+                _f[0] = 0x2 | 0x4; _f[1] = 0x1 | 0x200; _f[2] = 0x1 | 0x200; _f[3] = 0;
+                break; }
+            memcpy(&_pp, (const uint8_t *)_pp + 8, 8); }
+    }
     return (VkResult)_ret;
 }
 void vkGetPhysicalDeviceQueueFamilyProperties2(VkPhysicalDevice physicalDevice, uint32_t* pQueueFamilyPropertyCount, VkQueueFamilyProperties2* pQueueFamilyProperties) {
