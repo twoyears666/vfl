@@ -585,7 +585,9 @@ static int op_map_memory(const uint8_t *p, uint32_t n, void *result, uint32_t *r
     /* 回传当前内容：guest 侧用影子缓冲，读回（glReadPixels / 拷贝到 buffer）
      * 需要把 host 映射内存的内容先同步过去。 */
     if (result && rlen) {
-        uint32_t cap = *rlen;
+        /* rlen 已被 VFLVulkanCall 清零（容量保存在其内部），这里按 render server
+         * 结果缓冲上限（640x480 RGBA）截断。 */
+        uint32_t cap = 640 * 480 * 4;
         uint32_t len = (uint32_t)(size < (VkDeviceSize)cap ? size : (VkDeviceSize)cap);
         if (len) memcpy(result, ptr, len);
         *rlen = len;
