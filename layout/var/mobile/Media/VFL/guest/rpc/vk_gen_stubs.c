@@ -854,14 +854,17 @@ VkResult vkAllocateDescriptorSets(VkDevice device, const VkDescriptorSetAllocate
     vfl_vk_w_u64(&w, (uint64_t)device);
     vfl_vk_w_u32(&w, pAllocateInfo ? 1 : 0);
     if (pAllocateInfo) vfl_vk_pack_VkDescriptorSetAllocateInfo(&w, pAllocateInfo);
-    uint64_t _pDescriptorSets_id = 0; vfl_vk_handle_alloc(VFL_VK_HT_VkDescriptorSet, 0, &_pDescriptorSets_id);
-    vfl_vk_w_u64(&w, _pDescriptorSets_id);
+    uint32_t _pDescriptorSets_n = (uint32_t)((pAllocateInfo->descriptorSetCount));
+    uint64_t _pDescriptorSets_ids[_pDescriptorSets_n ? _pDescriptorSets_n : 1];
+    for (uint32_t _i = 0; _i < _pDescriptorSets_n; ++_i) vfl_vk_handle_alloc(VFL_VK_HT_VkDescriptorSet, 0, &_pDescriptorSets_ids[_i]);
+    vfl_vk_w_u32(&w, _pDescriptorSets_n);
+    for (uint32_t _i = 0; _i < _pDescriptorSets_n; ++_i) vfl_vk_w_u64(&w, _pDescriptorSets_ids[_i]);
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkAllocateDescriptorSets, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (VkResult)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    *pDescriptorSets = (VkDescriptorSet)_pDescriptorSets_id;
+    for (uint32_t _i = 0; _i < _pDescriptorSets_n; ++_i) pDescriptorSets[_i] = (VkDescriptorSet)_pDescriptorSets_ids[_i];
     return (VkResult)_ret;
 }
 VkResult vkFreeDescriptorSets(VkDevice device, VkDescriptorPool descriptorPool, uint32_t descriptorSetCount, const VkDescriptorSet* pDescriptorSets) {

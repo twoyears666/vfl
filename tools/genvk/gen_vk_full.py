@@ -54,7 +54,7 @@ def parse_decl(e):
     ln = e.get('len')
     if ln:
         first = ln.split(',')[0].strip()
-        ln = first if re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', first) else None
+        ln = first if re.match(r'^[A-Za-z_][A-Za-z0-9_]*(?:->[A-Za-z_][A-Za-z0-9_]*)?$', first) else None
     al = e.get('altlen')
     if al:
         first = al.split(',')[0].strip()
@@ -668,6 +668,12 @@ def gen_host_cmd(cmd, structs, handles):
         if name.startswith('vkCreate') and kind_of(p, structs, handles) == 'handleptr' \
            and not p['const'] and len_expr(p, params) is None:
             L.append(f'    if ((int)_ret >= 0) VFLVkMirrorPut(_{p["name"]}_id, (uint64_t){p["name"]});')
+        # 输出 handle 数组（如 vkAllocateDescriptorSets 的 pDescriptorSets）：
+        # 调用成功后把每个 guest id 映射到新创建的 host handle
+        if kind_of(p, structs, handles) == 'handleptr' and not p['const'] \
+           and len_expr(p, params) not in (None, 'STR'):
+            L.append(f'    if ((int)_ret >= 0) for (uint32_t _i = 0; _i < _{p["name"]}_n; ++_i) '
+                     f'VFLVkMirrorPut(_{p["name"]}_ids[_i], (uint64_t)_{p["name"]}_arr[_i]);')
     L.append('    vfl_vk_w_u32(w, (uint32_t)_ret);')
     for p in params:
         if p['stars'] == 0 or p['const']:

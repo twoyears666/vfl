@@ -727,6 +727,7 @@ static void vfl_vk_disp_vkCreateGraphicsPipelines(VflVkReader *r, VflVkWriter *w
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
     if (_fn) _ret = ((VkResult(*)(VkDevice, VkPipelineCache, uint32_t, const VkGraphicsPipelineCreateInfo*, const VkAllocationCallbacks*, VkPipeline*))_fn)(device, pipelineCache, createInfoCount, pCreateInfos, &pAllocator, _pPipelines_arr); else VFLVkLogMissing("vkCreateGraphicsPipelines");
     if ((int)_ret < 0) VFLVkLogError("vkCreateGraphicsPipelines", (int)_ret);
+    if ((int)_ret >= 0) for (uint32_t _i = 0; _i < _pPipelines_n; ++_i) VFLVkMirrorPut(_pPipelines_ids[_i], (uint64_t)_pPipelines_arr[_i]);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 0);
 }
@@ -751,6 +752,7 @@ static void vfl_vk_disp_vkCreateComputePipelines(VflVkReader *r, VflVkWriter *w)
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
     if (_fn) _ret = ((VkResult(*)(VkDevice, VkPipelineCache, uint32_t, const VkComputePipelineCreateInfo*, const VkAllocationCallbacks*, VkPipeline*))_fn)(device, pipelineCache, createInfoCount, pCreateInfos, &pAllocator, _pPipelines_arr); else VFLVkLogMissing("vkCreateComputePipelines");
     if ((int)_ret < 0) VFLVkLogError("vkCreateComputePipelines", (int)_ret);
+    if ((int)_ret >= 0) for (uint32_t _i = 0; _i < _pPipelines_n; ++_i) VFLVkMirrorPut(_pPipelines_ids[_i], (uint64_t)_pPipelines_arr[_i]);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 0);
 }
@@ -913,12 +915,15 @@ static void vfl_vk_disp_vkAllocateDescriptorSets(VflVkReader *r, VflVkWriter *w)
     uint32_t _pAllocateInfo_present; vfl_vk_r_u32(r, &_pAllocateInfo_present);
     VkDescriptorSetAllocateInfo pAllocateInfo; memset(&pAllocateInfo, 0, sizeof(pAllocateInfo));
     if (_pAllocateInfo_present) vfl_vk_unpack_VkDescriptorSetAllocateInfo(r, &pAllocateInfo);
-    uint64_t _pDescriptorSets_id = 0; vfl_vk_r_u64(r, &_pDescriptorSets_id);
-    VkDescriptorSet pDescriptorSets = (VkDescriptorSet)VFLVkMirrorGet(_pDescriptorSets_id);
+    uint32_t _pDescriptorSets_n; vfl_vk_r_u32(r, &_pDescriptorSets_n);
+    uint64_t _pDescriptorSets_ids[64]; VkDescriptorSet _pDescriptorSets_arr[64];
+    if (_pDescriptorSets_n > 64) _pDescriptorSets_n = 64;
+    for (uint32_t _i = 0; _i < _pDescriptorSets_n; ++_i) { vfl_vk_r_u64(r, &_pDescriptorSets_ids[_i]); _pDescriptorSets_arr[_i] = (VkDescriptorSet)VFLVkMirrorGet(_pDescriptorSets_ids[_i]); }
     void *_fn = VFLVkGenLookup("vkAllocateDescriptorSets");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkDescriptorSetAllocateInfo*, VkDescriptorSet*))_fn)(device, &pAllocateInfo, &pDescriptorSets); else VFLVkLogMissing("vkAllocateDescriptorSets");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkDescriptorSetAllocateInfo*, VkDescriptorSet*))_fn)(device, &pAllocateInfo, _pDescriptorSets_arr); else VFLVkLogMissing("vkAllocateDescriptorSets");
     if ((int)_ret < 0) VFLVkLogError("vkAllocateDescriptorSets", (int)_ret);
+    if ((int)_ret >= 0) for (uint32_t _i = 0; _i < _pDescriptorSets_n; ++_i) VFLVkMirrorPut(_pDescriptorSets_ids[_i], (uint64_t)_pDescriptorSets_arr[_i]);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 0);
 }
@@ -1804,6 +1809,7 @@ static void vfl_vk_disp_vkGetDisplayPlaneSupportedDisplaysKHR(VflVkReader *r, Vf
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
     if (_fn) _ret = ((VkResult(*)(VkPhysicalDevice, uint32_t, uint32_t*, VkDisplayKHR*))_fn)(physicalDevice, planeIndex, pDisplayCount, _pDisplays_arr); else VFLVkLogMissing("vkGetDisplayPlaneSupportedDisplaysKHR");
     if ((int)_ret < 0) VFLVkLogError("vkGetDisplayPlaneSupportedDisplaysKHR", (int)_ret);
+    if ((int)_ret >= 0) for (uint32_t _i = 0; _i < _pDisplays_n; ++_i) VFLVkMirrorPut(_pDisplays_ids[_i], (uint64_t)_pDisplays_arr[_i]);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pDisplayCount) vfl_vk_w_bytes(w, pDisplayCount, (uint32_t)sizeof(*pDisplayCount));
     vfl_vk_w_u32(w, 0);
@@ -1903,6 +1909,7 @@ static void vfl_vk_disp_vkCreateSharedSwapchainsKHR(VflVkReader *r, VflVkWriter 
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
     if (_fn) _ret = ((VkResult(*)(VkDevice, uint32_t, const VkSwapchainCreateInfoKHR*, const VkAllocationCallbacks*, VkSwapchainKHR*))_fn)(device, swapchainCount, pCreateInfos, &pAllocator, _pSwapchains_arr); else VFLVkLogMissing("vkCreateSharedSwapchainsKHR");
     if ((int)_ret < 0) VFLVkLogError("vkCreateSharedSwapchainsKHR", (int)_ret);
+    if ((int)_ret >= 0) for (uint32_t _i = 0; _i < _pSwapchains_n; ++_i) VFLVkMirrorPut(_pSwapchains_ids[_i], (uint64_t)_pSwapchains_arr[_i]);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 0);
 }
@@ -4644,6 +4651,7 @@ static void vfl_vk_disp_vkCreateShadersEXT(VflVkReader *r, VflVkWriter *w) {
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
     if (_fn) _ret = ((VkResult(*)(VkDevice, uint32_t, const VkShaderCreateInfoEXT*, const VkAllocationCallbacks*, VkShaderEXT*))_fn)(device, createInfoCount, pCreateInfos, &pAllocator, _pShaders_arr); else VFLVkLogMissing("vkCreateShadersEXT");
     if ((int)_ret < 0) VFLVkLogError("vkCreateShadersEXT", (int)_ret);
+    if ((int)_ret >= 0) for (uint32_t _i = 0; _i < _pShaders_n; ++_i) VFLVkMirrorPut(_pShaders_ids[_i], (uint64_t)_pShaders_arr[_i]);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 0);
 }
