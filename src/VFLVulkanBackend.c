@@ -720,64 +720,66 @@ static int op_end_command_buffer(const uint8_t *p, uint32_t n) {
 }
 
 static int op_queue_submit(const uint8_t *p, uint32_t n) {
-    if (n < 24 || !p_vkQueueSubmit) return VFL_VK_STATUS_NOT_IMPLEMENTED;
+    if (n < 20 || !p_vkQueueSubmit) return VFL_VK_STATUS_NOT_IMPLEMENTED;
     uint64_t q_id = rd64(p), fence_id = rd64(p + 8);
-    uint32_t cbCount = rd32(p + 16);
-    uint32_t waitCount = rd32(p + 20);
+    uint32_t submitCount = rd32(p + 16);
     VkQueue q = (VkQueue)mirror_get(q_id, 0);
     VkFence fence = fence_id ? (VkFence)mirror_get(fence_id, 0) : VK_NULL_HANDLE;
-    if (!q || cbCount > 16 || waitCount > 16) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
-    uint32_t off = 24;
-    VkSemaphore waits[16];
-    uint64_t waitVals[16];
-    VkPipelineStageFlags waitStages[16];
-    for (uint32_t i = 0; i < waitCount; ++i) {
-        if (n < off + 20) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
-        waits[i] = (VkSemaphore)mirror_get(rd64(p + off), 0);
-        waitVals[i] = rd64(p + off + 8);
-        waitStages[i] = rd32(p + off + 16);
-        off += 20;
+    if (!q || submitCount == 0 || submitCount > 4) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
+    uint32_t off = 20;
+    VkSubmitInfo subs[4];
+    VkTimelineSemaphoreSubmitInfo tsis[4];
+    VkSemaphore waits[4][16];
+    uint64_t waitVals[4][16];
+    VkPipelineStageFlags waitStages[4][16];
+    VkSemaphore sigs[4][16];
+    uint64_t sigVals[4][16];
+    VkCommandBuffer cbs[4][16];
+    memset(subs, 0, sizeof(subs));
+    memset(tsis, 0, sizeof(tsis));
+    for (uint32_t s = 0; s < submitCount; ++s) {
+        if (n < off + 12) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
+        uint32_t cbCount = rd32(p + off);
+        uint32_t waitCount = rd32(p + off + 4);
+        uint32_t sigCount = rd32(p + off + 8);
+        off += 12;
+        if (cbCount > 16 || waitCount > 16 || sigCount > 16) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
+        for (uint32_t i = 0; i < waitCount; ++i) {
+            if (n < off + 20) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
+            waits[s][i] = (VkSemaphore)mirror_get(rd64(p + off), 0);
+            waitVals[s][i] = rd64(p + off + 8);
+            waitStages[s][i] = rd32(p + off + 16);
+            off += 20;
+        }
+        for (uint32_t i = 0; i < sigCount; ++i) {
+            if (n < off + 16) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
+            sigs[s][i] = (VkSemaphore)mirror_get(rd64(p + off), 0);
+            sigVals[s][i] = rd64(p + off + 8);
+            off += 16;
+        }
+        for (uint32_t i = 0; i < cbCount; ++i) {
+            if (n < off + 8) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
+            cbs[s][i] = (VkCommandBuffer)mirror_get(rd64(p + off), 0);
+            off += 8;
+        }
+        tsis[s].sType = 1000207003;   /* VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO */
+        tsis[s].waitSemaphoreValueCount = waitCount;
+        tsis[s].pWaitSemaphoreValues = waitCount ? waitVals[s] : NULL;
+        tsis[s].signalSemaphoreValueCount = sigCount;
+        tsis[s].pSignalSemaphoreValues = sigCount ? sigVals[s] : NULL;
+        subs[s].sType = 4;            /* VK_STRUCTURE_TYPE_SUBMIT_INFO */
+        subs[s].pNext = (waitCount || sigCount) ? &tsis[s] : NULL;
+        subs[s].waitSemaphoreCount = waitCount;
+        subs[s].pWaitSemaphores = waitCount ? waits[s] : NULL;
+        subs[s].pWaitDstStageMask = waitCount ? waitStages[s] : NULL;
+        subs[s].commandBufferCount = cbCount;
+        subs[s].pCommandBuffers = cbs[s];
+        subs[s].signalSemaphoreCount = sigCount;
+        subs[s].pSignalSemaphores = sigCount ? sigs[s] : NULL;
     }
-    if (n < off + 4) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
-    uint32_t sigCount = rd32(p + off);
-    off += 4;
-    if (sigCount > 16) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
-    VkSemaphore sigs[16];
-    uint64_t sigVals[16];
-    for (uint32_t i = 0; i < sigCount; ++i) {
-        if (n < off + 16) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
-        sigs[i] = (VkSemaphore)mirror_get(rd64(p + off), 0);
-        sigVals[i] = rd64(p + off + 8);
-        off += 16;
-    }
-    VkCommandBuffer cbs[16];
-    for (uint32_t i = 0; i < cbCount; ++i) {
-        if (n < off + 8) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
-        cbs[i] = (VkCommandBuffer)mirror_get(rd64(p + off), 0);
-        off += 8;
-    }
-    VkTimelineSemaphoreSubmitInfo tsi;
-    memset(&tsi, 0, sizeof(tsi));
-    tsi.sType = 1000207003;   /* VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO */
-    tsi.waitSemaphoreValueCount = waitCount;
-    tsi.pWaitSemaphoreValues = waitCount ? waitVals : NULL;
-    tsi.signalSemaphoreValueCount = sigCount;
-    tsi.pSignalSemaphoreValues = sigCount ? sigVals : NULL;
-    VkSubmitInfo info;
-    memset(&info, 0, sizeof(info));
-    info.sType = 4;   /* VK_STRUCTURE_TYPE_SUBMIT_INFO */
-    info.pNext = (waitCount || sigCount) ? &tsi : NULL;
-    info.waitSemaphoreCount = waitCount;
-    info.pWaitSemaphores = waitCount ? waits : NULL;
-    info.pWaitDstStageMask = waitCount ? waitStages : NULL;
-    info.commandBufferCount = cbCount;
-    info.pCommandBuffers = cbs;
-    info.signalSemaphoreCount = sigCount;
-    info.pSignalSemaphores = sigCount ? sigs : NULL;
-    VkResult r = p_vkQueueSubmit(q, 1, &info, fence);
+    VkResult r = p_vkQueueSubmit(q, submitCount, subs, fence);
     if (r != VK_SUCCESS && vfl_hook_logf)
-        vfl_hook_logf("[VFL VK] vkQueueSubmit failed: %d (wait=%u sig=%u cb=%u)",
-                      (int)r, waitCount, sigCount, cbCount);
+        vfl_hook_logf("[VFL VK] vkQueueSubmit failed: %d (submits=%u)", (int)r, submitCount);
     return r == VK_SUCCESS ? 0 : VFL_VK_STATUS_ERROR_DEVICE_LOST;
 }
 
