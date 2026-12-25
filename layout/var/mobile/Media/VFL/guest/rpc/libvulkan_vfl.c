@@ -927,6 +927,12 @@ static const VFLVkEntry g_instance_entries[] = {
  * 最终在 MoltenVK 内部崩溃。 */
 static int vfl_vk_host_has_proc(const char *name) {
     if (!name) return 0;
+    /* 这两个函数是我们自己在 host 侧模拟的（pipe 当 sync_file），
+     * MoltenVK 没有 VK_KHR_external_semaphore_fd，不能按 host 查询结果门控；
+     * zink 导出 dmabuf 时会无条件调用它们。 */
+    if (strcmp(name, "vkGetSemaphoreFdKHR") == 0 ||
+        strcmp(name, "vkImportSemaphoreFdKHR") == 0)
+        return 1;
     uint8_t buf[256];
     uint32_t len = (uint32_t)strlen(name) + 1;
     if (len > sizeof(buf)) return 0;

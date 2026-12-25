@@ -144,7 +144,14 @@ def stype_values(root):
                 if v.get('extends') != 'VkStructureType':
                     continue
                 n = v.get('name'); off = v.get('offset')
-                if not n or off is None:
+                if not n:
+                    continue
+                # 提升到核心的枚举带显式 value（如 Vulkan11/12/13Features 的 49/51/53）
+                if off is None and v.get('value') is not None:
+                    try: vals[n] = int(v.get('value'), 0)
+                    except ValueError: pass
+                    continue
+                if off is None:
                     continue
                 try:
                     en_s = v.get('extnumber')
