@@ -135,10 +135,13 @@ static void *client_thread(void *arg) {
     setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
     VFLRpcRequestHeader req;
     if (read_full(client, &req, sizeof(req)) && req.magic == VFL_RPC_MAGIC) {
-        uint8_t *params = req.payload_len ? malloc(req.payload_len) : NULL;
-        if (!params || read_full(client, params, req.payload_len)) {
-            handle_request(client, &req, params);
+        uint8_t *params = NULL;
+        int ok = 1;
+        if (req.payload_len) {
+            params = malloc(req.payload_len);
+            ok = params && read_full(client, params, req.payload_len);
         }
+        if (ok) handle_request(client, &req, params);
         free(params);
     }
     close(client);

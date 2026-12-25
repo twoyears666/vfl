@@ -20,8 +20,8 @@ typedef struct {
 } VflVkReader;
 
 static void vfl_vk_w_bytes(VflVkWriter *w, const void *p, uint32_t n) {
-    if (w->err) return;
-    if (w->off + n > w->cap) { w->err = 1; return; }
+    if (n == 0 || w->err) return;
+    if (!w->buf || w->off + n > w->cap) { w->err = 1; return; }
     memcpy(w->buf + w->off, p, n);
     w->off += n;
 }
@@ -29,7 +29,8 @@ static void vfl_vk_w_u32(VflVkWriter *w, uint32_t v) { vfl_vk_w_bytes(w, &v, 4);
 static void vfl_vk_w_u64(VflVkWriter *w, uint64_t v) { vfl_vk_w_bytes(w, &v, 8); }
 
 static void vfl_vk_r_bytes(VflVkReader *r, void *p, uint32_t n) {
-    if (r->off + n > r->len) { memset(p, 0, n); return; }
+    if (n == 0) return;
+    if (!r->buf || r->off + n > r->len) { memset(p, 0, n); return; }
     memcpy(p, r->buf + r->off, n);
     r->off += n;
 }
