@@ -79,6 +79,7 @@ typedef enum VFLVkOpcode {
     /* 影子缓冲映射（guest 不能直接访问 host 映射指针） */
     VFL_VK_MAP_MEMORY                      = 0x0028,
     VFL_VK_UNMAP_MEMORY                    = 0x0029,
+    VFL_VK_GEN_LOOKUP                      = 0x002A,   /* 查询 host 是否实现某 Vulkan 函数 */
 
     /* ---- 0x0300: 虚拟 WSI（P1） ---- */
     VFL_VK_CREATE_SURFACE                  = 0x0300,

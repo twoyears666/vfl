@@ -1090,6 +1090,13 @@ int VFLVulkanCall(uint32_t opcode, const void *params, uint32_t plen,
         case VFL_VK_OP(VFL_VK_READ_PIXELS): return op_read_pixels(p, plen, result, rlen);
         case VFL_VK_OP(VFL_VK_MAP_MEMORY): return op_map_memory(p, plen, result, rlen);
         case VFL_VK_OP(VFL_VK_UNMAP_MEMORY): return op_unmap_memory(p, plen);
+        case VFL_VK_OP(VFL_VK_GEN_LOOKUP): {
+            char name[256];
+            if (plen == 0 || plen > sizeof(name)) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
+            memcpy(name, p, plen);
+            name[plen - 1] = 0;
+            return VFLVkGenLookup(name) ? 0 : VFL_VK_STATUS_NOT_IMPLEMENTED;
+        }
         default: return VFL_VK_STATUS_NOT_IMPLEMENTED;
     }
 }

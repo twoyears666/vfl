@@ -896,21 +896,34 @@ static const VFLVkEntry g_instance_entries[] = {
     { "vkGetImageDrmFormatModifierPropertiesEXT", VFL_VK_FN(vkGetImageDrmFormatModifierPropertiesEXT), 0 },
 };
 
+/* 查询 host (MoltenVK) 是否实现指定函数：避免把不存在的扩展函数暴露给 zink。
+ * Mesa 的 vk_device_uncompacted_dispatch_table_load 会无条件加载所有函数指针，
+ * 若我们返回非空 stub，zink 会误以为支持 VK_EXT_shader_object 等扩展并调用，
+ * 最终在 MoltenVK 内部崩溃。 */
+static int vfl_vk_host_has_proc(const char *name) {
+    if (!name) return 0;
+    uint8_t buf[256];
+    uint32_t len = (uint32_t)strlen(name) + 1;
+    if (len > sizeof(buf)) return 0;
+    memcpy(buf, name, len);
+    return vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_GEN_LOOKUP), buf, len, NULL, NULL) == 0;
+}
+
 static void *lookup(const VFLVkEntry *table, size_t count, const char *name) {
     if (!name) return NULL;
     for (size_t i = 0; i < count; ++i)
         if (strcmp(table[i].name, name) == 0)
             return table[i].fn;
-    /* 生成的函数（core + Zink 需要的扩展） */
+    /* 生成的函数（core + Zink 需要的扩展）：仅当 host 真正实现时才暴露 */
     for (uint32_t i = 0; i < g_vk_gen_entry_count; ++i)
         if (strcmp(g_vk_gen_entries[i].name, name) == 0)
-            return g_vk_gen_entries[i].fn;
+            return vfl_vk_host_has_proc(name) ? g_vk_gen_entries[i].fn : NULL;
     /* 扩展别名（vkCmdBeginRenderingKHR → vkCmdBeginRendering） */
     for (uint32_t i = 0; i < g_vk_alias_count; ++i) {
         if (strcmp(g_vk_aliases[i].alias, name) == 0) {
             for (uint32_t j = 0; j < g_vk_gen_entry_count; ++j)
                 if (strcmp(g_vk_gen_entries[j].name, g_vk_aliases[i].target) == 0)
-                    return g_vk_gen_entries[j].fn;
+                    return vfl_vk_host_has_proc(g_vk_aliases[i].target) ? g_vk_gen_entries[j].fn : NULL;
             return NULL;
         }
     }
