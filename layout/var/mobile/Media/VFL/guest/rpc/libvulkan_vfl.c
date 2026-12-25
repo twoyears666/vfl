@@ -56,8 +56,6 @@ static void vfl_img_info_put(uint64_t, uint32_t, uint32_t);
 static void vfl_bind_put(uint64_t, uint64_t);
 static uint64_t vfl_img_mod_get(uint64_t);
 VkResult VKAPI vkGetImageDrmFormatModifierPropertiesEXT(VkDevice, VkImage, VkImageDrmFormatModifierPropertiesEXT *);
-VkResult VKAPI vkGetSemaphoreFdKHR(VkDevice, const VkSemaphoreGetFdInfoKHR *, int *);
-VkResult VKAPI vkImportSemaphoreFdKHR(VkDevice, const VkImportSemaphoreFdInfoKHR *);
 
 /* WSI 前向声明 */
 VkResult VKAPI vkCreateXlibSurfaceKHR(VkInstance, const VkXlibSurfaceCreateInfoKHR *, const void *, VkSurfaceKHR *);
@@ -896,8 +894,6 @@ static const VFLVkEntry g_instance_entries[] = {
     { "vkImportMemoryFdKHR",               VFL_VK_FN(vkImportMemoryFdKHR),               0 },
     { "vkGetMemoryFdKHR",                  VFL_VK_FN(vkGetMemoryFdKHR),                  0 },
     { "vkGetImageDrmFormatModifierPropertiesEXT", VFL_VK_FN(vkGetImageDrmFormatModifierPropertiesEXT), 0 },
-    { "vkGetSemaphoreFdKHR",               VFL_VK_FN(vkGetSemaphoreFdKHR),                0 },
-    { "vkImportSemaphoreFdKHR",            VFL_VK_FN(vkImportSemaphoreFdKHR),             0 },
 };
 
 static void *lookup(const VFLVkEntry *table, size_t count, const char *name) {
@@ -1156,26 +1152,6 @@ VkResult VKAPI vkImportMemoryFdKHR(VkDevice device,
                                    VkDeviceMemory *pMemory) {
     if (!pImportMemoryFdInfo) return VK_ERROR_OUT_OF_HOST_MEMORY;
     return vfl_extmem_import(device, pImportMemoryFdInfo->fd, pMemory);
-}
-
-/* MoltenVK 无 VK_KHR_external_semaphore_fd：用 eventfd 模拟 sync_file 句柄。
- * 语义上视为已 signal（Xorg/DRM 侧只用它做 fence 传递）。 */
-VkResult VKAPI vkGetSemaphoreFdKHR(VkDevice device,
-                                   const VkSemaphoreGetFdInfoKHR *pGetFdInfo,
-                                   int *pFd) {
-    (void)device; (void)pGetFdInfo;
-    if (!pFd) return VK_ERROR_OUT_OF_HOST_MEMORY;
-    int fd = (int)syscall(284 /* SYS_eventfd2 */, 1, 0x80000 /* EFD_CLOEXEC */);
-    if (fd < 0) return VK_ERROR_OUT_OF_HOST_MEMORY;
-    *pFd = fd;
-    return VK_SUCCESS;
-}
-
-VkResult VKAPI vkImportSemaphoreFdKHR(VkDevice device,
-                                      const VkImportSemaphoreFdInfoKHR *pImportSemaphoreFdInfo) {
-    (void)device;
-    if (!pImportSemaphoreFdInfo) return VK_ERROR_OUT_OF_HOST_MEMORY;
-    return VK_SUCCESS;
 }
 
 VkResult VKAPI vkGetImageDrmFormatModifierPropertiesEXT(

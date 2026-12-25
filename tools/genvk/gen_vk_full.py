@@ -722,6 +722,30 @@ def gen_host_cmd(cmd, structs, handles):
                         'VkQueue pQueue = (VkQueue)0;')
         L = s2.split('\n')
         L.append('    VFLVkMirrorPut(_pQueue_id, (uint64_t)pQueue);')
+    if name == 'vkGetSemaphoreFdKHR':
+        # MoltenVK 无 VK_KHR_external_semaphore_fd：用已写入字节的 pipe 模拟已 signal 的 sync_file
+        L = [l for l in L if not l.startswith('    void *_fn = VFLVkGenLookup') and
+             'VFLVkLogMissing("vkGetSemaphoreFdKHR")' not in l and
+             l != '    VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;']
+        idx = next(i for i, l in enumerate(L) if 'if ((int)_ret < 0) VFLVkLogError' in l)
+        L[idx:idx] = [
+            '    VkResult _ret = VK_ERROR_OUT_OF_HOST_MEMORY;',
+            '    int _fds[2];',
+            '    if (pipe(_fds) == 0) {',
+            '        char _b = 1; (void)!write(_fds[1], &_b, 1); close(_fds[1]);',
+            '        *pFd = _fds[0]; _ret = VK_SUCCESS;',
+            '    } else *pFd = -1;',
+        ]
+    if name == 'vkImportSemaphoreFdKHR':
+        L = [l for l in L if not l.startswith('    void *_fn = VFLVkGenLookup') and
+             'VFLVkLogMissing("vkImportSemaphoreFdKHR")' not in l and
+             l != '    VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;']
+        idx = next(i for i, l in enumerate(L) if 'if ((int)_ret < 0) VFLVkLogError' in l)
+        L[idx:idx] = [
+            '    VkResult _ret = VK_SUCCESS;',
+            '    if (pImportSemaphoreFdInfo.fd >= 0)',
+            '        close(pImportSemaphoreFdInfo.fd);',
+        ]
     if name == 'vkCreateGraphicsPipelines':
         diag = []
         diag.append('    if (vfl_hook_logf) {')
@@ -1057,6 +1081,7 @@ def main():
     # host dispatch
     hd = open(os.path.join(outdir, 'vk_gen_dispatch.c'), 'w')
     hd.write('/* Auto-generated Vulkan host dispatch - DO NOT EDIT */\n')
+    hd.write('#include <unistd.h>\n')
     hd.write('#include "vk_marshal.h"\n#include "vulkan_core.h"\n#include "vfl_rpc_protocol.h"\n#include "vk_gen_opcodes.h"\n#include "vk_gen_handles.h"\n')
     hd.write('#include "vk_gen_codec.c"\n')
     hd.write('extern void (*vfl_hook_logf)(const char *fmt, ...);\n\n')

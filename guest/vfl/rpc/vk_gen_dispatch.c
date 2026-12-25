@@ -1,4 +1,5 @@
 /* Auto-generated Vulkan host dispatch - DO NOT EDIT */
+#include <unistd.h>
 #include "vk_marshal.h"
 #include "vulkan_core.h"
 #include "vfl_rpc_protocol.h"
@@ -2096,9 +2097,12 @@ static void vfl_vk_disp_vkGetSemaphoreFdKHR(VflVkReader *r, VflVkWriter *w) {
     if (_pGetFdInfo_present) vfl_vk_unpack_VkSemaphoreGetFdInfoKHR(r, &pGetFdInfo);
     int _pFd_v; vfl_vk_r_bytes(r, &_pFd_v, (uint32_t)sizeof(_pFd_v));
     int *pFd = &_pFd_v;
-    void *_fn = VFLVkGenLookup("vkGetSemaphoreFdKHR");
-    VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkSemaphoreGetFdInfoKHR*, int*))_fn)(device, &pGetFdInfo, pFd); else VFLVkLogMissing("vkGetSemaphoreFdKHR");
+    VkResult _ret = VK_ERROR_OUT_OF_HOST_MEMORY;
+    int _fds[2];
+    if (pipe(_fds) == 0) {
+        char _b = 1; (void)!write(_fds[1], &_b, 1); close(_fds[1]);
+        *pFd = _fds[0]; _ret = VK_SUCCESS;
+    } else *pFd = -1;
     if ((int)_ret < 0) VFLVkLogError("vkGetSemaphoreFdKHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     if (pFd) vfl_vk_w_bytes(w, pFd, (uint32_t)sizeof(*pFd));
@@ -2109,9 +2113,9 @@ static void vfl_vk_disp_vkImportSemaphoreFdKHR(VflVkReader *r, VflVkWriter *w) {
     uint32_t _pImportSemaphoreFdInfo_present; vfl_vk_r_u32(r, &_pImportSemaphoreFdInfo_present);
     VkImportSemaphoreFdInfoKHR pImportSemaphoreFdInfo; memset(&pImportSemaphoreFdInfo, 0, sizeof(pImportSemaphoreFdInfo));
     if (_pImportSemaphoreFdInfo_present) vfl_vk_unpack_VkImportSemaphoreFdInfoKHR(r, &pImportSemaphoreFdInfo);
-    void *_fn = VFLVkGenLookup("vkImportSemaphoreFdKHR");
-    VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkImportSemaphoreFdInfoKHR*))_fn)(device, &pImportSemaphoreFdInfo); else VFLVkLogMissing("vkImportSemaphoreFdKHR");
+    VkResult _ret = VK_SUCCESS;
+    if (pImportSemaphoreFdInfo.fd >= 0)
+        close(pImportSemaphoreFdInfo.fd);
     if ((int)_ret < 0) VFLVkLogError("vkImportSemaphoreFdKHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
