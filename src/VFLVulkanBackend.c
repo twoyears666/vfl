@@ -1206,6 +1206,14 @@ int VFLVulkanCall(uint32_t opcode, const void *params, uint32_t plen,
         case VFL_VK_OP(VFL_VK_READ_PIXELS): return op_read_pixels(p, plen, result, rlen);
         case VFL_VK_OP(VFL_VK_MAP_MEMORY): return op_map_memory(p, plen, result, rlen);
         case VFL_VK_OP(VFL_VK_UNMAP_MEMORY): return op_unmap_memory(p, plen);
+        case VFL_VK_OP(VFL_VK_NOTE_EMULATED_SEM): {
+            if (plen < 8) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
+            uint64_t sid = rd64(p);
+            uint64_t host = mirror_get(sid, 0);
+            if (!host) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+            VFLVkNoteEmulatedImportSemaphore(host);
+            return 0;
+        }
         case VFL_VK_OP(VFL_VK_GEN_LOOKUP): {
             char name[256];
             if (plen == 0 || plen > sizeof(name)) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;

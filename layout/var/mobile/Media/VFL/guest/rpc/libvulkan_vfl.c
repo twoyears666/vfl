@@ -56,6 +56,9 @@ static void vfl_img_info_put(uint64_t, uint32_t, uint32_t);
 static void vfl_bind_put(uint64_t, uint64_t);
 static uint64_t vfl_img_mod_get(uint64_t);
 VkResult VKAPI vkGetImageDrmFormatModifierPropertiesEXT(VkDevice, VkImage, VkImageDrmFormatModifierPropertiesEXT *);
+/* 外部信号量 FD：guest 侧模拟（pipe 当 sync_file），不能用 host 的 fd 号 */
+VkResult VKAPI vkGetSemaphoreFdKHR(VkDevice, const VkSemaphoreGetFdInfoKHR *, int *);
+VkResult VKAPI vkImportSemaphoreFdKHR(VkDevice, const VkImportSemaphoreFdInfoKHR *);
 
 /* WSI 前向声明 */
 VkResult VKAPI vkCreateXlibSurfaceKHR(VkInstance, const VkXlibSurfaceCreateInfoKHR *, const void *, VkSurfaceKHR *);
@@ -919,6 +922,8 @@ static const VFLVkEntry g_instance_entries[] = {
     { "vkImportMemoryFdKHR",               VFL_VK_FN(vkImportMemoryFdKHR),               0 },
     { "vkGetMemoryFdKHR",                  VFL_VK_FN(vkGetMemoryFdKHR),                  0 },
     { "vkGetImageDrmFormatModifierPropertiesEXT", VFL_VK_FN(vkGetImageDrmFormatModifierPropertiesEXT), 0 },
+    { "vkGetSemaphoreFdKHR",               VFL_VK_FN(vkGetSemaphoreFdKHR),                0 },
+    { "vkImportSemaphoreFdKHR",            VFL_VK_FN(vkImportSemaphoreFdKHR),             0 },
 };
 
 /* 查询 host (MoltenVK) 是否实现指定函数：避免把不存在的扩展函数暴露给 zink。
@@ -927,12 +932,6 @@ static const VFLVkEntry g_instance_entries[] = {
  * 最终在 MoltenVK 内部崩溃。 */
 static int vfl_vk_host_has_proc(const char *name) {
     if (!name) return 0;
-    /* 这两个函数是我们自己在 host 侧模拟的（pipe 当 sync_file），
-     * MoltenVK 没有 VK_KHR_external_semaphore_fd，不能按 host 查询结果门控；
-     * zink 导出 dmabuf 时会无条件调用它们。 */
-    if (strcmp(name, "vkGetSemaphoreFdKHR") == 0 ||
-        strcmp(name, "vkImportSemaphoreFdKHR") == 0)
-        return 1;
     uint8_t buf[256];
     uint32_t len = (uint32_t)strlen(name) + 1;
     if (len > sizeof(buf)) return 0;
@@ -1205,6 +1204,30 @@ VkResult VKAPI vkGetImageDrmFormatModifierPropertiesEXT(
     if (!pProperties) return VK_ERROR_OUT_OF_HOST_MEMORY;
     pProperties->drmFormatModifier = vfl_img_mod_get((uint64_t)image);
     return VK_SUCCESS;
+}
+
+/* 模拟 sync_file：返回一个已可读的 pipe 读端（进程内有效 fd，guest 可安全 close） */
+VkResult VKAPI vkGetSemaphoreFdKHR(VkDevice device, const VkSemaphoreGetFdInfoKHR *pGetFdInfo, int *pFd) {
+    (void)device; (void)pGetFdInfo;
+    if (!pFd) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    int fds[2];
+    if (pipe(fds) != 0) { *pFd = -1; return VK_ERROR_OUT_OF_HOST_MEMORY; }
+    char b = 1;
+    (void)!write(fds[1], &b, 1);
+    close(fds[1]);
+    *pFd = fds[0];
+    return VK_SUCCESS;
+}
+
+VkResult VKAPI vkImportSemaphoreFdKHR(VkDevice device, const VkImportSemaphoreFdInfoKHR *pImport) {
+    (void)device;
+    if (!pImport) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    if (pImport->fd >= 0) close(pImport->fd);
+    /* 通知 host：这个信号量视为已 signal，vkQueueSubmit 跳过它的等待 */
+    uint8_t payload[8];
+    put_u64(payload, (uint64_t)pImport->semaphore);
+    int st = vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_NOTE_EMULATED_SEM), payload, 8, NULL, NULL);
+    return st == 0 ? VK_SUCCESS : VK_ERROR_OUT_OF_HOST_MEMORY;
 }
 
 VkResult VKAPI vkGetMemoryFdKHR(VkDevice device, const VkMemoryGetFdInfoKHR *pGetFdInfo, int *pFd) {

@@ -2086,32 +2086,6 @@ void vkGetPhysicalDeviceExternalSemaphoreProperties(VkPhysicalDevice physicalDev
     { uint32_t _present; vfl_vk_r_u32(&r, &_present); if (_present && pExternalSemaphoreProperties) vfl_vk_unpack_VkExternalSemaphoreProperties(&r, pExternalSemaphoreProperties); }
     (void)_ret;
 }
-VkResult vkGetSemaphoreFdKHR(VkDevice device, const VkSemaphoreGetFdInfoKHR* pGetFdInfo, int* pFd) {
-    uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
-    vfl_vk_w_u64(&w, (uint64_t)device);
-    vfl_vk_w_u32(&w, pGetFdInfo ? 1 : 0);
-    if (pGetFdInfo) vfl_vk_pack_VkSemaphoreGetFdInfoKHR(&w, pGetFdInfo);
-    { uint8_t _z[sizeof(*pFd)] = {0}; vfl_vk_w_bytes(&w, pFd ? (const void *)pFd : (const void *)_z, (uint32_t)sizeof(*pFd)); }
-    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
-    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkGetSemaphoreFdKHR, _buf, w.off, _res, &_rlen);
-    if (_st != 0) return (VkResult)_st;
-    VflVkReader r = { _res, 0, _rlen };
-    VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    if (pFd) vfl_vk_r_bytes(&r, pFd, (uint32_t)sizeof(*pFd));
-    return (VkResult)_ret;
-}
-VkResult vkImportSemaphoreFdKHR(VkDevice device, const VkImportSemaphoreFdInfoKHR* pImportSemaphoreFdInfo) {
-    uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
-    vfl_vk_w_u64(&w, (uint64_t)device);
-    vfl_vk_w_u32(&w, pImportSemaphoreFdInfo ? 1 : 0);
-    if (pImportSemaphoreFdInfo) vfl_vk_pack_VkImportSemaphoreFdInfoKHR(&w, pImportSemaphoreFdInfo);
-    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
-    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkImportSemaphoreFdKHR, _buf, w.off, _res, &_rlen);
-    if (_st != 0) return (VkResult)_st;
-    VflVkReader r = { _res, 0, _rlen };
-    VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    return (VkResult)_ret;
-}
 void vkGetPhysicalDeviceExternalFenceProperties(VkPhysicalDevice physicalDevice, const VkPhysicalDeviceExternalFenceInfo* pExternalFenceInfo, VkExternalFenceProperties* pExternalFenceProperties) {
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)physicalDevice);
@@ -5172,8 +5146,6 @@ const VFLVkGenEntry g_vk_gen_entries[] = {
     { "vkCmdPushDescriptorSet", (void *)vkCmdPushDescriptorSet },
     { "vkTrimCommandPool", (void *)vkTrimCommandPool },
     { "vkGetPhysicalDeviceExternalSemaphoreProperties", (void *)vkGetPhysicalDeviceExternalSemaphoreProperties },
-    { "vkGetSemaphoreFdKHR", (void *)vkGetSemaphoreFdKHR },
-    { "vkImportSemaphoreFdKHR", (void *)vkImportSemaphoreFdKHR },
     { "vkGetPhysicalDeviceExternalFenceProperties", (void *)vkGetPhysicalDeviceExternalFenceProperties },
     { "vkGetFenceFdKHR", (void *)vkGetFenceFdKHR },
     { "vkImportFenceFdKHR", (void *)vkImportFenceFdKHR },

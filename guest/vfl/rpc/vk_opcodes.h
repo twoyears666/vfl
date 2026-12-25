@@ -80,6 +80,7 @@ typedef enum VFLVkOpcode {
     VFL_VK_MAP_MEMORY                      = 0x0028,
     VFL_VK_UNMAP_MEMORY                    = 0x0029,
     VFL_VK_GEN_LOOKUP                      = 0x002A,   /* 查询 host 是否实现某 Vulkan 函数 */
+    VFL_VK_NOTE_EMULATED_SEM               = 0x002B,   /* 通知 host：该信号量已 signal（模拟导入） */
 
     /* ---- 0x0300: 虚拟 WSI（P1） ---- */
     VFL_VK_CREATE_SURFACE                  = 0x0300,

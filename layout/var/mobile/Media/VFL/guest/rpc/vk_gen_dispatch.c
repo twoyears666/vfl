@@ -2217,38 +2217,6 @@ static void vfl_vk_disp_vkGetPhysicalDeviceExternalSemaphoreProperties(VflVkRead
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 1); vfl_vk_pack_VkExternalSemaphoreProperties(w, &pExternalSemaphoreProperties);
 }
-static void vfl_vk_disp_vkGetSemaphoreFdKHR(VflVkReader *r, VflVkWriter *w) {
-    uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
-    VkDevice device = (VkDevice)VFLVkMirrorGet(_device_id);
-    uint32_t _pGetFdInfo_present; vfl_vk_r_u32(r, &_pGetFdInfo_present);
-    VkSemaphoreGetFdInfoKHR pGetFdInfo; memset(&pGetFdInfo, 0, sizeof(pGetFdInfo));
-    if (_pGetFdInfo_present) vfl_vk_unpack_VkSemaphoreGetFdInfoKHR(r, &pGetFdInfo);
-    int _pFd_v; vfl_vk_r_bytes(r, &_pFd_v, (uint32_t)sizeof(_pFd_v));
-    int *pFd = &_pFd_v;
-    VkResult _ret = VK_ERROR_OUT_OF_HOST_MEMORY;
-    int _fds[2];
-    if (pipe(_fds) == 0) {
-        char _b = 1; (void)!write(_fds[1], &_b, 1); close(_fds[1]);
-        *pFd = _fds[0]; _ret = VK_SUCCESS;
-    } else *pFd = -1;
-    if ((int)_ret < 0) VFLVkLogError("vkGetSemaphoreFdKHR", (int)_ret);
-    vfl_vk_w_u32(w, (uint32_t)_ret);
-    if (pFd) vfl_vk_w_bytes(w, pFd, (uint32_t)sizeof(*pFd));
-}
-static void vfl_vk_disp_vkImportSemaphoreFdKHR(VflVkReader *r, VflVkWriter *w) {
-    uint64_t _device_id; vfl_vk_r_u64(r, &_device_id);
-    VkDevice device = (VkDevice)VFLVkMirrorGet(_device_id);
-    uint32_t _pImportSemaphoreFdInfo_present; vfl_vk_r_u32(r, &_pImportSemaphoreFdInfo_present);
-    VkImportSemaphoreFdInfoKHR pImportSemaphoreFdInfo; memset(&pImportSemaphoreFdInfo, 0, sizeof(pImportSemaphoreFdInfo));
-    if (_pImportSemaphoreFdInfo_present) vfl_vk_unpack_VkImportSemaphoreFdInfoKHR(r, &pImportSemaphoreFdInfo);
-    VkResult _ret = VK_SUCCESS;
-    if (pImportSemaphoreFdInfo.fd >= 0)
-        close(pImportSemaphoreFdInfo.fd);
-    /* 模拟导入的 sync_file 视为已 signal：记录该信号量，提交时跳过等待 */
-    VFLVkNoteEmulatedImportSemaphore((uint64_t)pImportSemaphoreFdInfo.semaphore);
-    if ((int)_ret < 0) VFLVkLogError("vkImportSemaphoreFdKHR", (int)_ret);
-    vfl_vk_w_u32(w, (uint32_t)_ret);
-}
 static void vfl_vk_disp_vkGetPhysicalDeviceExternalFenceProperties(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
     VkPhysicalDevice physicalDevice = (VkPhysicalDevice)VFLVkMirrorGet(_physicalDevice_id);
@@ -5343,8 +5311,6 @@ const VFLVkGenDispFn g_vk_gen_dispatch[] = {
     vfl_vk_disp_vkCmdPushDescriptorSet,
     vfl_vk_disp_vkTrimCommandPool,
     vfl_vk_disp_vkGetPhysicalDeviceExternalSemaphoreProperties,
-    vfl_vk_disp_vkGetSemaphoreFdKHR,
-    vfl_vk_disp_vkImportSemaphoreFdKHR,
     vfl_vk_disp_vkGetPhysicalDeviceExternalFenceProperties,
     vfl_vk_disp_vkGetFenceFdKHR,
     vfl_vk_disp_vkImportFenceFdKHR,
