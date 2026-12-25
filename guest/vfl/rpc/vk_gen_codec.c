@@ -4027,7 +4027,7 @@ static void vfl_vk_pack_VkPipelineMultisampleStateCreateInfo(VflVkWriter *w, con
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    vfl_vk_w_u32(w, 0);
+    { vfl_vk_w_u32(w, s->pSampleMask ? 1 : 0); VkSampleMask _v = s->pSampleMask ? *s->pSampleMask : (VkSampleMask)0; vfl_vk_w_bytes(w, &_v, (uint32_t)sizeof(_v)); }
 }
 
 static void vfl_vk_unpack_VkPipelineMultisampleStateCreateInfo(VflVkReader *r, VkPipelineMultisampleStateCreateInfo *s) {
@@ -6698,8 +6698,8 @@ static void vfl_vk_pack_VkRenderingInputAttachmentIndexInfo(VflVkWriter *w, cons
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
     { uint32_t _n = s->pColorAttachmentInputIndices ? (uint32_t)(s->colorAttachmentCount) : 0; vfl_vk_w_u32(w, _n); if (_n) vfl_vk_w_bytes(w, s->pColorAttachmentInputIndices, _n * (uint32_t)sizeof(*s->pColorAttachmentInputIndices)); }
-    vfl_vk_w_u32(w, 0);
-    vfl_vk_w_u32(w, 0);
+    { vfl_vk_w_u32(w, s->pDepthInputAttachmentIndex ? 1 : 0); uint32_t _v = s->pDepthInputAttachmentIndex ? *s->pDepthInputAttachmentIndex : (uint32_t)0; vfl_vk_w_bytes(w, &_v, (uint32_t)sizeof(_v)); }
+    { vfl_vk_w_u32(w, s->pStencilInputAttachmentIndex ? 1 : 0); uint32_t _v = s->pStencilInputAttachmentIndex ? *s->pStencilInputAttachmentIndex : (uint32_t)0; vfl_vk_w_bytes(w, &_v, (uint32_t)sizeof(_v)); }
 }
 
 static void vfl_vk_unpack_VkRenderingInputAttachmentIndexInfo(VflVkReader *r, VkRenderingInputAttachmentIndexInfo *s) {
@@ -13421,7 +13421,7 @@ static void vfl_vk_pack_VkAccelerationStructureVersionInfoKHR(VflVkWriter *w, co
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    vfl_vk_w_u32(w, 0);
+    { vfl_vk_w_u32(w, s->pVersionData ? 1 : 0); uint8_t _v = s->pVersionData ? *s->pVersionData : (uint8_t)0; vfl_vk_w_bytes(w, &_v, (uint32_t)sizeof(_v)); }
 }
 
 static void vfl_vk_unpack_VkAccelerationStructureVersionInfoKHR(VflVkReader *r, VkAccelerationStructureVersionInfoKHR *s) {
@@ -15193,8 +15193,8 @@ static void vfl_vk_unpack_VkVideoDecodeH264InlineSessionParametersInfoKHR(VflVkR
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoH264SequenceParameterSet _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoH264SequenceParameterSet *_p = malloc(sizeof(StdVideoH264SequenceParameterSet)); *_p = _v; s->pStdSPS = _p; } else s->pStdSPS = NULL; }
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoH264PictureParameterSet _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoH264PictureParameterSet *_p = malloc(sizeof(StdVideoH264PictureParameterSet)); *_p = _v; s->pStdPPS = _p; } else s->pStdPPS = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdSPS = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdPPS = NULL; }
 }
 static void vfl_vk_pack_VkVideoDecodeH264PictureInfoKHR(VflVkWriter *w, const VkVideoDecodeH264PictureInfoKHR *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -15209,7 +15209,7 @@ static void vfl_vk_unpack_VkVideoDecodeH264PictureInfoKHR(VflVkReader *r, VkVide
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoDecodeH264PictureInfo _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoDecodeH264PictureInfo *_p = malloc(sizeof(StdVideoDecodeH264PictureInfo)); *_p = _v; s->pStdPictureInfo = _p; } else s->pStdPictureInfo = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdPictureInfo = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 65536) _n = 0; if (_n) { void *_p = malloc(_n * sizeof(*s->pSliceOffsets)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pSliceOffsets)); s->pSliceOffsets = _p; } else s->pSliceOffsets = NULL; }
 }
 static void vfl_vk_pack_VkVideoDecodeH264DpbSlotInfoKHR(VflVkWriter *w, const VkVideoDecodeH264DpbSlotInfoKHR *s) {
@@ -15224,7 +15224,7 @@ static void vfl_vk_unpack_VkVideoDecodeH264DpbSlotInfoKHR(VflVkReader *r, VkVide
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoDecodeH264ReferenceInfo _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoDecodeH264ReferenceInfo *_p = malloc(sizeof(StdVideoDecodeH264ReferenceInfo)); *_p = _v; s->pStdReferenceInfo = _p; } else s->pStdReferenceInfo = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdReferenceInfo = NULL; }
 }
 static void vfl_vk_pack_VkVideoDecodeH265ProfileInfoKHR(VflVkWriter *w, const VkVideoDecodeH265ProfileInfoKHR *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -15296,9 +15296,9 @@ static void vfl_vk_unpack_VkVideoDecodeH265InlineSessionParametersInfoKHR(VflVkR
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoH265VideoParameterSet _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoH265VideoParameterSet *_p = malloc(sizeof(StdVideoH265VideoParameterSet)); *_p = _v; s->pStdVPS = _p; } else s->pStdVPS = NULL; }
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoH265SequenceParameterSet _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoH265SequenceParameterSet *_p = malloc(sizeof(StdVideoH265SequenceParameterSet)); *_p = _v; s->pStdSPS = _p; } else s->pStdSPS = NULL; }
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoH265PictureParameterSet _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoH265PictureParameterSet *_p = malloc(sizeof(StdVideoH265PictureParameterSet)); *_p = _v; s->pStdPPS = _p; } else s->pStdPPS = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdVPS = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdSPS = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdPPS = NULL; }
 }
 static void vfl_vk_pack_VkVideoDecodeH265PictureInfoKHR(VflVkWriter *w, const VkVideoDecodeH265PictureInfoKHR *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -15313,7 +15313,7 @@ static void vfl_vk_unpack_VkVideoDecodeH265PictureInfoKHR(VflVkReader *r, VkVide
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoDecodeH265PictureInfo _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoDecodeH265PictureInfo *_p = malloc(sizeof(StdVideoDecodeH265PictureInfo)); *_p = _v; s->pStdPictureInfo = _p; } else s->pStdPictureInfo = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdPictureInfo = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 65536) _n = 0; if (_n) { void *_p = malloc(_n * sizeof(*s->pSliceSegmentOffsets)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pSliceSegmentOffsets)); s->pSliceSegmentOffsets = _p; } else s->pSliceSegmentOffsets = NULL; }
 }
 static void vfl_vk_pack_VkVideoDecodeH265DpbSlotInfoKHR(VflVkWriter *w, const VkVideoDecodeH265DpbSlotInfoKHR *s) {
@@ -15328,7 +15328,7 @@ static void vfl_vk_unpack_VkVideoDecodeH265DpbSlotInfoKHR(VflVkReader *r, VkVide
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoDecodeH265ReferenceInfo _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoDecodeH265ReferenceInfo *_p = malloc(sizeof(StdVideoDecodeH265ReferenceInfo)); *_p = _v; s->pStdReferenceInfo = _p; } else s->pStdReferenceInfo = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdReferenceInfo = NULL; }
 }
 static void vfl_vk_pack_VkPhysicalDeviceVideoDecodeVP9FeaturesKHR(VflVkWriter *w, const VkPhysicalDeviceVideoDecodeVP9FeaturesKHR *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -15378,7 +15378,7 @@ static void vfl_vk_unpack_VkVideoDecodeVP9PictureInfoKHR(VflVkReader *r, VkVideo
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoDecodeVP9PictureInfo _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoDecodeVP9PictureInfo *_p = malloc(sizeof(StdVideoDecodeVP9PictureInfo)); *_p = _v; s->pStdPictureInfo = _p; } else s->pStdPictureInfo = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdPictureInfo = NULL; }
 }
 static void vfl_vk_pack_VkVideoDecodeAV1ProfileInfoKHR(VflVkWriter *w, const VkVideoDecodeAV1ProfileInfoKHR *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -15416,7 +15416,7 @@ static void vfl_vk_unpack_VkVideoDecodeAV1SessionParametersCreateInfoKHR(VflVkRe
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoAV1SequenceHeader _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoAV1SequenceHeader *_p = malloc(sizeof(StdVideoAV1SequenceHeader)); *_p = _v; s->pStdSequenceHeader = _p; } else s->pStdSequenceHeader = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdSequenceHeader = NULL; }
 }
 static void vfl_vk_pack_VkVideoDecodeAV1InlineSessionParametersInfoKHR(VflVkWriter *w, const VkVideoDecodeAV1InlineSessionParametersInfoKHR *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -15430,7 +15430,7 @@ static void vfl_vk_unpack_VkVideoDecodeAV1InlineSessionParametersInfoKHR(VflVkRe
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoAV1SequenceHeader _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoAV1SequenceHeader *_p = malloc(sizeof(StdVideoAV1SequenceHeader)); *_p = _v; s->pStdSequenceHeader = _p; } else s->pStdSequenceHeader = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdSequenceHeader = NULL; }
 }
 static void vfl_vk_pack_VkVideoDecodeAV1PictureInfoKHR(VflVkWriter *w, const VkVideoDecodeAV1PictureInfoKHR *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -15446,7 +15446,7 @@ static void vfl_vk_unpack_VkVideoDecodeAV1PictureInfoKHR(VflVkReader *r, VkVideo
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoDecodeAV1PictureInfo _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoDecodeAV1PictureInfo *_p = malloc(sizeof(StdVideoDecodeAV1PictureInfo)); *_p = _v; s->pStdPictureInfo = _p; } else s->pStdPictureInfo = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdPictureInfo = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 65536) _n = 0; if (_n) { void *_p = malloc(_n * sizeof(*s->pTileOffsets)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pTileOffsets)); s->pTileOffsets = _p; } else s->pTileOffsets = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 65536) _n = 0; if (_n) { void *_p = malloc(_n * sizeof(*s->pTileSizes)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pTileSizes)); s->pTileSizes = _p; } else s->pTileSizes = NULL; }
 }
@@ -15462,7 +15462,7 @@ static void vfl_vk_unpack_VkVideoDecodeAV1DpbSlotInfoKHR(VflVkReader *r, VkVideo
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoDecodeAV1ReferenceInfo _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoDecodeAV1ReferenceInfo *_p = malloc(sizeof(StdVideoDecodeAV1ReferenceInfo)); *_p = _v; s->pStdReferenceInfo = _p; } else s->pStdReferenceInfo = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdReferenceInfo = NULL; }
 }
 static void vfl_vk_pack_VkVideoEncodeUsageInfoKHR(VflVkWriter *w, const VkVideoEncodeUsageInfoKHR *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -15749,7 +15749,7 @@ static void vfl_vk_unpack_VkVideoEncodeH264DpbSlotInfoKHR(VflVkReader *r, VkVide
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoEncodeH264ReferenceInfo _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoEncodeH264ReferenceInfo *_p = malloc(sizeof(StdVideoEncodeH264ReferenceInfo)); *_p = _v; s->pStdReferenceInfo = _p; } else s->pStdReferenceInfo = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdReferenceInfo = NULL; }
 }
 static void vfl_vk_pack_VkVideoEncodeH264PictureInfoKHR(VflVkWriter *w, const VkVideoEncodeH264PictureInfoKHR *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -15765,7 +15765,7 @@ static void vfl_vk_unpack_VkVideoEncodeH264PictureInfoKHR(VflVkReader *r, VkVide
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 4096) _n = 0; if (_n) { VkVideoEncodeH264NaluSliceInfoKHR *_p = calloc(_n, sizeof(VkVideoEncodeH264NaluSliceInfoKHR)); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_unpack_VkVideoEncodeH264NaluSliceInfoKHR(r, &_p[_i]); s->pNaluSliceEntries = _p; } else s->pNaluSliceEntries = NULL; }
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoEncodeH264PictureInfo _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoEncodeH264PictureInfo *_p = malloc(sizeof(StdVideoEncodeH264PictureInfo)); *_p = _v; s->pStdPictureInfo = _p; } else s->pStdPictureInfo = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdPictureInfo = NULL; }
 }
 static void vfl_vk_pack_VkVideoEncodeH264ProfileInfoKHR(VflVkWriter *w, const VkVideoEncodeH264ProfileInfoKHR *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -15791,7 +15791,7 @@ static void vfl_vk_unpack_VkVideoEncodeH264NaluSliceInfoKHR(VflVkReader *r, VkVi
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoEncodeH264SliceHeader _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoEncodeH264SliceHeader *_p = malloc(sizeof(StdVideoEncodeH264SliceHeader)); *_p = _v; s->pStdSliceHeader = _p; } else s->pStdSliceHeader = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdSliceHeader = NULL; }
 }
 static void vfl_vk_pack_VkVideoEncodeH264RateControlInfoKHR(VflVkWriter *w, const VkVideoEncodeH264RateControlInfoKHR *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -15949,7 +15949,7 @@ static void vfl_vk_unpack_VkVideoEncodeH265PictureInfoKHR(VflVkReader *r, VkVide
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 4096) _n = 0; if (_n) { VkVideoEncodeH265NaluSliceSegmentInfoKHR *_p = calloc(_n, sizeof(VkVideoEncodeH265NaluSliceSegmentInfoKHR)); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_unpack_VkVideoEncodeH265NaluSliceSegmentInfoKHR(r, &_p[_i]); s->pNaluSliceSegmentEntries = _p; } else s->pNaluSliceSegmentEntries = NULL; }
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoEncodeH265PictureInfo _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoEncodeH265PictureInfo *_p = malloc(sizeof(StdVideoEncodeH265PictureInfo)); *_p = _v; s->pStdPictureInfo = _p; } else s->pStdPictureInfo = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdPictureInfo = NULL; }
 }
 static void vfl_vk_pack_VkVideoEncodeH265NaluSliceSegmentInfoKHR(VflVkWriter *w, const VkVideoEncodeH265NaluSliceSegmentInfoKHR *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -15963,7 +15963,7 @@ static void vfl_vk_unpack_VkVideoEncodeH265NaluSliceSegmentInfoKHR(VflVkReader *
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoEncodeH265SliceSegmentHeader _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoEncodeH265SliceSegmentHeader *_p = malloc(sizeof(StdVideoEncodeH265SliceSegmentHeader)); *_p = _v; s->pStdSliceSegmentHeader = _p; } else s->pStdSliceSegmentHeader = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdSliceSegmentHeader = NULL; }
 }
 static void vfl_vk_pack_VkVideoEncodeH265RateControlInfoKHR(VflVkWriter *w, const VkVideoEncodeH265RateControlInfoKHR *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -16039,7 +16039,7 @@ static void vfl_vk_unpack_VkVideoEncodeH265DpbSlotInfoKHR(VflVkReader *r, VkVide
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoEncodeH265ReferenceInfo _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoEncodeH265ReferenceInfo *_p = malloc(sizeof(StdVideoEncodeH265ReferenceInfo)); *_p = _v; s->pStdReferenceInfo = _p; } else s->pStdReferenceInfo = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdReferenceInfo = NULL; }
 }
 static void vfl_vk_pack_VkVideoEncodeAV1CapabilitiesKHR(VflVkWriter *w, const VkVideoEncodeAV1CapabilitiesKHR *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -16103,8 +16103,8 @@ static void vfl_vk_unpack_VkVideoEncodeAV1SessionParametersCreateInfoKHR(VflVkRe
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoAV1SequenceHeader _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoAV1SequenceHeader *_p = malloc(sizeof(StdVideoAV1SequenceHeader)); *_p = _v; s->pStdSequenceHeader = _p; } else s->pStdSequenceHeader = NULL; }
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoEncodeAV1DecoderModelInfo _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoEncodeAV1DecoderModelInfo *_p = malloc(sizeof(StdVideoEncodeAV1DecoderModelInfo)); *_p = _v; s->pStdDecoderModelInfo = _p; } else s->pStdDecoderModelInfo = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdSequenceHeader = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdDecoderModelInfo = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 65536) _n = 0; if (_n) { void *_p = malloc(_n * sizeof(*s->pStdOperatingPoints)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pStdOperatingPoints)); s->pStdOperatingPoints = _p; } else s->pStdOperatingPoints = NULL; }
 }
 static void vfl_vk_pack_VkVideoEncodeAV1DpbSlotInfoKHR(VflVkWriter *w, const VkVideoEncodeAV1DpbSlotInfoKHR *s) {
@@ -16119,7 +16119,7 @@ static void vfl_vk_unpack_VkVideoEncodeAV1DpbSlotInfoKHR(VflVkReader *r, VkVideo
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoEncodeAV1ReferenceInfo _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoEncodeAV1ReferenceInfo *_p = malloc(sizeof(StdVideoEncodeAV1ReferenceInfo)); *_p = _v; s->pStdReferenceInfo = _p; } else s->pStdReferenceInfo = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdReferenceInfo = NULL; }
 }
 static void vfl_vk_pack_VkVideoEncodeAV1PictureInfoKHR(VflVkWriter *w, const VkVideoEncodeAV1PictureInfoKHR *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -16133,7 +16133,7 @@ static void vfl_vk_unpack_VkVideoEncodeAV1PictureInfoKHR(VflVkReader *r, VkVideo
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); StdVideoEncodeAV1PictureInfo _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { StdVideoEncodeAV1PictureInfo *_p = malloc(sizeof(StdVideoEncodeAV1PictureInfo)); *_p = _v; s->pStdPictureInfo = _p; } else s->pStdPictureInfo = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pStdPictureInfo = NULL; }
 }
 static void vfl_vk_pack_VkVideoEncodeAV1ProfileInfoKHR(VflVkWriter *w, const VkVideoEncodeAV1ProfileInfoKHR *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -17423,7 +17423,7 @@ static void vfl_vk_pack_VkMicromapVersionInfoEXT(VflVkWriter *w, const VkMicroma
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    vfl_vk_w_u32(w, 0);
+    { vfl_vk_w_u32(w, s->pVersionData ? 1 : 0); uint8_t _v = s->pVersionData ? *s->pVersionData : (uint8_t)0; vfl_vk_w_bytes(w, &_v, (uint32_t)sizeof(_v)); }
 }
 
 static void vfl_vk_unpack_VkMicromapVersionInfoEXT(VflVkReader *r, VkMicromapVersionInfoEXT *s) {
@@ -18820,7 +18820,7 @@ static void vfl_vk_unpack_VkBindMemoryStatus(VflVkReader *r, VkBindMemoryStatus 
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _present; vfl_vk_r_u32(r, &_present); VkResult _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); if (_present) { VkResult *_p = malloc(sizeof(VkResult)); *_p = _v; s->pResult = _p; } else s->pResult = NULL; }
+    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->pResult = NULL; }
 }
 static void vfl_vk_pack_VkPhysicalDeviceTileMemoryHeapFeaturesQCOM(VflVkWriter *w, const VkPhysicalDeviceTileMemoryHeapFeaturesQCOM *s) {
     uint8_t _sh[sizeof(*s)]; memcpy(_sh, s, sizeof(*s));
@@ -19752,7 +19752,7 @@ static void vfl_vk_pack_VkConvertCooperativeVectorMatrixInfoEXT(VflVkWriter *w, 
     { void *_null = NULL; memcpy(_sh + 8, &_null, 8); }
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
-    vfl_vk_w_u32(w, 0);
+    { vfl_vk_w_u32(w, s->pDstSize ? 1 : 0); size_t _v = s->pDstSize ? *s->pDstSize : (size_t)0; vfl_vk_w_bytes(w, &_v, (uint32_t)sizeof(_v)); }
 }
 
 static void vfl_vk_unpack_VkConvertCooperativeVectorMatrixInfoEXT(VflVkReader *r, VkConvertCooperativeVectorMatrixInfoEXT *s) {

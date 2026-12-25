@@ -229,8 +229,13 @@ def gen_struct_codec(name, members, structs, handles):
             L.append(f'    {{ vfl_vk_w_u32(w, s->{m["name"]} ? 1 : 0); '
                      f'if (s->{m["name"]}) vfl_vk_pack_{base}(w, s->{m["name"]}); }}')
         else:
-            # 未知指针（如 pAllocationCallbacks）：不传
-            L.append('    vfl_vk_w_u32(w, 0);')
+            # 单标量指针（如 pSampleMask）：present + 标量值；与 unpack 严格对称
+            if base in ('uint8_t','uint16_t','uint32_t','uint64_t','int8_t','int16_t','int32_t','int64_t','float','size_t','VkSampleMask','VkBool32','VkDeviceSize'):
+                L.append(f'    {{ vfl_vk_w_u32(w, s->{m["name"]} ? 1 : 0); '
+                         f'{base} _v = s->{m["name"]} ? *s->{m["name"]} : ({base})0; '
+                         f'vfl_vk_w_bytes(w, &_v, (uint32_t)sizeof(_v)); }}')
+            else:
+                L.append('    vfl_vk_w_u32(w, 0);')
     L.append('}')
     L.append('')
     L.append(f'static void vfl_vk_unpack_{name}(VflVkReader *r, {name} *s) {{')
@@ -288,7 +293,7 @@ def gen_struct_codec(name, members, structs, handles):
                      f'if (_p) {{ {base} *_s = calloc(1, sizeof({base})); vfl_vk_unpack_{base}(r, _s); '
                      f's->{m["name"]} = _s; }} else s->{m["name"]} = NULL; }}')
         else:
-            if base not in structs and base not in handles and base != 'void' and not base.startswith('PFN_'):
+            if base in ('uint8_t','uint16_t','uint32_t','uint64_t','int8_t','int16_t','int32_t','int64_t','float','size_t','VkSampleMask','VkBool32','VkDeviceSize'):
                 L.append(f'    {{ uint32_t _present; vfl_vk_r_u32(r, &_present); '
                          f'{base} _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); '
                          f'if (_present) {{ {base} *_p = malloc(sizeof({base})); *_p = _v; s->{m["name"]} = _p; }} '
