@@ -109,7 +109,7 @@ typedef struct VFLVkMirror {
     uint32_t type;
     uint64_t host;
 } VFLVkMirror;
-#define MIRROR_CAP 4096
+#define MIRROR_CAP 65536
 static VFLVkMirror g_mirror[MIRROR_CAP];
 
 static int mirror_put(uint64_t id, uint32_t type, uint64_t host) {
@@ -147,6 +147,8 @@ static void mirror_del(uint64_t id) {
         if (g_mirror[i].id == id) memset(&g_mirror[i], 0, sizeof(g_mirror[i]));
     pthread_mutex_unlock(&g_lock);
 }
+
+void VFLVkMirrorDel(uint64_t id) { mirror_del(id); }
 
 /* 生成代码用的镜像查询 / 函数查找 */
 /* 渲染错误日志：缺失函数只记一次，错误码每次都记 */
@@ -455,6 +457,11 @@ static int op_enum_physical_devices(const uint8_t *p, uint32_t n) {
     uint64_t inst_id = rd64(p);
     VkInstance inst = (VkInstance)mirror_get(inst_id, 0);
     if (!inst) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+    uint64_t guest_pd = rd64(p + 16);
+    /* 多个 guest 客户端共享同一个 host physical device：否则每个客户端
+     * 拿到不同 handle，而 backend 的 g_physical/g_device 是全局的。 */
+    if (g_physical != VK_NULL_HANDLE)
+        return mirror_put(guest_pd, VFL_VK_HANDLE_PHYSICAL_DEV, (uint64_t)g_physical);
     uint32_t count = 0;
     VkResult r = p_vkEnumeratePhysicalDevices(inst, &count, NULL);
     if (r != VK_SUCCESS || count == 0) return VFL_VK_STATUS_ERROR_DEVICE_LOST;
@@ -463,7 +470,6 @@ static int op_enum_physical_devices(const uint8_t *p, uint32_t n) {
     r = p_vkEnumeratePhysicalDevices(inst, &count, devs);
     if (r != VK_SUCCESS) return VFL_VK_STATUS_ERROR_DEVICE_LOST;
     g_physical = devs[0];
-    uint64_t guest_pd = rd64(p + 16);
     return mirror_put(guest_pd, VFL_VK_HANDLE_PHYSICAL_DEV, (uint64_t)g_physical);
 }
 
@@ -525,6 +531,10 @@ static int op_enum_device_extensions(const uint8_t *p, uint32_t n,
     *rlen = off;
     return 0;
 }
+
+/* 共享 host device 已启用的扩展（多客户端复用同一 device） */
+static char g_enabled_exts[64][64];
+static uint32_t g_enabled_ext_n = 0;
 
 static int op_create_device(const uint8_t *p, uint32_t n) {
     if (n < 24 || !p_vkCreateDevice) return VFL_VK_STATUS_NOT_IMPLEMENTED;
@@ -589,6 +599,22 @@ static int op_create_device(const uint8_t *p, uint32_t n) {
         if (pnlen > 0 && off + pnlen <= n)
             pnext = VFLVkUnpackPnextFromBuf(p + off, pnlen);
     }
+    /* 多个 guest 客户端（Xorg/plasmod/kwin/应用）共享同一个 host device：
+     * 全局 g_device 只有一个，若每次创建新 device 会互相覆盖，旧客户端的
+     * 手写 op（mapMemory 等）就会用错 device。这里复用已有 device。 */
+    if (g_device != VK_NULL_HANDLE) {
+        uint32_t missing = 0;
+        for (uint32_t i = 0; i < nFiltered; ++i) {
+            int found = 0;
+            for (uint32_t j = 0; j < g_enabled_ext_n; ++j)
+                if (strcmp(g_enabled_exts[j], filtered[i]) == 0) { found = 1; break; }
+            if (!found) ++missing;
+        }
+        if (missing && vfl_hook_logf)
+            vfl_hook_logf("[VFL VK] createDevice: reuse shared device, %u ext(s) not enabled", missing);
+        for (uint32_t i = 0; i < extCount; ++i) free((void *)exts[i]);
+        return mirror_put(dev_id, VFL_VK_HANDLE_DEVICE, (uint64_t)g_device);
+    }
     VkDeviceCreateInfo info;
     memset(&info, 0, sizeof(info));
     info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
@@ -610,6 +636,11 @@ static int op_create_device(const uint8_t *p, uint32_t n) {
     for (uint32_t i = 0; i < extCount; ++i) free((void *)exts[i]);
     if (r != VK_SUCCESS) return VFL_VK_STATUS_ERROR_INITIALIZATION_FAILED;
     g_device = dev;
+    g_enabled_ext_n = 0;
+    for (uint32_t i = 0; i < nFiltered && g_enabled_ext_n < 64; ++i) {
+        strlcpy(g_enabled_exts[g_enabled_ext_n], filtered[i], sizeof(g_enabled_exts[0]));
+        ++g_enabled_ext_n;
+    }
     load_device_procs();
     return mirror_put(dev_id, VFL_VK_HANDLE_DEVICE, (uint64_t)dev);
 }

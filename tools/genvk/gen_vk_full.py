@@ -838,6 +838,11 @@ def gen_host_cmd(cmd, structs, handles):
         L[idx:idx] = diag
     if name == 'vkCreateDescriptorUpdateTemplate':
         L.append('    if ((int)_ret >= 0) VFLVkRecordDescriptorTemplate(_pDescriptorUpdateTemplate_id, &pCreateInfo);')
+    # 销毁/释放对象时回收镜像表项（否则多客户端长时间运行后表满，新句柄映射失败）
+    if name.startswith('vkDestroy') or name in ('vkFreeMemory', 'vkFreeDescriptorSets'):
+        for p in params:
+            if kind_of(p, structs, handles) == 'handle' and p['name'] != 'device' and not p['const']:
+                L.append(f'    if ((int)_ret >= 0) VFLVkMirrorDel(_{p["name"]}_id);')
     if name in ('vkUpdateDescriptorSetWithTemplate', 'vkCmdPushDescriptorSetWithTemplate'):
         for _i, _l in enumerate(L):
             if 'void *_fn = VFLVkGenLookup' in _l:
@@ -1213,6 +1218,7 @@ def main():
     hd.write('void VFLVkLogError(const char *name, int result);\n')
     hd.write('void VFLVkPatchDrmProps(void *pNext);\n')
     hd.write('void VFLVkMirrorPut(uint64_t id, uint64_t host);\n')
+    hd.write('void VFLVkMirrorDel(uint64_t id);\n')
     hd.write('void VFLVkNoteEmulatedImportSemaphore(uint64_t hostSemaphore);\n')
     hd.write('static uint64_t VFLVkCodecHandle(uint64_t id) { return VFLVkMirrorGet(id); }\n\n')
     hd.write('/* 反序列化 guest 传来的 pNext 链（返回堆上结构体链） */\n')
