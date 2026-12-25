@@ -1,4 +1,5 @@
 /* Auto-generated Vulkan guest stubs - DO NOT EDIT */
+#include <stdio.h>
 #include "vk_marshal.h"
 #include "vulkan_core.h"
 #include "vfl_rpc_protocol.h"
@@ -675,6 +676,7 @@ VkResult vkCreateGraphicsPipelines(VkDevice device, VkPipelineCache pipelineCach
     for (uint32_t _i = 0; _i < _pPipelines_n; ++_i) vfl_vk_handle_alloc(VFL_VK_HT_VkPipeline, 0, &_pPipelines_ids[_i]);
     vfl_vk_w_u32(&w, _pPipelines_n);
     for (uint32_t _i = 0; _i < _pPipelines_n; ++_i) vfl_vk_w_u64(&w, _pPipelines_ids[_i]);
+    fprintf(stderr, "[VFLG] gp write off=%u count=%u\n", w.off, createInfoCount);
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkCreateGraphicsPipelines, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (VkResult)_st;

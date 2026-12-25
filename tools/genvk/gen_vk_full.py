@@ -552,6 +552,8 @@ def gen_guest_cmd(cmd, structs, handles, handle_type):
         L.append('    void *_saved_pnext = pImageFormatProperties ? pImageFormatProperties->pNext : NULL;')
     if ext_fmtprops:
         L.append('    void *_saved_pnext = pFormatProperties ? pFormatProperties->pNext : NULL;')
+    if name == 'vkCreateGraphicsPipelines':
+        L.append('    fprintf(stderr, "[VFLG] gp write off=%u count=%u\\n", w.off, createInfoCount);')
     L.append('    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);')
     L.append(f'    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_{name}, _buf, w.off, _res, &_rlen);')
     L.append('    if (_st != 0) return ' + ('(VkResult)_st;' if ret != 'void' else '(void)_st;'))
@@ -694,6 +696,9 @@ def gen_host_cmd(cmd, structs, handles):
             le = len_expr(p, params)
             if le and le != 'STR':
                 callargs.append(p['name'])
+            elif p['base'] == 'VkAllocationCallbacks':
+                # 调用方没传 pAllocator 时必须传 NULL（不能传全零结构体）
+                callargs.append(f'(_' + p['name'] + f'_present ? &{p["name"]} : NULL)')
             else:
                 callargs.append(f'&{p["name"]}')
         else:
@@ -1056,6 +1061,7 @@ def main():
     # guest stubs
     gs = open(os.path.join(outdir, 'vk_gen_stubs.c'), 'w')
     gs.write('/* Auto-generated Vulkan guest stubs - DO NOT EDIT */\n')
+    gs.write('#include <stdio.h>\n')
     gs.write('#include "vk_marshal.h"\n#include "vulkan_core.h"\n#include "vfl_rpc_protocol.h"\n#include "vfl_vk_rpc_client.h"\n#include "vk_handle_map.h"\n#include "vk_gen_opcodes.h"\n#include "vk_gen_handles.h"\n')
     gs.write('int vfl_vk_gen_call(uint32_t opcode, const void *params, uint32_t plen, void *result, uint32_t *rlen) {\n')
     gs.write('    return vfl_vk_rpc_call(opcode, params, plen, result, rlen);\n}\n')

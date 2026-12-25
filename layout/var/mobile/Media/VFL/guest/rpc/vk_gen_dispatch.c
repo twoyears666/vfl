@@ -268,7 +268,7 @@ static void vfl_vk_disp_vkCreateSemaphore(VflVkReader *r, VflVkWriter *w) {
     VkSemaphore pSemaphore = (VkSemaphore)0;
     void *_fn = VFLVkGenLookup("vkCreateSemaphore");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkSemaphoreCreateInfo*, const VkAllocationCallbacks*, VkSemaphore*))_fn)(device, &pCreateInfo, &pAllocator, &pSemaphore); else VFLVkLogMissing("vkCreateSemaphore");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkSemaphoreCreateInfo*, const VkAllocationCallbacks*, VkSemaphore*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pSemaphore); else VFLVkLogMissing("vkCreateSemaphore");
     if ((int)_ret < 0) VFLVkLogError("vkCreateSemaphore", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pSemaphore_id, (uint64_t)pSemaphore);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -284,7 +284,7 @@ static void vfl_vk_disp_vkDestroySemaphore(VflVkReader *r, VflVkWriter *w) {
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroySemaphore");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkSemaphore, const VkAllocationCallbacks*))_fn)(device, semaphore, &pAllocator); else VFLVkLogMissing("vkDestroySemaphore");
+    if (_fn) ((void(*)(VkDevice, VkSemaphore, const VkAllocationCallbacks*))_fn)(device, semaphore, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroySemaphore");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkCreateEvent(VflVkReader *r, VflVkWriter *w) {
@@ -300,7 +300,7 @@ static void vfl_vk_disp_vkCreateEvent(VflVkReader *r, VflVkWriter *w) {
     VkEvent pEvent = (VkEvent)0;
     void *_fn = VFLVkGenLookup("vkCreateEvent");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkEventCreateInfo*, const VkAllocationCallbacks*, VkEvent*))_fn)(device, &pCreateInfo, &pAllocator, &pEvent); else VFLVkLogMissing("vkCreateEvent");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkEventCreateInfo*, const VkAllocationCallbacks*, VkEvent*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pEvent); else VFLVkLogMissing("vkCreateEvent");
     if ((int)_ret < 0) VFLVkLogError("vkCreateEvent", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pEvent_id, (uint64_t)pEvent);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -316,7 +316,7 @@ static void vfl_vk_disp_vkDestroyEvent(VflVkReader *r, VflVkWriter *w) {
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroyEvent");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkEvent, const VkAllocationCallbacks*))_fn)(device, event, &pAllocator); else VFLVkLogMissing("vkDestroyEvent");
+    if (_fn) ((void(*)(VkDevice, VkEvent, const VkAllocationCallbacks*))_fn)(device, event, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyEvent");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkGetEventStatus(VflVkReader *r, VflVkWriter *w) {
@@ -365,7 +365,7 @@ static void vfl_vk_disp_vkCreateQueryPool(VflVkReader *r, VflVkWriter *w) {
     VkQueryPool pQueryPool = (VkQueryPool)0;
     void *_fn = VFLVkGenLookup("vkCreateQueryPool");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkQueryPoolCreateInfo*, const VkAllocationCallbacks*, VkQueryPool*))_fn)(device, &pCreateInfo, &pAllocator, &pQueryPool); else VFLVkLogMissing("vkCreateQueryPool");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkQueryPoolCreateInfo*, const VkAllocationCallbacks*, VkQueryPool*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pQueryPool); else VFLVkLogMissing("vkCreateQueryPool");
     if ((int)_ret < 0) VFLVkLogError("vkCreateQueryPool", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pQueryPool_id, (uint64_t)pQueryPool);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -381,7 +381,7 @@ static void vfl_vk_disp_vkDestroyQueryPool(VflVkReader *r, VflVkWriter *w) {
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroyQueryPool");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkQueryPool, const VkAllocationCallbacks*))_fn)(device, queryPool, &pAllocator); else VFLVkLogMissing("vkDestroyQueryPool");
+    if (_fn) ((void(*)(VkDevice, VkQueryPool, const VkAllocationCallbacks*))_fn)(device, queryPool, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyQueryPool");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkGetQueryPoolResults(VflVkReader *r, VflVkWriter *w) {
@@ -427,7 +427,7 @@ static void vfl_vk_disp_vkCreateBuffer(VflVkReader *r, VflVkWriter *w) {
     VkBuffer pBuffer = (VkBuffer)0;
     void *_fn = VFLVkGenLookup("vkCreateBuffer");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkBufferCreateInfo*, const VkAllocationCallbacks*, VkBuffer*))_fn)(device, &pCreateInfo, &pAllocator, &pBuffer); else VFLVkLogMissing("vkCreateBuffer");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkBufferCreateInfo*, const VkAllocationCallbacks*, VkBuffer*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pBuffer); else VFLVkLogMissing("vkCreateBuffer");
     if ((int)_ret < 0) VFLVkLogError("vkCreateBuffer", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pBuffer_id, (uint64_t)pBuffer);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -443,7 +443,7 @@ static void vfl_vk_disp_vkDestroyBuffer(VflVkReader *r, VflVkWriter *w) {
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroyBuffer");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkBuffer, const VkAllocationCallbacks*))_fn)(device, buffer, &pAllocator); else VFLVkLogMissing("vkDestroyBuffer");
+    if (_fn) ((void(*)(VkDevice, VkBuffer, const VkAllocationCallbacks*))_fn)(device, buffer, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyBuffer");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkCreateBufferView(VflVkReader *r, VflVkWriter *w) {
@@ -459,7 +459,7 @@ static void vfl_vk_disp_vkCreateBufferView(VflVkReader *r, VflVkWriter *w) {
     VkBufferView pView = (VkBufferView)0;
     void *_fn = VFLVkGenLookup("vkCreateBufferView");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkBufferViewCreateInfo*, const VkAllocationCallbacks*, VkBufferView*))_fn)(device, &pCreateInfo, &pAllocator, &pView); else VFLVkLogMissing("vkCreateBufferView");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkBufferViewCreateInfo*, const VkAllocationCallbacks*, VkBufferView*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pView); else VFLVkLogMissing("vkCreateBufferView");
     if ((int)_ret < 0) VFLVkLogError("vkCreateBufferView", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pView_id, (uint64_t)pView);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -475,7 +475,7 @@ static void vfl_vk_disp_vkDestroyBufferView(VflVkReader *r, VflVkWriter *w) {
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroyBufferView");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkBufferView, const VkAllocationCallbacks*))_fn)(device, bufferView, &pAllocator); else VFLVkLogMissing("vkDestroyBufferView");
+    if (_fn) ((void(*)(VkDevice, VkBufferView, const VkAllocationCallbacks*))_fn)(device, bufferView, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyBufferView");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkGetImageSubresourceLayout(VflVkReader *r, VflVkWriter *w) {
@@ -508,7 +508,7 @@ static void vfl_vk_disp_vkCreateImageView(VflVkReader *r, VflVkWriter *w) {
     VkImageView pView = (VkImageView)0;
     void *_fn = VFLVkGenLookup("vkCreateImageView");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkImageViewCreateInfo*, const VkAllocationCallbacks*, VkImageView*))_fn)(device, &pCreateInfo, &pAllocator, &pView); else VFLVkLogMissing("vkCreateImageView");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkImageViewCreateInfo*, const VkAllocationCallbacks*, VkImageView*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pView); else VFLVkLogMissing("vkCreateImageView");
     if ((int)_ret < 0) VFLVkLogError("vkCreateImageView", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pView_id, (uint64_t)pView);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -524,7 +524,7 @@ static void vfl_vk_disp_vkDestroyImageView(VflVkReader *r, VflVkWriter *w) {
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroyImageView");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkImageView, const VkAllocationCallbacks*))_fn)(device, imageView, &pAllocator); else VFLVkLogMissing("vkDestroyImageView");
+    if (_fn) ((void(*)(VkDevice, VkImageView, const VkAllocationCallbacks*))_fn)(device, imageView, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyImageView");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkCreateShaderModule(VflVkReader *r, VflVkWriter *w) {
@@ -540,7 +540,7 @@ static void vfl_vk_disp_vkCreateShaderModule(VflVkReader *r, VflVkWriter *w) {
     VkShaderModule pShaderModule = (VkShaderModule)0;
     void *_fn = VFLVkGenLookup("vkCreateShaderModule");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkShaderModuleCreateInfo*, const VkAllocationCallbacks*, VkShaderModule*))_fn)(device, &pCreateInfo, &pAllocator, &pShaderModule); else VFLVkLogMissing("vkCreateShaderModule");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkShaderModuleCreateInfo*, const VkAllocationCallbacks*, VkShaderModule*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pShaderModule); else VFLVkLogMissing("vkCreateShaderModule");
     if ((int)_ret < 0) VFLVkLogError("vkCreateShaderModule", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pShaderModule_id, (uint64_t)pShaderModule);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -556,7 +556,7 @@ static void vfl_vk_disp_vkDestroyShaderModule(VflVkReader *r, VflVkWriter *w) {
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroyShaderModule");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkShaderModule, const VkAllocationCallbacks*))_fn)(device, shaderModule, &pAllocator); else VFLVkLogMissing("vkDestroyShaderModule");
+    if (_fn) ((void(*)(VkDevice, VkShaderModule, const VkAllocationCallbacks*))_fn)(device, shaderModule, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyShaderModule");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkCreatePipelineCache(VflVkReader *r, VflVkWriter *w) {
@@ -572,7 +572,7 @@ static void vfl_vk_disp_vkCreatePipelineCache(VflVkReader *r, VflVkWriter *w) {
     VkPipelineCache pPipelineCache = (VkPipelineCache)0;
     void *_fn = VFLVkGenLookup("vkCreatePipelineCache");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkPipelineCacheCreateInfo*, const VkAllocationCallbacks*, VkPipelineCache*))_fn)(device, &pCreateInfo, &pAllocator, &pPipelineCache); else VFLVkLogMissing("vkCreatePipelineCache");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkPipelineCacheCreateInfo*, const VkAllocationCallbacks*, VkPipelineCache*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pPipelineCache); else VFLVkLogMissing("vkCreatePipelineCache");
     if ((int)_ret < 0) VFLVkLogError("vkCreatePipelineCache", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pPipelineCache_id, (uint64_t)pPipelineCache);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -588,7 +588,7 @@ static void vfl_vk_disp_vkDestroyPipelineCache(VflVkReader *r, VflVkWriter *w) {
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroyPipelineCache");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkPipelineCache, const VkAllocationCallbacks*))_fn)(device, pipelineCache, &pAllocator); else VFLVkLogMissing("vkDestroyPipelineCache");
+    if (_fn) ((void(*)(VkDevice, VkPipelineCache, const VkAllocationCallbacks*))_fn)(device, pipelineCache, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyPipelineCache");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkGetPipelineCacheData(VflVkReader *r, VflVkWriter *w) {
@@ -637,7 +637,7 @@ static void vfl_vk_disp_vkCreatePipelineBinariesKHR(VflVkReader *r, VflVkWriter 
     if (_pBinaries_present) vfl_vk_unpack_VkPipelineBinaryHandlesInfoKHR(r, &pBinaries);
     void *_fn = VFLVkGenLookup("vkCreatePipelineBinariesKHR");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkPipelineBinaryCreateInfoKHR*, const VkAllocationCallbacks*, VkPipelineBinaryHandlesInfoKHR*))_fn)(device, &pCreateInfo, &pAllocator, &pBinaries); else VFLVkLogMissing("vkCreatePipelineBinariesKHR");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkPipelineBinaryCreateInfoKHR*, const VkAllocationCallbacks*, VkPipelineBinaryHandlesInfoKHR*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pBinaries); else VFLVkLogMissing("vkCreatePipelineBinariesKHR");
     if ((int)_ret < 0) VFLVkLogError("vkCreatePipelineBinariesKHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 1); vfl_vk_pack_VkPipelineBinaryHandlesInfoKHR(w, &pBinaries);
@@ -652,7 +652,7 @@ static void vfl_vk_disp_vkDestroyPipelineBinaryKHR(VflVkReader *r, VflVkWriter *
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroyPipelineBinaryKHR");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkPipelineBinaryKHR, const VkAllocationCallbacks*))_fn)(device, pipelineBinary, &pAllocator); else VFLVkLogMissing("vkDestroyPipelineBinaryKHR");
+    if (_fn) ((void(*)(VkDevice, VkPipelineBinaryKHR, const VkAllocationCallbacks*))_fn)(device, pipelineBinary, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyPipelineBinaryKHR");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkGetPipelineKeyKHR(VflVkReader *r, VflVkWriter *w) {
@@ -703,7 +703,7 @@ static void vfl_vk_disp_vkReleaseCapturedPipelineDataKHR(VflVkReader *r, VflVkWr
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkReleaseCapturedPipelineDataKHR");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkReleaseCapturedPipelineDataInfoKHR*, const VkAllocationCallbacks*))_fn)(device, &pInfo, &pAllocator); else VFLVkLogMissing("vkReleaseCapturedPipelineDataKHR");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkReleaseCapturedPipelineDataInfoKHR*, const VkAllocationCallbacks*))_fn)(device, &pInfo, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkReleaseCapturedPipelineDataKHR");
     if ((int)_ret < 0) VFLVkLogError("vkReleaseCapturedPipelineDataKHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
@@ -745,7 +745,7 @@ static void vfl_vk_disp_vkCreateGraphicsPipelines(VflVkReader *r, VflVkWriter *w
     }
     void *_fn = VFLVkGenLookup("vkCreateGraphicsPipelines");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, VkPipelineCache, uint32_t, const VkGraphicsPipelineCreateInfo*, const VkAllocationCallbacks*, VkPipeline*))_fn)(device, pipelineCache, createInfoCount, pCreateInfos, &pAllocator, _pPipelines_arr); else VFLVkLogMissing("vkCreateGraphicsPipelines");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, VkPipelineCache, uint32_t, const VkGraphicsPipelineCreateInfo*, const VkAllocationCallbacks*, VkPipeline*))_fn)(device, pipelineCache, createInfoCount, pCreateInfos, (_pAllocator_present ? &pAllocator : NULL), _pPipelines_arr); else VFLVkLogMissing("vkCreateGraphicsPipelines");
     if ((int)_ret < 0) VFLVkLogError("vkCreateGraphicsPipelines", (int)_ret);
     if ((int)_ret >= 0) for (uint32_t _i = 0; _i < _pPipelines_n; ++_i) VFLVkMirrorPut(_pPipelines_ids[_i], (uint64_t)_pPipelines_arr[_i]);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -770,7 +770,7 @@ static void vfl_vk_disp_vkCreateComputePipelines(VflVkReader *r, VflVkWriter *w)
     for (uint32_t _i = 0; _i < _pPipelines_n; ++_i) { vfl_vk_r_u64(r, &_pPipelines_ids[_i]); _pPipelines_arr[_i] = (VkPipeline)VFLVkMirrorGet(_pPipelines_ids[_i]); }
     void *_fn = VFLVkGenLookup("vkCreateComputePipelines");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, VkPipelineCache, uint32_t, const VkComputePipelineCreateInfo*, const VkAllocationCallbacks*, VkPipeline*))_fn)(device, pipelineCache, createInfoCount, pCreateInfos, &pAllocator, _pPipelines_arr); else VFLVkLogMissing("vkCreateComputePipelines");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, VkPipelineCache, uint32_t, const VkComputePipelineCreateInfo*, const VkAllocationCallbacks*, VkPipeline*))_fn)(device, pipelineCache, createInfoCount, pCreateInfos, (_pAllocator_present ? &pAllocator : NULL), _pPipelines_arr); else VFLVkLogMissing("vkCreateComputePipelines");
     if ((int)_ret < 0) VFLVkLogError("vkCreateComputePipelines", (int)_ret);
     if ((int)_ret >= 0) for (uint32_t _i = 0; _i < _pPipelines_n; ++_i) VFLVkMirrorPut(_pPipelines_ids[_i], (uint64_t)_pPipelines_arr[_i]);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -786,7 +786,7 @@ static void vfl_vk_disp_vkDestroyPipeline(VflVkReader *r, VflVkWriter *w) {
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroyPipeline");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkPipeline, const VkAllocationCallbacks*))_fn)(device, pipeline, &pAllocator); else VFLVkLogMissing("vkDestroyPipeline");
+    if (_fn) ((void(*)(VkDevice, VkPipeline, const VkAllocationCallbacks*))_fn)(device, pipeline, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyPipeline");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkCreatePipelineLayout(VflVkReader *r, VflVkWriter *w) {
@@ -802,7 +802,7 @@ static void vfl_vk_disp_vkCreatePipelineLayout(VflVkReader *r, VflVkWriter *w) {
     VkPipelineLayout pPipelineLayout = (VkPipelineLayout)0;
     void *_fn = VFLVkGenLookup("vkCreatePipelineLayout");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkPipelineLayoutCreateInfo*, const VkAllocationCallbacks*, VkPipelineLayout*))_fn)(device, &pCreateInfo, &pAllocator, &pPipelineLayout); else VFLVkLogMissing("vkCreatePipelineLayout");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkPipelineLayoutCreateInfo*, const VkAllocationCallbacks*, VkPipelineLayout*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pPipelineLayout); else VFLVkLogMissing("vkCreatePipelineLayout");
     if ((int)_ret < 0) VFLVkLogError("vkCreatePipelineLayout", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pPipelineLayout_id, (uint64_t)pPipelineLayout);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -818,7 +818,7 @@ static void vfl_vk_disp_vkDestroyPipelineLayout(VflVkReader *r, VflVkWriter *w) 
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroyPipelineLayout");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkPipelineLayout, const VkAllocationCallbacks*))_fn)(device, pipelineLayout, &pAllocator); else VFLVkLogMissing("vkDestroyPipelineLayout");
+    if (_fn) ((void(*)(VkDevice, VkPipelineLayout, const VkAllocationCallbacks*))_fn)(device, pipelineLayout, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyPipelineLayout");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkCreateSampler(VflVkReader *r, VflVkWriter *w) {
@@ -834,7 +834,7 @@ static void vfl_vk_disp_vkCreateSampler(VflVkReader *r, VflVkWriter *w) {
     VkSampler pSampler = (VkSampler)0;
     void *_fn = VFLVkGenLookup("vkCreateSampler");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkSamplerCreateInfo*, const VkAllocationCallbacks*, VkSampler*))_fn)(device, &pCreateInfo, &pAllocator, &pSampler); else VFLVkLogMissing("vkCreateSampler");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkSamplerCreateInfo*, const VkAllocationCallbacks*, VkSampler*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pSampler); else VFLVkLogMissing("vkCreateSampler");
     if ((int)_ret < 0) VFLVkLogError("vkCreateSampler", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pSampler_id, (uint64_t)pSampler);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -850,7 +850,7 @@ static void vfl_vk_disp_vkDestroySampler(VflVkReader *r, VflVkWriter *w) {
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroySampler");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkSampler, const VkAllocationCallbacks*))_fn)(device, sampler, &pAllocator); else VFLVkLogMissing("vkDestroySampler");
+    if (_fn) ((void(*)(VkDevice, VkSampler, const VkAllocationCallbacks*))_fn)(device, sampler, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroySampler");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkCreateDescriptorSetLayout(VflVkReader *r, VflVkWriter *w) {
@@ -866,7 +866,7 @@ static void vfl_vk_disp_vkCreateDescriptorSetLayout(VflVkReader *r, VflVkWriter 
     VkDescriptorSetLayout pSetLayout = (VkDescriptorSetLayout)0;
     void *_fn = VFLVkGenLookup("vkCreateDescriptorSetLayout");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkDescriptorSetLayoutCreateInfo*, const VkAllocationCallbacks*, VkDescriptorSetLayout*))_fn)(device, &pCreateInfo, &pAllocator, &pSetLayout); else VFLVkLogMissing("vkCreateDescriptorSetLayout");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkDescriptorSetLayoutCreateInfo*, const VkAllocationCallbacks*, VkDescriptorSetLayout*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pSetLayout); else VFLVkLogMissing("vkCreateDescriptorSetLayout");
     if ((int)_ret < 0) VFLVkLogError("vkCreateDescriptorSetLayout", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pSetLayout_id, (uint64_t)pSetLayout);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -882,7 +882,7 @@ static void vfl_vk_disp_vkDestroyDescriptorSetLayout(VflVkReader *r, VflVkWriter
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroyDescriptorSetLayout");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkDescriptorSetLayout, const VkAllocationCallbacks*))_fn)(device, descriptorSetLayout, &pAllocator); else VFLVkLogMissing("vkDestroyDescriptorSetLayout");
+    if (_fn) ((void(*)(VkDevice, VkDescriptorSetLayout, const VkAllocationCallbacks*))_fn)(device, descriptorSetLayout, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyDescriptorSetLayout");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkCreateDescriptorPool(VflVkReader *r, VflVkWriter *w) {
@@ -898,7 +898,7 @@ static void vfl_vk_disp_vkCreateDescriptorPool(VflVkReader *r, VflVkWriter *w) {
     VkDescriptorPool pDescriptorPool = (VkDescriptorPool)0;
     void *_fn = VFLVkGenLookup("vkCreateDescriptorPool");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkDescriptorPoolCreateInfo*, const VkAllocationCallbacks*, VkDescriptorPool*))_fn)(device, &pCreateInfo, &pAllocator, &pDescriptorPool); else VFLVkLogMissing("vkCreateDescriptorPool");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkDescriptorPoolCreateInfo*, const VkAllocationCallbacks*, VkDescriptorPool*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pDescriptorPool); else VFLVkLogMissing("vkCreateDescriptorPool");
     if ((int)_ret < 0) VFLVkLogError("vkCreateDescriptorPool", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pDescriptorPool_id, (uint64_t)pDescriptorPool);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -914,7 +914,7 @@ static void vfl_vk_disp_vkDestroyDescriptorPool(VflVkReader *r, VflVkWriter *w) 
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroyDescriptorPool");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkDescriptorPool, const VkAllocationCallbacks*))_fn)(device, descriptorPool, &pAllocator); else VFLVkLogMissing("vkDestroyDescriptorPool");
+    if (_fn) ((void(*)(VkDevice, VkDescriptorPool, const VkAllocationCallbacks*))_fn)(device, descriptorPool, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyDescriptorPool");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkResetDescriptorPool(VflVkReader *r, VflVkWriter *w) {
@@ -994,7 +994,7 @@ static void vfl_vk_disp_vkCreateFramebuffer(VflVkReader *r, VflVkWriter *w) {
     VkFramebuffer pFramebuffer = (VkFramebuffer)0;
     void *_fn = VFLVkGenLookup("vkCreateFramebuffer");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkFramebufferCreateInfo*, const VkAllocationCallbacks*, VkFramebuffer*))_fn)(device, &pCreateInfo, &pAllocator, &pFramebuffer); else VFLVkLogMissing("vkCreateFramebuffer");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkFramebufferCreateInfo*, const VkAllocationCallbacks*, VkFramebuffer*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pFramebuffer); else VFLVkLogMissing("vkCreateFramebuffer");
     if ((int)_ret < 0) VFLVkLogError("vkCreateFramebuffer", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pFramebuffer_id, (uint64_t)pFramebuffer);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -1010,7 +1010,7 @@ static void vfl_vk_disp_vkDestroyFramebuffer(VflVkReader *r, VflVkWriter *w) {
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroyFramebuffer");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkFramebuffer, const VkAllocationCallbacks*))_fn)(device, framebuffer, &pAllocator); else VFLVkLogMissing("vkDestroyFramebuffer");
+    if (_fn) ((void(*)(VkDevice, VkFramebuffer, const VkAllocationCallbacks*))_fn)(device, framebuffer, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyFramebuffer");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkCreateRenderPass(VflVkReader *r, VflVkWriter *w) {
@@ -1026,7 +1026,7 @@ static void vfl_vk_disp_vkCreateRenderPass(VflVkReader *r, VflVkWriter *w) {
     VkRenderPass pRenderPass = (VkRenderPass)0;
     void *_fn = VFLVkGenLookup("vkCreateRenderPass");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkRenderPassCreateInfo*, const VkAllocationCallbacks*, VkRenderPass*))_fn)(device, &pCreateInfo, &pAllocator, &pRenderPass); else VFLVkLogMissing("vkCreateRenderPass");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkRenderPassCreateInfo*, const VkAllocationCallbacks*, VkRenderPass*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pRenderPass); else VFLVkLogMissing("vkCreateRenderPass");
     if ((int)_ret < 0) VFLVkLogError("vkCreateRenderPass", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pRenderPass_id, (uint64_t)pRenderPass);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -1042,7 +1042,7 @@ static void vfl_vk_disp_vkDestroyRenderPass(VflVkReader *r, VflVkWriter *w) {
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroyRenderPass");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkRenderPass, const VkAllocationCallbacks*))_fn)(device, renderPass, &pAllocator); else VFLVkLogMissing("vkDestroyRenderPass");
+    if (_fn) ((void(*)(VkDevice, VkRenderPass, const VkAllocationCallbacks*))_fn)(device, renderPass, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyRenderPass");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkGetRenderAreaGranularity(VflVkReader *r, VflVkWriter *w) {
@@ -1087,7 +1087,7 @@ static void vfl_vk_disp_vkCreateCommandPool(VflVkReader *r, VflVkWriter *w) {
     VkCommandPool pCommandPool = (VkCommandPool)0;
     void *_fn = VFLVkGenLookup("vkCreateCommandPool");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkCommandPoolCreateInfo*, const VkAllocationCallbacks*, VkCommandPool*))_fn)(device, &pCreateInfo, &pAllocator, &pCommandPool); else VFLVkLogMissing("vkCreateCommandPool");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkCommandPoolCreateInfo*, const VkAllocationCallbacks*, VkCommandPool*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pCommandPool); else VFLVkLogMissing("vkCreateCommandPool");
     if ((int)_ret < 0) VFLVkLogError("vkCreateCommandPool", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pCommandPool_id, (uint64_t)pCommandPool);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -1869,7 +1869,7 @@ static void vfl_vk_disp_vkCreateDisplayModeKHR(VflVkReader *r, VflVkWriter *w) {
     VkDisplayModeKHR pMode = (VkDisplayModeKHR)0;
     void *_fn = VFLVkGenLookup("vkCreateDisplayModeKHR");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkPhysicalDevice, VkDisplayKHR, const VkDisplayModeCreateInfoKHR*, const VkAllocationCallbacks*, VkDisplayModeKHR*))_fn)(physicalDevice, display, &pCreateInfo, &pAllocator, &pMode); else VFLVkLogMissing("vkCreateDisplayModeKHR");
+    if (_fn) _ret = ((VkResult(*)(VkPhysicalDevice, VkDisplayKHR, const VkDisplayModeCreateInfoKHR*, const VkAllocationCallbacks*, VkDisplayModeKHR*))_fn)(physicalDevice, display, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pMode); else VFLVkLogMissing("vkCreateDisplayModeKHR");
     if ((int)_ret < 0) VFLVkLogError("vkCreateDisplayModeKHR", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pMode_id, (uint64_t)pMode);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -1904,7 +1904,7 @@ static void vfl_vk_disp_vkCreateDisplayPlaneSurfaceKHR(VflVkReader *r, VflVkWrit
     VkSurfaceKHR pSurface = (VkSurfaceKHR)0;
     void *_fn = VFLVkGenLookup("vkCreateDisplayPlaneSurfaceKHR");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkInstance, const VkDisplaySurfaceCreateInfoKHR*, const VkAllocationCallbacks*, VkSurfaceKHR*))_fn)(instance, &pCreateInfo, &pAllocator, &pSurface); else VFLVkLogMissing("vkCreateDisplayPlaneSurfaceKHR");
+    if (_fn) _ret = ((VkResult(*)(VkInstance, const VkDisplaySurfaceCreateInfoKHR*, const VkAllocationCallbacks*, VkSurfaceKHR*))_fn)(instance, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pSurface); else VFLVkLogMissing("vkCreateDisplayPlaneSurfaceKHR");
     if ((int)_ret < 0) VFLVkLogError("vkCreateDisplayPlaneSurfaceKHR", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pSurface_id, (uint64_t)pSurface);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -1927,7 +1927,7 @@ static void vfl_vk_disp_vkCreateSharedSwapchainsKHR(VflVkReader *r, VflVkWriter 
     for (uint32_t _i = 0; _i < _pSwapchains_n; ++_i) { vfl_vk_r_u64(r, &_pSwapchains_ids[_i]); _pSwapchains_arr[_i] = (VkSwapchainKHR)VFLVkMirrorGet(_pSwapchains_ids[_i]); }
     void *_fn = VFLVkGenLookup("vkCreateSharedSwapchainsKHR");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, uint32_t, const VkSwapchainCreateInfoKHR*, const VkAllocationCallbacks*, VkSwapchainKHR*))_fn)(device, swapchainCount, pCreateInfos, &pAllocator, _pSwapchains_arr); else VFLVkLogMissing("vkCreateSharedSwapchainsKHR");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, uint32_t, const VkSwapchainCreateInfoKHR*, const VkAllocationCallbacks*, VkSwapchainKHR*))_fn)(device, swapchainCount, pCreateInfos, (_pAllocator_present ? &pAllocator : NULL), _pSwapchains_arr); else VFLVkLogMissing("vkCreateSharedSwapchainsKHR");
     if ((int)_ret < 0) VFLVkLogError("vkCreateSharedSwapchainsKHR", (int)_ret);
     if ((int)_ret >= 0) for (uint32_t _i = 0; _i < _pSwapchains_n; ++_i) VFLVkMirrorPut(_pSwapchains_ids[_i], (uint64_t)_pSwapchains_arr[_i]);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -2320,7 +2320,7 @@ static void vfl_vk_disp_vkCreateDescriptorUpdateTemplate(VflVkReader *r, VflVkWr
     VkDescriptorUpdateTemplate pDescriptorUpdateTemplate = (VkDescriptorUpdateTemplate)0;
     void *_fn = VFLVkGenLookup("vkCreateDescriptorUpdateTemplate");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkDescriptorUpdateTemplateCreateInfo*, const VkAllocationCallbacks*, VkDescriptorUpdateTemplate*))_fn)(device, &pCreateInfo, &pAllocator, &pDescriptorUpdateTemplate); else VFLVkLogMissing("vkCreateDescriptorUpdateTemplate");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkDescriptorUpdateTemplateCreateInfo*, const VkAllocationCallbacks*, VkDescriptorUpdateTemplate*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pDescriptorUpdateTemplate); else VFLVkLogMissing("vkCreateDescriptorUpdateTemplate");
     if ((int)_ret < 0) VFLVkLogError("vkCreateDescriptorUpdateTemplate", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pDescriptorUpdateTemplate_id, (uint64_t)pDescriptorUpdateTemplate);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -2336,7 +2336,7 @@ static void vfl_vk_disp_vkDestroyDescriptorUpdateTemplate(VflVkReader *r, VflVkW
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroyDescriptorUpdateTemplate");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkDescriptorUpdateTemplate, const VkAllocationCallbacks*))_fn)(device, descriptorUpdateTemplate, &pAllocator); else VFLVkLogMissing("vkDestroyDescriptorUpdateTemplate");
+    if (_fn) ((void(*)(VkDevice, VkDescriptorUpdateTemplate, const VkAllocationCallbacks*))_fn)(device, descriptorUpdateTemplate, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyDescriptorUpdateTemplate");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkUpdateDescriptorSetWithTemplate(VflVkReader *r, VflVkWriter *w) {
@@ -2625,7 +2625,7 @@ static void vfl_vk_disp_vkCreateSamplerYcbcrConversion(VflVkReader *r, VflVkWrit
     VkSamplerYcbcrConversion pYcbcrConversion = (VkSamplerYcbcrConversion)0;
     void *_fn = VFLVkGenLookup("vkCreateSamplerYcbcrConversion");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkSamplerYcbcrConversionCreateInfo*, const VkAllocationCallbacks*, VkSamplerYcbcrConversion*))_fn)(device, &pCreateInfo, &pAllocator, &pYcbcrConversion); else VFLVkLogMissing("vkCreateSamplerYcbcrConversion");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkSamplerYcbcrConversionCreateInfo*, const VkAllocationCallbacks*, VkSamplerYcbcrConversion*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pYcbcrConversion); else VFLVkLogMissing("vkCreateSamplerYcbcrConversion");
     if ((int)_ret < 0) VFLVkLogError("vkCreateSamplerYcbcrConversion", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pYcbcrConversion_id, (uint64_t)pYcbcrConversion);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -2641,7 +2641,7 @@ static void vfl_vk_disp_vkDestroySamplerYcbcrConversion(VflVkReader *r, VflVkWri
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroySamplerYcbcrConversion");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkSamplerYcbcrConversion, const VkAllocationCallbacks*))_fn)(device, ycbcrConversion, &pAllocator); else VFLVkLogMissing("vkDestroySamplerYcbcrConversion");
+    if (_fn) ((void(*)(VkDevice, VkSamplerYcbcrConversion, const VkAllocationCallbacks*))_fn)(device, ycbcrConversion, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroySamplerYcbcrConversion");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkGetDeviceQueue2(VflVkReader *r, VflVkWriter *w) {
@@ -2740,7 +2740,7 @@ static void vfl_vk_disp_vkCreateRenderPass2(VflVkReader *r, VflVkWriter *w) {
     VkRenderPass pRenderPass = (VkRenderPass)0;
     void *_fn = VFLVkGenLookup("vkCreateRenderPass2");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkRenderPassCreateInfo2*, const VkAllocationCallbacks*, VkRenderPass*))_fn)(device, &pCreateInfo, &pAllocator, &pRenderPass); else VFLVkLogMissing("vkCreateRenderPass2");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkRenderPassCreateInfo2*, const VkAllocationCallbacks*, VkRenderPass*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pRenderPass); else VFLVkLogMissing("vkCreateRenderPass2");
     if ((int)_ret < 0) VFLVkLogError("vkCreateRenderPass2", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pRenderPass_id, (uint64_t)pRenderPass);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -3143,7 +3143,7 @@ static void vfl_vk_disp_vkCreateDeferredOperationKHR(VflVkReader *r, VflVkWriter
     VkDeferredOperationKHR pDeferredOperation = (VkDeferredOperationKHR)0;
     void *_fn = VFLVkGenLookup("vkCreateDeferredOperationKHR");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkAllocationCallbacks*, VkDeferredOperationKHR*))_fn)(device, &pAllocator, &pDeferredOperation); else VFLVkLogMissing("vkCreateDeferredOperationKHR");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkAllocationCallbacks*, VkDeferredOperationKHR*))_fn)(device, (_pAllocator_present ? &pAllocator : NULL), &pDeferredOperation); else VFLVkLogMissing("vkCreateDeferredOperationKHR");
     if ((int)_ret < 0) VFLVkLogError("vkCreateDeferredOperationKHR", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pDeferredOperation_id, (uint64_t)pDeferredOperation);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -3159,7 +3159,7 @@ static void vfl_vk_disp_vkDestroyDeferredOperationKHR(VflVkReader *r, VflVkWrite
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroyDeferredOperationKHR");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkDeferredOperationKHR, const VkAllocationCallbacks*))_fn)(device, operation, &pAllocator); else VFLVkLogMissing("vkDestroyDeferredOperationKHR");
+    if (_fn) ((void(*)(VkDevice, VkDeferredOperationKHR, const VkAllocationCallbacks*))_fn)(device, operation, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyDeferredOperationKHR");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkGetDeferredOperationMaxConcurrencyKHR(VflVkReader *r, VflVkWriter *w) {
@@ -3706,7 +3706,7 @@ static void vfl_vk_disp_vkCreatePrivateDataSlot(VflVkReader *r, VflVkWriter *w) 
     VkPrivateDataSlot pPrivateDataSlot = (VkPrivateDataSlot)0;
     void *_fn = VFLVkGenLookup("vkCreatePrivateDataSlot");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkPrivateDataSlotCreateInfo*, const VkAllocationCallbacks*, VkPrivateDataSlot*))_fn)(device, &pCreateInfo, &pAllocator, &pPrivateDataSlot); else VFLVkLogMissing("vkCreatePrivateDataSlot");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkPrivateDataSlotCreateInfo*, const VkAllocationCallbacks*, VkPrivateDataSlot*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pPrivateDataSlot); else VFLVkLogMissing("vkCreatePrivateDataSlot");
     if ((int)_ret < 0) VFLVkLogError("vkCreatePrivateDataSlot", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pPrivateDataSlot_id, (uint64_t)pPrivateDataSlot);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -3722,7 +3722,7 @@ static void vfl_vk_disp_vkDestroyPrivateDataSlot(VflVkReader *r, VflVkWriter *w)
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroyPrivateDataSlot");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkPrivateDataSlot, const VkAllocationCallbacks*))_fn)(device, privateDataSlot, &pAllocator); else VFLVkLogMissing("vkDestroyPrivateDataSlot");
+    if (_fn) ((void(*)(VkDevice, VkPrivateDataSlot, const VkAllocationCallbacks*))_fn)(device, privateDataSlot, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyPrivateDataSlot");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkSetPrivateData(VflVkReader *r, VflVkWriter *w) {
@@ -4093,7 +4093,7 @@ static void vfl_vk_disp_vkCreateVideoSessionKHR(VflVkReader *r, VflVkWriter *w) 
     VkVideoSessionKHR pVideoSession = (VkVideoSessionKHR)0;
     void *_fn = VFLVkGenLookup("vkCreateVideoSessionKHR");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkVideoSessionCreateInfoKHR*, const VkAllocationCallbacks*, VkVideoSessionKHR*))_fn)(device, &pCreateInfo, &pAllocator, &pVideoSession); else VFLVkLogMissing("vkCreateVideoSessionKHR");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkVideoSessionCreateInfoKHR*, const VkAllocationCallbacks*, VkVideoSessionKHR*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pVideoSession); else VFLVkLogMissing("vkCreateVideoSessionKHR");
     if ((int)_ret < 0) VFLVkLogError("vkCreateVideoSessionKHR", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pVideoSession_id, (uint64_t)pVideoSession);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -4109,7 +4109,7 @@ static void vfl_vk_disp_vkDestroyVideoSessionKHR(VflVkReader *r, VflVkWriter *w)
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroyVideoSessionKHR");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkVideoSessionKHR, const VkAllocationCallbacks*))_fn)(device, videoSession, &pAllocator); else VFLVkLogMissing("vkDestroyVideoSessionKHR");
+    if (_fn) ((void(*)(VkDevice, VkVideoSessionKHR, const VkAllocationCallbacks*))_fn)(device, videoSession, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyVideoSessionKHR");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkCreateVideoSessionParametersKHR(VflVkReader *r, VflVkWriter *w) {
@@ -4125,7 +4125,7 @@ static void vfl_vk_disp_vkCreateVideoSessionParametersKHR(VflVkReader *r, VflVkW
     VkVideoSessionParametersKHR pVideoSessionParameters = (VkVideoSessionParametersKHR)0;
     void *_fn = VFLVkGenLookup("vkCreateVideoSessionParametersKHR");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkVideoSessionParametersCreateInfoKHR*, const VkAllocationCallbacks*, VkVideoSessionParametersKHR*))_fn)(device, &pCreateInfo, &pAllocator, &pVideoSessionParameters); else VFLVkLogMissing("vkCreateVideoSessionParametersKHR");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkVideoSessionParametersCreateInfoKHR*, const VkAllocationCallbacks*, VkVideoSessionParametersKHR*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pVideoSessionParameters); else VFLVkLogMissing("vkCreateVideoSessionParametersKHR");
     if ((int)_ret < 0) VFLVkLogError("vkCreateVideoSessionParametersKHR", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pVideoSessionParameters_id, (uint64_t)pVideoSessionParameters);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -4176,7 +4176,7 @@ static void vfl_vk_disp_vkDestroyVideoSessionParametersKHR(VflVkReader *r, VflVk
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroyVideoSessionParametersKHR");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkVideoSessionParametersKHR, const VkAllocationCallbacks*))_fn)(device, videoSessionParameters, &pAllocator); else VFLVkLogMissing("vkDestroyVideoSessionParametersKHR");
+    if (_fn) ((void(*)(VkDevice, VkVideoSessionParametersKHR, const VkAllocationCallbacks*))_fn)(device, videoSessionParameters, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyVideoSessionParametersKHR");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkGetVideoSessionMemoryRequirementsKHR(VflVkReader *r, VflVkWriter *w) {
@@ -4612,7 +4612,7 @@ static void vfl_vk_disp_vkCreateShadersEXT(VflVkReader *r, VflVkWriter *w) {
     for (uint32_t _i = 0; _i < _pShaders_n; ++_i) { vfl_vk_r_u64(r, &_pShaders_ids[_i]); _pShaders_arr[_i] = (VkShaderEXT)VFLVkMirrorGet(_pShaders_ids[_i]); }
     void *_fn = VFLVkGenLookup("vkCreateShadersEXT");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, uint32_t, const VkShaderCreateInfoEXT*, const VkAllocationCallbacks*, VkShaderEXT*))_fn)(device, createInfoCount, pCreateInfos, &pAllocator, _pShaders_arr); else VFLVkLogMissing("vkCreateShadersEXT");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, uint32_t, const VkShaderCreateInfoEXT*, const VkAllocationCallbacks*, VkShaderEXT*))_fn)(device, createInfoCount, pCreateInfos, (_pAllocator_present ? &pAllocator : NULL), _pShaders_arr); else VFLVkLogMissing("vkCreateShadersEXT");
     if ((int)_ret < 0) VFLVkLogError("vkCreateShadersEXT", (int)_ret);
     if ((int)_ret >= 0) for (uint32_t _i = 0; _i < _pShaders_n; ++_i) VFLVkMirrorPut(_pShaders_ids[_i], (uint64_t)_pShaders_arr[_i]);
     vfl_vk_w_u32(w, (uint32_t)_ret);
@@ -4628,7 +4628,7 @@ static void vfl_vk_disp_vkDestroyShaderEXT(VflVkReader *r, VflVkWriter *w) {
     if (_pAllocator_present) vfl_vk_unpack_VkAllocationCallbacks(r, &pAllocator);
     void *_fn = VFLVkGenLookup("vkDestroyShaderEXT");
     VkResult _ret = VK_SUCCESS;
-    if (_fn) ((void(*)(VkDevice, VkShaderEXT, const VkAllocationCallbacks*))_fn)(device, shader, &pAllocator); else VFLVkLogMissing("vkDestroyShaderEXT");
+    if (_fn) ((void(*)(VkDevice, VkShaderEXT, const VkAllocationCallbacks*))_fn)(device, shader, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyShaderEXT");
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkGetShaderBinaryDataEXT(VflVkReader *r, VflVkWriter *w) {
@@ -5053,7 +5053,7 @@ static void vfl_vk_disp_vkCreateAccelerationStructure2KHR(VflVkReader *r, VflVkW
     VkAccelerationStructureKHR pAccelerationStructure = (VkAccelerationStructureKHR)0;
     void *_fn = VFLVkGenLookup("vkCreateAccelerationStructure2KHR");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkAccelerationStructureCreateInfo2KHR*, const VkAllocationCallbacks*, VkAccelerationStructureKHR*))_fn)(device, &pCreateInfo, &pAllocator, &pAccelerationStructure); else VFLVkLogMissing("vkCreateAccelerationStructure2KHR");
+    if (_fn) _ret = ((VkResult(*)(VkDevice, const VkAccelerationStructureCreateInfo2KHR*, const VkAllocationCallbacks*, VkAccelerationStructureKHR*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pAccelerationStructure); else VFLVkLogMissing("vkCreateAccelerationStructure2KHR");
     if ((int)_ret < 0) VFLVkLogError("vkCreateAccelerationStructure2KHR", (int)_ret);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pAccelerationStructure_id, (uint64_t)pAccelerationStructure);
     vfl_vk_w_u32(w, (uint32_t)_ret);
