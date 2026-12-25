@@ -84,7 +84,14 @@ def collect(root):
         if cat == 'handle':
             handles.add(name)
         elif cat == 'struct':
-            structs[name] = [parse_decl(m) for m in ty.findall('member')]
+            # vk.xml 对部分成员按 api 声明了多份（如 VkGraphicsPipelineCreateInfo.pStages
+            # 同时有 vulkan,vulkanbase 与 vulkansc 两条），按名字去重，避免序列化两次
+            members = [parse_decl(m) for m in ty.findall('member')]
+            seen_m = set(); uniq_m = []
+            for m in members:
+                if m['name'] not in seen_m:
+                    seen_m.add(m['name']); uniq_m.append(m)
+            structs[name] = uniq_m
         elif cat == 'union':
             unions[name] = [parse_decl(m) for m in ty.findall('member')]
     return structs, unions, handles

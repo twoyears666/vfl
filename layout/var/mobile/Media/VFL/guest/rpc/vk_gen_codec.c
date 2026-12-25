@@ -3915,7 +3915,6 @@ static void vfl_vk_pack_VkPipelineShaderStageCreateInfo(VflVkWriter *w, const Vk
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
     { uint32_t _n = s->pName ? (uint32_t)strlen((const char*)s->pName) + 1 : 0; vfl_vk_w_u32(w, _n); if (_n) vfl_vk_w_bytes(w, s->pName, _n); }
-    { uint32_t _n = s->pName ? (uint32_t)strlen((const char*)s->pName) + 1 : 0; vfl_vk_w_u32(w, _n); if (_n) vfl_vk_w_bytes(w, s->pName, _n); }
     { vfl_vk_w_u32(w, s->pSpecializationInfo ? 1 : 0); if (s->pSpecializationInfo) vfl_vk_pack_VkSpecializationInfo(w, s->pSpecializationInfo); }
 }
 
@@ -3924,7 +3923,6 @@ static void vfl_vk_unpack_VkPipelineShaderStageCreateInfo(VflVkReader *r, VkPipe
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->module = (VkShaderModule)VFLVkCodecHandle((uint64_t)s->module);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { char *_p = malloc(_n); vfl_vk_r_bytes(r, _p, _n); s->pName = _p; } else s->pName = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n) { char *_p = malloc(_n); vfl_vk_r_bytes(r, _p, _n); s->pName = _p; } else s->pName = NULL; }
     { uint32_t _p; vfl_vk_r_u32(r, &_p); if (_p) { VkSpecializationInfo *_s = calloc(1, sizeof(VkSpecializationInfo)); vfl_vk_unpack_VkSpecializationInfo(r, _s); s->pSpecializationInfo = _s; } else s->pSpecializationInfo = NULL; }
 }
@@ -4098,7 +4096,6 @@ static void vfl_vk_pack_VkGraphicsPipelineCreateInfo(VflVkWriter *w, const VkGra
     vfl_vk_w_bytes(w, _sh, (uint32_t)sizeof(*s));
     vfl_vk_pack_pnext(w, s->pNext);
     { uint32_t _n = (uint32_t)(s->stageCount); if (!s->pStages) _n = 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPipelineShaderStageCreateInfo(w, &s->pStages[_i]); }
-    { uint32_t _n = (uint32_t)(s->stageCount); if (!s->pStages) _n = 0; vfl_vk_w_u32(w, _n); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_pack_VkPipelineShaderStageCreateInfo(w, &s->pStages[_i]); }
     { vfl_vk_w_u32(w, s->pVertexInputState ? 1 : 0); if (s->pVertexInputState) vfl_vk_pack_VkPipelineVertexInputStateCreateInfo(w, s->pVertexInputState); }
     { vfl_vk_w_u32(w, s->pInputAssemblyState ? 1 : 0); if (s->pInputAssemblyState) vfl_vk_pack_VkPipelineInputAssemblyStateCreateInfo(w, s->pInputAssemblyState); }
     { vfl_vk_w_u32(w, s->pTessellationState ? 1 : 0); if (s->pTessellationState) vfl_vk_pack_VkPipelineTessellationStateCreateInfo(w, s->pTessellationState); }
@@ -4117,7 +4114,6 @@ static void vfl_vk_unpack_VkGraphicsPipelineCreateInfo(VflVkReader *r, VkGraphic
     s->renderPass = (VkRenderPass)VFLVkCodecHandle((uint64_t)s->renderPass);
     s->basePipelineHandle = (VkPipeline)VFLVkCodecHandle((uint64_t)s->basePipelineHandle);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
-    { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 4096) _n = 0; if (_n) { VkPipelineShaderStageCreateInfo *_p = calloc(_n, sizeof(VkPipelineShaderStageCreateInfo)); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_unpack_VkPipelineShaderStageCreateInfo(r, &_p[_i]); s->pStages = _p; } else s->pStages = NULL; }
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 4096) _n = 0; if (_n) { VkPipelineShaderStageCreateInfo *_p = calloc(_n, sizeof(VkPipelineShaderStageCreateInfo)); for (uint32_t _i = 0; _i < _n; ++_i) vfl_vk_unpack_VkPipelineShaderStageCreateInfo(r, &_p[_i]); s->pStages = _p; } else s->pStages = NULL; }
     { uint32_t _p; vfl_vk_r_u32(r, &_p); if (_p) { VkPipelineVertexInputStateCreateInfo *_s = calloc(1, sizeof(VkPipelineVertexInputStateCreateInfo)); vfl_vk_unpack_VkPipelineVertexInputStateCreateInfo(r, _s); s->pVertexInputState = _s; } else s->pVertexInputState = NULL; }
     { uint32_t _p; vfl_vk_r_u32(r, &_p); if (_p) { VkPipelineInputAssemblyStateCreateInfo *_s = calloc(1, sizeof(VkPipelineInputAssemblyStateCreateInfo)); vfl_vk_unpack_VkPipelineInputAssemblyStateCreateInfo(r, _s); s->pInputAssemblyState = _s; } else s->pInputAssemblyState = NULL; }
@@ -4627,7 +4623,6 @@ static void vfl_vk_unpack_VkSwapchainCreateInfoKHR(VflVkReader *r, VkSwapchainCr
     void *_orig_pnext = NULL; memcpy(&_orig_pnext, (uint8_t *)s + 8, 8);
     vfl_vk_r_bytes(r, s, (uint32_t)sizeof(*s));
     s->surface = (VkSurfaceKHR)VFLVkCodecHandle((uint64_t)s->surface);
-    s->oldSwapchain = (VkSwapchainKHR)VFLVkCodecHandle((uint64_t)s->oldSwapchain);
     s->oldSwapchain = (VkSwapchainKHR)VFLVkCodecHandle((uint64_t)s->oldSwapchain);
     s->pNext = vfl_vk_unpack_pnext(r, _orig_pnext);
     { uint32_t _n; vfl_vk_r_u32(r, &_n); if (_n > 65536) _n = 0; if (_n) { void *_p = malloc(_n * sizeof(*s->pQueueFamilyIndices)); vfl_vk_r_bytes(r, _p, _n * (uint32_t)sizeof(*s->pQueueFamilyIndices)); s->pQueueFamilyIndices = _p; } else s->pQueueFamilyIndices = NULL; }
