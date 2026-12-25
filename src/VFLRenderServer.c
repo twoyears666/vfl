@@ -11,6 +11,7 @@
 #include <errno.h>
 #include <sys/socket.h>
 #include <sys/time.h>
+#include <time.h>
 #include <sys/un.h>
 #include <sys/stat.h>
 #include <pthread.h>
@@ -51,6 +52,28 @@ static int write_full(int fd, const void *buf, size_t n) {
 /* 后端（ANGLE / Vulkan）有进程级全局状态，并发调用必须串行化。
  * 但网络读写不持锁：某个客户端卡住只会阻塞它自己的线程。 */
 static pthread_mutex_t g_backend_lock = PTHREAD_MUTEX_INITIALIZER;
+/* 卡死诊断：记录当前后端调用及其开始时间，看门狗定期检查 */
+static volatile uint32_t g_cur_opcode = 0;
+static volatile uint64_t g_cur_start_ms = 0;
+
+static uint64_t vfl_now_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)(ts.tv_nsec / 1000000);
+}
+
+static void *watchdog_thread(void *arg) {
+    (void)arg;
+    for (;;) {
+        sleep(5);
+        uint32_t op = g_cur_opcode;
+        if (!op) continue;
+        uint64_t held = vfl_now_ms() - g_cur_start_ms;
+        if (held > 5000 && vfl_hook_logf)
+            vfl_hook_logf("[VFL render] WEDGE opcode=0x%x held=%llums", op, (unsigned long long)held);
+    }
+    return NULL;
+}
 
 /* 处理一个 RPC 请求（目前只有 PING，后续接 ANGLE） */
 static void handle_request(int client, const VFLRpcRequestHeader *req,
@@ -89,8 +112,10 @@ static void handle_request(int client, const VFLRpcRequestHeader *req,
         pthread_mutex_unlock(&g_backend_lock);
     } else if (req->opcode >= VFL_OP_VK_BASE && req->opcode < VFL_OP_VK_BASE + 0x2000) {
         pthread_mutex_lock(&g_backend_lock);
+        g_cur_opcode = req->opcode; g_cur_start_ms = vfl_now_ms();
         resp.status = VFLVulkanCall(req->opcode, params, req->payload_len,
                                     result, &rlen);
+        g_cur_opcode = 0;
         pthread_mutex_unlock(&g_backend_lock);
     } else {
         resp.status = -2;  /* 未知 opcode */
@@ -138,6 +163,9 @@ static void *server_thread(void *arg) {
         close(server);
         return NULL;
     }
+    pthread_t wtid;
+    if (pthread_create(&wtid, NULL, watchdog_thread, NULL) == 0)
+        pthread_detach(wtid);
     for (;;) {
         int client = accept(server, NULL, NULL);
         if (client < 0) {
