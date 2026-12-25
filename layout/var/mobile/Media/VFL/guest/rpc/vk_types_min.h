@@ -625,6 +625,28 @@ typedef struct VkImageDrmFormatModifierPropertiesEXT {
     uint64_t drmFormatModifier;
 } VkImageDrmFormatModifierPropertiesEXT;
 
+
+/* ---- external semaphore FD (sync_file) ---- */
+#define VK_STRUCTURE_TYPE_SEMAPHORE_GET_FD_INFO_KHR 1000115000u
+#define VK_STRUCTURE_TYPE_SEMAPHORE_IMPORT_INFO_KHR 1000115001u
+#define VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT 0x00000010u
+
+typedef struct VkSemaphoreGetFdInfoKHR {
+    VkStructureType sType;
+    const void *pNext;
+    VkSemaphore semaphore;
+    uint32_t handleType;
+} VkSemaphoreGetFdInfoKHR;
+
+typedef struct VkImportSemaphoreFdInfoKHR {
+    VkStructureType sType;
+    const void *pNext;
+    VkSemaphore semaphore;
+    uint32_t flags;
+    uint32_t handleType;
+    int fd;
+} VkImportSemaphoreFdInfoKHR;
+
 #ifdef __cplusplus
 }
 #endif

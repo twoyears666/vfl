@@ -723,10 +723,6 @@ static void vfl_vk_disp_vkCreateGraphicsPipelines(VflVkReader *r, VflVkWriter *w
     uint64_t _pPipelines_ids[64]; VkPipeline _pPipelines_arr[64];
     if (_pPipelines_n > 64) _pPipelines_n = 64;
     for (uint32_t _i = 0; _i < _pPipelines_n; ++_i) { vfl_vk_r_u64(r, &_pPipelines_ids[_i]); _pPipelines_arr[_i] = (VkPipeline)VFLVkMirrorGet(_pPipelines_ids[_i]); }
-    void *_fn = VFLVkGenLookup("vkCreateGraphicsPipelines");
-    VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
-    if (_fn) _ret = ((VkResult(*)(VkDevice, VkPipelineCache, uint32_t, const VkGraphicsPipelineCreateInfo*, const VkAllocationCallbacks*, VkPipeline*))_fn)(device, pipelineCache, createInfoCount, pCreateInfos, &pAllocator, _pPipelines_arr); else VFLVkLogMissing("vkCreateGraphicsPipelines");
-    if ((int)_ret < 0) VFLVkLogError("vkCreateGraphicsPipelines", (int)_ret);
     if (vfl_hook_logf) {
         for (uint32_t _i = 0; _i < _pCreateInfos_n; ++_i) {
             const VkGraphicsPipelineCreateInfo *_ci = &pCreateInfos[_i];
@@ -745,6 +741,10 @@ static void vfl_vk_disp_vkCreateGraphicsPipelines(VflVkReader *r, VflVkWriter *w
                     (void *)_ci->pStages[_j].pSpecializationInfo);
         }
     }
+    void *_fn = VFLVkGenLookup("vkCreateGraphicsPipelines");
+    VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
+    if (_fn) _ret = ((VkResult(*)(VkDevice, VkPipelineCache, uint32_t, const VkGraphicsPipelineCreateInfo*, const VkAllocationCallbacks*, VkPipeline*))_fn)(device, pipelineCache, createInfoCount, pCreateInfos, &pAllocator, _pPipelines_arr); else VFLVkLogMissing("vkCreateGraphicsPipelines");
+    if ((int)_ret < 0) VFLVkLogError("vkCreateGraphicsPipelines", (int)_ret);
     if ((int)_ret >= 0) for (uint32_t _i = 0; _i < _pPipelines_n; ++_i) VFLVkMirrorPut(_pPipelines_ids[_i], (uint64_t)_pPipelines_arr[_i]);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 0);
