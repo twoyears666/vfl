@@ -443,6 +443,10 @@ static int op_enum_device_extensions(const uint8_t *p, uint32_t n,
          * 是 ICD 直接导出的），OSMesa+Zink 不需要这些扩展。 */
         if (strncmp(en, "VK_KHR_external_", 16) == 0)
             continue;
+        /* VK_EXT_host_image_copy 的 pHostPointer 是调用方宿主地址（guest 地址），
+         * 原样转发会让 MoltenVK 读 guest 指针而崩；我们不做该扩展的转发。 */
+        if (strcmp(en, "VK_EXT_host_image_copy") == 0)
+            continue;
         memset(out + off, 0, 256);
         size_t len = strlen(en);
         if (len > 255) len = 255;
@@ -526,6 +530,7 @@ static int op_create_device(const uint8_t *p, uint32_t n) {
         int ok = 0;
         for (uint32_t j = 0; j < supCount; ++j)
             if (strcmp(exts[i], sup[j].extensionName) == 0) { ok = 1; break; }
+        if (ok && strcmp(exts[i], "VK_EXT_host_image_copy") == 0) ok = 0;
         if (ok) filtered[nFiltered++] = exts[i];
     }
     free(sup);
