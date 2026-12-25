@@ -15,6 +15,13 @@ static uint64_t VFLVkCodecHandle(uint64_t id) { return id; }
 
 #include "vk_gen_codec.c"
 
+/* 把 pNext 链序列化进缓冲区（vkCreateDevice 等需要转发特性链） */
+uint32_t VFLVkPackPnextToBuf(uint8_t *buf, uint32_t cap, const void *pnext) {
+    VflVkWriter w = { buf, 0, cap, 0 };
+    vfl_vk_pack_pnext(&w, pnext);
+    return w.err ? 0 : w.off;
+}
+
 void vkGetPhysicalDeviceProperties(VkPhysicalDevice physicalDevice, VkPhysicalDeviceProperties* pProperties) {
     uint8_t _buf[65536]; VflVkWriter w = { _buf, 0, sizeof(_buf), 0 };
     vfl_vk_w_u64(&w, (uint64_t)physicalDevice);

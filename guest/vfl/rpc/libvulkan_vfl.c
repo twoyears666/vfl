@@ -318,6 +318,20 @@ VkResult VKAPI vkCreateDevice(VkPhysicalDevice physicalDevice,
         if (l) memcpy(payload + off, nm, l);
         off += l;
     }
+    /* pNext 特性链（VkPhysicalDeviceFeatures2 / Vulkan11/12/13Features 等）：
+     * 丢掉它会让 MoltenVK 设备缺少 zink 需要的特性（同步、动态渲染等）。 */
+    {
+        extern uint32_t VFLVkPackPnextToBuf(uint8_t *, uint32_t, const void *);
+        uint32_t pnlen = 0;
+        uint32_t pnoff = off;
+        off += 4;   /* 预留 pnext 长度字段 */
+        if (pCreateInfo && pCreateInfo->pNext && off < sizeof(payload)) {
+            pnlen = VFLVkPackPnextToBuf(payload + off, (uint32_t)sizeof(payload) - off, pCreateInfo->pNext);
+            if (pnlen == 0 || off + pnlen > sizeof(payload)) pnlen = 0;
+        }
+        put_u32(payload + pnoff, pnlen);
+        off += pnlen;
+    }
     int st = vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_CREATE_DEVICE),
                              payload, off, NULL, NULL);
     if (st != 0) { vfl_vk_handle_release(dev); return vk_from_status(st); }

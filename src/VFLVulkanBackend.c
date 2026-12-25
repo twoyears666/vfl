@@ -546,8 +546,8 @@ static int op_create_device(const uint8_t *p, uint32_t n) {
     int hasFeatures = 0;
     const char *exts[64];
     uint32_t extCount = 0;
+    uint32_t off = 32;
     if (n >= 36) {
-        uint32_t off = 32;
         hasFeatures = (int)rd32(p + off); off += 4;
         if (hasFeatures && off + 220 <= n) {
             memcpy(&features, p + off, 220); off += 220;
@@ -581,12 +581,25 @@ static int op_create_device(const uint8_t *p, uint32_t n) {
         if (ok) filtered[nFiltered++] = exts[i];
     }
     free(sup);
+    /* guest 的 pNext 特性链（在扩展名之后：u32 长度 + 序列化字节） */
+    extern void *VFLVkUnpackPnextFromBuf(const uint8_t *, uint32_t);
+    void *pnext = NULL;
+    if (off + 4 <= n) {
+        uint32_t pnlen = rd32(p + off); off += 4;
+        if (pnlen > 0 && off + pnlen <= n)
+            pnext = VFLVkUnpackPnextFromBuf(p + off, pnlen);
+    }
     VkDeviceCreateInfo info;
     memset(&info, 0, sizeof(info));
     info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     info.queueCreateInfoCount = 1;
     info.pQueueCreateInfos = &qinfo;
-    if (hasFeatures) info.pEnabledFeatures = &features;
+    info.pNext = pnext;
+    /* pNext 里若已带 VkPhysicalDeviceFeatures2，就不能再给 pEnabledFeatures */
+    if (pnext && *(const uint32_t *)pnext == 1000059000u)
+        info.pEnabledFeatures = NULL;
+    else if (hasFeatures)
+        info.pEnabledFeatures = &features;
     info.enabledExtensionCount = nFiltered;
     info.ppEnabledExtensionNames = (const char *const *)filtered;
     VkDevice dev = VK_NULL_HANDLE;

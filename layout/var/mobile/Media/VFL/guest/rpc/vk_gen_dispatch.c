@@ -16,6 +16,12 @@ void VFLVkPatchDrmProps(void *pNext);
 void VFLVkMirrorPut(uint64_t id, uint64_t host);
 static uint64_t VFLVkCodecHandle(uint64_t id) { return VFLVkMirrorGet(id); }
 
+/* 反序列化 guest 传来的 pNext 链（返回堆上结构体链） */
+void *VFLVkUnpackPnextFromBuf(const uint8_t *buf, uint32_t len) {
+    VflVkReader r = { buf, 0, len };
+    return vfl_vk_unpack_pnext(&r, NULL);
+}
+
 static void vfl_vk_disp_vkGetPhysicalDeviceProperties(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
     VkPhysicalDevice physicalDevice = (VkPhysicalDevice)VFLVkMirrorGet(_physicalDevice_id);
