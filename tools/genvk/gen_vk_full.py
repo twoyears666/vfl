@@ -288,7 +288,13 @@ def gen_struct_codec(name, members, structs, handles):
                      f'if (_p) {{ {base} *_s = calloc(1, sizeof({base})); vfl_vk_unpack_{base}(r, _s); '
                      f's->{m["name"]} = _s; }} else s->{m["name"]} = NULL; }}')
         else:
-            L.append('    { uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; }')
+            if base not in structs and base not in handles and base != 'void' and not base.startswith('PFN_'):
+                L.append(f'    {{ uint32_t _present; vfl_vk_r_u32(r, &_present); '
+                         f'{base} _v; vfl_vk_r_bytes(r, &_v, (uint32_t)sizeof(_v)); '
+                         f'if (_present) {{ {base} *_p = malloc(sizeof({base})); *_p = _v; s->{m["name"]} = _p; }} '
+                         f'else s->{m["name"]} = NULL; }}')
+            else:
+                L.append(f'    {{ uint32_t _n; vfl_vk_r_u32(r, &_n); (void)_n; s->{m["name"]} = NULL; }}')
     L.append('}')
     L.append('')
     return '\n'.join(L)
