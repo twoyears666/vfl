@@ -761,6 +761,18 @@ static void vfl_vk_disp_vkCreateGraphicsPipelines(VflVkReader *r, VflVkWriter *w
         }
         vfl_hook_logf("[VFL VK] gp read off=%u len=%u", r->off, r->len);
     }
+    for (uint32_t _pi = 0; _pi < _pCreateInfos_n; ++_pi) {
+        VkPipelineDynamicStateCreateInfo *_ds = (VkPipelineDynamicStateCreateInfo *)pCreateInfos[_pi].pDynamicState;
+        if (!_ds || !_ds->pDynamicStates) continue;
+        uint32_t _w = 0;
+        for (uint32_t _k = 0; _k < _ds->dynamicStateCount; ++_k) {
+            if ((uint32_t)_ds->pDynamicStates[_k] == 1000267005u) continue;
+            ((VkDynamicState *)_ds->pDynamicStates)[_w++] = _ds->pDynamicStates[_k];
+        }
+        if (_w != _ds->dynamicStateCount && vfl_hook_logf)
+            vfl_hook_logf("[VFL VK] gp[%u] strip VERTEX_INPUT_BINDING_STRIDE (%u -> %u)", _pi, _ds->dynamicStateCount, _w);
+        _ds->dynamicStateCount = _w;
+    }
     void *_fn = VFLVkGenLookup("vkCreateGraphicsPipelines");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
     if (_fn) _ret = ((VkResult(*)(VkDevice, VkPipelineCache, uint32_t, const VkGraphicsPipelineCreateInfo*, const VkAllocationCallbacks*, VkPipeline*))_fn)(device, pipelineCache, createInfoCount, pCreateInfos, (_pAllocator_present ? &pAllocator : NULL), _pPipelines_arr); else VFLVkLogMissing("vkCreateGraphicsPipelines");

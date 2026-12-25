@@ -802,6 +802,21 @@ def gen_host_cmd(cmd, structs, handles):
         diag.append('        }')
         diag.append('        vfl_hook_logf("[VFL VK] gp read off=%u len=%u", r->off, r->len);')
         diag.append('    }')
+        # MoltenVK 在 iOS<17 的 Metal 上不支持 VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE：
+        # 去掉该动态状态，让管线用 VkPipelineVertexInputStateCreateInfo 里的静态 stride
+        # （zink 已按顶点元素填充 src_stride）。
+        diag.append('    for (uint32_t _pi = 0; _pi < _pCreateInfos_n; ++_pi) {')
+        diag.append('        VkPipelineDynamicStateCreateInfo *_ds = (VkPipelineDynamicStateCreateInfo *)pCreateInfos[_pi].pDynamicState;')
+        diag.append('        if (!_ds || !_ds->pDynamicStates) continue;')
+        diag.append('        uint32_t _w = 0;')
+        diag.append('        for (uint32_t _k = 0; _k < _ds->dynamicStateCount; ++_k) {')
+        diag.append('            if ((uint32_t)_ds->pDynamicStates[_k] == 1000267005u) continue;')
+        diag.append('            ((VkDynamicState *)_ds->pDynamicStates)[_w++] = _ds->pDynamicStates[_k];')
+        diag.append('        }')
+        diag.append('        if (_w != _ds->dynamicStateCount && vfl_hook_logf)')
+        diag.append('            vfl_hook_logf("[VFL VK] gp[%u] strip VERTEX_INPUT_BINDING_STRIDE (%u -> %u)", _pi, _ds->dynamicStateCount, _w);')
+        diag.append('        _ds->dynamicStateCount = _w;')
+        diag.append('    }')
         # 必须在 MoltenVK 调用前打印：否则崩溃时看不到日志
         idx = next(i for i, l in enumerate(L) if 'void *_fn = VFLVkGenLookup' in l)
         L[idx:idx] = diag
