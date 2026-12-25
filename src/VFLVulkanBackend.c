@@ -384,23 +384,66 @@ static int op_create_instance(const uint8_t *p, uint32_t n) {
     if (n < 16 || !p_vkCreateInstance) return VFL_VK_STATUS_NOT_IMPLEMENTED;
     uint64_t guest_id = rd64(p);
     uint32_t api = rd32(p + 8);
-    (void)api;
+    uint32_t want = rd32(p + 12);
+    if (api == 0) api = VK_API_VERSION_1_0;
+    /* guest 请求的实例扩展：只转发 MoltenVK 真正支持的（其余静默丢弃） */
+    const char *want_names[64];
+    uint32_t want_n = 0;
+    uint32_t off = 16;
+    for (uint32_t i = 0; i < want && i < 64 && off + 4 <= n; ++i) {
+        uint32_t len;
+        memcpy(&len, p + off, 4); off += 4;
+        if (len == 0 || len > 256 || off + len > n) break;
+        want_names[want_n++] = (const char *)(p + off);
+        off += len;
+    }
+    const char *exts[72];
+    uint32_t ext_n = 0;
+    /* src/VFLGPUPOC.m：iOS MoltenVK 建实例必须带 surface 扩展，否则 -9。
+     * 这些扩展只在 host 内部启用，不暴露给 guest。 */
+    exts[ext_n++] = "VK_KHR_surface";
+    exts[ext_n++] = "VK_MVK_ios_surface";
+    /* 最小头里没有 VkExtensionProperties/PFN，这里就地声明 ABI 等价类型 */
+    typedef struct { char extensionName[256]; uint32_t specVersion; } VflExtProp;
+    VkResult (*enum_fn)(const char *, uint32_t *, VflExtProp *) = NULL;
+    if (g_vklib)
+        enum_fn = (VkResult (*)(const char *, uint32_t *, VflExtProp *))
+            dlsym(g_vklib, "vkEnumerateInstanceExtensionProperties");
+    if (enum_fn) {
+        uint32_t cnt = 0;
+        VflExtProp props[256];
+        if (enum_fn(NULL, &cnt, NULL) == VK_SUCCESS && cnt > 0) {
+            if (cnt > 256) cnt = 256;
+            if (enum_fn(NULL, &cnt, props) == VK_SUCCESS) {
+                for (uint32_t i = 0; i < want_n && ext_n < 72; ++i) {
+                    int dup = 0;
+                    for (uint32_t j = 0; j < ext_n; ++j)
+                        if (strcmp(exts[j], want_names[i]) == 0) { dup = 1; break; }
+                    if (dup) continue;
+                    for (uint32_t k = 0; k < cnt; ++k)
+                        if (strcmp(props[k].extensionName, want_names[i]) == 0) {
+                            exts[ext_n++] = want_names[i];
+                            break;
+                        }
+                }
+            }
+        }
+    }
     VkApplicationInfo app;
     memset(&app, 0, sizeof(app));
     app.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
     app.pApplicationName = "VFL-guest";
-    app.apiVersion = VK_API_VERSION_1_0;
-    /* src/VFLGPUPOC.m：iOS MoltenVK 建实例必须带 surface 扩展，否则 -9。
-     * 这些扩展只在 host 内部启用，不暴露给 guest。 */
-    const char *exts[] = { "VK_KHR_surface", "VK_MVK_ios_surface" };
+    app.apiVersion = api;
     VkInstanceCreateInfo info;
     memset(&info, 0, sizeof(info));
     info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
     info.pApplicationInfo = &app;
-    info.enabledExtensionCount = 2;
+    info.enabledExtensionCount = ext_n;
     info.ppEnabledExtensionNames = exts;
     VkInstance inst = VK_NULL_HANDLE;
     VkResult r = p_vkCreateInstance(&info, NULL, &inst);
+    if (vfl_hook_logf)
+        vfl_hook_logf("[VFL VK] createInstance api=%u exts=%u -> %d", api, ext_n, (int)r);
     if (r != VK_SUCCESS || inst == VK_NULL_HANDLE) return VFL_VK_STATUS_ERROR_INCOMPAT_DRIVER;
     g_instance = inst;
     load_instance_procs();

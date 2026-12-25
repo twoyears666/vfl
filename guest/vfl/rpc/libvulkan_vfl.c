@@ -143,13 +143,24 @@ VkResult VKAPI vkCreateInstance(const VkInstanceCreateInfo *pCreateInfo,
     if (vfl_vk_handle_alloc(VFL_VK_HANDLE_INSTANCE, 0, &id) != 0)
         return VK_ERROR_TOO_MANY_OBJECTS;
 
-    uint8_t payload[16];
+    /* 实例扩展名必须传给 host：host 的实例版本/扩展决定核心 1.1+ 函数能否解析，
+     * 漏传会让 MoltenVK 退回 1.0，zink 拿到 NULL 函数指针后直接崩溃。 */
+    uint8_t payload[4096];
+    memset(payload, 0, sizeof(payload));
     put_u64(payload, id);
     put_u32(payload + 8, api);
     put_u32(payload + 12, ext_count);
-    /* TODO(P1): 把 ppEnabledExtensionNames / ppEnabledLayerNames 深拷贝进 payload */
+    uint32_t off = 16;
+    for (uint32_t i = 0; i < ext_count && off + 4 < sizeof(payload); ++i) {
+        const char *name = pCreateInfo->ppEnabledExtensionNames
+                         ? pCreateInfo->ppEnabledExtensionNames[i] : NULL;
+        uint32_t len = name ? (uint32_t)strlen(name) + 1 : 0;
+        if (len == 0 || off + 4 + len > sizeof(payload)) break;
+        memcpy(payload + off, &len, 4); off += 4;
+        memcpy(payload + off, name, len); off += len;
+    }
     int st = vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_CREATE_INSTANCE),
-                             payload, sizeof(payload), NULL, NULL);
+                             payload, off, NULL, NULL);
     if (st != 0) { vfl_vk_handle_release(id); return vk_from_status(st); }
     vfl_vk_handle_mark_valid(id);
     *pInstance = id;
