@@ -727,6 +727,24 @@ static void vfl_vk_disp_vkCreateGraphicsPipelines(VflVkReader *r, VflVkWriter *w
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
     if (_fn) _ret = ((VkResult(*)(VkDevice, VkPipelineCache, uint32_t, const VkGraphicsPipelineCreateInfo*, const VkAllocationCallbacks*, VkPipeline*))_fn)(device, pipelineCache, createInfoCount, pCreateInfos, &pAllocator, _pPipelines_arr); else VFLVkLogMissing("vkCreateGraphicsPipelines");
     if ((int)_ret < 0) VFLVkLogError("vkCreateGraphicsPipelines", (int)_ret);
+    if (vfl_hook_logf) {
+        for (uint32_t _i = 0; _i < _pCreateInfos_n; ++_i) {
+            const VkGraphicsPipelineCreateInfo *_ci = &pCreateInfos[_i];
+            vfl_hook_logf("[VFL VK] gp[%u] stages=%u pStages=%p pVI=%p pIA=%p pVS=%p pRS=%p pMS=%p pDS=%p pCB=%p pDyn=%p layout=%p rp=%p pNext=%p",
+                _i, _ci->stageCount, (void *)_ci->pStages, (void *)_ci->pVertexInputState,
+                (void *)_ci->pInputAssemblyState, (void *)_ci->pViewportState, (void *)_ci->pRasterizationState,
+                (void *)_ci->pMultisampleState, (void *)_ci->pDepthStencilState, (void *)_ci->pColorBlendState,
+                (void *)_ci->pDynamicState, (void *)_ci->layout, (void *)_ci->renderPass, _ci->pNext);
+            for (const void *_pp = _ci->pNext; _pp; ) {
+                uint32_t _st; memcpy(&_st, _pp, 4);
+                vfl_hook_logf("[VFL VK] gp[%u] pNext sType=%u", _i, _st);
+                memcpy(&_pp, (const uint8_t *)_pp + 8, 8); }
+            for (uint32_t _j = 0; _ci->pStages && _j < _ci->stageCount; ++_j)
+                vfl_hook_logf("[VFL VK] gp[%u] stage[%u] mod=%p pName=%p spec=%p",
+                    _i, _j, (void *)_ci->pStages[_j].module, (void *)_ci->pStages[_j].pName,
+                    (void *)_ci->pStages[_j].pSpecializationInfo);
+        }
+    }
     if ((int)_ret >= 0) for (uint32_t _i = 0; _i < _pPipelines_n; ++_i) VFLVkMirrorPut(_pPipelines_ids[_i], (uint64_t)_pPipelines_arr[_i]);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 0);
