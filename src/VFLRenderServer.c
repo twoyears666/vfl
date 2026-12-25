@@ -76,8 +76,8 @@ static void *watchdog_thread(void *arg) {
 }
 
 /* 处理一个 RPC 请求（目前只有 PING，后续接 ANGLE） */
-static void handle_request(int client, const VFLRpcRequestHeader *req,
-                           const void *params) {
+static int handle_request(int client, const VFLRpcRequestHeader *req,
+                          const void *params) {
     VFLRpcResponseHeader resp = { VFL_RPC_MAGIC, req->seq, req->opcode, 0, 0 };
     /* 像素回传缓冲：每线程一份，避免多客户端并发时互相覆盖 */
     static __thread uint8_t *s_result = NULL;
@@ -121,28 +121,35 @@ static void handle_request(int client, const VFLRpcRequestHeader *req,
         resp.status = -2;  /* 未知 opcode */
     }
     resp.result_len = rlen;
-    write_full(client, &resp, sizeof(resp));
-    if (rlen > 0) write_full(client, result, rlen);
+    if (!write_full(client, &resp, sizeof(resp))) return 0;
+    if (rlen > 0 && !write_full(client, result, rlen)) return 0;
+    return 1;
 }
 
 /* 每个连接一个线程：单个客户端卡住（或响应写不出去）不会堵死整个 GPU 桥 */
 static void *client_thread(void *arg) {
     int client = (int)(intptr_t)arg;
     struct timeval tv;
-    tv.tv_sec = 20;
+    tv.tv_sec = 300;   /* 空闲连接 5 分钟回收（guest 侧会重连） */
     tv.tv_usec = 0;
     setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    tv.tv_sec = 30;
     setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
-    VFLRpcRequestHeader req;
-    if (read_full(client, &req, sizeof(req)) && req.magic == VFL_RPC_MAGIC) {
+    /* 一条连接可以连续承载多个请求（guest 每线程复用连接） */
+    for (;;) {
+        VFLRpcRequestHeader req;
+        if (!read_full(client, &req, sizeof(req))) break;
+        if (req.magic != VFL_RPC_MAGIC) break;
         uint8_t *params = NULL;
         int ok = 1;
         if (req.payload_len) {
             params = malloc(req.payload_len);
             ok = params && read_full(client, params, req.payload_len);
         }
-        if (ok) handle_request(client, &req, params);
+        if (!ok) { free(params); break; }
+        int wr = handle_request(client, &req, params);
         free(params);
+        if (!wr) break;
     }
     close(client);
     return NULL;

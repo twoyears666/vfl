@@ -61,37 +61,45 @@ static int write_full(int fd, const void *buf, size_t n) {
     return 0;
 }
 
+/* 每线程复用一条 vsock 连接：每次调用新建连接会让 VZ 的 vsock 设备承受
+ * 每秒成百上千次连接（桌面启动时），既慢又容易触发 VMM 内部崩溃。 */
+static __thread int t_fd = -1;
+
 int vfl_vk_rpc_call(uint32_t opcode, const void *params, uint32_t plen,
                     void *result, uint32_t *rlen) {
-    int fd = connect_once();
-    if (fd < 0) return -1;
-
-    uint32_t seq = __atomic_add_fetch(&g_seq, 1, __ATOMIC_SEQ_CST);
-    VFLRpcRequestHeader req = {
-        .magic = VFL_RPC_MAGIC,
-        .seq = seq,
-        .opcode = opcode,
-        .payload_len = plen
-    };
-    if (write_full(fd, &req, sizeof(req)) != 0 ||
-        (plen > 0 && write_full(fd, params, plen) != 0)) {
-        close(fd);
-        return -1;
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        int fd = t_fd;
+        if (fd < 0) {
+            fd = connect_once();
+            if (fd < 0) return -1;
+            t_fd = fd;
+        }
+        uint32_t seq = __atomic_add_fetch(&g_seq, 1, __ATOMIC_SEQ_CST);
+        VFLRpcRequestHeader req = {
+            .magic = VFL_RPC_MAGIC,
+            .seq = seq,
+            .opcode = opcode,
+            .payload_len = plen
+        };
+        if (write_full(fd, &req, sizeof(req)) != 0 ||
+            (plen > 0 && write_full(fd, params, plen) != 0)) {
+            /* 连接可能已被服务端空闲回收：重连后重试一次（尚未发出/未处理） */
+            close(fd); t_fd = -1;
+            continue;
+        }
+        VFLRpcResponseHeader resp;
+        if (read_full(fd, &resp, sizeof(resp)) != 0) { close(fd); t_fd = -1; return -1; }
+        if (resp.magic != VFL_RPC_MAGIC || resp.seq != seq ||
+            resp.opcode != opcode) { close(fd); t_fd = -1; return -1; }
+        int status = resp.status;
+        if (status == 0 && resp.result_len > 0 && result && rlen) {
+            uint32_t want = resp.result_len < *rlen ? resp.result_len : *rlen;
+            if (read_full(fd, result, want) != 0) { close(fd); t_fd = -1; return -1; }
+            *rlen = want;
+        }
+        return status;
     }
-
-    VFLRpcResponseHeader resp;
-    if (read_full(fd, &resp, sizeof(resp)) != 0) { close(fd); return -1; }
-    if (resp.magic != VFL_RPC_MAGIC || resp.seq != seq ||
-        resp.opcode != opcode) { close(fd); return -1; }
-
-    int status = resp.status;
-    if (status == 0 && resp.result_len > 0 && result && rlen) {
-        uint32_t want = resp.result_len < *rlen ? resp.result_len : *rlen;
-        if (read_full(fd, result, want) != 0) { close(fd); return -1; }
-        *rlen = want;
-    }
-    close(fd);
-    return status;
+    return -1;
 }
 
 int vfl_vk_rpc_blob_begin(uint32_t *blob_id) {

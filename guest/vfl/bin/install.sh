@@ -86,4 +86,20 @@ Environment=GALLIUM_DRIVER=zink
 ENV
 systemctl daemon-reload 2>/dev/null || true
 
+# AppArmor：Xorg 的 profile 默认是 complain 模式，会对每次 vsock 访问打
+# "ALLOWED" 审计日志（zink 每秒上千次 RPC → 控制台/日志被淹没）。把 GPU
+# 桥需要的权限显式加进去，这些访问就不再产生 complain 日志。
+if [ -d /etc/apparmor.d ]; then
+	mkdir -p /etc/apparmor.d/local
+	cat > /etc/apparmor.d/local/Xorg <<'AA'
+  # VFL GPU 桥：Xorg/zink 需要 vsock 和 dma-buf 设备
+  network vsock,
+  /dev/dri/** rw,
+  /opt/vfl/** r,
+AA
+	if command -v apparmor_parser >/dev/null 2>&1; then
+		apparmor_parser -r /etc/apparmor.d/Xorg 2>/dev/null || true
+	fi
+fi
+
 echo "[vfl-install] 完成。用法: vfl-run <应用>"
