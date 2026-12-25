@@ -26,6 +26,21 @@ struct sockaddr_vm {
 static uint32_t g_seq = 0;
 static uint32_t g_blob_id = 1;
 
+/* blob id 只在 guest 进程内自增；host 的 blob 表是全局的，多进程客户端
+ * （Xorg/kwin/plasmashell）都会从 1 开始 → 互相覆盖对方的命令流。
+ * 用 pid 派生的随机基数保证跨进程不撞号。 */
+static uint32_t blob_id_base(void) {
+    static uint32_t base;
+    uint32_t b = __atomic_load_n(&base, __ATOMIC_ACQUIRE);
+    if (!b) {
+        b = ((uint32_t)getpid() * 2654435761u) | 1u;
+        uint32_t zero = 0;
+        __atomic_compare_exchange_n(&base, &zero, b, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+        b = __atomic_load_n(&base, __ATOMIC_ACQUIRE);
+    }
+    return b;
+}
+
 static int connect_once(void) {
     int fd = socket(AF_VSOCK, SOCK_STREAM, 0);
     if (fd < 0) return -1;
@@ -104,7 +119,7 @@ int vfl_vk_rpc_call(uint32_t opcode, const void *params, uint32_t plen,
 
 int vfl_vk_rpc_blob_begin(uint32_t *blob_id) {
     if (!blob_id) return -1;
-    uint32_t id = __atomic_add_fetch(&g_blob_id, 1, __ATOMIC_SEQ_CST);
+    uint32_t id = blob_id_base() + __atomic_add_fetch(&g_blob_id, 1, __ATOMIC_SEQ_CST);
     uint32_t payload[2] = { id, 0 };   /* id, total_len（CHUNK 累加） */
     int rc = vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_BLOB_BEGIN), payload,
                              sizeof(payload), NULL, NULL);

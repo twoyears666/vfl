@@ -227,7 +227,7 @@ typedef struct VFLVkBlob {
     uint32_t len;
     uint32_t cap;
 } VFLVkBlob;
-#define BLOB_CAP 64
+#define BLOB_CAP 256
 static VFLVkBlob g_blobs[BLOB_CAP];
 
 static VFLVkBlob *blob_find(uint32_t id) {
@@ -931,6 +931,8 @@ static int op_end_command_buffer(const uint8_t *p, uint32_t n) {
         VFLVkBlob *b = blob_find(blob_id);
         if (!b) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
         int rc = replay_command_stream(cb, b);
+        free(b->data);   /* 用完即释放槽位（否则长时间运行会占满 256 槽） */
+        memset(b, 0, sizeof(*b));
         if (rc != 0) return rc;
     }
     VkResult r = p_vkEndCommandBuffer(cb);
