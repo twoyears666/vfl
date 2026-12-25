@@ -765,6 +765,7 @@ def gen_host_cmd(cmd, structs, handles):
         diag.append('                    _i, _j, (void *)_ci->pStages[_j].module, (void *)_ci->pStages[_j].pName,')
         diag.append('                    (void *)_ci->pStages[_j].pSpecializationInfo);')
         diag.append('        }')
+        diag.append('        vfl_hook_logf("[VFL VK] gp read off=%u len=%u", r->off, r->len);')
         diag.append('    }')
         # 必须在 MoltenVK 调用前打印：否则崩溃时看不到日志
         idx = next(i for i, l in enumerate(L) if 'void *_fn = VFLVkGenLookup' in l)

@@ -741,6 +741,7 @@ static void vfl_vk_disp_vkCreateGraphicsPipelines(VflVkReader *r, VflVkWriter *w
                     _i, _j, (void *)_ci->pStages[_j].module, (void *)_ci->pStages[_j].pName,
                     (void *)_ci->pStages[_j].pSpecializationInfo);
         }
+        vfl_hook_logf("[VFL VK] gp read off=%u len=%u", r->off, r->len);
     }
     void *_fn = VFLVkGenLookup("vkCreateGraphicsPipelines");
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
