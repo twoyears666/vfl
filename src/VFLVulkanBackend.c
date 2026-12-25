@@ -206,8 +206,12 @@ void *VFLVkGenLookup(const char *name) {
         f = p_vkGetDeviceProcAddr(g_device, name);
     if (!f && p_vkGetInstanceProcAddr)
         f = p_vkGetInstanceProcAddr(g_instance, name);
-    if (!f && g_vklib)
-        f = dlsym(g_vklib, name);   /* MoltenVK 直接导出 vkXXX 符号 */
+    /* dlsym 兜底只用于 core 1.0 函数（如 vkMapMemory）：
+     * 扩展函数在 MoltenVK dylib 里可能导出符号，但对应扩展未启用时不能调用，
+     * 否则 zink 会误以为支持 VK_EXT_shader_object 等扩展。 */
+    if (!f && g_vklib && !strstr(name, "EXT") && !strstr(name, "KHR") &&
+        !strstr(name, "NV") && !strstr(name, "AMD") && !strstr(name, "INTEL"))
+        f = dlsym(g_vklib, name);
     if (!f && vfl_hook_logf)
         vfl_hook_logf("[VFL VK] lookup failed: %s (instance=%p device=%p)",
                       name, (void *)g_instance, (void *)g_device);
