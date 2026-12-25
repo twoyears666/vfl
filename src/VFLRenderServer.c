@@ -10,6 +10,7 @@
 #include <unistd.h>
 #include <errno.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <sys/un.h>
 #include <sys/stat.h>
 #include <pthread.h>
@@ -47,13 +48,17 @@ static int write_full(int fd, const void *buf, size_t n) {
     return 1;
 }
 
+/* 后端（ANGLE / Vulkan）有进程级全局状态，并发调用必须串行化。
+ * 但网络读写不持锁：某个客户端卡住只会阻塞它自己的线程。 */
+static pthread_mutex_t g_backend_lock = PTHREAD_MUTEX_INITIALIZER;
+
 /* 处理一个 RPC 请求（目前只有 PING，后续接 ANGLE） */
 static void handle_request(int client, const VFLRpcRequestHeader *req,
                            const void *params) {
     VFLRpcResponseHeader resp = { VFL_RPC_MAGIC, req->seq, req->opcode, 0, 0 };
-    /* 像素回传缓冲：动态大小，先支持到 640x480 RGBA（1.2MB），堆分配避免栈溢出 */
-    static uint8_t *s_result = NULL;
-    static uint32_t s_result_cap = 0;
+    /* 像素回传缓冲：每线程一份，避免多客户端并发时互相覆盖 */
+    static __thread uint8_t *s_result = NULL;
+    static __thread uint32_t s_result_cap = 0;
     const uint32_t kNeedCap = 1600 * 1200 * 4;
     if (!s_result || s_result_cap < kNeedCap) {
         free(s_result);
@@ -71,22 +76,48 @@ static void handle_request(int client, const VFLRpcRequestHeader *req,
     if (req->opcode == VFL_OP_PING) {
         rlen = 0;  /* PONG：无返回值 */
     } else if (req->opcode == VFL_OP_CREATE_CTX) {
+        pthread_mutex_lock(&g_backend_lock);
         resp.status = VFLANGLEInit();
+        pthread_mutex_unlock(&g_backend_lock);
         rlen = 0;
     } else if (req->opcode == VFL_OP_FLUSH || req->opcode == VFL_OP_READ_PIXELS ||
                (req->opcode >= VFL_GL_OP_BASE &&
                 req->opcode < VFL_GL_OP_BASE + gVFLGLDispatchCount)) {
+        pthread_mutex_lock(&g_backend_lock);
         resp.status = VFLANGLECall(req->opcode, params, req->payload_len,
                                    result, &rlen);
+        pthread_mutex_unlock(&g_backend_lock);
     } else if (req->opcode >= VFL_OP_VK_BASE && req->opcode < VFL_OP_VK_BASE + 0x2000) {
+        pthread_mutex_lock(&g_backend_lock);
         resp.status = VFLVulkanCall(req->opcode, params, req->payload_len,
                                     result, &rlen);
+        pthread_mutex_unlock(&g_backend_lock);
     } else {
         resp.status = -2;  /* 未知 opcode */
     }
     resp.result_len = rlen;
     write_full(client, &resp, sizeof(resp));
     if (rlen > 0) write_full(client, result, rlen);
+}
+
+/* 每个连接一个线程：单个客户端卡住（或响应写不出去）不会堵死整个 GPU 桥 */
+static void *client_thread(void *arg) {
+    int client = (int)(intptr_t)arg;
+    struct timeval tv;
+    tv.tv_sec = 20;
+    tv.tv_usec = 0;
+    setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+    VFLRpcRequestHeader req;
+    if (read_full(client, &req, sizeof(req)) && req.magic == VFL_RPC_MAGIC) {
+        uint8_t *params = req.payload_len ? malloc(req.payload_len) : NULL;
+        if (!params || read_full(client, params, req.payload_len)) {
+            handle_request(client, &req, params);
+        }
+        free(params);
+    }
+    close(client);
+    return NULL;
 }
 
 static void *server_thread(void *arg) {
@@ -113,15 +144,12 @@ static void *server_thread(void *arg) {
             if (errno == EINTR) continue;
             break;
         }
-        VFLRpcRequestHeader req;
-        if (read_full(client, &req, sizeof(req)) && req.magic == VFL_RPC_MAGIC) {
-            uint8_t *params = req.payload_len ? malloc(req.payload_len) : NULL;
-            if (!params || read_full(client, params, req.payload_len)) {
-                handle_request(client, &req, params);
-            }
-            free(params);
+        pthread_t ctid;
+        if (pthread_create(&ctid, NULL, client_thread, (void *)(intptr_t)client) == 0) {
+            pthread_detach(ctid);
+        } else {
+            close(client);
         }
-        close(client);
     }
     close(server);
     unlink(VFL_RENDER_SOCKET);
