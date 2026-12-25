@@ -15,6 +15,53 @@ static uint64_t VFLVkCodecHandle(uint64_t id) { return id; }
 
 #include "vk_gen_codec.c"
 
+/* ---- descriptor update template: pData 深拷贝转发 ---- */
+typedef struct { uint32_t type, count, offset; } VflGuestDescEntry;
+typedef struct { uint64_t id; uint32_t count; VflGuestDescEntry e[16]; } VflGuestDescTmpl;
+static VflGuestDescTmpl g_vfl_desc_tmpl[64];
+static uint32_t g_vfl_desc_tmpl_n;
+static uint32_t vfl_guest_desc_elem_size(uint32_t t) {
+    switch (t) {
+    case VK_DESCRIPTOR_TYPE_SAMPLER: case VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER:
+    case VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE: case VK_DESCRIPTOR_TYPE_STORAGE_IMAGE:
+    case VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT: return 16;
+    case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER: case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER:
+    case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC: case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC: return 24;
+    case VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER: case VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER: return 8;
+    case VK_DESCRIPTOR_TYPE_INLINE_UNIFORM_BLOCK: return 1;
+    case VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR: case VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_NV: return 8;
+    default: return 0;
+    }
+}
+void vfl_vk_template_record(uint64_t id, const VkDescriptorUpdateTemplateCreateInfo *ci) {
+    if (!ci || !ci->pDescriptorUpdateEntries || g_vfl_desc_tmpl_n >= 64) return;
+    VflGuestDescTmpl *t = &g_vfl_desc_tmpl[g_vfl_desc_tmpl_n];
+    t->id = id; t->count = ci->descriptorUpdateEntryCount;
+    if (t->count > 16) t->count = 16;
+    for (uint32_t i = 0; i < t->count; ++i) {
+        t->e[i].type = (uint32_t)ci->pDescriptorUpdateEntries[i].descriptorType;
+        t->e[i].count = ci->pDescriptorUpdateEntries[i].descriptorCount;
+        t->e[i].offset = ci->pDescriptorUpdateEntries[i].offset;
+    }
+    g_vfl_desc_tmpl_n++;
+}
+uint32_t vfl_vk_template_serialize(uint64_t id, const void *pData, uint8_t *out, uint32_t cap) {
+    VflGuestDescTmpl *t = NULL;
+    for (uint32_t i = 0; i < g_vfl_desc_tmpl_n; ++i)
+        if (g_vfl_desc_tmpl[i].id == id) { t = &g_vfl_desc_tmpl[i]; break; }
+    if (!t || !pData || !out || cap < 4) return 0;
+    uint32_t off = 0; memcpy(out + off, &t->count, 4); off += 4;
+    for (uint32_t i = 0; i < t->count; ++i) {
+        uint32_t esz = vfl_guest_desc_elem_size(t->e[i].type), n = t->e[i].count;
+        if (off + 4 > cap) return 0; memcpy(out + off, &n, 4); off += 4;
+        uint32_t bytes = esz ? n * esz : 0;
+        if (!bytes) continue;
+        if (off + bytes > cap) return 0;
+        memcpy(out + off, (const uint8_t *)pData + t->e[i].offset, bytes); off += bytes;
+    }
+    return off;
+}
+
 /* 把 pNext 链序列化进缓冲区（vkCreateDevice 等需要转发特性链） */
 uint32_t VFLVkPackPnextToBuf(uint8_t *buf, uint32_t cap, const void *pnext) {
     VflVkWriter w = { buf, 0, cap, 0 };
@@ -2256,6 +2303,7 @@ VkResult vkCreateDescriptorUpdateTemplate(VkDevice device, const VkDescriptorUpd
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
     *pDescriptorUpdateTemplate = (VkDescriptorUpdateTemplate)_pDescriptorUpdateTemplate_id;
+    if ((int)_ret >= 0) vfl_vk_template_record(_pDescriptorUpdateTemplate_id, pCreateInfo);
     return (VkResult)_ret;
 }
 void vkDestroyDescriptorUpdateTemplate(VkDevice device, VkDescriptorUpdateTemplate descriptorUpdateTemplate, const VkAllocationCallbacks* pAllocator) {
@@ -2276,7 +2324,10 @@ void vkUpdateDescriptorSetWithTemplate(VkDevice device, VkDescriptorSet descript
     vfl_vk_w_u64(&w, (uint64_t)device);
     vfl_vk_w_u64(&w, (uint64_t)descriptorSet);
     vfl_vk_w_u64(&w, (uint64_t)descriptorUpdateTemplate);
-    vfl_vk_w_u32(&w, 0);
+    { uint8_t _pbuf[16384];
+      uint32_t _pn = vfl_vk_template_serialize((uint64_t)descriptorUpdateTemplate, pData, _pbuf, (uint32_t)sizeof(_pbuf));
+      vfl_vk_w_u32(&w, _pn);
+      if (_pn) vfl_vk_w_bytes(&w, _pbuf, _pn); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkUpdateDescriptorSetWithTemplate, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
@@ -2290,7 +2341,10 @@ void vkCmdPushDescriptorSetWithTemplate(VkCommandBuffer commandBuffer, VkDescrip
     vfl_vk_w_u64(&w, (uint64_t)descriptorUpdateTemplate);
     vfl_vk_w_u64(&w, (uint64_t)layout);
     vfl_vk_w_bytes(&w, &set, (uint32_t)sizeof(set));
-    vfl_vk_w_u32(&w, 0);
+    { uint8_t _pbuf[16384];
+      uint32_t _pn = vfl_vk_template_serialize((uint64_t)descriptorUpdateTemplate, pData, _pbuf, (uint32_t)sizeof(_pbuf));
+      vfl_vk_w_u32(&w, _pn);
+      if (_pn) vfl_vk_w_bytes(&w, _pbuf, _pn); }
     uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);
     int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_vkCmdPushDescriptorSetWithTemplate, _buf, w.off, _res, &_rlen);
     if (_st != 0) return (void)_st;
