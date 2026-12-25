@@ -16,6 +16,7 @@ void VFLVkPatchDrmProps(void *pNext);
 void VFLVkMirrorPut(uint64_t id, uint64_t host);
 void VFLVkMirrorDel(uint64_t id);
 void VFLVkNoteEmulatedImportSemaphore(uint64_t hostSemaphore);
+void VFLVkForgetEmulatedSemaphore(uint64_t hostSemaphore);
 static uint64_t VFLVkCodecHandle(uint64_t id) { return VFLVkMirrorGet(id); }
 
 /* 反序列化 guest 传来的 pNext 链（返回堆上结构体链） */
@@ -372,6 +373,7 @@ static void vfl_vk_disp_vkDestroySemaphore(VflVkReader *r, VflVkWriter *w) {
     VkResult _ret = VK_SUCCESS;
     if (_fn) ((void(*)(VkDevice, VkSemaphore, const VkAllocationCallbacks*))_fn)(device, semaphore, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroySemaphore");
     if ((int)_ret >= 0) VFLVkMirrorDel(_semaphore_id);
+    VFLVkForgetEmulatedSemaphore((uint64_t)semaphore);
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkCreateEvent(VflVkReader *r, VflVkWriter *w) {

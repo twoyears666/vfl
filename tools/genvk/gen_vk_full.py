@@ -843,6 +843,8 @@ def gen_host_cmd(cmd, structs, handles):
         for p in params:
             if kind_of(p, structs, handles) == 'handle' and p['name'] != 'device' and not p['const']:
                 L.append(f'    if ((int)_ret >= 0) VFLVkMirrorDel(_{p["name"]}_id);')
+        if name == 'vkDestroySemaphore':
+            L.append('    VFLVkForgetEmulatedSemaphore((uint64_t)semaphore);')
     if name in ('vkUpdateDescriptorSetWithTemplate', 'vkCmdPushDescriptorSetWithTemplate'):
         for _i, _l in enumerate(L):
             if 'void *_fn = VFLVkGenLookup' in _l:
@@ -1220,6 +1222,7 @@ def main():
     hd.write('void VFLVkMirrorPut(uint64_t id, uint64_t host);\n')
     hd.write('void VFLVkMirrorDel(uint64_t id);\n')
     hd.write('void VFLVkNoteEmulatedImportSemaphore(uint64_t hostSemaphore);\n')
+    hd.write('void VFLVkForgetEmulatedSemaphore(uint64_t hostSemaphore);\n')
     hd.write('static uint64_t VFLVkCodecHandle(uint64_t id) { return VFLVkMirrorGet(id); }\n\n')
     hd.write('/* 反序列化 guest 传来的 pNext 链（返回堆上结构体链） */\n')
     hd.write('void *VFLVkUnpackPnextFromBuf(const uint8_t *buf, uint32_t len) {\n')

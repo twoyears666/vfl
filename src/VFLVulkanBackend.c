@@ -943,14 +943,29 @@ static int op_end_command_buffer(const uint8_t *p, uint32_t n) {
 
 /* 通过模拟 vkImportSemaphoreFdKHR 导入的信号量：对应的 sync_file 视为已 signal，
  * 提交时不能再等它（否则 MoltenVK 永远等不到信号，GPU 队列挂死）。 */
-static VkSemaphore g_emul_sems[64];
+#define EMUL_SEM_CAP 256
+static VkSemaphore g_emul_sems[EMUL_SEM_CAP];
 static uint32_t g_emul_sem_n = 0;
+static uint32_t g_emul_sem_next = 0;
 
 void VFLVkNoteEmulatedImportSemaphore(uint64_t host_semaphore) {
     if (!host_semaphore) return;
     for (uint32_t i = 0; i < g_emul_sem_n; ++i)
         if ((uint64_t)g_emul_sems[i] == host_semaphore) return;
-    if (g_emul_sem_n < 64) g_emul_sems[g_emul_sem_n++] = (VkSemaphore)host_semaphore;
+    if (g_emul_sem_n < EMUL_SEM_CAP) {
+        g_emul_sems[g_emul_sem_n++] = (VkSemaphore)host_semaphore;
+    } else {
+        /* 表满：覆盖最旧的条目（zink 每帧都会导入新的信号量） */
+        g_emul_sems[g_emul_sem_next++ % EMUL_SEM_CAP] = (VkSemaphore)host_semaphore;
+    }
+}
+
+void VFLVkForgetEmulatedSemaphore(uint64_t host_semaphore) {
+    for (uint32_t i = 0; i < g_emul_sem_n; ++i)
+        if ((uint64_t)g_emul_sems[i] == host_semaphore) {
+            g_emul_sems[i] = g_emul_sems[--g_emul_sem_n];
+            return;
+        }
 }
 
 static int vfl_vk_emul_sem_is_signaled(uint64_t host_semaphore) {
