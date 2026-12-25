@@ -2463,7 +2463,7 @@ static void vfl_vk_disp_vkUpdateDescriptorSetWithTemplate(VflVkReader *r, VflVkW
     if (_pData_n && _pData_n < 4u * 1024u * 1024u) { _pData_blob = malloc(_pData_n); vfl_vk_r_bytes(r, _pData_blob, _pData_n); }
     void *pData = VFLVkBuildDescriptorData(_descriptorUpdateTemplate_id, _pData_blob, _pData_n);
     void *_fn = VFLVkGenLookup("vkUpdateDescriptorSetWithTemplate");
-    if (!pData && _pData_n) _fn = NULL;
+    if (!pData) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] %s: pData build failed (tmpl=%llu n=%u)", "vkUpdateDescriptorSetWithTemplate", (unsigned long long)_descriptorUpdateTemplate_id, _pData_n); _fn = NULL; }
     VkResult _ret = VK_SUCCESS;
     if (_fn) ((void(*)(VkDevice, VkDescriptorSet, VkDescriptorUpdateTemplate, const void*))_fn)(device, descriptorSet, descriptorUpdateTemplate, pData); else VFLVkLogMissing("vkUpdateDescriptorSetWithTemplate");
     free(pData); if (_pData_blob) free(_pData_blob);
@@ -2482,7 +2482,7 @@ static void vfl_vk_disp_vkCmdPushDescriptorSetWithTemplate(VflVkReader *r, VflVk
     if (_pData_n && _pData_n < 4u * 1024u * 1024u) { _pData_blob = malloc(_pData_n); vfl_vk_r_bytes(r, _pData_blob, _pData_n); }
     void *pData = VFLVkBuildDescriptorData(_descriptorUpdateTemplate_id, _pData_blob, _pData_n);
     void *_fn = VFLVkGenLookup("vkCmdPushDescriptorSetWithTemplate");
-    if (!pData && _pData_n) _fn = NULL;
+    if (!pData) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] %s: pData build failed (tmpl=%llu n=%u)", "vkCmdPushDescriptorSetWithTemplate", (unsigned long long)_descriptorUpdateTemplate_id, _pData_n); _fn = NULL; }
     VkResult _ret = VK_SUCCESS;
     if (_fn) ((void(*)(VkCommandBuffer, VkDescriptorUpdateTemplate, VkPipelineLayout, uint32_t, const void*))_fn)(commandBuffer, descriptorUpdateTemplate, layout, set, pData); else VFLVkLogMissing("vkCmdPushDescriptorSetWithTemplate");
     free(pData); if (_pData_blob) free(_pData_blob);

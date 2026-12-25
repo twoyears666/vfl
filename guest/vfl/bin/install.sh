@@ -68,10 +68,8 @@ cp "$SRC/share/vulkan/icd.d/vfl_icd.json" "$DEST/share/vulkan/icd.d/" 2>/dev/nul
 mkdir -p /usr/share/vulkan/icd.d
 cp "$SRC/share/vulkan/icd.d/vfl_icd.json" /usr/share/vulkan/icd.d/vfl_icd.json 2>/dev/null || true
 
-# 让 GL 应用（Xorg GLX / systemd 用户会话）默认走 Zink → Vulkan → Metal：
+# 让 GL 应用与桌面（Xorg glamor / sddm / 用户会话）默认走 Zink → Vulkan → Metal：
 # Mesa 的 swrast DRI 驱动内含 zink，GALLIUM_DRIVER=zink 即切到 Zink。
-# 注意：不要给 sddm/Xorg 本体设这个变量 —— Xorg 的 glamor 需要 dma-buf
-# EGLImage 导入（MoltenVK 不支持），会 ScreenInit 失败导致黑屏。
 mkdir -p /etc/environment.d
 cat > /etc/environment.d/90-vfl-gpu.conf <<'ENV'
 GALLIUM_DRIVER=zink
@@ -79,8 +77,13 @@ ENV
 cat > /etc/profile.d/vfl-gpu.sh <<'ENV'
 export GALLIUM_DRIVER=zink
 ENV
-# 清理旧版装过的 sddm drop-in（避免 Xorg 再次黑屏）
-rm -f /etc/systemd/system/sddm.service.d/10-vfl-gpu.conf 2>/dev/null || true
+# sddm 启动的 Xorg 也走 zink（glamor 已在 zink 上验证可用；dma-buf EGLImage
+# 导入已由 guest ICD 的 DRM modifier / dumb buffer 导出模拟支持）。
+mkdir -p /etc/systemd/system/sddm.service.d
+cat > /etc/systemd/system/sddm.service.d/10-vfl-gpu.conf <<'ENV'
+[Service]
+Environment=GALLIUM_DRIVER=zink
+ENV
 systemctl daemon-reload 2>/dev/null || true
 
 echo "[vfl-install] 完成。用法: vfl-run <应用>"

@@ -841,7 +841,7 @@ def gen_host_cmd(cmd, structs, handles):
     if name in ('vkUpdateDescriptorSetWithTemplate', 'vkCmdPushDescriptorSetWithTemplate'):
         for _i, _l in enumerate(L):
             if 'void *_fn = VFLVkGenLookup' in _l:
-                L[_i] = _l + '\n    if (!pData && _pData_n) _fn = NULL;'
+                L[_i] = _l + '\n    if (!pData) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] %s: pData build failed (tmpl=%llu n=%u)", "' + name + '", (unsigned long long)_descriptorUpdateTemplate_id, _pData_n); _fn = NULL; }'
                 break
         L.append('    free(pData); if (_pData_blob) free(_pData_blob);')
     if name == 'vkGetPhysicalDeviceProperties2':
