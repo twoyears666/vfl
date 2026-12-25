@@ -14,6 +14,7 @@ void VFLVkLogMissing(const char *name);
 void VFLVkLogError(const char *name, int result);
 void VFLVkPatchDrmProps(void *pNext);
 void VFLVkMirrorPut(uint64_t id, uint64_t host);
+void VFLVkNoteEmulatedImportSemaphore(uint64_t hostSemaphore);
 static uint64_t VFLVkCodecHandle(uint64_t id) { return VFLVkMirrorGet(id); }
 
 /* 反序列化 guest 传来的 pNext 链（返回堆上结构体链） */
@@ -2147,6 +2148,8 @@ static void vfl_vk_disp_vkImportSemaphoreFdKHR(VflVkReader *r, VflVkWriter *w) {
     VkResult _ret = VK_SUCCESS;
     if (pImportSemaphoreFdInfo.fd >= 0)
         close(pImportSemaphoreFdInfo.fd);
+    /* 模拟导入的 sync_file 视为已 signal：记录该信号量，提交时跳过等待 */
+    VFLVkNoteEmulatedImportSemaphore((uint64_t)pImportSemaphoreFdInfo.semaphore);
     if ((int)_ret < 0) VFLVkLogError("vkImportSemaphoreFdKHR", (int)_ret);
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }

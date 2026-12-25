@@ -768,6 +768,8 @@ def gen_host_cmd(cmd, structs, handles):
             '    VkResult _ret = VK_SUCCESS;',
             '    if (pImportSemaphoreFdInfo.fd >= 0)',
             '        close(pImportSemaphoreFdInfo.fd);',
+            '    /* 模拟导入的 sync_file 视为已 signal：记录该信号量，提交时跳过等待 */',
+            '    VFLVkNoteEmulatedImportSemaphore((uint64_t)pImportSemaphoreFdInfo.semaphore);',
         ]
     if name == 'vkCreateGraphicsPipelines':
         diag = []
@@ -1149,6 +1151,7 @@ def main():
     hd.write('void VFLVkLogError(const char *name, int result);\n')
     hd.write('void VFLVkPatchDrmProps(void *pNext);\n')
     hd.write('void VFLVkMirrorPut(uint64_t id, uint64_t host);\n')
+    hd.write('void VFLVkNoteEmulatedImportSemaphore(uint64_t hostSemaphore);\n')
     hd.write('static uint64_t VFLVkCodecHandle(uint64_t id) { return VFLVkMirrorGet(id); }\n\n')
     hd.write('/* 反序列化 guest 传来的 pNext 链（返回堆上结构体链） */\n')
     hd.write('void *VFLVkUnpackPnextFromBuf(const uint8_t *buf, uint32_t len) {\n')

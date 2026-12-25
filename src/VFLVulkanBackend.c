@@ -908,6 +908,24 @@ static int op_end_command_buffer(const uint8_t *p, uint32_t n) {
     return r == VK_SUCCESS ? 0 : VFL_VK_STATUS_ERROR_DEVICE_LOST;
 }
 
+/* 通过模拟 vkImportSemaphoreFdKHR 导入的信号量：对应的 sync_file 视为已 signal，
+ * 提交时不能再等它（否则 MoltenVK 永远等不到信号，GPU 队列挂死）。 */
+static VkSemaphore g_emul_sems[64];
+static uint32_t g_emul_sem_n = 0;
+
+void VFLVkNoteEmulatedImportSemaphore(uint64_t host_semaphore) {
+    if (!host_semaphore) return;
+    for (uint32_t i = 0; i < g_emul_sem_n; ++i)
+        if ((uint64_t)g_emul_sems[i] == host_semaphore) return;
+    if (g_emul_sem_n < 64) g_emul_sems[g_emul_sem_n++] = (VkSemaphore)host_semaphore;
+}
+
+static int vfl_vk_emul_sem_is_signaled(uint64_t host_semaphore) {
+    for (uint32_t i = 0; i < g_emul_sem_n; ++i)
+        if ((uint64_t)g_emul_sems[i] == host_semaphore) return 1;
+    return 0;
+}
+
 static int op_queue_submit(const uint8_t *p, uint32_t n) {
     if (n < 20 || !p_vkQueueSubmit) return VFL_VK_STATUS_NOT_IMPLEMENTED;
     uint64_t q_id = rd64(p), fence_id = rd64(p + 8);
@@ -933,13 +951,20 @@ static int op_queue_submit(const uint8_t *p, uint32_t n) {
         uint32_t sigCount = rd32(p + off + 8);
         off += 12;
         if (cbCount > 16 || waitCount > 16 || sigCount > 16) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
+        uint32_t wkept = 0;
         for (uint32_t i = 0; i < waitCount; ++i) {
             if (n < off + 20) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
-            waits[s][i] = (VkSemaphore)mirror_get(rd64(p + off), 0);
-            waitVals[s][i] = rd64(p + off + 8);
-            waitStages[s][i] = rd32(p + off + 16);
+            VkSemaphore wsem = (VkSemaphore)mirror_get(rd64(p + off), 0);
+            uint64_t wval = rd64(p + off + 8);
+            VkPipelineStageFlags wstage = rd32(p + off + 16);
             off += 20;
+            if (vfl_vk_emul_sem_is_signaled((uint64_t)wsem)) continue;   /* 模拟导入：已 signal */
+            waits[s][wkept] = wsem;
+            waitVals[s][wkept] = wval;
+            waitStages[s][wkept] = wstage;
+            ++wkept;
         }
+        waitCount = wkept;
         for (uint32_t i = 0; i < sigCount; ++i) {
             if (n < off + 16) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
             sigs[s][i] = (VkSemaphore)mirror_get(rd64(p + off), 0);
