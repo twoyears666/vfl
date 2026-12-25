@@ -740,7 +740,13 @@ static void vfl_vk_disp_vkCreateGraphicsPipelines(VflVkReader *r, VflVkWriter *w
                     vfl_hook_logf("[VFL VK] gp[%u] renderInfo colorCount=%u pFormats=%p depth=%u stencil=%u",
                         _i, _pr->colorAttachmentCount, (void *)_pr->pColorAttachmentFormats,
                         (unsigned)_pr->depthAttachmentFormat, (unsigned)_pr->stencilAttachmentFormat);
+                    for (uint32_t _k = 0; _pr->pColorAttachmentFormats && _k < _pr->colorAttachmentCount; ++_k)
+                        vfl_hook_logf("[VFL VK] gp[%u] fmt[%u]=%u", _i, _k, (unsigned)_pr->pColorAttachmentFormats[_k]);
                 }
+            if (_ci->pColorBlendState)
+                vfl_hook_logf("[VFL VK] gp[%u] cb logic=%u attCount=%u pAttach=%p",
+                    _i, (unsigned)_ci->pColorBlendState->logicOpEnable, _ci->pColorBlendState->attachmentCount,
+                    (void *)_ci->pColorBlendState->pAttachments);
                 memcpy(&_pp, (const uint8_t *)_pp + 8, 8); }
             for (uint32_t _j = 0; _ci->pStages && _j < _ci->stageCount; ++_j)
                 vfl_hook_logf("[VFL VK] gp[%u] stage[%u] mod=%p pName=%p spec=%p",
