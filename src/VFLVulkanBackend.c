@@ -124,6 +124,7 @@ static int mirror_put(uint64_t id, uint32_t type, uint64_t host) {
         }
     }
     pthread_mutex_unlock(&g_lock);
+    if (vfl_hook_logf) vfl_hook_logf("[VFL VK] mirror table full (id=%llu)", (unsigned long long)id);
     return -1;
 }
 

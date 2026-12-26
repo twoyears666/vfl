@@ -737,6 +737,20 @@ def gen_host_cmd(cmd, structs, handles):
             callargs.append(p['name'])
     ftypes = ', '.join(ctype(p) for p in params) or 'void'
     L.append(f'    void *_fn = VFLVkGenLookup("{name}");')
+    # 输入句柄镜像查找失败时跳过 MoltenVK 调用（否则 MoltenVK 直接解引用 NULL 崩溃）
+    guards = []
+    for p in params:
+        k = kind_of(p, structs, handles)
+        if k == 'handle':
+            guards.append(f'    if (_fn && _{p["name"]}_id && !{p["name"]}) {{ '
+                          f'if (vfl_hook_logf) vfl_hook_logf("[VFL VK] {name}: handle mirror miss ({p["name"]}=%llu)", '
+                          f'(unsigned long long)_{p["name"]}_id); _fn = NULL; }}')
+        elif k == 'handleptr' and p.get('const') and len_expr(p, params) not in (None, 'STR'):
+            guards.append(f'    for (uint32_t _i = 0; _fn && _i < _{p["name"]}_n; ++_i) '
+                          f'if (_{p["name"]}_ids[_i] && !_{p["name"]}_arr[_i]) {{ '
+                          f'if (vfl_hook_logf) vfl_hook_logf("[VFL VK] {name}: handle mirror miss ({p["name"]}[%u]=%llu)", '
+                          f'_i, (unsigned long long)_{p["name"]}_ids[_i]); _fn = NULL; }}')
+    L.extend(guards)
     if ret != 'void':
         L.append(f'    {ret} _ret = VK_ERROR_INITIALIZATION_FAILED;')
         L.append(f'    if (_fn) _ret = (({ret}(*)({ftypes}))_fn)({", ".join(callargs)}); else VFLVkLogMissing("{name}");')
