@@ -684,8 +684,8 @@ def gen_host_cmd(cmd, structs, handles):
             le = len_expr(p, params)
             if le and le != 'STR':
                 L.append(f'    uint32_t _{p["name"]}_n; vfl_vk_r_u32(r, &_{p["name"]}_n);')
-                L.append(f'    uint64_t _{p["name"]}_ids[64]; {p["base"]} _{p["name"]}_arr[64];')
-                L.append(f'    if (_{p["name"]}_n > 64) _{p["name"]}_n = 64;')
+                L.append(f'    uint64_t _{p["name"]}_ids[1024]; {p["base"]} _{p["name"]}_arr[1024];')
+                L.append(f'    if (_{p["name"]}_n > 1024) _{p["name"]}_n = 1024;')
                 L.append(f'    for (uint32_t _i = 0; _i < _{p["name"]}_n; ++_i) {{ vfl_vk_r_u64(r, &_{p["name"]}_ids[_i]); _{p["name"]}_arr[_i] = ({p["base"]})VFLVkMirrorGet(_{p["name"]}_ids[_i]); }}')
             elif name.startswith('vkCreate') and not p['const'] and le is None:
                 # vkCreate* 的输出 handle：尚未创建，初始化为 0，创建后写入 mirror
@@ -787,17 +787,6 @@ def gen_host_cmd(cmd, structs, handles):
         L.append(f'    if (_fn) ((void(*)({ftypes}))_fn)({", ".join(callargs)}); else VFLVkLogMissing("{name}");')
     if ret == 'VkResult':
         L.append(f'    if ((int)_ret < 0) VFLVkLogError("{name}", (int)_ret);')
-    if name == 'vkAllocateDescriptorSets':
-        L.append('    if ((int)_ret >= 0 && vfl_hook_logf) {')
-        L.append('        vfl_hook_logf("[VFL VK] allocDescSets n=%u ids0=%llu,%llu,%llu host0=%llu,%llu,%llu",')
-        L.append('            _pDescriptorSets_n,')
-        L.append('            (unsigned long long)(_pDescriptorSets_n > 0 ? _pDescriptorSets_ids[0] : 0),')
-        L.append('            (unsigned long long)(_pDescriptorSets_n > 1 ? _pDescriptorSets_ids[1] : 0),')
-        L.append('            (unsigned long long)(_pDescriptorSets_n > 2 ? _pDescriptorSets_ids[2] : 0),')
-        L.append('            (unsigned long long)(_pDescriptorSets_n > 0 ? (uint64_t)_pDescriptorSets_arr[0] : 0),')
-        L.append('            (unsigned long long)(_pDescriptorSets_n > 1 ? (uint64_t)_pDescriptorSets_arr[1] : 0),')
-        L.append('            (unsigned long long)(_pDescriptorSets_n > 2 ? (uint64_t)_pDescriptorSets_arr[2] : 0));')
-        L.append('    }')
     # 特殊钩子：GetPhysicalDeviceProperties2 后补 guest virtio-gpu 的 DRM 信息
     if name == 'vkGetDeviceQueue2':
         # MoltenVK 的 vkGetDeviceQueue2 在 iOS 上崩溃，转成已验证的 vkGetDeviceQueue(1.0)
