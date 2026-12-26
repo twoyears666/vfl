@@ -759,6 +759,27 @@ def gen_host_cmd(cmd, structs, handles):
             callargs.append(p['name'])
     ftypes = ', '.join(ctype(p) for p in params) or 'void'
     L.append(f'    void *_fn = VFLVkGenLookup("{name}");')
+    # 结构体内部句柄数组（如 VkPipelineLayoutCreateInfo.pSetLayouts、
+    # VkFramebufferCreateInfo.pAttachments）转换后可能为 NULL，调用前统一校验
+    for p in params:
+        if kind_of(p, structs, handles) != 'structptr' or not p.get('const'):
+            continue
+        members = structs.get(p['base'])
+        if not members: continue
+        for m in members:
+            if m['base'] not in handles or not (m['len'] or m.get('altlen')):
+                continue
+            cn = ('s->' + m['len']) if m['len'] else re.sub(
+                r'\b([A-Za-z_][A-Za-z0-9_]*)\b', r's->\1', m.get('altlen', ''))
+            le = len_expr(p, params)
+            pv = p['name'] if (le and le != 'STR') else '&' + p['name']
+            dot = '->' if (le and le != 'STR') else '.'
+            cn = cn.replace('s->', pv + dot)
+            L.append(f'    if (_fn && {pv}{dot}{m["name"]}) '
+                     f'for (uint32_t _i = 0; _i < (uint32_t)({cn}); ++_i) '
+                     f'if (!{pv}{dot}{m["name"]}[_i]) {{ '
+                     f'if (vfl_hook_logf) vfl_hook_logf("[VFL VK] {name}: null handle in {p["base"]}.{m["name"]}[%u]", _i); '
+                     f'_fn = NULL; break; }}')
     # 输入句柄镜像查找失败时跳过 MoltenVK 调用（否则 MoltenVK 直接解引用 NULL 崩溃）
     guards = []
     for p in params:
