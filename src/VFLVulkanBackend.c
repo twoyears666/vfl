@@ -533,7 +533,7 @@ static int op_enum_device_extensions(const uint8_t *p, uint32_t n,
 }
 
 /* 共享 host device 已启用的扩展（多客户端复用同一 device） */
-static char g_enabled_exts[64][64];
+static char g_enabled_exts[256][64];
 static uint32_t g_enabled_ext_n = 0;
 
 static int op_create_device(const uint8_t *p, uint32_t n) {
@@ -574,7 +574,7 @@ static int op_create_device(const uint8_t *p, uint32_t n) {
     }
     /* 只把 MoltenVK 真正支持的扩展传给底层：guest 可能请求我们虚拟通告的
      * 扩展（如 VK_KHR_external_memory_fd），原样转发会导致 vkCreateDevice 失败。 */
-    const char *filtered[64];
+    const char *filtered[256];
     uint32_t nFiltered = 0;
     uint32_t supCount = 0;
     if (p_vkEnumerateDeviceExtensionProperties)
@@ -583,12 +583,24 @@ static int op_create_device(const uint8_t *p, uint32_t n) {
     VkExtensionProperties *sup = supCount ? calloc(supCount, sizeof(VkExtensionProperties)) : NULL;
     if (sup)
         p_vkEnumerateDeviceExtensionProperties(pd, NULL, &supCount, sup);
-    for (uint32_t i = 0; i < extCount; ++i) {
-        int ok = 0;
-        for (uint32_t j = 0; j < supCount; ++j)
-            if (strcmp(exts[i], sup[j].extensionName) == 0) { ok = 1; break; }
-        if (ok && strcmp(exts[i], "VK_EXT_host_image_copy") == 0) ok = 0;
-        if (ok) filtered[nFiltered++] = exts[i];
+    /* host device 在所有 guest 客户端之间共享（g_device 全局唯一）。如果只启用
+     * 第一个客户端请求的扩展，后续客户端（kwin/plasmashell/应用）需要的扩展
+     * 就没启用 → VFLVkGenLookup 返回 NULL、命令静默丢失。这里一次性启用
+     * MoltenVK 支持的全部安全扩展，让所有客户端看到一致的能力。 */
+    if (g_device == VK_NULL_HANDLE && sup) {
+        for (uint32_t j = 0; j < supCount; ++j) {
+            if (strcmp(sup[j].extensionName, "VK_EXT_host_image_copy") == 0)
+                continue;   /* pHostPointer 是 guest 地址，不能转发 */
+            filtered[nFiltered++] = sup[j].extensionName;
+        }
+    } else {
+        for (uint32_t i = 0; i < extCount; ++i) {
+            int ok = 0;
+            for (uint32_t j = 0; j < supCount; ++j)
+                if (strcmp(exts[i], sup[j].extensionName) == 0) { ok = 1; break; }
+            if (ok && strcmp(exts[i], "VK_EXT_host_image_copy") == 0) ok = 0;
+            if (ok) filtered[nFiltered++] = exts[i];
+        }
     }
     free(sup);
     /* guest 的 pNext 特性链（在扩展名之后：u32 长度 + 序列化字节） */
@@ -637,7 +649,7 @@ static int op_create_device(const uint8_t *p, uint32_t n) {
     if (r != VK_SUCCESS) return VFL_VK_STATUS_ERROR_INITIALIZATION_FAILED;
     g_device = dev;
     g_enabled_ext_n = 0;
-    for (uint32_t i = 0; i < nFiltered && g_enabled_ext_n < 64; ++i) {
+    for (uint32_t i = 0; i < nFiltered && g_enabled_ext_n < 256; ++i) {
         strlcpy(g_enabled_exts[g_enabled_ext_n], filtered[i], sizeof(g_enabled_exts[0]));
         ++g_enabled_ext_n;
     }
