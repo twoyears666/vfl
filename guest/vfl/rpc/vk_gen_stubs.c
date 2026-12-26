@@ -16,7 +16,7 @@ static uint64_t VFLVkCodecHandle(uint64_t id) { return id; }
 #include "vk_gen_codec.c"
 
 /* ---- descriptor update template: pData 深拷贝转发 ---- */
-typedef struct { uint32_t type, count, offset; } VflGuestDescEntry;
+typedef struct { uint32_t type, count, offset, stride; } VflGuestDescEntry;
 typedef struct { uint64_t id; uint32_t count; VflGuestDescEntry e[16]; } VflGuestDescTmpl;
 static VflGuestDescTmpl g_vfl_desc_tmpl[64];
 static uint32_t g_vfl_desc_tmpl_n;
@@ -34,7 +34,7 @@ static uint32_t vfl_guest_desc_elem_size(uint32_t t) {
     }
 }
 void vfl_vk_template_record(uint64_t id, const VkDescriptorUpdateTemplateCreateInfo *ci) {
-    if (!ci || !ci->pDescriptorUpdateEntries || g_vfl_desc_tmpl_n >= 64) return;
+    if (!ci || !ci->pDescriptorUpdateEntries || g_vfl_desc_tmpl_n >= 256) return;
     VflGuestDescTmpl *t = &g_vfl_desc_tmpl[g_vfl_desc_tmpl_n];
     t->id = id; t->count = ci->descriptorUpdateEntryCount;
     if (t->count > 16) t->count = 16;
@@ -42,6 +42,7 @@ void vfl_vk_template_record(uint64_t id, const VkDescriptorUpdateTemplateCreateI
         t->e[i].type = (uint32_t)ci->pDescriptorUpdateEntries[i].descriptorType;
         t->e[i].count = ci->pDescriptorUpdateEntries[i].descriptorCount;
         t->e[i].offset = ci->pDescriptorUpdateEntries[i].offset;
+        t->e[i].stride = ci->pDescriptorUpdateEntries[i].stride;
     }
     g_vfl_desc_tmpl_n++;
 }
@@ -57,7 +58,11 @@ uint32_t vfl_vk_template_serialize(uint64_t id, const void *pData, uint8_t *out,
         uint32_t bytes = esz ? n * esz : 0;
         if (!bytes) continue;
         if (off + bytes > cap) return 0;
-        memcpy(out + off, (const uint8_t *)pData + t->e[i].offset, bytes); off += bytes;
+        uint32_t step = t->e[i].stride ? t->e[i].stride : esz;
+        const uint8_t *src0 = (const uint8_t *)pData + t->e[i].offset;
+        if (step == esz) memcpy(out + off, src0, bytes);
+        else for (uint32_t k = 0; k < n; ++k) memcpy(out + off + k * esz, src0 + k * step, esz);
+        off += bytes;
     }
     return off;
 }

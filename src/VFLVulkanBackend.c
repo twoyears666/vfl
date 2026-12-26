@@ -149,6 +149,8 @@ static void mirror_del(uint64_t id) {
 }
 
 void VFLVkMirrorDel(uint64_t id) { mirror_del(id); }
+VkDevice VFLVkHostDevice(void) { return g_device; }
+VkPhysicalDevice VFLVkHostPhysical(void) { return g_physical; }
 
 /* 生成代码用的镜像查询 / 函数查找 */
 /* 渲染错误日志：缺失函数只记一次，错误码每次都记 */

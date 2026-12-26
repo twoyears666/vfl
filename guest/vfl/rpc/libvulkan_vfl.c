@@ -94,35 +94,63 @@ static void put_u32(uint8_t *p, uint32_t v) { memcpy(p, &v, sizeof(v)); }
 static uint64_t get_u64(const uint8_t *p) { uint64_t v; memcpy(&v, p, sizeof(v)); return v; }
 static uint32_t get_u32(const uint8_t *p) { uint32_t v; memcpy(&v, p, sizeof(v)); return v; }
 
-/* ---- 命令流缓存：P0 每 CB 一个静态 buffer，P2 改动态表 ---- */
+typedef struct { uint64_t mem; void *buf; size_t size; } VflShadowMap;
+static VflShadowMap g_shadows[64];
+
+/* ---- 命令流缓存：按使用动态扩容，vkFreeCommandBuffers 回收槽位 ----
+ * 固定 16 槽且不回收时，kwin/plasmashell 这类持续分配 CB 的客户端会把表占满，
+ * vkBeginCommandBuffer 返回 VK_ERROR_OUT_OF_HOST_MEMORY → zink 判定设备丢失。 */
 typedef struct VFLVkCmdStream {
     VkCommandBuffer cb;
-    uint8_t buf[64 * 1024];
+    uint8_t *buf;
     uint32_t off;
     uint32_t cmd_count;
 } VFLVkCmdStream;
-#define VFL_VK_STREAM_CAP 16
-static VFLVkCmdStream g_streams[VFL_VK_STREAM_CAP];
+#define VFL_VK_STREAM_INIT 16
+#define VFL_VK_STREAM_MAX 512
+#define VFL_VK_STREAM_BUFSZ (64 * 1024)
+static VFLVkCmdStream *g_streams = NULL;
+static uint32_t g_stream_cap = 0;
 
 static VFLVkCmdStream *stream_get(VkCommandBuffer cb, int create) {
-    for (uint32_t i = 0; i < VFL_VK_STREAM_CAP; ++i)
+    for (uint32_t i = 0; i < g_stream_cap; ++i)
         if (g_streams[i].cb == cb && g_streams[i].cb != VK_NULL_HANDLE)
             return &g_streams[i];
-    if (!create) return NULL;
-    for (uint32_t i = 0; i < VFL_VK_STREAM_CAP; ++i) {
+    if (!create || cb == VK_NULL_HANDLE) return NULL;
+    for (uint32_t i = 0; i < g_stream_cap; ++i) {
         if (g_streams[i].cb == VK_NULL_HANDLE) {
+            if (!g_streams[i].buf) g_streams[i].buf = malloc(VFL_VK_STREAM_BUFSZ);
+            if (!g_streams[i].buf) return NULL;
             g_streams[i].cb = cb;
             g_streams[i].off = 0;
             g_streams[i].cmd_count = 0;
             return &g_streams[i];
         }
     }
-    return NULL;
+    if (g_stream_cap >= VFL_VK_STREAM_MAX) return NULL;
+    uint32_t ncap = g_stream_cap ? g_stream_cap * 2 : VFL_VK_STREAM_INIT;
+    if (ncap > VFL_VK_STREAM_MAX) ncap = VFL_VK_STREAM_MAX;
+    VFLVkCmdStream *ns = realloc(g_streams, ncap * sizeof(*ns));
+    if (!ns) return NULL;
+    memset(ns + g_stream_cap, 0, (ncap - g_stream_cap) * sizeof(*ns));
+    g_streams = ns;
+    g_stream_cap = ncap;
+    return stream_get(cb, create);
+}
+
+static void stream_release(VkCommandBuffer cb) {
+    for (uint32_t i = 0; i < g_stream_cap; ++i)
+        if (g_streams[i].cb == cb && g_streams[i].cb != VK_NULL_HANDLE) {
+            g_streams[i].cb = VK_NULL_HANDLE;
+            g_streams[i].off = 0;
+            g_streams[i].cmd_count = 0;
+            return;
+        }
 }
 
 static int stream_append(VFLVkCmdStream *s, VFLVkCmdOp op,
                          const void *payload, uint32_t len) {
-    if (!s || s->off + sizeof(VFLVkCmdHeader) + len > sizeof(s->buf)) return -1;
+    if (!s || s->off + sizeof(VFLVkCmdHeader) + len > VFL_VK_STREAM_BUFSZ) return -1;
     VFLVkCmdHeader h = { (uint16_t)op, 0, len };
     memcpy(s->buf + s->off, &h, sizeof(h));
     s->off += sizeof(h);
@@ -536,6 +564,11 @@ VkResult VKAPI vkBindImageMemory(VkDevice device, VkImage image,
 
 void VKAPI vkFreeMemory(VkDevice device, VkDeviceMemory memory, const void *pAllocator) {
     (void)device; (void)pAllocator;
+    for (uint32_t i = 0; i < 64; ++i)
+        if (g_shadows[i].mem == memory && g_shadows[i].buf) {
+            free(g_shadows[i].buf);
+            g_shadows[i].buf = NULL; g_shadows[i].mem = 0;
+        }
     uint8_t payload[8]; put_u64(payload, memory);
     vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_FREE_MEMORY), payload, 8, NULL, NULL);
     vfl_vk_handle_release(memory);
@@ -588,6 +621,7 @@ void VKAPI vkFreeCommandBuffers(VkDevice device, VkCommandPool commandPool,
     for (uint32_t i = 0; i < commandBufferCount; ++i) {
         uint8_t payload[8]; put_u64(payload, pCommandBuffers[i]);
         vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_FREE_COMMAND_BUFFERS), payload, 8, NULL, NULL);
+        stream_release(pCommandBuffers[i]);
         vfl_vk_handle_release(pCommandBuffers[i]);
     }
 }
@@ -778,10 +812,8 @@ VkResult VKAPI vkWaitForFences(VkDevice device, uint32_t fenceCount,
 }
 
 /* ---- vkMapMemory / vkUnmapMemory 影子缓冲 ----
- * host 映射指针不能直接给 guest 用；guest 维护一块影子缓冲，
+ * host 映射指针不能直接给 guest 用；g_shadows（见文件前部）维护影子缓冲，
  * vkUnmapMemory 时把内容一次性 RPC 回传给 host 写入真实映射内存。 */
-typedef struct { uint64_t mem; void *buf; size_t size; } VflShadowMap;
-static VflShadowMap g_shadows[64];
 
 /* Vulkan loader 可能把 VkDeviceMemory 包进 wrapper（首字为 ICD 真实 handle），
  * 此时直接传给 ICD 的 vkMapMemory 的是 wrapper 地址而非我们分配的 handle。 */

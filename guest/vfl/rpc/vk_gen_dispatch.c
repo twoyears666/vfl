@@ -17,6 +17,9 @@ void VFLVkMirrorPut(uint64_t id, uint64_t host);
 void VFLVkMirrorDel(uint64_t id);
 void VFLVkNoteEmulatedImportSemaphore(uint64_t hostSemaphore);
 void VFLVkForgetEmulatedSemaphore(uint64_t hostSemaphore);
+void VFLVkForgetDescriptorTemplate(uint64_t id);
+VkDevice VFLVkHostDevice(void);
+VkPhysicalDevice VFLVkHostPhysical(void);
 static uint64_t VFLVkCodecHandle(uint64_t id) { return VFLVkMirrorGet(id); }
 
 /* 反序列化 guest 传来的 pNext 链（返回堆上结构体链） */
@@ -25,83 +28,7 @@ void *VFLVkUnpackPnextFromBuf(const uint8_t *buf, uint32_t len) {
     return vfl_vk_unpack_pnext(&r, NULL);
 }
 
-/* ---- descriptor update template: pData 重建（guest 句柄 -> host handle）---- */
-typedef struct { uint32_t type, count, offset; } VflHostDescEntry;
-typedef struct { uint64_t id; uint32_t count; VflHostDescEntry e[16]; } VflHostDescTmpl;
-static VflHostDescTmpl g_vfl_desc_tmpl[64];
-static uint32_t g_vfl_desc_tmpl_n;
-static uint32_t vfl_host_desc_elem_size(uint32_t t) {
-    switch (t) {
-    case VK_DESCRIPTOR_TYPE_SAMPLER: case VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER:
-    case VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE: case VK_DESCRIPTOR_TYPE_STORAGE_IMAGE:
-    case VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT: return 16;
-    case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER: case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER:
-    case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC: case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC: return 24;
-    case VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER: case VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER: return 8;
-    case VK_DESCRIPTOR_TYPE_INLINE_UNIFORM_BLOCK: return 1;
-    case VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR: case VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_NV: return 8;
-    default: return 0;
-    }
-}
-void VFLVkRecordDescriptorTemplate(uint64_t id, const VkDescriptorUpdateTemplateCreateInfo *ci) {
-    if (!ci || !ci->pDescriptorUpdateEntries || g_vfl_desc_tmpl_n >= 64) return;
-    VflHostDescTmpl *t = &g_vfl_desc_tmpl[g_vfl_desc_tmpl_n];
-    t->id = id; t->count = ci->descriptorUpdateEntryCount;
-    if (t->count > 16) t->count = 16;
-    for (uint32_t i = 0; i < t->count; ++i) {
-        t->e[i].type = (uint32_t)ci->pDescriptorUpdateEntries[i].descriptorType;
-        t->e[i].count = ci->pDescriptorUpdateEntries[i].descriptorCount;
-        t->e[i].offset = ci->pDescriptorUpdateEntries[i].offset;
-    }
-    g_vfl_desc_tmpl_n++;
-}
-static void vfl_host_desc_convert(uint32_t type, uint8_t *elem) {
-    switch (type) {
-    case VK_DESCRIPTOR_TYPE_SAMPLER: case VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER:
-    case VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE: case VK_DESCRIPTOR_TYPE_STORAGE_IMAGE:
-    case VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT: {
-        uint64_t a, b; memcpy(&a, elem, 8); memcpy(&b, elem + 8, 8);
-        a = VFLVkMirrorGet(a); b = VFLVkMirrorGet(b);
-        memcpy(elem, &a, 8); memcpy(elem + 8, &b, 8); break; }
-    case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER: case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER:
-    case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC: case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC: {
-        uint64_t a; memcpy(&a, elem, 8); a = VFLVkMirrorGet(a); memcpy(elem, &a, 8); break; }
-    case VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER: case VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER:
-    case VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR: case VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_NV: {
-        uint64_t a; memcpy(&a, elem, 8); a = VFLVkMirrorGet(a); memcpy(elem, &a, 8); break; }
-    default: break;
-    }
-}
-static void *VFLVkBuildDescriptorData(uint64_t id, const uint8_t *blob, uint32_t blobLen) {
-    VflHostDescTmpl *t = NULL;
-    for (uint32_t i = 0; i < g_vfl_desc_tmpl_n; ++i)
-        if (g_vfl_desc_tmpl[i].id == id) { t = &g_vfl_desc_tmpl[i]; break; }
-    if (!t || !blob || blobLen < 4) return NULL;
-    uint32_t size = 0;
-    for (uint32_t i = 0; i < t->count; ++i) {
-        uint32_t esz = vfl_host_desc_elem_size(t->e[i].type);
-        uint32_t end = t->e[i].offset + (esz ? t->e[i].count * esz : 0);
-        if (end > size) size = end;
-    }
-    if (!size || size > 4u * 1024u * 1024u) return NULL;
-    uint8_t *buf = calloc(1, size);
-    if (!buf) return NULL;
-    uint32_t off = 4;
-    for (uint32_t i = 0; i < t->count; ++i) {
-        if (off + 4 > blobLen) break;
-        uint32_t n; memcpy(&n, blob + off, 4); off += 4;
-        uint32_t esz = vfl_host_desc_elem_size(t->e[i].type);
-        uint32_t bytes = esz ? n * esz : 0;
-        if (!bytes) continue;
-        if (off + bytes > blobLen) break;
-        if (t->e[i].offset + bytes <= size) {
-            memcpy(buf + t->e[i].offset, blob + off, bytes);
-            for (uint32_t k = 0; k < n; ++k) vfl_host_desc_convert(t->e[i].type, buf + t->e[i].offset + k * esz);
-        }
-        off += bytes;
-    }
-    return buf;
-}
+#include "desc_dummy.h"
 
 static void vfl_vk_disp_vkGetPhysicalDeviceProperties(VflVkReader *r, VflVkWriter *w) {
     uint64_t _physicalDevice_id; vfl_vk_r_u64(r, &_physicalDevice_id);
@@ -2438,6 +2365,7 @@ static void vfl_vk_disp_vkDestroyDescriptorUpdateTemplate(VflVkReader *r, VflVkW
     VkResult _ret = VK_SUCCESS;
     if (_fn) ((void(*)(VkDevice, VkDescriptorUpdateTemplate, const VkAllocationCallbacks*))_fn)(device, descriptorUpdateTemplate, (_pAllocator_present ? &pAllocator : NULL)); else VFLVkLogMissing("vkDestroyDescriptorUpdateTemplate");
     if ((int)_ret >= 0) VFLVkMirrorDel(_descriptorUpdateTemplate_id);
+    VFLVkForgetDescriptorTemplate((uint64_t)descriptorUpdateTemplate);
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkUpdateDescriptorSetWithTemplate(VflVkReader *r, VflVkWriter *w) {
