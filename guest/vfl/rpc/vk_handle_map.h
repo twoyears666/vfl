@@ -23,7 +23,7 @@ typedef struct VFLVkHandleEntry {
 } VFLVkHandleEntry;
 
 /* 固定容量骨架；P2 可改成 hash 表。 */
-#define VFL_VK_HANDLE_CAPACITY 4096u
+#define VFL_VK_HANDLE_CAPACITY 16384u
 
 void vfl_vk_handle_map_init(void);
 void vfl_vk_handle_map_shutdown(void);

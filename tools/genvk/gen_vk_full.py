@@ -520,11 +520,14 @@ def gen_guest_cmd(cmd, structs, handles, handle_type):
                              f'_{p["name"]}_ids[_i] = (uint64_t)({p["name"]} ? {p["name"]}[_i] : 0);')
                 else:
                     # 输出句柄数组（如 vkAllocateDescriptorSets）：分配新 ID，返回后写回
-                    L.append(f'    for (uint32_t _i = 0; _i < _{p["name"]}_n; ++_i) vfl_vk_handle_alloc({handle_type.get(p["base"], "VFL_VK_HANDLE_LAST")}, 0, &_{p["name"]}_ids[_i]);')
+                    L.append(f'    for (uint32_t _i = 0; _i < _{p["name"]}_n; ++_i) '
+                             f'if (vfl_vk_handle_alloc({handle_type.get(p["base"], "VFL_VK_HANDLE_LAST")}, 0, &_{p["name"]}_ids[_i]) != 0) '
+                             f'return ' + ('(VkResult)VK_ERROR_OUT_OF_HOST_MEMORY;' if ret != 'void' else '(void)0;'))
                 L.append(f'    vfl_vk_w_u32(&w, _{p["name"]}_n);')
                 L.append(f'    for (uint32_t _i = 0; _i < _{p["name"]}_n; ++_i) vfl_vk_w_u64(&w, _{p["name"]}_ids[_i]);')
             else:
-                L.append(f'    uint64_t _{p["name"]}_id = 0; vfl_vk_handle_alloc({handle_type.get(p["base"], "VFL_VK_HANDLE_LAST")}, 0, &_{p["name"]}_id);')
+                L.append(f'    uint64_t _{p["name"]}_id = 0;')
+                L.append(f'    if (vfl_vk_handle_alloc({handle_type.get(p["base"], "VFL_VK_HANDLE_LAST")}, 0, &_{p["name"]}_id) != 0) return ' + ('(VkResult)VK_ERROR_OUT_OF_HOST_MEMORY;' if ret != 'void' else '(void)0;'))
                 L.append(f'    vfl_vk_w_u64(&w, _{p["name"]}_id);')
         elif k == 'structptr':
             le = len_expr(p, params)
@@ -576,13 +579,24 @@ def gen_guest_cmd(cmd, structs, handles, handle_type):
         L.append('    void *_saved_pnext = pImageFormatProperties ? pImageFormatProperties->pNext : NULL;')
     if ext_fmtprops:
         L.append('    void *_saved_pnext = pFormatProperties ? pFormatProperties->pNext : NULL;')
-    if name == 'vkCreateGraphicsPipelines':
-        L.append('    fprintf(stderr, "[VFLG] gp write off=%u count=%u\\n", w.off, createInfoCount);')
     L.append('    uint8_t _res[65536]; uint32_t _rlen = sizeof(_res);')
     L.append(f'    int _st = vfl_vk_gen_call(VFL_VK_GEN_OPCODE_{name}, _buf, w.off, _res, &_rlen);')
     L.append('    if (_st != 0) return ' + ('(VkResult)_st;' if ret != 'void' else '(void)_st;'))
     L.append('    VflVkReader r = { _res, 0, _rlen };')
     L.append('    VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);')
+    out_handles = []
+    for p in params:
+        if p['stars'] == 0 or p['const']: continue
+        if kind_of(p, structs, handles) == 'handleptr': out_handles.append(p)
+    if out_handles:
+        L.append('    if ((int)_ret < 0) {')
+        for p in out_handles:
+            if len_expr(p, params) and len_expr(p, params) != 'STR':
+                L.append(f'        for (uint32_t _i = 0; _i < _{p["name"]}_n; ++_i) vfl_vk_handle_release(_{p["name"]}_ids[_i]);')
+            else:
+                L.append(f'        vfl_vk_handle_release(_{p["name"]}_id);')
+        L.append('        return ' + ('(VkResult)_ret;' if ret != 'void' else '(void)_ret;'))
+        L.append('    }')
     for p in params:
         if p['stars'] == 0 or p['const']:
             continue
@@ -639,6 +653,14 @@ def gen_guest_cmd(cmd, structs, handles, handle_type):
         L.append('    }')
     if name == 'vkCreateDescriptorUpdateTemplate':
         L.append('    if ((int)_ret >= 0) vfl_vk_template_record(_pDescriptorUpdateTemplate_id, pCreateInfo);')
+    # 销毁/释放对象时回收 guest 句柄表项（否则 4096 槽很快占满，后续分配返回 0 句柄）
+    if name.startswith('vkDestroy') or name in ('vkFreeMemory', 'vkFreeDescriptorSets'):
+        for p in params:
+            k = kind_of(p, structs, handles)
+            if k == 'handle' and p['name'] not in ('instance', 'device'):
+                L.append(f'    vfl_vk_handle_release((uint64_t){p["name"]});')
+            elif k == 'handleptr' and p.get('const') and len_expr(p, params) not in (None, 'STR'):
+                L.append(f'    for (uint32_t _i = 0; _i < _{p["name"]}_n; ++_i) vfl_vk_handle_release(_{p["name"]}_ids[_i]);')
     if ret != 'void':
         L.append(f'    return ({ret})_ret;')
     else:
@@ -742,6 +764,12 @@ def gen_host_cmd(cmd, structs, handles):
     for p in params:
         k = kind_of(p, structs, handles)
         if k == 'handle':
+            if (p['name'] in ('device', 'buffer', 'memory', 'commandBuffer', 'queue',
+                              'descriptorSet', 'descriptorUpdateTemplate', 'image')
+                    and not name.startswith('vkDestroy')):
+                guards.append(f'    if (_fn && !_{p["name"]}_id) {{ '
+                              f'if (vfl_hook_logf) vfl_hook_logf("[VFL VK] {name}: null handle ({p["name"]})"); '
+                              f'_fn = NULL; }}')
             guards.append(f'    if (_fn && _{p["name"]}_id && !{p["name"]}) {{ '
                           f'if (vfl_hook_logf) vfl_hook_logf("[VFL VK] {name}: handle mirror miss ({p["name"]}=%llu)", '
                           f'(unsigned long long)_{p["name"]}_id); _fn = NULL; }}')
