@@ -575,6 +575,8 @@ static int op_create_device(const uint8_t *p, uint32_t n) {
     /* 只把 MoltenVK 真正支持的扩展传给底层：guest 可能请求我们虚拟通告的
      * 扩展（如 VK_KHR_external_memory_fd），原样转发会导致 vkCreateDevice 失败。 */
     const char *filtered[256];
+    /* 常驻存储：filtered[] 必须指向 vkCreateDevice 返回后仍有效的字符串 */
+    static char ext_pool[256][256];
     uint32_t nFiltered = 0;
     uint32_t supCount = 0;
     if (p_vkEnumerateDeviceExtensionProperties)
@@ -588,18 +590,24 @@ static int op_create_device(const uint8_t *p, uint32_t n) {
      * 就没启用 → VFLVkGenLookup 返回 NULL、命令静默丢失。这里一次性启用
      * MoltenVK 支持的全部安全扩展，让所有客户端看到一致的能力。 */
     if (g_device == VK_NULL_HANDLE && sup) {
-        for (uint32_t j = 0; j < supCount; ++j) {
+        for (uint32_t j = 0; j < supCount && nFiltered < 256; ++j) {
             if (strcmp(sup[j].extensionName, "VK_EXT_host_image_copy") == 0)
                 continue;   /* pHostPointer 是 guest 地址，不能转发 */
-            filtered[nFiltered++] = sup[j].extensionName;
+            strlcpy(ext_pool[nFiltered], sup[j].extensionName, sizeof(ext_pool[0]));
+            filtered[nFiltered] = ext_pool[nFiltered];
+            ++nFiltered;
         }
     } else {
-        for (uint32_t i = 0; i < extCount; ++i) {
+        for (uint32_t i = 0; i < extCount && nFiltered < 256; ++i) {
             int ok = 0;
             for (uint32_t j = 0; j < supCount; ++j)
                 if (strcmp(exts[i], sup[j].extensionName) == 0) { ok = 1; break; }
             if (ok && strcmp(exts[i], "VK_EXT_host_image_copy") == 0) ok = 0;
-            if (ok) filtered[nFiltered++] = exts[i];
+            if (ok) {
+                strlcpy(ext_pool[nFiltered], exts[i], sizeof(ext_pool[0]));
+                filtered[nFiltered] = ext_pool[nFiltered];
+                ++nFiltered;
+            }
         }
     }
     free(sup);
