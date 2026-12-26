@@ -20,7 +20,11 @@ void VFLVkForgetEmulatedSemaphore(uint64_t hostSemaphore);
 void VFLVkForgetDescriptorTemplate(uint64_t id);
 VkDevice VFLVkHostDevice(void);
 VkPhysicalDevice VFLVkHostPhysical(void);
-static uint64_t VFLVkCodecHandle(uint64_t id) { return VFLVkMirrorGet(id); }
+static uint64_t VFLVkCodecHandle(uint64_t id) {
+    uint64_t h = VFLVkMirrorGet(id);
+    if (id && !h && vfl_hook_logf) vfl_hook_logf("[VFL VK] codec handle miss id=%llu", (unsigned long long)id);
+    return h;
+}
 
 /* 反序列化 guest 传来的 pNext 链（返回堆上结构体链） */
 void *VFLVkUnpackPnextFromBuf(const uint8_t *buf, uint32_t len) {
@@ -1044,6 +1048,7 @@ static void vfl_vk_disp_vkCreateDescriptorSetLayout(VflVkReader *r, VflVkWriter 
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
     if (_fn) _ret = ((VkResult(*)(VkDevice, const VkDescriptorSetLayoutCreateInfo*, const VkAllocationCallbacks*, VkDescriptorSetLayout*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pSetLayout); else VFLVkLogMissing("vkCreateDescriptorSetLayout");
     if ((int)_ret < 0) VFLVkLogError("vkCreateDescriptorSetLayout", (int)_ret);
+    if ((int)_ret >= 0 && vfl_hook_logf) vfl_hook_logf("[VFL VK] createDescSetLayout id=%llu host=%llu", (unsigned long long)_pSetLayout_id, (unsigned long long)(uint64_t)pSetLayout);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pSetLayout_id, (uint64_t)pSetLayout);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 0);

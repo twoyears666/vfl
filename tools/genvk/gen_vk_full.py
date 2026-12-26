@@ -808,6 +808,8 @@ def gen_host_cmd(cmd, structs, handles):
         L.append(f'    if (_fn) ((void(*)({ftypes}))_fn)({", ".join(callargs)}); else VFLVkLogMissing("{name}");')
     if ret == 'VkResult':
         L.append(f'    if ((int)_ret < 0) VFLVkLogError("{name}", (int)_ret);')
+        if name == 'vkCreateDescriptorSetLayout':
+            L.append('    if ((int)_ret >= 0 && vfl_hook_logf) vfl_hook_logf("[VFL VK] createDescSetLayout id=%llu host=%llu", (unsigned long long)_pSetLayout_id, (unsigned long long)(uint64_t)pSetLayout);')
     # 特殊钩子：GetPhysicalDeviceProperties2 后补 guest virtio-gpu 的 DRM 信息
     if name == 'vkGetDeviceQueue2':
         # MoltenVK 的 vkGetDeviceQueue2 在 iOS 上崩溃，转成已验证的 vkGetDeviceQueue(1.0)
@@ -1296,7 +1298,10 @@ def main():
     hd.write('void VFLVkForgetDescriptorTemplate(uint64_t id);\n')
     hd.write('VkDevice VFLVkHostDevice(void);\n')
     hd.write('VkPhysicalDevice VFLVkHostPhysical(void);\n')
-    hd.write('static uint64_t VFLVkCodecHandle(uint64_t id) { return VFLVkMirrorGet(id); }\n\n')
+    hd.write('static uint64_t VFLVkCodecHandle(uint64_t id) {\n')
+    hd.write('    uint64_t h = VFLVkMirrorGet(id);\n')
+    hd.write('    if (id && !h && vfl_hook_logf) vfl_hook_logf("[VFL VK] codec handle miss id=%llu", (unsigned long long)id);\n')
+    hd.write('    return h;\n}\n\n')
     hd.write('/* 反序列化 guest 传来的 pNext 链（返回堆上结构体链） */\n')
     hd.write('void *VFLVkUnpackPnextFromBuf(const uint8_t *buf, uint32_t len) {\n')
     hd.write('    VflVkReader r = { buf, 0, len };\n')
