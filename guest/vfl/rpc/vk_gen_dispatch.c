@@ -968,7 +968,7 @@ static void vfl_vk_disp_vkCreatePipelineLayout(VflVkReader *r, VflVkWriter *w) {
     uint64_t _pPipelineLayout_id = 0; vfl_vk_r_u64(r, &_pPipelineLayout_id);
     VkPipelineLayout pPipelineLayout = (VkPipelineLayout)0;
     void *_fn = VFLVkGenLookup("vkCreatePipelineLayout");
-    if (_fn && &pCreateInfo.pSetLayouts) for (uint32_t _i = 0; _i < (uint32_t)(&pCreateInfo.setLayoutCount); ++_i) if (!&pCreateInfo.pSetLayouts[_i]) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkCreatePipelineLayout: null handle in VkPipelineLayoutCreateInfo.pSetLayouts[%u]", _i); _fn = NULL; break; }
+    if (_fn && pCreateInfo.pSetLayouts) for (uint32_t _i = 0; _i < (uint32_t)(pCreateInfo.setLayoutCount); ++_i) if (!pCreateInfo.pSetLayouts[_i]) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkCreatePipelineLayout: null handle in VkPipelineLayoutCreateInfo.pSetLayouts[%u]", _i); _fn = NULL; break; }
     if (_fn && !_device_id) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkCreatePipelineLayout: null handle (device)"); _fn = NULL; }
     if (_fn && _device_id && !device) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkCreatePipelineLayout: handle mirror miss (device=%llu)", (unsigned long long)_device_id); _fn = NULL; }
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
@@ -1048,7 +1048,6 @@ static void vfl_vk_disp_vkCreateDescriptorSetLayout(VflVkReader *r, VflVkWriter 
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
     if (_fn) _ret = ((VkResult(*)(VkDevice, const VkDescriptorSetLayoutCreateInfo*, const VkAllocationCallbacks*, VkDescriptorSetLayout*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pSetLayout); else VFLVkLogMissing("vkCreateDescriptorSetLayout");
     if ((int)_ret < 0) VFLVkLogError("vkCreateDescriptorSetLayout", (int)_ret);
-    if ((int)_ret >= 0 && vfl_hook_logf) vfl_hook_logf("[VFL VK] createDescSetLayout id=%llu host=%llu", (unsigned long long)_pSetLayout_id, (unsigned long long)(uint64_t)pSetLayout);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pSetLayout_id, (uint64_t)pSetLayout);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 0);
@@ -1132,7 +1131,7 @@ static void vfl_vk_disp_vkAllocateDescriptorSets(VflVkReader *r, VflVkWriter *w)
     if (_pDescriptorSets_n > 1024) _pDescriptorSets_n = 1024;
     for (uint32_t _i = 0; _i < _pDescriptorSets_n; ++_i) { vfl_vk_r_u64(r, &_pDescriptorSets_ids[_i]); _pDescriptorSets_arr[_i] = (VkDescriptorSet)VFLVkMirrorGet(_pDescriptorSets_ids[_i]); }
     void *_fn = VFLVkGenLookup("vkAllocateDescriptorSets");
-    if (_fn && &pAllocateInfo.pSetLayouts) for (uint32_t _i = 0; _i < (uint32_t)(&pAllocateInfo.descriptorSetCount); ++_i) if (!&pAllocateInfo.pSetLayouts[_i]) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkAllocateDescriptorSets: null handle in VkDescriptorSetAllocateInfo.pSetLayouts[%u]", _i); _fn = NULL; break; }
+    if (_fn && pAllocateInfo.pSetLayouts) for (uint32_t _i = 0; _i < (uint32_t)(pAllocateInfo.descriptorSetCount); ++_i) if (!pAllocateInfo.pSetLayouts[_i]) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkAllocateDescriptorSets: null handle in VkDescriptorSetAllocateInfo.pSetLayouts[%u]", _i); _fn = NULL; break; }
     if (_fn && !_device_id) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkAllocateDescriptorSets: null handle (device)"); _fn = NULL; }
     if (_fn && _device_id && !device) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkAllocateDescriptorSets: handle mirror miss (device=%llu)", (unsigned long long)_device_id); _fn = NULL; }
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
@@ -1196,7 +1195,7 @@ static void vfl_vk_disp_vkCreateFramebuffer(VflVkReader *r, VflVkWriter *w) {
     uint64_t _pFramebuffer_id = 0; vfl_vk_r_u64(r, &_pFramebuffer_id);
     VkFramebuffer pFramebuffer = (VkFramebuffer)0;
     void *_fn = VFLVkGenLookup("vkCreateFramebuffer");
-    if (_fn && &pCreateInfo.pAttachments) for (uint32_t _i = 0; _i < (uint32_t)(&pCreateInfo.attachmentCount); ++_i) if (!&pCreateInfo.pAttachments[_i]) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkCreateFramebuffer: null handle in VkFramebufferCreateInfo.pAttachments[%u]", _i); _fn = NULL; break; }
+    if (_fn && pCreateInfo.pAttachments) for (uint32_t _i = 0; _i < (uint32_t)(pCreateInfo.attachmentCount); ++_i) if (!pCreateInfo.pAttachments[_i]) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkCreateFramebuffer: null handle in VkFramebufferCreateInfo.pAttachments[%u]", _i); _fn = NULL; break; }
     if (_fn && !_device_id) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkCreateFramebuffer: null handle (device)"); _fn = NULL; }
     if (_fn && _device_id && !device) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkCreateFramebuffer: handle mirror miss (device=%llu)", (unsigned long long)_device_id); _fn = NULL; }
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
@@ -3269,7 +3268,7 @@ static void vfl_vk_disp_vkWaitSemaphores(VflVkReader *r, VflVkWriter *w) {
     if (_pWaitInfo_present) vfl_vk_unpack_VkSemaphoreWaitInfo(r, &pWaitInfo);
     uint64_t timeout; vfl_vk_r_bytes(r, &timeout, (uint32_t)sizeof(timeout));
     void *_fn = VFLVkGenLookup("vkWaitSemaphores");
-    if (_fn && &pWaitInfo.pSemaphores) for (uint32_t _i = 0; _i < (uint32_t)(&pWaitInfo.semaphoreCount); ++_i) if (!&pWaitInfo.pSemaphores[_i]) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkWaitSemaphores: null handle in VkSemaphoreWaitInfo.pSemaphores[%u]", _i); _fn = NULL; break; }
+    if (_fn && pWaitInfo.pSemaphores) for (uint32_t _i = 0; _i < (uint32_t)(pWaitInfo.semaphoreCount); ++_i) if (!pWaitInfo.pSemaphores[_i]) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkWaitSemaphores: null handle in VkSemaphoreWaitInfo.pSemaphores[%u]", _i); _fn = NULL; break; }
     if (_fn && !_device_id) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkWaitSemaphores: null handle (device)"); _fn = NULL; }
     if (_fn && _device_id && !device) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkWaitSemaphores: handle mirror miss (device=%llu)", (unsigned long long)_device_id); _fn = NULL; }
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
@@ -5480,7 +5479,7 @@ static void vfl_vk_disp_vkCmdBindDescriptorSets2(VflVkReader *r, VflVkWriter *w)
     VkBindDescriptorSetsInfo pBindDescriptorSetsInfo; memset(&pBindDescriptorSetsInfo, 0, sizeof(pBindDescriptorSetsInfo));
     if (_pBindDescriptorSetsInfo_present) vfl_vk_unpack_VkBindDescriptorSetsInfo(r, &pBindDescriptorSetsInfo);
     void *_fn = VFLVkGenLookup("vkCmdBindDescriptorSets2");
-    if (_fn && &pBindDescriptorSetsInfo.pDescriptorSets) for (uint32_t _i = 0; _i < (uint32_t)(&pBindDescriptorSetsInfo.descriptorSetCount); ++_i) if (!&pBindDescriptorSetsInfo.pDescriptorSets[_i]) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkCmdBindDescriptorSets2: null handle in VkBindDescriptorSetsInfo.pDescriptorSets[%u]", _i); _fn = NULL; break; }
+    if (_fn && pBindDescriptorSetsInfo.pDescriptorSets) for (uint32_t _i = 0; _i < (uint32_t)(pBindDescriptorSetsInfo.descriptorSetCount); ++_i) if (!pBindDescriptorSetsInfo.pDescriptorSets[_i]) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkCmdBindDescriptorSets2: null handle in VkBindDescriptorSetsInfo.pDescriptorSets[%u]", _i); _fn = NULL; break; }
     if (_fn && !_commandBuffer_id) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkCmdBindDescriptorSets2: null handle (commandBuffer)"); _fn = NULL; }
     if (_fn && _commandBuffer_id && !commandBuffer) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkCmdBindDescriptorSets2: handle mirror miss (commandBuffer=%llu)", (unsigned long long)_commandBuffer_id); _fn = NULL; }
     VkResult _ret = VK_SUCCESS;

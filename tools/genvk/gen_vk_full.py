@@ -772,7 +772,7 @@ def gen_host_cmd(cmd, structs, handles):
             cn = ('s->' + m['len']) if m['len'] else re.sub(
                 r'\b([A-Za-z_][A-Za-z0-9_]*)\b', r's->\1', m.get('altlen', ''))
             le = len_expr(p, params)
-            pv = p['name'] if (le and le != 'STR') else '&' + p['name']
+            pv = p['name']
             dot = '->' if (le and le != 'STR') else '.'
             cn = cn.replace('s->', pv + dot)
             L.append(f'    if (_fn && {pv}{dot}{m["name"]}) '
@@ -808,8 +808,7 @@ def gen_host_cmd(cmd, structs, handles):
         L.append(f'    if (_fn) ((void(*)({ftypes}))_fn)({", ".join(callargs)}); else VFLVkLogMissing("{name}");')
     if ret == 'VkResult':
         L.append(f'    if ((int)_ret < 0) VFLVkLogError("{name}", (int)_ret);')
-        if name == 'vkCreateDescriptorSetLayout':
-            L.append('    if ((int)_ret >= 0 && vfl_hook_logf) vfl_hook_logf("[VFL VK] createDescSetLayout id=%llu host=%llu", (unsigned long long)_pSetLayout_id, (unsigned long long)(uint64_t)pSetLayout);')
+
     # 特殊钩子：GetPhysicalDeviceProperties2 后补 guest virtio-gpu 的 DRM 信息
     if name == 'vkGetDeviceQueue2':
         # MoltenVK 的 vkGetDeviceQueue2 在 iOS 上崩溃，转成已验证的 vkGetDeviceQueue(1.0)
