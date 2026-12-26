@@ -714,12 +714,32 @@ static int op_allocate_memory(const uint8_t *p, uint32_t n) {
     memset(&info, 0, sizeof(info));
     info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     info.allocationSize = rd64(p + 16);
-    info.memoryTypeIndex = rd32(p + 24);
+    uint32_t wantType = rd32(p + 24);
+    /* guest ICD 的 vkMapMemory 用影子缓冲，允许映射任何 VkDeviceMemory；
+     * 而 MoltenVK 的 private GPU-only 类型（flags=DEVICE_LOCAL）不允许 map，
+     * 会报 VK_ERROR_MEMORY_MAP_FAILED 且影子写回丢失。所以 host 侧统一选用
+     * 同 heap 的 host-visible 类型（type 1: DEVICE_LOCAL|HOST_VISIBLE|...）。 */
+    uint32_t useType = wantType;
+    if (p_vkGetPhysicalDeviceMemoryProperties && g_physical) {
+        VkPhysicalDeviceMemoryProperties mp;
+        p_vkGetPhysicalDeviceMemoryProperties(g_physical, &mp);
+        if (wantType >= mp.memoryTypeCount) return VFL_VK_STATUS_ERROR_INVALID_HANDLE;
+        if (!(mp.memoryTypes[wantType].propertyFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)) {
+            uint32_t heap = mp.memoryTypes[wantType].heapIndex;
+            for (uint32_t t = 0; t < mp.memoryTypeCount; ++t)
+                if (mp.memoryTypes[t].heapIndex == heap &&
+                    (mp.memoryTypes[t].propertyFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)) {
+                    useType = t;
+                    break;
+                }
+        }
+    }
+    info.memoryTypeIndex = useType;
     VkDeviceMemory mem = VK_NULL_HANDLE;
     VkResult r = p_vkAllocateMemory(dev, &info, NULL, &mem);
-    if (vfl_hook_logf) vfl_hook_logf("[VFL VK] allocMem id=%llu size=%llu type=%u r=%d host=%p",
+    if (vfl_hook_logf) vfl_hook_logf("[VFL VK] allocMem id=%llu size=%llu type=%u->%u r=%d host=%p",
         (unsigned long long)mem_id, (unsigned long long)info.allocationSize,
-        info.memoryTypeIndex, (int)r, (void *)mem);
+        wantType, useType, (int)r, (void *)mem);
     if (r != VK_SUCCESS) return VFL_VK_STATUS_ERROR_OUT_OF_DEVICE;
     return mirror_put(mem_id, VFL_VK_HANDLE_DEVICE_MEMORY, (uint64_t)mem);
 }
@@ -968,10 +988,11 @@ static VkSemaphore g_emul_sems[EMUL_SEM_CAP];
 static uint32_t g_emul_sem_n = 0;
 static uint32_t g_emul_sem_next = 0;
 
+void VFLVkForgetEmulatedSemaphore(uint64_t host_semaphore);
+
 void VFLVkNoteEmulatedImportSemaphore(uint64_t host_semaphore) {
     if (!host_semaphore) return;
-    for (uint32_t i = 0; i < g_emul_sem_n; ++i)
-        if ((uint64_t)g_emul_sems[i] == host_semaphore) return;
+    VFLVkForgetEmulatedSemaphore(host_semaphore);
     if (g_emul_sem_n < EMUL_SEM_CAP) {
         g_emul_sems[g_emul_sem_n++] = (VkSemaphore)host_semaphore;
     } else {
@@ -988,9 +1009,14 @@ void VFLVkForgetEmulatedSemaphore(uint64_t host_semaphore) {
         }
 }
 
-static int vfl_vk_emul_sem_is_signaled(uint64_t host_semaphore) {
+/* 一次性消费：TEMPORARY 导入的信号量只在下一次 submit 当作已 signal，
+ * 之后该句柄恢复为普通 Vulkan 信号量，否则会跳过 GPU 同步导致命令乱序。 */
+static int vfl_vk_emul_sem_consume(uint64_t host_semaphore) {
     for (uint32_t i = 0; i < g_emul_sem_n; ++i)
-        if ((uint64_t)g_emul_sems[i] == host_semaphore) return 1;
+        if ((uint64_t)g_emul_sems[i] == host_semaphore) {
+            g_emul_sems[i] = g_emul_sems[--g_emul_sem_n];
+            return 1;
+        }
     return 0;
 }
 
@@ -1026,7 +1052,7 @@ static int op_queue_submit(const uint8_t *p, uint32_t n) {
             uint64_t wval = rd64(p + off + 8);
             VkPipelineStageFlags wstage = rd32(p + off + 16);
             off += 20;
-            if (vfl_vk_emul_sem_is_signaled((uint64_t)wsem)) continue;   /* 模拟导入：已 signal */
+            if (wsem && vfl_vk_emul_sem_consume((uint64_t)wsem)) continue;   /* 模拟导入：一次性已 signal */
             waits[s][wkept] = wsem;
             waitVals[s][wkept] = wval;
             waitStages[s][wkept] = wstage;
