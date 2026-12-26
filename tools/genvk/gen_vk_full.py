@@ -787,6 +787,17 @@ def gen_host_cmd(cmd, structs, handles):
         L.append(f'    if (_fn) ((void(*)({ftypes}))_fn)({", ".join(callargs)}); else VFLVkLogMissing("{name}");')
     if ret == 'VkResult':
         L.append(f'    if ((int)_ret < 0) VFLVkLogError("{name}", (int)_ret);')
+    if name == 'vkAllocateDescriptorSets':
+        L.append('    if ((int)_ret >= 0 && vfl_hook_logf) {')
+        L.append('        vfl_hook_logf("[VFL VK] allocDescSets n=%u ids0=%llu,%llu,%llu host0=%llu,%llu,%llu",')
+        L.append('            _pDescriptorSets_n,')
+        L.append('            (unsigned long long)(_pDescriptorSets_n > 0 ? _pDescriptorSets_ids[0] : 0),')
+        L.append('            (unsigned long long)(_pDescriptorSets_n > 1 ? _pDescriptorSets_ids[1] : 0),')
+        L.append('            (unsigned long long)(_pDescriptorSets_n > 2 ? _pDescriptorSets_ids[2] : 0),')
+        L.append('            (unsigned long long)(_pDescriptorSets_n > 0 ? (uint64_t)_pDescriptorSets_arr[0] : 0),')
+        L.append('            (unsigned long long)(_pDescriptorSets_n > 1 ? (uint64_t)_pDescriptorSets_arr[1] : 0),')
+        L.append('            (unsigned long long)(_pDescriptorSets_n > 2 ? (uint64_t)_pDescriptorSets_arr[2] : 0));')
+        L.append('    }')
     # 特殊钩子：GetPhysicalDeviceProperties2 后补 guest virtio-gpu 的 DRM 信息
     if name == 'vkGetDeviceQueue2':
         # MoltenVK 的 vkGetDeviceQueue2 在 iOS 上崩溃，转成已验证的 vkGetDeviceQueue(1.0)

@@ -1129,6 +1129,16 @@ static void vfl_vk_disp_vkAllocateDescriptorSets(VflVkReader *r, VflVkWriter *w)
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
     if (_fn) _ret = ((VkResult(*)(VkDevice, const VkDescriptorSetAllocateInfo*, VkDescriptorSet*))_fn)(device, &pAllocateInfo, _pDescriptorSets_arr); else VFLVkLogMissing("vkAllocateDescriptorSets");
     if ((int)_ret < 0) VFLVkLogError("vkAllocateDescriptorSets", (int)_ret);
+    if ((int)_ret >= 0 && vfl_hook_logf) {
+        vfl_hook_logf("[VFL VK] allocDescSets n=%u ids0=%llu,%llu,%llu host0=%llu,%llu,%llu",
+            _pDescriptorSets_n,
+            (unsigned long long)(_pDescriptorSets_n > 0 ? _pDescriptorSets_ids[0] : 0),
+            (unsigned long long)(_pDescriptorSets_n > 1 ? _pDescriptorSets_ids[1] : 0),
+            (unsigned long long)(_pDescriptorSets_n > 2 ? _pDescriptorSets_ids[2] : 0),
+            (unsigned long long)(_pDescriptorSets_n > 0 ? (uint64_t)_pDescriptorSets_arr[0] : 0),
+            (unsigned long long)(_pDescriptorSets_n > 1 ? (uint64_t)_pDescriptorSets_arr[1] : 0),
+            (unsigned long long)(_pDescriptorSets_n > 2 ? (uint64_t)_pDescriptorSets_arr[2] : 0));
+    }
     if ((int)_ret >= 0) for (uint32_t _i = 0; _i < _pDescriptorSets_n; ++_i) VFLVkMirrorPut(_pDescriptorSets_ids[_i], (uint64_t)_pDescriptorSets_arr[_i]);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 0);
