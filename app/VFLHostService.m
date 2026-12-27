@@ -5,6 +5,8 @@
 
 #import "VFLServer.h"
 #import "VFLError.h"
+#import "VFLProtocol.h"
+#import "VFLClient.h"
 #import "VFLDisplayView.h"
 #import "VFLHIDInput.h"
 
@@ -39,9 +41,34 @@
 	if (![server startWithError:&error]) {
 		self.diagnostic = error.localizedDescription ?: @"无法启动内置服务";
 		if (error.code == VFLErrorCodeServerAlreadyRunning) {
-			// 已有 CLI daemon 持有 socket：App 退化为纯客户端，绝不再起第二个
-			// VZ 实例（否则两台虚拟机抢同一块磁盘会报 storage device invalid）。
-			NSLog(@"[VFL] 已有独立 VFL 守护进程，App 以客户端模式运行：%@", self.diagnostic);
+			// 独立 daemon 先抢到了 socket：它的 VM 没有 App 进程内的
+			// VZVirtualMachine，画面视图挂不上会黑屏。让它停机并交出 socket，
+			// 由 App 接管并重新拉起原来运行中的 VM（画面恢复）。
+			NSArray<NSString *> *running = [self handoffFromDaemon];
+			if (running != nil) {
+				error = nil;
+				if ([server startWithError:&error]) {
+					self.server = server;
+					self.hosting = YES;
+					self.diagnostic = nil;
+					self.displayViews = [NSMutableDictionary dictionary];
+					self.hidInputs = [NSMutableDictionary dictionary];
+					[[NSNotificationCenter defaultCenter] addObserver:self
+														 selector:@selector(sessionDidCreateMachine:)
+															 name:VFLMachineSessionDidCreateMachineNotification
+														   object:nil];
+					NSLog(@"[VFL] 已从独立守护进程接管 socket，虚拟机将运行在 App 进程内");
+					for (NSString *name in running) {
+						VFLClient *c = [VFLClient connectWithError:NULL];
+						if (c) {
+							[c sendRequest:@{ VFLKeyCmd: VFLCommandStart, VFLKeyVM: name } error:NULL];
+							[c close];
+						}
+					}
+					return;
+				}
+			}
+			NSLog(@"[VFL] 接管失败，App 以客户端模式运行：%@", self.diagnostic);
 			self.diagnostic = nil;
 		} else {
 			NSLog(@"[VFL] 内置虚拟机服务启动失败：%@", self.diagnostic);
@@ -59,6 +86,34 @@
 												 name:VFLMachineSessionDidCreateMachineNotification
 											   object:nil];
 	NSLog(@"[VFL] 内置虚拟机服务已启动，虚拟机将运行在 App 进程内");
+}
+
+/// 请求独立 daemon 停机、退出并释放 socket 锁；返回之前运行中的 VM 名。
+- (NSArray<NSString *> *)handoffFromDaemon {
+	NSError *error = nil;
+	VFLClient *client = [VFLClient connectWithError:&error];
+	if (client == nil) return nil;
+	NSDictionary *list = [client sendRequestWithCommand:VFLCommandList];
+	NSMutableArray *running = [NSMutableArray array];
+	for (NSDictionary *item in list[VFLKeyVms]) {
+		NSString *name = item[@"name"];
+		NSString *state = item[VFLKeyState];
+		if (name.length == 0) continue;
+		if ([state isEqualToString:VFLStateRunning] || [state isEqualToString:VFLStateStarting]) {
+			[running addObject:name];
+			[client sendRequest:@{ VFLKeyCmd: VFLCommandKill, VFLKeyVM: name } error:NULL];
+		}
+	}
+	[client sendRequest:@{ VFLKeyCmd: VFLCommandQuit, VFLKeyVM: @"daemon" } error:NULL];
+	[client close];
+	// 等 daemon 释放 flock（最多 3 秒）
+	for (int i = 0; i < 30; ++i) {
+		VFLClient *probe = [VFLClient connectWithError:NULL];
+		if (probe == nil) break;
+		[probe close];
+		[NSThread sleepForTimeInterval:0.1];
+	}
+	return running;
 }
 
 - (void)sessionDidCreateMachine:(NSNotification *)notification {
