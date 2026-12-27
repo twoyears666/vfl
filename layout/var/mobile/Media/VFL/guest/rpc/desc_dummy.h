@@ -147,6 +147,12 @@ void VFLVkRecordDescriptorTemplate(uint64_t id, const VkDescriptorUpdateTemplate
     }
     g_vfl_desc_tmpl_n++;
 }
+/* MoltenVK 的 VkBuffer/VkImageView/VkSampler 都是堆指针；小于 0x1000 的值
+ * 说明 pData 布局（stride/offset/类型）与模板定义不一致，不能传给 MoltenVK。 */
+static int vfl_host_handle_plausible(uint64_t h) {
+    return h >= 0x10000ULL && h < 0x0001000000000000ULL;
+}
+
 static int vfl_host_desc_convert(uint32_t type, uint8_t *elem) {
     switch (type) {
     case VK_DESCRIPTOR_TYPE_SAMPLER: case VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER:
@@ -160,6 +166,11 @@ static int vfl_host_desc_convert(uint32_t type, uint8_t *elem) {
             if (!vfl_desc_dummy_init() || !g_dummy_img_view) return -1;
             b = (uint64_t)g_dummy_img_view;
         }
+        if (!vfl_host_handle_plausible(a) || !vfl_host_handle_plausible(b)) {
+            if (vfl_hook_logf) vfl_hook_logf("[VFL VK] desc image handle bogus a=%llu b=%llu type=%u",
+                (unsigned long long)a, (unsigned long long)b, type);
+            return -1;
+        }
         memcpy(elem, &a, 8); memcpy(elem + 8, &b, 8); break; }
     case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER: case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER:
     case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC: case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC: {
@@ -172,6 +183,11 @@ static int vfl_host_desc_convert(uint32_t type, uint8_t *elem) {
             memcpy(&range, elem + 16, 8);
             if (range == ~0ULL || range > 4096) { range = 4096; memcpy(elem + 16, &range, 8); }
         }
+        if (!vfl_host_handle_plausible(a)) {
+            if (vfl_hook_logf) vfl_hook_logf("[VFL VK] desc buffer handle bogus a=%llu type=%u",
+                (unsigned long long)a, type);
+            return -1;
+        }
         memcpy(elem, &a, 8); break; }
     case VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER: case VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER: {
         uint64_t a; memcpy(&a, elem, 8);
@@ -179,6 +195,11 @@ static int vfl_host_desc_convert(uint32_t type, uint8_t *elem) {
         else {
             if (!vfl_desc_dummy_init() || !g_dummy_buf_view) return -1;
             a = (uint64_t)g_dummy_buf_view;
+        }
+        if (!vfl_host_handle_plausible(a)) {
+            if (vfl_hook_logf) vfl_hook_logf("[VFL VK] desc texel handle bogus a=%llu type=%u",
+                (unsigned long long)a, type);
+            return -1;
         }
         memcpy(elem, &a, 8); break; }
     default: break;
@@ -190,6 +211,20 @@ static void *VFLVkBuildDescriptorData(uint64_t id, const uint8_t *blob, uint32_t
     for (uint32_t i = 0; i < g_vfl_desc_tmpl_n; ++i)
         if (g_vfl_desc_tmpl[i].id == id) { t = &g_vfl_desc_tmpl[i]; break; }
     if (!t || !blob || blobLen < 4) return NULL;
+    if (vfl_hook_logf) {
+        /* 仅首次记录某一模板的条目布局，帮助定位 pData 错位 */
+        static uint64_t logged[64];
+        static uint32_t logged_n;
+        int seen = 0;
+        for (uint32_t k = 0; k < logged_n; ++k) if (logged[k] == id) { seen = 1; break; }
+        if (!seen && logged_n < 64) {
+            logged[logged_n++] = id;
+            for (uint32_t i = 0; i < t->count; ++i)
+                vfl_hook_logf("[VFL VK] desc tmpl %llu entry%u type=%u count=%u off=%u stride=%u",
+                    (unsigned long long)id, i, t->e[i].type, t->e[i].count,
+                    t->e[i].offset, t->e[i].stride);
+        }
+    }
     uint32_t size = 0;
     for (uint32_t i = 0; i < t->count; ++i) {
         uint32_t esz = vfl_host_desc_elem_size(t->e[i].type);
