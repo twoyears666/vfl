@@ -77,12 +77,14 @@ ENV
 cat > /etc/profile.d/vfl-gpu.sh <<'ENV'
 export GALLIUM_DRIVER=zink
 ENV
-# sddm 启动的 Xorg 也走 zink（glamor 已在 zink 上验证可用；dma-buf EGLImage
-# 导入已由 guest ICD 的 DRM modifier / dumb buffer 导出模拟支持）。
+# Xorg 自身的 glamor GBM 缓冲若走 zink，在 virtio-gpu（1752x1648）上
+# drmModeAddFB 会返回 -22 (EINVAL)，设模式失败 → VZ 显示停在 VT 控制台（黑屏/终端下划线）。
+# 因此 Xorg 进程用 llvmpipe 完成 modeset，而用户会话（/etc/environment.d/90-vfl-gpu.conf）
+# 里的 GL/Vulkan 应用仍走 zink → Vulkan → MoltenVK → Metal 硬件加速。
 mkdir -p /etc/systemd/system/sddm.service.d
 cat > /etc/systemd/system/sddm.service.d/10-vfl-gpu.conf <<'ENV'
 [Service]
-Environment=GALLIUM_DRIVER=zink
+Environment=GALLIUM_DRIVER=llvmpipe
 ENV
 systemctl daemon-reload 2>/dev/null || true
 
