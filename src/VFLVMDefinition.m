@@ -55,7 +55,7 @@ static NSArray<NSString *> *VFLKnownDefinitionKeys(void) {
 	static dispatch_once_t onceToken;
 	dispatch_once(&onceToken, ^{
 		keys = @[
-			@"name", @"kernel", @"initrd", @"disks", @"readOnlyDisks", @"memoryMB",
+			@"name", @"kernel", @"initrd", @"disks", @"readOnlyDisks", @"memoryMB", @"sharedFolderPath",
 			@"cpuCount", @"commandLine", @"distro", @"network", @"mac", @"displays",
 			@"firstBoot", @"bootMode", @"efiFirmware",
 			@"graphicalInitrd", @"installerMode", @"displayAspect", @"displayMode", @"displayWidth", @"displayHeight", @"graphicsBackend",
@@ -203,6 +203,7 @@ NSString *VFLGuestPayloadDirectory(void) {
 	definition.sharedFolderBookmark = bookmarkBase64.length > 0
 		? [[NSData alloc] initWithBase64EncodedString:bookmarkBase64 options:0] : nil;
 	definition.sharedFolderName = VFLJSONValue(source[@"sharedFolderName"], NSString.class);
+	definition.sharedFolderPath = VFLJSONValue(source[@"sharedFolderPath"], NSString.class);
 	definition.macAddress = VFLJSONValue(source[@"mac"], NSString.class) ?: @"";
 	definition.displayCount = [VFLJSONValue(source[@"displays"], NSNumber.class) unsignedIntegerValue] ?: 1;
 	NSNumber *firstBoot = VFLJSONValue(source[@"firstBoot"], NSNumber.class);
@@ -243,6 +244,7 @@ NSString *VFLGuestPayloadDirectory(void) {
 		@"sharedFolderBookmark": self.sharedFolderBookmark.length > 0
 			? [self.sharedFolderBookmark base64EncodedStringWithOptions:0] : @"",
 		@"sharedFolderName": self.sharedFolderName ?: @"",
+		@"sharedFolderPath": self.sharedFolderPath ?: @"",
 		@"mac": self.macAddress ?: @"",
 		@"displays": @(self.displayCount),
 		@"firstBoot": @(self.firstBoot),

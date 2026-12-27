@@ -260,9 +260,12 @@ static id VFLSharedDirectoryDevice(NSURL *url, NSString *tag, BOOL readOnly,
 
 	// 共享目录（virtiofs）：把 guest 工具目录送进 VM，供驱动安装脚本使用。
 	// 运行时检查类是否存在，iOS 版本不支持时静默跳过（不影响 VM 启动）。
-	if (definition.sharedFolderBookmark.length > 0) {
+	if (definition.sharedFolderPath.length > 0 || definition.sharedFolderBookmark.length > 0) {
 		NSError *shareError = nil;
-		NSURL *folderURL = VFLResolveSharedFolderBookmark(definition.sharedFolderBookmark, &shareError);
+		// 参考 VMOI：优先用纯路径重建 URL（App 与独立 daemon 都能打开）。
+		NSURL *folderURL = definition.sharedFolderPath.length > 0
+			? [NSURL fileURLWithPath:definition.sharedFolderPath isDirectory:YES]
+			: VFLResolveSharedFolderBookmark(definition.sharedFolderBookmark, &shareError);
 		id fsDevice = folderURL != nil
 			? VFLSharedDirectoryDevice(folderURL, @"guest", YES, &shareError) : nil;
 		if (fsDevice == nil) {

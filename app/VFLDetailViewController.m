@@ -529,6 +529,7 @@
 
 - (void)clearSharedFolderTapped {
 	self.definition.sharedFolderBookmark = nil;
+	self.definition.sharedFolderPath = nil;
 	self.definition.sharedFolderName = nil;
 	[self saveDefinition];
 	[self rebuildContent];  // 刷新卡片显示
@@ -536,10 +537,12 @@
 
 /// 把设置里选的 GL 后端写进共享目录，guest 的 install.sh 会装到 /opt/vfl/etc/gpu.conf。
 - (void)writeGPUConfigToSharedFolder {
-	NSData *bookmark = self.definition.sharedFolderBookmark;
-	if (bookmark.length == 0) return;
-	NSURL *url = [NSURL URLByResolvingBookmarkData:bookmark options:0 relativeToURL:nil
-								bookmarkDataIsStale:NULL error:NULL];
+	if (self.definition.sharedFolderPath.length == 0 &&
+		self.definition.sharedFolderBookmark.length == 0) return;
+	NSURL *url = self.definition.sharedFolderPath.length > 0
+		? [NSURL fileURLWithPath:self.definition.sharedFolderPath isDirectory:YES]
+		: [NSURL URLByResolvingBookmarkData:self.definition.sharedFolderBookmark options:0
+						   relativeToURL:nil bookmarkDataIsStale:NULL error:NULL];
 	NSString *backend = [NSUserDefaults.standardUserDefaults stringForKey:@"VFLGLBackend"] ?: @"angle";
 	NSString *conf = [NSString stringWithFormat:@"GL_BACKEND=%@\n", backend];
 	NSMutableArray *targets = [NSMutableArray array];
@@ -599,14 +602,17 @@
 }
 
 - (void)installGpuDriverTapped {
-	if (self.definition.sharedFolderBookmark.length == 0) {
+	if (self.definition.sharedFolderPath.length == 0 &&
+		self.definition.sharedFolderBookmark.length == 0) {
 		[VFLUIKitFactory presentAlertOn:self title:@"未选择共享文件夹"
 								 detail:@"请先用文件选择器选一个目录，再安装驱动。"];
 		return;
 	}
-	NSURL *folderURL = [NSURL URLByResolvingBookmarkData:self.definition.sharedFolderBookmark
-												 options:0 relativeToURL:nil
-										 bookmarkDataIsStale:NULL error:NULL];
+	NSURL *folderURL = self.definition.sharedFolderPath.length > 0
+		? [NSURL fileURLWithPath:self.definition.sharedFolderPath isDirectory:YES]
+		: [NSURL URLByResolvingBookmarkData:self.definition.sharedFolderBookmark
+									 options:0 relativeToURL:nil
+								 bookmarkDataIsStale:NULL error:NULL];
 	if (folderURL == nil) {
 		[VFLUIKitFactory presentAlertOn:self title:@"共享目录不可用"
 								 detail:@"无法解析已选文件夹，请重新选择。"];
@@ -661,6 +667,7 @@
 		return;
 	}
 	self.definition.sharedFolderBookmark = bookmark;
+	self.definition.sharedFolderPath = folderURL.path;
 	self.definition.sharedFolderName = folderURL.lastPathComponent ?: folderURL.path;
 	[self saveDefinition];
 	[self rebuildContent];

@@ -71,6 +71,9 @@ typedef NS_ENUM(NSInteger, VFLInstallerMode) {
 /// 用户通过文件选择器选中的共享目录（security-scoped bookmark），virtiofs 共享给 guest。
 /// guest 里用 `mount -t virtiofs guest /mnt/vfl` 挂载。nil 表示未启用。
 @property (nonatomic, copy, nullable) NSData *sharedFolderBookmark;
+/// 参考 VMOI：只存路径字符串，daemon 用 fileURLWithPath 重建 URL，
+/// 避免 bookmark 在独立进程 resolve 时报 "you don't have permission"。
+@property (nonatomic, copy, nullable) NSString *sharedFolderPath;
 /// 共享目录的显示名（仅 UI 展示，选目录时记录）。
 @property (nonatomic, copy, nullable) NSString *sharedFolderName;
 @property (nonatomic, copy) NSString *macAddress;
