@@ -897,22 +897,30 @@ static int op_get_image_memory_requirements(const uint8_t *p, uint32_t n,
 
 static int op_destroy_image(const uint8_t *p, uint32_t n) {
     if (n < 8 || !p_vkDestroyImage) return 0;
-    VkImage img = (VkImage)mirror_get(rd64(p), 0);
+    uint64_t id = rd64(p);
+    VkImage img = (VkImage)mirror_get(id, 0);
     if (img) p_vkDestroyImage(g_device, img, NULL);
+    mirror_del(id);
     return 0;
 }
 
 static int op_free_memory(const uint8_t *p, uint32_t n) {
     if (n < 8 || !p_vkFreeMemory) return 0;
-    VkDeviceMemory mem = (VkDeviceMemory)mirror_get(rd64(p), 0);
+    uint64_t id = rd64(p);
+    VkDeviceMemory mem = (VkDeviceMemory)mirror_get(id, 0);
     if (mem) p_vkFreeMemory(g_device, mem, NULL);
+    for (uint32_t i = 0; i < 64; ++i)
+        if (g_mapped[i].mem_id == id) { g_mapped[i].mem_id = 0; g_mapped[i].ptr = NULL; }
+    mirror_del(id);
     return 0;
 }
 
 static int op_destroy_command_pool(const uint8_t *p, uint32_t n) {
     if (n < 8 || !p_vkDestroyCommandPool) return 0;
-    VkCommandPool pool = (VkCommandPool)mirror_get(rd64(p), 0);
+    uint64_t id = rd64(p);
+    VkCommandPool pool = (VkCommandPool)mirror_get(id, 0);
     if (pool) p_vkDestroyCommandPool(g_device, pool, NULL);
+    mirror_del(id);
     return 0;
 }
 
