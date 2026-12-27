@@ -401,7 +401,6 @@
 		return;
 	}
 	if (![command isEqualToString:VFLCommandList]
-		&& ![command isEqualToString:VFLCommandQuit]
 		&& (![name isKindOfClass:NSString.class] || name.length == 0)) {
 		[connection sendJSON:@{ VFLKeyOk: @NO, VFLKeyError: @"虚拟机名不能为空" }];
 		return;
@@ -419,17 +418,6 @@
 	}
 	if ([command isEqualToString:VFLCommandDetach]) {
 		[self handleDetachForConnection:connection];
-		return;
-	}
-	if ([command isEqualToString:VFLCommandQuit]) {
-		// 独立 daemon 把 socket 交给前台 App：先回包，再释放锁并退出。
-		// App 内置服务不会收到这条命令（只有 App 作为客户端发给 daemon）。
-		[connection sendJSON:@{ VFLKeyOk: @YES }];
-		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)),
-					   dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-			[self stop];
-			exit(0);
-		});
 		return;
 	}
 

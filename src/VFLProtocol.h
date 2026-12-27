@@ -15,7 +15,6 @@ static NSString * const VFLCommandShutdown = @"shutdown";
 static NSString * const VFLCommandKill     = @"kill";
 static NSString * const VFLCommandInput    = @"input";
 static NSString * const VFLCommandDetach   = @"detach";
-static NSString * const VFLCommandQuit      = @"quit";
 
 #pragma mark - 事件名
 
