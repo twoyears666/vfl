@@ -8,6 +8,8 @@
 #import <signal.h>
 #import <string.h>
 #import <sys/select.h>
+#import <sys/proc.h>
+#import <libproc.h>
 #import <termios.h>
 #import <unistd.h>
 
@@ -384,9 +386,34 @@ static int VFLRunControl(NSString *name) {
 
 #pragma mark - 守护进程
 
+/// App 前台运行时由 App 内置 VFLServer 持有 socket：只有 App 进程内的
+/// VZVirtualMachine 才能挂 VFLDisplayView 显示画面；独立 daemon 若抢锁，
+/// App 会退化为客户端模式导致全屏黑屏。因此 daemon 检测 App 在运行时让位。
+static BOOL VFLAppIsRunning(void) {
+	int pids[1024];
+	int n = proc_listpids(PROC_ALL_PIDS, 0, pids, sizeof(pids));
+	if (n <= 0) return NO;
+	char path[PROC_PIDPATHINFO_MAXSIZE];
+	for (int i = 0; i < n / (int)sizeof(int); ++i) {
+		if (pids[i] <= 0) continue;
+		if (proc_pidpath(pids[i], path, sizeof(path)) <= 0) continue;
+		// 匹配 .../VFL.app/VFL（不含 VFL.app/VirtualMachine.xpc/...）
+		size_t len = strlen(path);
+		if (len > 10 && strcmp(path + len - 10, "VFL.app/VFL") == 0) {
+			return YES;
+		}
+	}
+	return NO;
+}
+
 static int VFLRunDaemon(void) {
 	// 客户端断开后 socket 写入会触发 SIGPIPE，守护进程不能因此死掉。
 	signal(SIGPIPE, SIG_IGN);
+
+	if (VFLAppIsRunning()) {
+		fprintf(stderr, "vfl daemon: VFL App 正在运行，由 App 内置服务托管虚拟机（避免黑屏）\n");
+		return 0;
+	}
 
 	VFLServer *server = [[VFLServer alloc] init];
 	NSError *error = nil;
