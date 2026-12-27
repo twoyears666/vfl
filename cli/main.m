@@ -405,7 +405,9 @@ static BOOL VFLAppIsRunning(void) {
 		if (proc_pidpath(pids[i], path, sizeof(path)) <= 0) continue;
 		// 匹配 .../VFL.app/VFL（不含 VFL.app/VirtualMachine.xpc/...）
 		size_t len = strlen(path);
-		if (len > 10 && strcmp(path + len - 10, "VFL.app/VFL") == 0) {
+		const char *suffix = "VFL.app/VFL";
+		size_t slen = strlen(suffix);   /* 11 */
+		if (len >= slen && strcmp(path + len - slen, suffix) == 0) {
 			return YES;
 		}
 	}
