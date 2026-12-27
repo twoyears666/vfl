@@ -13,6 +13,7 @@
 
 #import "VFLClient.h"
 #import "VFLServer.h"
+#import "VFLError.h"
 #import "VFLVMDefinition.h"
 #import "VFLISOExtractor.h"
 #import "VFLProtocol.h"
@@ -390,6 +391,12 @@ static int VFLRunDaemon(void) {
 	VFLServer *server = [[VFLServer alloc] init];
 	NSError *error = nil;
 	if (![server startWithError:&error]) {
+		if (error.code == VFLErrorCodeServerAlreadyRunning) {
+			// App 已在进程内托管服务：不抢占 socket，安静退出交给 LaunchDaemon 节流重试。
+			fprintf(stderr, "vfl daemon: %s（已有服务，跳过）\n",
+					(error.localizedDescription ?: @"启动失败").UTF8String);
+			return 0;
+		}
 		fprintf(stderr, "vfl daemon: %s\n", (error.localizedDescription ?: @"启动失败").UTF8String);
 		return 1;
 	}

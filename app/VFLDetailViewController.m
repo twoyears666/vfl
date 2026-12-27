@@ -547,10 +547,66 @@
 	[conf writeToURL:fileURL atomically:YES encoding:NSUTF8StringEncoding error:NULL];
 }
 
+/// 把 deb 自带的 guest 驱动载荷（bin/rpc/share）同步到用户选的共享目录。
+/// 用户用文件选择器选的目录可以是任意文件夹（如 ipadbook），里面原本没有
+/// bin/install.sh；不同步的话 guest 的 `sh /mnt/vfl/bin/install.sh` 必然失败。
+/// 只覆盖同名文件，绝不删除用户的其他文件。
+- (BOOL)stageGuestDriverToFolder:(NSURL *)folderURL error:(NSError **)error {
+	NSString *source = VFLGuestPayloadDirectory();
+	NSFileManager *fm = NSFileManager.defaultManager;
+	for (NSString *sub in @[ @"bin", @"rpc", @"share" ]) {
+		NSString *srcDir = [source stringByAppendingPathComponent:sub];
+		if (![fm fileExistsAtPath:srcDir]) {
+			continue;
+		}
+		NSString *dstDir = [folderURL.path stringByAppendingPathComponent:sub];
+		if (![fm createDirectoryAtPath:dstDir withIntermediateDirectories:YES
+						   attributes:nil error:error]) {
+			return NO;
+		}
+		NSDirectoryEnumerator *enumerator = [fm enumeratorAtPath:srcDir];
+		NSString *relative = nil;
+		while ((relative = [enumerator nextObject]) != nil) {
+			NSString *srcFile = [srcDir stringByAppendingPathComponent:relative];
+			NSString *dstFile = [dstDir stringByAppendingPathComponent:relative];
+			BOOL isDir = NO;
+			if ([fm fileExistsAtPath:srcFile isDirectory:&isDir] && isDir) {
+				if (![fm createDirectoryAtPath:dstFile withIntermediateDirectories:YES
+								   attributes:nil error:error]) {
+					return NO;
+				}
+				continue;
+			}
+			if ([fm fileExistsAtPath:dstFile] &&
+				![fm removeItemAtPath:dstFile error:error]) {
+				return NO;
+			}
+			if (![fm copyItemAtPath:srcFile toPath:dstFile error:error]) {
+				return NO;
+			}
+		}
+	}
+	return YES;
+}
+
 - (void)installGpuDriverTapped {
 	if (self.definition.sharedFolderBookmark.length == 0) {
 		[VFLUIKitFactory presentAlertOn:self title:@"未选择共享文件夹"
 								 detail:@"请先用文件选择器选一个目录，再安装驱动。"];
+		return;
+	}
+	NSURL *folderURL = [NSURL URLByResolvingBookmarkData:self.definition.sharedFolderBookmark
+												 options:0 relativeToURL:nil
+										 bookmarkDataIsStale:NULL error:NULL];
+	if (folderURL == nil) {
+		[VFLUIKitFactory presentAlertOn:self title:@"共享目录不可用"
+								 detail:@"无法解析已选文件夹，请重新选择。"];
+		return;
+	}
+	NSError *stageError = nil;
+	if (![self stageGuestDriverToFolder:folderURL error:&stageError]) {
+		[VFLUIKitFactory presentAlertOn:self title:@"驱动文件准备失败"
+								 detail:stageError.localizedDescription ?: @"无法写入共享目录"];
 		return;
 	}
 	[self writeGPUConfigToSharedFolder];

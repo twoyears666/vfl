@@ -102,6 +102,14 @@ NSString *VFLSocketPath(void) {
 	return [VFLRunDirectory() stringByAppendingPathComponent:@"vfl.sock"];
 }
 
+NSString *VFLSocketLockPath(void) {
+	return [VFLRunDirectory() stringByAppendingPathComponent:@"vfl.sock.lock"];
+}
+
+NSString *VFLGuestPayloadDirectory(void) {
+	return [VFLDataDirectory() stringByAppendingPathComponent:@"guest"];
+}
+
 @implementation VFLVMDefinition
 
 - (instancetype)init {

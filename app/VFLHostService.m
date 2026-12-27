@@ -4,6 +4,7 @@
 #import "VFLHostService.h"
 
 #import "VFLServer.h"
+#import "VFLError.h"
 #import "VFLDisplayView.h"
 #import "VFLHIDInput.h"
 
@@ -37,7 +38,14 @@
 	NSError *error = nil;
 	if (![server startWithError:&error]) {
 		self.diagnostic = error.localizedDescription ?: @"无法启动内置服务";
-		NSLog(@"[VFL] 内置虚拟机服务启动失败：%@", self.diagnostic);
+		if (error.code == VFLErrorCodeServerAlreadyRunning) {
+			// 已有 CLI daemon 持有 socket：App 退化为纯客户端，绝不再起第二个
+			// VZ 实例（否则两台虚拟机抢同一块磁盘会报 storage device invalid）。
+			NSLog(@"[VFL] 已有独立 VFL 守护进程，App 以客户端模式运行：%@", self.diagnostic);
+			self.diagnostic = nil;
+		} else {
+			NSLog(@"[VFL] 内置虚拟机服务启动失败：%@", self.diagnostic);
+		}
 		return;
 	}
 	self.server = server;

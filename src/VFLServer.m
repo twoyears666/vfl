@@ -8,6 +8,7 @@
 #import "VFLProtocol.h"
 
 #import <errno.h>
+#import <sys/file.h>
 #import <fcntl.h>
 #import <stdatomic.h>
 #import <string.h>
@@ -24,6 +25,9 @@
 @property (nonatomic, strong) NSMutableArray<VFLServerConnection *> *connections;
 @property (nonatomic, strong) NSRecursiveLock *lock;
 @property (nonatomic, assign) int listenFD;
+/// socket 独占锁：App 内置服务与 CLI daemon 只能有一个持有 vfl.sock，
+/// 否则两者会互相 unlink 并各自启动 VZ 实例争抢同一块磁盘镜像。
+@property (nonatomic, assign) int socketLockFD;
 @property (nonatomic, strong, nullable) dispatch_source_t listenSource;
 /// socket 看门狗：App 退出会 unlink 掉 socket，daemon 要把它抢回来。
 @property (nonatomic, strong, nullable) dispatch_source_t socketWatchdog;
@@ -51,12 +55,18 @@
 		_lock = [[NSRecursiveLock alloc] init];
 		_firstBootPendingNames = [NSMutableSet set];
 		_listenFD = -1;
+		_socketLockFD = -1;
 	}
 	return self;
 }
 
 - (void)dealloc {
 	[self detachFirstBootObservers];
+	if (_socketLockFD >= 0) {
+		flock(_socketLockFD, LOCK_UN);
+		close(_socketLockFD);
+		_socketLockFD = -1;
+	}
 }
 
 - (void)removeConnection:(VFLServerConnection *)connection {
@@ -206,7 +216,37 @@
 
 #pragma mark - 监听
 
+- (BOOL)acquireSocketLockWithError:(NSError **)error {
+	if (_socketLockFD >= 0) {
+		return YES;   // 本进程已持有锁（socket 看门狗重绑时复用）
+	}
+	NSString *lockPath = VFLSocketLockPath();
+	int fd = open(lockPath.UTF8String, O_CREAT | O_RDWR, 0666);
+	if (fd < 0) {
+		if (error != NULL) {
+			*error = VFLError(VFLErrorCodeServerSocketCreateFailed, @"无法创建 socket 锁文件");
+		}
+		return NO;
+	}
+	if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
+		int saved = errno;
+		close(fd);
+		if (error != NULL) {
+			*error = VFLError(VFLErrorCodeServerAlreadyRunning,
+							  @"另一个 VFL 服务已在运行（socket 已被锁）errno=%d", saved);
+		}
+		return NO;
+	}
+	_socketLockFD = fd;
+	return YES;
+}
+
 - (BOOL)startListeningWithError:(NSError **)error {
+	// 必须先拿到独占锁，才能 unlink/绑定 socket；否则会把正在运行的服务的
+	// socket 删掉，形成两个 server 同时管理同一台虚拟机的状态。
+	if (![self acquireSocketLockWithError:error]) {
+		return NO;
+	}
 	NSString *path = VFLSocketPath();
 	unlink(path.UTF8String);
 
@@ -255,6 +295,10 @@
 /// 另一个 VFLServer（App 内托管的那个）退出时会把 socket 文件删掉，
 /// daemon 每几秒看一次：文件不见了就重新监听，CLI 不必开着 App。
 - (void)rebindSocketIfMissing {
+	// 只有仍持有独占锁时才重绑；锁丢了说明别的进程已接管，不能抢。
+	if (_socketLockFD < 0) {
+		return;
+	}
 	NSString *path = VFLSocketPath();
 	if ([[NSFileManager defaultManager] fileExistsAtPath:path]) {
 		return;

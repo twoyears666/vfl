@@ -38,6 +38,7 @@ typedef NS_ERROR_ENUM(VFLErrorDomain, VFLErrorCode) {
 	VFLErrorCodeServerSocketCreateFailed = 21,  // 历史与 VMStartFailed 同值。
 	VFLErrorCodeServerBindFailed         = 22,
 	VFLErrorCodeServerListenFailed       = 23,
+	VFLErrorCodeServerAlreadyRunning     = 24,  // 另一个 VFL 服务已持有 socket 锁。
 
 	// VFLClient 域（30～37）
 	VFLErrorCodeConnectFailed      = 30,  // 创建 socket 失败。
