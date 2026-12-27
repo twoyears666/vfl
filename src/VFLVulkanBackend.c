@@ -112,7 +112,18 @@ typedef struct VFLVkMirror {
 #define MIRROR_CAP 65536
 static VFLVkMirror g_mirror[MIRROR_CAP];
 
+/* MoltenVK 的 host 句柄都是 arm64 用户态指针；异常值（ASCII、小整数、
+ * 内核地址）一律不能传给 MoltenVK，否则会在其内部解引用时崩溃。 */
+static int vfl_host_handle_ok(uint64_t h) {
+    return h >= 0x10000ULL && h < 0x0001000000000000ULL;
+}
+
 static int mirror_put(uint64_t id, uint32_t type, uint64_t host) {
+    if (host && !vfl_host_handle_ok(host)) {
+        if (vfl_hook_logf) vfl_hook_logf("[VFL VK] mirror_put bogus host=%llu id=%llu type=%u",
+            (unsigned long long)host, (unsigned long long)id, type);
+        return -1;
+    }
     pthread_mutex_lock(&g_lock);
     for (uint32_t i = 0; i < MIRROR_CAP; ++i) {
         if (g_mirror[i].id == 0 || g_mirror[i].id == id) {
@@ -1064,6 +1075,11 @@ static int op_queue_submit(const uint8_t *p, uint32_t n) {
             VkPipelineStageFlags wstage = rd32(p + off + 16);
             off += 20;
             if (wsem && vfl_vk_emul_sem_consume((uint64_t)wsem)) continue;   /* 模拟导入：一次性已 signal */
+            if (wsem && !vfl_host_handle_ok((uint64_t)wsem)) {
+                if (vfl_hook_logf) vfl_hook_logf("[VFL VK] queueSubmit bogus wait sem=%llu",
+                    (unsigned long long)(uint64_t)wsem);
+                continue;
+            }
             waits[s][wkept] = wsem;
             waitVals[s][wkept] = wval;
             waitStages[s][wkept] = wstage;
@@ -1073,12 +1089,22 @@ static int op_queue_submit(const uint8_t *p, uint32_t n) {
         for (uint32_t i = 0; i < sigCount; ++i) {
             if (n < off + 16) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
             sigs[s][i] = (VkSemaphore)mirror_get(rd64(p + off), 0);
+            if (sigs[s][i] && !vfl_host_handle_ok((uint64_t)sigs[s][i])) {
+                if (vfl_hook_logf) vfl_hook_logf("[VFL VK] queueSubmit bogus signal sem=%llu",
+                    (unsigned long long)(uint64_t)sigs[s][i]);
+                sigs[s][i] = VK_NULL_HANDLE;
+            }
             sigVals[s][i] = rd64(p + off + 8);
             off += 16;
         }
         for (uint32_t i = 0; i < cbCount; ++i) {
             if (n < off + 8) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
             cbs[s][i] = (VkCommandBuffer)mirror_get(rd64(p + off), 0);
+            if (cbs[s][i] && !vfl_host_handle_ok((uint64_t)cbs[s][i])) {
+                if (vfl_hook_logf) vfl_hook_logf("[VFL VK] queueSubmit bogus cb=%llu",
+                    (unsigned long long)(uint64_t)cbs[s][i]);
+                cbs[s][i] = VK_NULL_HANDLE;
+            }
             off += 8;
         }
         tsis[s].sType = 1000207003;   /* VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO */
