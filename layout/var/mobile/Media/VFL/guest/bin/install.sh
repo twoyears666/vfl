@@ -54,6 +54,17 @@ if command -v gcc >/dev/null 2>&1; then
 		"$SRC/rpc/libvulkan_vfl.c" "$SRC/rpc/vfl_vk_rpc_client.c" \
 		"$SRC/rpc/vk_handle_map.c" "$SRC/rpc/vk_gen_stubs.c" -ldl
 	echo "[vfl-install] libvulkan_vfl.so 编译完成"
+	# virtio-gpu DRM 不支持 modifiers，Xorg+zink glamor 调 AddFB2WithModifiers
+	# 会恒返回 -22；装窄兼容层转成 AddFB2，保持 GPU 加速并让桌面模式设上。
+	gcc -shared -fPIC -O2 -o "$DEST/lib/libvfl-drmcompat.so" \
+		"$SRC/rpc/vfl_drm_compat.c" -ldl
+	if [ -f /etc/ld.so.preload ]; then
+		grep -qxF "$DEST/lib/libvfl-drmcompat.so" /etc/ld.so.preload ||
+			echo "$DEST/lib/libvfl-drmcompat.so" >> /etc/ld.so.preload
+	else
+		echo "$DEST/lib/libvfl-drmcompat.so" > /etc/ld.so.preload
+	fi
+	echo "[vfl-install] libvfl-drmcompat.so 已装入 ld.so.preload"
 else
 	echo "[vfl-install] 警告: 未找到 gcc，跳过编译" >&2
 fi
@@ -77,14 +88,11 @@ ENV
 cat > /etc/profile.d/vfl-gpu.sh <<'ENV'
 export GALLIUM_DRIVER=zink
 ENV
-# Xorg 自身的 glamor GBM 缓冲若走 zink，在 virtio-gpu（1752x1648）上
-# drmModeAddFB 会返回 -22 (EINVAL)，设模式失败 → VZ 显示停在 VT 控制台（黑屏/终端下划线）。
-# 因此 Xorg 进程用 llvmpipe 完成 modeset，而用户会话（/etc/environment.d/90-vfl-gpu.conf）
-# 里的 GL/Vulkan 应用仍走 zink → Vulkan → MoltenVK → Metal 硬件加速。
+# sddm 启动的 Xorg 也走 zink（glamor 在 zink 上已验证可用）。
 mkdir -p /etc/systemd/system/sddm.service.d
 cat > /etc/systemd/system/sddm.service.d/10-vfl-gpu.conf <<'ENV'
 [Service]
-Environment=GALLIUM_DRIVER=llvmpipe
+Environment=GALLIUM_DRIVER=zink
 ENV
 systemctl daemon-reload 2>/dev/null || true
 
