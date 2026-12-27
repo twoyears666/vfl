@@ -2,12 +2,36 @@
  * guest Vulkan handle 表骨架实现（线性表 + 互斥锁；P2 换 hash）。
  */
 #include "vk_handle_map.h"
+#include "vk_gen_handles.h"
 #include <pthread.h>
 #include <string.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 static VFLVkHandleEntry g_entries[VFL_VK_HANDLE_CAPACITY];
 static uint64_t g_serial = 1;
+
+/* 多个 guest 进程（Xorg/kwin/plasmashell/应用）的 calloc 地址可能相同，
+ * 而 host 镜像表按句柄数值索引 → 跨进程撞号会互相销毁对象（vkDestroyBuffer
+ * SIGBUS / 描述符集镜像缺失）。给非 dispatchable 句柄加进程唯一高 16 位标签。 */
+static uint16_t g_proc_tag = 0;
+static uint16_t proc_tag(void) {
+    if (!g_proc_tag) {
+        uint32_t pid = (uint32_t)getpid();
+        uint32_t t = (VFL_VK_HANDLE_TAG_PREFIX ^ (pid * 2654435761u)) & 0x7FFFu;
+        g_proc_tag = (uint16_t)(t | 0x8000u);
+    }
+    return g_proc_tag;
+}
+
+static int is_dispatchable(uint32_t type) {
+    return type == VFL_VK_HANDLE_INSTANCE || type == VFL_VK_HANDLE_PHYSICAL_DEV ||
+           type == VFL_VK_HANDLE_DEVICE || type == VFL_VK_HANDLE_QUEUE ||
+           type == VFL_VK_HANDLE_COMMAND_BUFFER ||
+           type == VFL_VK_HT_VkInstance || type == VFL_VK_HT_VkPhysicalDevice ||
+           type == VFL_VK_HT_VkDevice || type == VFL_VK_HT_VkQueue ||
+           type == VFL_VK_HT_VkCommandBuffer;
+}
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 
 void vfl_vk_handle_map_init(void) {
@@ -44,6 +68,8 @@ int vfl_vk_handle_alloc(uint32_t type, uint64_t parent_id, uint64_t *out_id) {
             if (!blk) break;
             blk[0] = 0x01CDC0DEu;   /* ICD_LOADER_MAGIC */
             uint64_t id = (uint64_t)blk;
+            if (!is_dispatchable(type))
+                id |= ((uint64_t)proc_tag() << VFL_VK_HANDLE_TAG_SHIFT);
             memset(&g_entries[i], 0, sizeof(g_entries[i]));
             g_entries[i].id = id;
             g_entries[i].type = type;
