@@ -540,11 +540,15 @@
 	if (bookmark.length == 0) return;
 	NSURL *url = [NSURL URLByResolvingBookmarkData:bookmark options:0 relativeToURL:nil
 								bookmarkDataIsStale:NULL error:NULL];
-	if (url == nil) return;
 	NSString *backend = [NSUserDefaults.standardUserDefaults stringForKey:@"VFLGLBackend"] ?: @"angle";
 	NSString *conf = [NSString stringWithFormat:@"GL_BACKEND=%@\n", backend];
-	NSURL *fileURL = [url URLByAppendingPathComponent:@"vfl-gpu.conf"];
-	[conf writeToURL:fileURL atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+	NSMutableArray *targets = [NSMutableArray array];
+	if (url != nil) [targets addObject:url];
+	[targets addObject:[NSURL fileURLWithPath:VFLSharedFolderFallbackPath() isDirectory:YES]];
+	for (NSURL *target in targets) {
+		NSURL *fileURL = [target URLByAppendingPathComponent:@"vfl-gpu.conf"];
+		[conf writeToURL:fileURL atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+	}
 }
 
 /// 把 deb 自带的 guest 驱动载荷（bin/rpc/share）同步到用户选的共享目录。
@@ -554,12 +558,16 @@
 - (BOOL)stageGuestDriverToFolder:(NSURL *)folderURL error:(NSError **)error {
 	NSString *source = VFLGuestPayloadDirectory();
 	NSFileManager *fm = NSFileManager.defaultManager;
+	// 同时写到 daemon 可访问的回退目录（独立 daemon 打不开 AppGroup 目录）
+	NSString *fallback = VFLSharedFolderFallbackPath();
+	NSArray *targets = folderURL.path ? @[ folderURL.path, fallback ] : @[ fallback ];
+	for (NSString *target in targets) {
 	for (NSString *sub in @[ @"bin", @"rpc", @"share" ]) {
 		NSString *srcDir = [source stringByAppendingPathComponent:sub];
 		if (![fm fileExistsAtPath:srcDir]) {
 			continue;
 		}
-		NSString *dstDir = [folderURL.path stringByAppendingPathComponent:sub];
+		NSString *dstDir = [target stringByAppendingPathComponent:sub];
 		if (![fm createDirectoryAtPath:dstDir withIntermediateDirectories:YES
 						   attributes:nil error:error]) {
 			return NO;
@@ -585,6 +593,7 @@
 				return NO;
 			}
 		}
+	}
 	}
 	return YES;
 }

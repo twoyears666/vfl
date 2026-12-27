@@ -265,6 +265,19 @@ static id VFLSharedDirectoryDevice(NSURL *url, NSString *tag, BOOL readOnly,
 		NSURL *folderURL = VFLResolveSharedFolderBookmark(definition.sharedFolderBookmark, &shareError);
 		id fsDevice = folderURL != nil
 			? VFLSharedDirectoryDevice(folderURL, @"guest", YES, &shareError) : nil;
+		if (fsDevice == nil) {
+			// 独立 daemon 无法打开 AppGroup 目录时，用 Media/VFL/share 回退，
+			// 保证 guest 里 /mnt/vfl 仍能挂载并拿到驱动安装脚本。
+			NSString *fallback = VFLSharedFolderFallbackPath();
+			NSURL *fallbackURL = [NSURL fileURLWithPath:fallback isDirectory:YES];
+			if ([[NSFileManager defaultManager] fileExistsAtPath:fallback]) {
+				shareError = nil;
+				fsDevice = VFLSharedDirectoryDevice(fallbackURL, @"guest", YES, &shareError);
+				if (fsDevice != nil) {
+					NSLog(@"[VFL share] 用户目录不可访问，回退到 %@ (tag=guest)", fallback);
+				}
+			}
+		}
 		if (fsDevice != nil) {
 			[configuration setValue:@[ fsDevice ] forKey:@"directorySharingDevices"];
 			NSLog(@"[VFL] virtiofs shared folder configured: %@ (tag=guest)",

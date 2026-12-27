@@ -106,6 +106,12 @@ NSString *VFLSocketLockPath(void) {
 	return [VFLRunDirectory() stringByAppendingPathComponent:@"vfl.sock.lock"];
 }
 
+/// daemon 可访问的共享目录回退：App 文件选择器返回的 AppGroup/FileProvider
+/// 目录只有 App 进程能打开，独立 vfl daemon 拿不到，virtiofs 会直接缺失。
+NSString *VFLSharedFolderFallbackPath(void) {
+	return [VFLDataDirectory() stringByAppendingPathComponent:@"share"];
+}
+
 NSString *VFLGuestPayloadDirectory(void) {
 	// rootless 越狱下 deb 把 guest 载荷装进 /var/jb/var/mobile/Media/VFL/guest，
 	// 而运行时数据（vfl.sock / disks / vms）在 /var/mobile/Media/VFL。

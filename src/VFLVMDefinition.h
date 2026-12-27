@@ -19,6 +19,7 @@ FOUNDATION_EXPORT NSString *VFLRunDirectory(void);
 FOUNDATION_EXPORT NSString *VFLSocketPath(void);
 FOUNDATION_EXPORT NSString *VFLSocketLockPath(void);
 FOUNDATION_EXPORT NSString *VFLGuestPayloadDirectory(void);
+FOUNDATION_EXPORT NSString *VFLSharedFolderFallbackPath(void);
 
 /// 虚拟机名会直接拼进定义 / 磁盘 / NVRAM 路径：拒绝空串、路径分隔符、控制字符、
 /// "." / ".."、以点开头以及超过 80 字符的名字；中文和空格正常使用。
