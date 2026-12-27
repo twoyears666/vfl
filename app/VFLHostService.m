@@ -93,7 +93,7 @@
 	NSError *error = nil;
 	VFLClient *client = [VFLClient connectWithError:&error];
 	if (client == nil) return nil;
-	NSDictionary *list = [client sendRequestWithCommand:VFLCommandList];
+	NSDictionary *list = [client sendRequestWithCommand:VFLCommandList vm:nil error:NULL];
 	NSMutableArray *running = [NSMutableArray array];
 	for (NSDictionary *item in list[VFLKeyVms]) {
 		NSString *name = item[@"name"];
