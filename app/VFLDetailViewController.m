@@ -611,9 +611,13 @@
 	}
 	[self writeGPUConfigToSharedFolder];
 	// 兼容两种状态：guest 停在 login → 先自动登录；已登录 → 前面的登录串被 shell 忽略。
+	// 整条链都要 root：挂载 virtiofs、写 /etc/systemd/system、systemctl enable。
+	// 之前只在 mount 前加 sudo，mkdir 和 install.sh 以 test 身份跑会直接失败。
 	NSString *script = @"\ntest\ntest1234\n"
-					   @"mkdir -p /mnt/vfl && mount -t virtiofs guest /mnt/vfl "
-					   @"&& sh /mnt/vfl/bin/install.sh --register\n";
+					   @"echo test1234 | sudo -S sh -c '"
+					   @"mkdir -p /mnt/vfl; "
+					   @"mountpoint -q /mnt/vfl || mount -t virtiofs guest /mnt/vfl; "
+					   @"sh /mnt/vfl/bin/install.sh --register'\n";
 	NSData *data = [script dataUsingEncoding:NSUTF8StringEncoding];
 	NSError *error = nil;
 	VFLClient *client = [VFLClient connectWithError:&error];
