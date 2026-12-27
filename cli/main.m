@@ -8,8 +8,8 @@
 #import <signal.h>
 #import <string.h>
 #import <sys/select.h>
-#import <sys/proc.h>
-#import <libproc.h>
+#import <sys/types.h>
+#import <signal.h>
 #import <termios.h>
 #import <unistd.h>
 
@@ -386,14 +386,20 @@ static int VFLRunControl(NSString *name) {
 
 #pragma mark - 守护进程
 
+/* iPhoneOS SDK 不带 libproc.h，但越狱运行时 libSystem 里有这两个符号。 */
+extern int proc_listpids(uint32_t type, uint32_t typeinfo, void *buffer, int buffersize);
+extern int proc_pidpath(int pid, void *buffer, uint32_t buffersize);
+#define VFL_PROC_ALL_PIDS 1u
+#define VFL_PROC_PIDPATHINFO_MAXSIZE 4096u
+
 /// App 前台运行时由 App 内置 VFLServer 持有 socket：只有 App 进程内的
 /// VZVirtualMachine 才能挂 VFLDisplayView 显示画面；独立 daemon 若抢锁，
 /// App 会退化为客户端模式导致全屏黑屏。因此 daemon 检测 App 在运行时让位。
 static BOOL VFLAppIsRunning(void) {
 	int pids[1024];
-	int n = proc_listpids(PROC_ALL_PIDS, 0, pids, sizeof(pids));
+	int n = proc_listpids(VFL_PROC_ALL_PIDS, 0, pids, sizeof(pids));
 	if (n <= 0) return NO;
-	char path[PROC_PIDPATHINFO_MAXSIZE];
+	char path[VFL_PROC_PIDPATHINFO_MAXSIZE];
 	for (int i = 0; i < n / (int)sizeof(int); ++i) {
 		if (pids[i] <= 0) continue;
 		if (proc_pidpath(pids[i], path, sizeof(path)) <= 0) continue;
