@@ -66,8 +66,6 @@ if command -v gcc >/dev/null 2>&1; then
 	fi
 	echo "[vfl-install] libvfl-drmcompat.so 已装入 ld.so.preload"
 	# 桌面帧流：X11 根窗口 → vsock → host → App 显示（不经 virtio-gpu KMS）
-	gcc -O2 -o "$DEST/bin/vfl-frame" "$SRC/rpc/vfl_frame.c" -l:libX11.so.6
-	echo "[vfl-install] vfl-frame 编译完成"
 else
 	echo "[vfl-install] 警告: 未找到 gcc，跳过编译" >&2
 fi
@@ -97,24 +95,7 @@ cat > /etc/systemd/system/sddm.service.d/10-vfl-gpu.conf <<'ENV'
 [Service]
 Environment=GALLIUM_DRIVER=zink
 ENV
-# 桌面帧流服务：Xorg 起来后自动抓帧送 App
-if [ -x "$DEST/bin/vfl-frame" ]; then
-	cat > /etc/systemd/system/vfl-frame.service <<'SERVICE'
-[Unit]
-Description=VFL desktop frame stream over vsock
-After=display-manager.service
-Wants=display-manager.service
-
-[Service]
-Type=simple
-Restart=always
-RestartSec=2
-ExecStart=/opt/vfl/bin/vfl-frame
-
-[Install]
-WantedBy=multi-user.target
-SERVICE
-	systemctl daemon-reload 2>/dev/null || true
+systemctl daemon-reload 2>/dev/null || true
 	systemctl enable --now vfl-frame.service 2>/dev/null || true
 fi
 

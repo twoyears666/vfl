@@ -328,7 +328,6 @@ void vkDestroySemaphore(VkDevice device, VkSemaphore semaphore, const VkAllocati
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)semaphore);
     (void)_ret;
 }
 VkResult vkCreateEvent(VkDevice device, const VkEventCreateInfo* pCreateInfo, const VkAllocationCallbacks* pAllocator, VkEvent* pEvent) {
@@ -364,7 +363,6 @@ void vkDestroyEvent(VkDevice device, VkEvent event, const VkAllocationCallbacks*
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)event);
     (void)_ret;
 }
 VkResult vkGetEventStatus(VkDevice device, VkEvent event) {
@@ -433,7 +431,6 @@ void vkDestroyQueryPool(VkDevice device, VkQueryPool queryPool, const VkAllocati
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)queryPool);
     (void)_ret;
 }
 VkResult vkGetQueryPoolResults(VkDevice device, VkQueryPool queryPool, uint32_t firstQuery, uint32_t queryCount, size_t dataSize, void* pData, VkDeviceSize stride, VkQueryResultFlags flags) {
@@ -499,7 +496,6 @@ void vkDestroyBuffer(VkDevice device, VkBuffer buffer, const VkAllocationCallbac
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)buffer);
     (void)_ret;
 }
 VkResult vkCreateBufferView(VkDevice device, const VkBufferViewCreateInfo* pCreateInfo, const VkAllocationCallbacks* pAllocator, VkBufferView* pView) {
@@ -535,7 +531,6 @@ void vkDestroyBufferView(VkDevice device, VkBufferView bufferView, const VkAlloc
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)bufferView);
     (void)_ret;
 }
 void vkGetImageSubresourceLayout(VkDevice device, VkImage image, const VkImageSubresource* pSubresource, VkSubresourceLayout* pLayout) {
@@ -574,7 +569,6 @@ VkResult vkCreateImageView(VkDevice device, const VkImageViewCreateInfo* pCreate
         return (VkResult)_ret;
     }
     *pView = (VkImageView)_pView_id;
-    if ((int)_ret >= 0) VFLVkNoteImageView(_pImageView_id, (uint64_t)pCreateInfo.image);
     return (VkResult)_ret;
 }
 void vkDestroyImageView(VkDevice device, VkImageView imageView, const VkAllocationCallbacks* pAllocator) {
@@ -588,7 +582,6 @@ void vkDestroyImageView(VkDevice device, VkImageView imageView, const VkAllocati
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)imageView);
     (void)_ret;
 }
 VkResult vkCreateShaderModule(VkDevice device, const VkShaderModuleCreateInfo* pCreateInfo, const VkAllocationCallbacks* pAllocator, VkShaderModule* pShaderModule) {
@@ -624,7 +617,6 @@ void vkDestroyShaderModule(VkDevice device, VkShaderModule shaderModule, const V
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)shaderModule);
     (void)_ret;
 }
 VkResult vkCreatePipelineCache(VkDevice device, const VkPipelineCacheCreateInfo* pCreateInfo, const VkAllocationCallbacks* pAllocator, VkPipelineCache* pPipelineCache) {
@@ -660,7 +652,6 @@ void vkDestroyPipelineCache(VkDevice device, VkPipelineCache pipelineCache, cons
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)pipelineCache);
     (void)_ret;
 }
 VkResult vkGetPipelineCacheData(VkDevice device, VkPipelineCache pipelineCache, size_t* pDataSize, void* pData) {
@@ -722,7 +713,6 @@ void vkDestroyPipelineBinaryKHR(VkDevice device, VkPipelineBinaryKHR pipelineBin
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)pipelineBinary);
     (void)_ret;
 }
 VkResult vkGetPipelineKeyKHR(VkDevice device, const VkPipelineCreateInfoKHR* pPipelineCreateInfo, VkPipelineBinaryKeyKHR* pPipelineKey) {
@@ -833,7 +823,6 @@ void vkDestroyPipeline(VkDevice device, VkPipeline pipeline, const VkAllocationC
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)pipeline);
     (void)_ret;
 }
 VkResult vkCreatePipelineLayout(VkDevice device, const VkPipelineLayoutCreateInfo* pCreateInfo, const VkAllocationCallbacks* pAllocator, VkPipelineLayout* pPipelineLayout) {
@@ -869,7 +858,6 @@ void vkDestroyPipelineLayout(VkDevice device, VkPipelineLayout pipelineLayout, c
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)pipelineLayout);
     (void)_ret;
 }
 VkResult vkCreateSampler(VkDevice device, const VkSamplerCreateInfo* pCreateInfo, const VkAllocationCallbacks* pAllocator, VkSampler* pSampler) {
@@ -905,7 +893,6 @@ void vkDestroySampler(VkDevice device, VkSampler sampler, const VkAllocationCall
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)sampler);
     (void)_ret;
 }
 VkResult vkCreateDescriptorSetLayout(VkDevice device, const VkDescriptorSetLayoutCreateInfo* pCreateInfo, const VkAllocationCallbacks* pAllocator, VkDescriptorSetLayout* pSetLayout) {
@@ -941,7 +928,6 @@ void vkDestroyDescriptorSetLayout(VkDevice device, VkDescriptorSetLayout descrip
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)descriptorSetLayout);
     (void)_ret;
 }
 VkResult vkCreateDescriptorPool(VkDevice device, const VkDescriptorPoolCreateInfo* pCreateInfo, const VkAllocationCallbacks* pAllocator, VkDescriptorPool* pDescriptorPool) {
@@ -977,7 +963,6 @@ void vkDestroyDescriptorPool(VkDevice device, VkDescriptorPool descriptorPool, c
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)descriptorPool);
     (void)_ret;
 }
 VkResult vkResetDescriptorPool(VkDevice device, VkDescriptorPool descriptorPool, VkDescriptorPoolResetFlags flags) {
@@ -1029,8 +1014,6 @@ VkResult vkFreeDescriptorSets(VkDevice device, VkDescriptorPool descriptorPool, 
     if (_st != 0) return (VkResult)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)descriptorPool);
-    for (uint32_t _i = 0; _i < _pDescriptorSets_n; ++_i) vfl_vk_handle_release(_pDescriptorSets_ids[_i]);
     return (VkResult)_ret;
 }
 void vkUpdateDescriptorSets(VkDevice device, uint32_t descriptorWriteCount, const VkWriteDescriptorSet* pDescriptorWrites, uint32_t descriptorCopyCount, const VkCopyDescriptorSet* pDescriptorCopies) {
@@ -1080,7 +1063,6 @@ void vkDestroyFramebuffer(VkDevice device, VkFramebuffer framebuffer, const VkAl
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)framebuffer);
     (void)_ret;
 }
 VkResult vkCreateRenderPass(VkDevice device, const VkRenderPassCreateInfo* pCreateInfo, const VkAllocationCallbacks* pAllocator, VkRenderPass* pRenderPass) {
@@ -1116,7 +1098,6 @@ void vkDestroyRenderPass(VkDevice device, VkRenderPass renderPass, const VkAlloc
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)renderPass);
     (void)_ret;
 }
 void vkGetRenderAreaGranularity(VkDevice device, VkRenderPass renderPass, VkExtent2D* pGranularity) {
@@ -2424,7 +2405,6 @@ void vkDestroyDescriptorUpdateTemplate(VkDevice device, VkDescriptorUpdateTempla
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)descriptorUpdateTemplate);
     (void)_ret;
 }
 void vkUpdateDescriptorSetWithTemplate(VkDevice device, VkDescriptorSet descriptorSet, VkDescriptorUpdateTemplate descriptorUpdateTemplate, const void* pData) {
@@ -2711,7 +2691,6 @@ void vkDestroySamplerYcbcrConversion(VkDevice device, VkSamplerYcbcrConversion y
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)ycbcrConversion);
     (void)_ret;
 }
 void vkGetDeviceQueue2(VkDevice device, const VkDeviceQueueInfo2* pQueueInfo, VkQueue* pQueue) {
@@ -3218,7 +3197,6 @@ void vkDestroyDeferredOperationKHR(VkDevice device, VkDeferredOperationKHR opera
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)operation);
     (void)_ret;
 }
 uint32_t vkGetDeferredOperationMaxConcurrencyKHR(VkDevice device, VkDeferredOperationKHR operation) {
@@ -3856,7 +3834,6 @@ void vkDestroyPrivateDataSlot(VkDevice device, VkPrivateDataSlot privateDataSlot
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)privateDataSlot);
     (void)_ret;
 }
 VkResult vkSetPrivateData(VkDevice device, VkObjectType objectType, uint64_t objectHandle, VkPrivateDataSlot privateDataSlot, uint64_t data) {
@@ -4234,7 +4211,6 @@ void vkDestroyVideoSessionKHR(VkDevice device, VkVideoSessionKHR videoSession, c
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)videoSession);
     (void)_ret;
 }
 VkResult vkCreateVideoSessionParametersKHR(VkDevice device, const VkVideoSessionParametersCreateInfoKHR* pCreateInfo, const VkAllocationCallbacks* pAllocator, VkVideoSessionParametersKHR* pVideoSessionParameters) {
@@ -4301,7 +4277,6 @@ void vkDestroyVideoSessionParametersKHR(VkDevice device, VkVideoSessionParameter
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)videoSessionParameters);
     (void)_ret;
 }
 VkResult vkGetVideoSessionMemoryRequirementsKHR(VkDevice device, VkVideoSessionKHR videoSession, uint32_t* pMemoryRequirementsCount, VkVideoSessionMemoryRequirementsKHR* pMemoryRequirements) {
@@ -4587,7 +4562,6 @@ void vkCmdBeginRendering(VkCommandBuffer commandBuffer, const VkRenderingInfo* p
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    if (pRenderingInfo && pRenderingInfo->colorAttachmentCount && pRenderingInfo->pColorAttachments) VFLVkSetLastColorImageId(VFLVkImageViewImage((uint64_t)pRenderingInfo->pColorAttachments[0].imageView));
     (void)_ret;
 }
 void vkCmdEndRendering(VkCommandBuffer commandBuffer) {
@@ -4743,7 +4717,6 @@ void vkDestroyShaderEXT(VkDevice device, VkShaderEXT shader, const VkAllocationC
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
-    vfl_vk_handle_release((uint64_t)shader);
     (void)_ret;
 }
 VkResult vkGetShaderBinaryDataEXT(VkDevice device, VkShaderEXT shader, size_t* pDataSize, void* pData) {
