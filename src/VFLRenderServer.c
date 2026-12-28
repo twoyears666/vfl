@@ -96,7 +96,21 @@ static int handle_request(int client, const VFLRpcRequestHeader *req,
     if (vfl_hook_logf) vfl_hook_logf("[VFL render] opcode=0x%x plen=%u",
                                       req->opcode, req->payload_len);
     /* 所有 GL opcode（≥ VFL_GL_OP_BASE）走生成的 dispatch；系统 opcode 单独处理。 */
-    if (req->opcode == VFL_OP_PING) {
+    if (req->opcode == VFL_OP_FRAME) {
+        /* guest 桌面帧流：payload = [w u32][h u32][seq u32][RGBA bytes]
+         * 落盘到 frame.rgba（临时文件 + rename 原子替换），App 侧按帧读取显示。 */
+        if (req->payload_len >= 12 && params) {
+            const char *tmp = "/var/mobile/Media/VFL/run/frame.rgba.tmp";
+            const char *dst = "/var/mobile/Media/VFL/run/frame.rgba";
+            FILE *f = fopen(tmp, "wb");
+            if (f) {
+                fwrite(params, 1, req->payload_len, f);
+                fclose(f);
+                rename(tmp, dst);
+            }
+        }
+        rlen = 0;
+    } else if (req->opcode == VFL_OP_PING) {
         rlen = 0;  /* PONG：无返回值 */
     } else if (req->opcode == VFL_OP_CREATE_CTX) {
         pthread_mutex_lock(&g_backend_lock);

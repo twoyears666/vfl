@@ -10,6 +10,7 @@
 #import "VFLControlBar.h"
 #import "VFLDisplayView.h"
 #import "VFLHostService.h"
+#import "VFLFrameImageView.h"
 #import "VFLInputOverlayView.h"
 #import "VFLDpiSetupViewController.h"
 #import "VFLHIDInput.h"
@@ -37,6 +38,7 @@
 
 /// App 内托管时才有画面；daemon 模式下为 nil，界面保持串口控制台。
 @property (nonatomic, strong, nullable) VFLDisplayView *displayView;
+@property (nonatomic, strong, nullable) VFLFrameImageView *frameView;
 /// 独立透明输入层（铺满最上层），负责触控板/触屏 → 客户机 HID。
 @property (nonatomic, strong, nullable) VFLInputOverlayView *inputOverlay;
 @property (nonatomic, assign) BOOL displayActive;
@@ -396,7 +398,30 @@
 
 /// App 内托管时才有 VZVirtualMachine；拿到 framebuffer 只挂载画面，默认仍显示终端。
 - (void)prepareDisplayIfPossible {
-	if (self.displayView != nil) {
+	if (self.displayView != nil || self.frameView != nil) {
+		return;
+	}
+	// 优先用 vsock 桌面帧流（不依赖 virtio-gpu KMS，桌面始终可见）。
+	// HID 输入仍来自 VFLHostService（App 托管时）或键鼠兼容层。
+	{
+		VFLFrameImageView *fv = [[VFLFrameImageView alloc] initWithFrame:CGRectZero];
+		fv.translatesAutoresizingMaskIntoConstraints = NO;
+		fv.running = YES;
+		[self.view insertSubview:fv aboveSubview:self.terminalView];
+		[NSLayoutConstraint activateConstraints:@[
+			[fv.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+			[fv.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+			[fv.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+			[fv.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+		]];
+		self.frameView = fv;
+		self.terminalView.hidden = YES;
+		self.inputOverlay.hidInput = [[VFLHostService shared] hidInputForVMNamed:self.vmName];
+		self.inputOverlay.inputEnabled = YES;
+		if (self.controlBar != nil) [self.view bringSubviewToFront:self.controlBar];
+		if (self.hudContainer != nil) [self.view bringSubviewToFront:self.hudContainer];
+		if (self.keyInputView != nil) [self.view bringSubviewToFront:self.keyInputView];
+		NSLog(@"[VFL] 已挂载 vsock 桌面帧视图（framebuffer 数：%lu）", (unsigned long)self.displayCount);
 		return;
 	}
 	VFLMachineSession *session = [[VFLHostService shared] sessionNamed:self.vmName];
@@ -483,6 +508,9 @@
 - (void)tearDownDisplay {
 	[self.displayView cancelAllTouches];
 	[self.displayView removeFromSuperview];
+	[self.frameView removeFromSuperview];
+	self.frameView.running = NO;
+	self.frameView = nil;
 	// setter 在 displayView 为 nil 时会提前返回，先直接改 ivar 再清视图，状态才不会残留 YES。
 	_displayActive = NO;
 	self.displayPinnedByUser = NO;

@@ -42,6 +42,7 @@ typedef struct {
 #define VFL_OP_DESTROY_CTX (VFL_OP_SYS_BASE + 2)
 #define VFL_OP_FLUSH       (VFL_OP_SYS_BASE + 3)
 #define VFL_OP_READ_PIXELS (VFL_OP_SYS_BASE + 4)
+#define VFL_OP_FRAME       (VFL_OP_SYS_BASE + 5)  /* guest 桌面帧（vsock → host → App） */
 
 /* GL opcode 由 gl_opcodes.h 生成（VFL_GL_OP_BASE + 函数索引），
  * 与 guest 侧 gl_stubs.c 的 VFL_GL_OPCODE_glXXX 一一对应。 */
