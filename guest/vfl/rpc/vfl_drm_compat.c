@@ -8,6 +8,7 @@
  */
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #define VFL_DRM_CAP_ADDFB2_MODIFIERS 0x10ULL
@@ -49,3 +50,4 @@ int drmModeAddFB2WithModifiers(int fd, uint32_t w, uint32_t h, uint32_t fmt,
     }
     return -1;
 }
+
