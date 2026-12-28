@@ -574,6 +574,7 @@ VkResult vkCreateImageView(VkDevice device, const VkImageViewCreateInfo* pCreate
         return (VkResult)_ret;
     }
     *pView = (VkImageView)_pView_id;
+    if ((int)_ret >= 0) VFLVkNoteImageView(_pImageView_id, (uint64_t)pCreateInfo.image);
     return (VkResult)_ret;
 }
 void vkDestroyImageView(VkDevice device, VkImageView imageView, const VkAllocationCallbacks* pAllocator) {
@@ -4586,6 +4587,7 @@ void vkCmdBeginRendering(VkCommandBuffer commandBuffer, const VkRenderingInfo* p
     if (_st != 0) return (void)_st;
     VflVkReader r = { _res, 0, _rlen };
     VkResult _ret; vfl_vk_r_u32(&r, (uint32_t*)&_ret);
+    if (pRenderingInfo && pRenderingInfo->colorAttachmentCount && pRenderingInfo->pColorAttachments) VFLVkSetLastColorImageId(VFLVkImageViewImage((uint64_t)pRenderingInfo->pColorAttachments[0].imageView));
     (void)_ret;
 }
 void vkCmdEndRendering(VkCommandBuffer commandBuffer) {
