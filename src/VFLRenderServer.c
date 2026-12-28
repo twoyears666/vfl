@@ -204,9 +204,6 @@ static void *server_thread(void *arg) {
     pthread_t wtid;
     if (pthread_create(&wtid, NULL, watchdog_thread, NULL) == 0)
         pthread_detach(wtid);
-    pthread_t ctid_cap;
-    if (pthread_create(&ctid_cap, NULL, desktop_capture_thread, NULL) == 0)
-        pthread_detach(ctid_cap);
     for (;;) {
         int client = accept(server, NULL, NULL);
         if (client < 0) {

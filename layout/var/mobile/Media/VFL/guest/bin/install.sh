@@ -89,14 +89,35 @@ ENV
 cat > /etc/profile.d/vfl-gpu.sh <<'ENV'
 export GALLIUM_DRIVER=zink
 ENV
-# sddm 启动的 Xorg 也走 zink（glamor 在 zink 上已验证可用）。
+# Xorg 自身 2D 合成/扫描输出走本地 CPU (llvmpipe)：virtio-gpu 不接受 zink 的
+# GEM handle，zink 下桌面无法 KMS 输出且 XGetImage 读回需 4~8 秒；llvmpipe 下
+# 本地帧缓冲读回仅 5~17ms，vfl-frame 可 5~10fps 经 vsock 送 App 显示。
+# 所有桌面 GL/VK 3D 应用仍由 /etc/environment.d/90-vfl-gpu.conf 走 zink GPU。
 mkdir -p /etc/systemd/system/sddm.service.d
 cat > /etc/systemd/system/sddm.service.d/10-vfl-gpu.conf <<'ENV'
 [Service]
-Environment=GALLIUM_DRIVER=zink
+Environment=GALLIUM_DRIVER=llvmpipe
 ENV
-systemctl daemon-reload 2>/dev/null || true
+# 桌面帧流服务：Xorg 本地帧缓冲 → vsock → host frame.rgba → App 显示
+if [ -x "$DEST/bin/vfl-frame" ]; then
+	cat > /etc/systemd/system/vfl-frame.service <<'SERVICE'
+[Unit]
+Description=VFL desktop frame stream over vsock
+After=display-manager.service
+Wants=display-manager.service
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=2
+ExecStart=/opt/vfl/bin/vfl-frame
+
+[Install]
+WantedBy=multi-user.target
+SERVICE
+	systemctl daemon-reload 2>/dev/null || true
 	systemctl enable --now vfl-frame.service 2>/dev/null || true
+fi
 fi
 
 systemctl daemon-reload 2>/dev/null || true
