@@ -76,7 +76,7 @@ int main(void) {
 
     int fd = -1;
     uint32_t seq = 0;
-    const int SW = 1600, SH = 1200, DW = 800, DH = 600;
+    const int SW = 800, SH = 600, DW = 800, DH = 600;   /* 直接抓 800x600，减少 GPU 读回开销 */
     size_t frame_bytes = (size_t)DW * DH * 4;
     size_t payload_len = 12 + frame_bytes;
     uint8_t *payload = malloc(payload_len);
@@ -99,10 +99,10 @@ int main(void) {
                 memcpy(payload + 8, &seq, 4);
                 uint8_t *out = payload + 12;
                 for (int y = 0; y < DH; ++y) {
-                    const char *src = data + (size_t)(y * 2) * ibpl;
+                    const char *src = data + (size_t)y * ibpl;
                     uint8_t *dst = out + (size_t)y * DW * 4;
                     for (int x = 0; x < DW; ++x) {
-                        const unsigned char *p = (const unsigned char *)src + (size_t)(x * 2) * 4;
+                        const unsigned char *p = (const unsigned char *)src + (size_t)x * 4;
                         dst[x * 4 + 0] = p[0];   /* X11 BGRX -> BGRA (App CGImage) */
                         dst[x * 4 + 1] = p[1];
                         dst[x * 4 + 2] = p[2];
