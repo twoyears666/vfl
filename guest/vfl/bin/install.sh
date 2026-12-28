@@ -65,7 +65,8 @@ if command -v gcc >/dev/null 2>&1; then
 		echo "$DEST/lib/libvfl-drmcompat.so" > /etc/ld.so.preload
 	fi
 	echo "[vfl-install] libvfl-drmcompat.so 已装入 ld.so.preload"
-	# 桌面帧流：X11 根窗口 → vsock → host → App 显示（不经 virtio-gpu KMS）
+	gcc -O2 -o "$DEST/bin/vfl-frame" "$SRC/rpc/vfl_frame.c" -l:libX11.so.6
+	echo "[vfl-install] vfl-frame 编译完成"
 else
 	echo "[vfl-install] 警告: 未找到 gcc，跳过编译" >&2
 fi
