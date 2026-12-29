@@ -97,7 +97,7 @@ ENV
 mkdir -p /etc/systemd/system/sddm.service.d
 cat > /etc/systemd/system/sddm.service.d/10-vfl-gpu.conf <<'ENV'
 [Service]
-Environment=GALLIUM_DRIVER=llvmpipe
+Environment=GALLIUM_DRIVER=zink
 ENV
 # 桌面帧流服务：Xorg 本地帧缓冲 → vsock → host frame.rgba → App 显示
 if [ -x "$DEST/bin/vfl-frame" ]; then
@@ -118,7 +118,6 @@ WantedBy=multi-user.target
 SERVICE
 	systemctl daemon-reload 2>/dev/null || true
 	systemctl enable --now vfl-frame.service 2>/dev/null || true
-fi
 fi
 
 systemctl daemon-reload 2>/dev/null || true
