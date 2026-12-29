@@ -7,6 +7,8 @@
 #import "VFLVirtualization.h"
 #import "VFLDpiSetupViewController.h"
 #import "VFLCustomButtonsViewController.h"
+#import "VFLRendererManager.h"
+#import "VFLRendererImportViewController.h"
 
 @interface VFLSettingsViewController ()
 
@@ -86,6 +88,8 @@
 		@[
 			@[ @"GL 后端", [self glBackendName] ],
 			@[ @"Vulkan 后端", @"MoltenVK (Metal)" ],
+			@[ @"渲染器", [self rendererName] ],
+			@[ @"导入渲染器", @"选择 dylib 并声明 API 管线" ],
 		],
 	];
 }
@@ -122,6 +126,40 @@
 	if ([value isEqualToString:@"zink"]) return @"Mesa Zink (桌面 GL)";
 	if ([value isEqualToString:@"mobilegl"]) return @"MobileGL";
 	return @"ANGLE (GLES)";
+}
+
+- (NSString *)rendererName {
+	NSString *active = [VFLRendererManager sharedManager].activeRendererName;
+	if (active.length > 0) return active;
+	NSUInteger count = [VFLRendererManager sharedManager].renderers.count;
+	return count > 0 ? [NSString stringWithFormat:@"内置 ANGLE（已导入 %lu 个）", (unsigned long)count]
+					 : @"内置 ANGLE";
+}
+
+- (void)chooseRenderer {
+	VFLRendererManager *manager = [VFLRendererManager sharedManager];
+	NSMutableArray<NSString *> *names = [NSMutableArray arrayWithObject:@"内置 ANGLE"];
+	NSMutableArray<NSString *> *values = [NSMutableArray arrayWithObject:@""];
+	for (NSDictionary<NSString *, NSString *> *r in manager.renderers) {
+		NSString *name = r[@"name"] ?: r[@"path"].lastPathComponent;
+		[names addObject:[NSString stringWithFormat:@"%@（%@ → %@ → Metal）", name,
+			r[@"source_api"] ?: @"?", r[@"converter"] ?: @"?"]];
+		[values addObject:name];
+	}
+	UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"渲染器"
+		message:@"导入的渲染器 dylib 在 host（iPad）上执行，不随 VFL 分发。"
+		preferredStyle:UIAlertControllerStyleActionSheet];
+	for (NSUInteger i = 0; i < names.count; i++) {
+		[sheet addAction:[UIAlertAction actionWithTitle:names[i] style:UIAlertActionStyleDefault
+			handler:^(UIAlertAction *action) {
+				[VFLRendererManager sharedManager].activeRendererName = values[i];
+				[self.tableView reloadData];
+			}]];
+	}
+	[sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+	sheet.popoverPresentationController.sourceView = self.view;
+	sheet.popoverPresentationController.sourceRect = self.view.bounds;
+	[self presentViewController:sheet animated:YES completion:nil];
 }
 
 - (void)chooseGLBackend {
@@ -209,7 +247,8 @@
 	if ([row[0] isEqualToString:@"仓库"] || [row[0] isEqualToString:@"显示 DPI (X11)"]
 		|| [row[0] isEqualToString:@"控制条位置"] || [row[0] isEqualToString:@"控制条透明度"]
 		|| [row[0] isEqualToString:@"自定义虚拟按钮"]
-		|| [row[0] isEqualToString:@"GL 后端"]) {
+		|| [row[0] isEqualToString:@"GL 后端"] || [row[0] isEqualToString:@"渲染器"]
+		|| [row[0] isEqualToString:@"导入渲染器"]) {
 		cell.selectionStyle = UITableViewCellSelectionStyleDefault;
 		cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
 	} else {
@@ -249,6 +288,15 @@
 	}
 	if ([row[0] isEqualToString:@"GL 后端"]) {
 		[self chooseGLBackend];
+		return;
+	}
+	if ([row[0] isEqualToString:@"渲染器"]) {
+		[self chooseRenderer];
+		return;
+	}
+	if ([row[0] isEqualToString:@"导入渲染器"]) {
+		VFLRendererImportViewController *controller = [[VFLRendererImportViewController alloc] init];
+		[self.navigationController pushViewController:controller animated:YES];
 		return;
 	}
 	// 长按/点按路径直接复制，方便在 iSH 或终端里用。
