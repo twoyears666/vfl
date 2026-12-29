@@ -108,6 +108,7 @@ static int vfl_scan_each(uint64_t needle, vfl_match_fn fn, void *ctx) {
             p += chunk;
         }
         address += size;
+        depth = 0;
     }
     free(buf);
     return 0;
@@ -148,6 +149,24 @@ static int vfl_check_renderer(uintptr_t addr, void *ctxp) {
     return 1;
 }
 
+/* 按 device vtable 找 device 对象：vptr 在对象偏移 0，+0x1BE0 应指向 renderer */
+struct vfl_dev_direct_ctx { uintptr_t renderer_vt; uintptr_t device; };
+static int vfl_check_device_direct(uintptr_t vptr_addr, void *ctxp) {
+    struct vfl_dev_direct_ctx *ctx = (struct vfl_dev_direct_ctx *)ctxp;
+    uintptr_t device = vptr_addr;
+    uint64_t renderer = 0;
+    vm_size_t out = 0;
+    if (vm_read_overwrite(mach_task_self(), (vm_address_t)(device + VFL_VGPU_RENDERER_OFF), 8,
+                          (vm_address_t)&renderer, &out) != KERN_SUCCESS || out != 8) return 0;
+    if (renderer == 0) return 0;
+    uint64_t rvptr = 0;
+    if (vm_read_overwrite(mach_task_self(), (vm_address_t)(uintptr_t)renderer, 8,
+                          (vm_address_t)&rvptr, &out) != KERN_SUCCESS || out != 8) return 0;
+    if ((rvptr & 0x0000FFFFFFFFFFFFULL) != (uint64_t)ctx->renderer_vt) return 0;
+    ctx->device = device;
+    return 1;
+}
+
 static void *vfl_vgpu3d_thread(void *arg) {
     (void)arg;
     if (access("/var/mobile/Media/VFL/run/virgl3d", F_OK) != 0) {
@@ -161,6 +180,15 @@ static void *vfl_vgpu3d_thread(void *arg) {
          (void *)renderer_vt, (void *)device_vt);
     vfl_build_vtable(base);
     for (int tries = 0; tries < 1500 && !g_done; tries++) {
+        struct vfl_dev_direct_ctx ddc = { renderer_vt, 0 };
+        if (vfl_scan_each(device_vt, vfl_check_device_direct, &ddc) && ddc.device != 0) {
+            vlog("device (by vtable) @ %p", (void *)ddc.device);
+            *(volatile uint64_t *)(ddc.device + VFL_VGPU_RENDERER_OFF) =
+                (uint64_t)(uintptr_t)g_object;
+            vlog("REPLACED device->renderer = %p", (void *)g_object);
+            g_done = 1;
+            break;
+        }
         struct vfl_renderer_ctx rc = { renderer_vt, 0 };
         if (vfl_scan_each(renderer_vt, vfl_check_renderer, &rc) && rc.obj != 0) {
             vlog("renderer object @ %p vptr=%llx", (void *)rc.obj,
