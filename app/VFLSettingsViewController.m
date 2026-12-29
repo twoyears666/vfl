@@ -124,7 +124,6 @@
 - (NSString *)glBackendName {
 	NSString *value = [NSUserDefaults.standardUserDefaults stringForKey:@"VFLGLBackend"];
 	if ([value isEqualToString:@"zink"]) return @"Mesa Zink (桌面 GL)";
-	if ([value isEqualToString:@"mobilegl"]) return @"MobileGL";
 	return @"ANGLE (GLES)";
 }
 
@@ -163,10 +162,10 @@
 }
 
 - (void)chooseGLBackend {
-	NSArray<NSString *> *values = @[ @"angle", @"zink", @"mobilegl" ];
-	NSArray<NSString *> *names = @[ @"ANGLE (GLES)", @"Mesa Zink (桌面 GL)", @"MobileGL" ];
+	NSArray<NSString *> *values = @[ @"angle", @"zink" ];
+	NSArray<NSString *> *names = @[ @"ANGLE (GLES)", @"Mesa Zink (桌面 GL)" ];
 	UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"GL 后端"
-		message:@"ANGLE 只支持 GLES；桌面 GL 游戏需要 Mesa Zink 或 MobileGL（都要走 Vulkan → MoltenVK）。"
+		message:@"ANGLE 只支持 GLES；桌面 GL 用 Mesa Zink（guest 侧）。host 侧桌面 GL 实现通过「导入渲染器」添加。"
 		preferredStyle:UIAlertControllerStyleActionSheet];
 	for (NSUInteger i = 0; i < values.count; i++) {
 		[sheet addAction:[UIAlertAction actionWithTitle:names[i] style:UIAlertActionStyleDefault

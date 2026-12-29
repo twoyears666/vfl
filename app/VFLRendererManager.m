@@ -96,10 +96,4 @@ NSString * const VFLRendererConverterANGLE    = @"angle";
 	return YES;
 }
 
-- (BOOL)removeRendererNamed:(NSString *)name error:(NSError **)error {
-	NSString *dir = [self.directory stringByAppendingPathComponent:name];
-	if ([self.activeRendererName isEqualToString:name]) self.activeRendererName = nil;
-	return [NSFileManager.defaultManager removeItemAtPath:dir error:error];
-}
-
 @end

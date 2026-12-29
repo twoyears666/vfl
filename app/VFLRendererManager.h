@@ -33,9 +33,6 @@ extern NSString * const VFLRendererConverterANGLE;
                converter:(NSString *)converter
                    error:(NSError **)error;
 
-/// 删除一个渲染器包
-- (BOOL)removeRendererNamed:(NSString *)name error:(NSError **)error;
-
 @end
 
 NS_ASSUME_NONNULL_END

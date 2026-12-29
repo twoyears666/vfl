@@ -12,7 +12,6 @@ usage() {
 用法: vfl-run [选项] <游戏命令> [参数...]
   --angle    强制 GL 走 ANGLE（GLES，LD_PRELOAD libGL_vfl.so）
   --zink     强制 GL 走 Mesa Zink（桌面 GL → Vulkan → MoltenVK）
-  --mobilegl 强制 GL 走 MobileGL
   --vulkan   强制 Vulkan 前端（VK_ICD_FILENAMES）
   --auto     自动检测（默认）
   -v         详细输出
@@ -24,7 +23,6 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --gl|--angle) MODE=angle; shift ;;
         --zink) MODE=zink; shift ;;
-        --mobilegl) MODE=mobilegl; shift ;;
         --vulkan) MODE=vulkan; shift ;;
         --auto) MODE=auto; shift ;;
         -v|--verbose) VERBOSE=1; shift ;;
@@ -92,15 +90,6 @@ case "$MODE" in
             [ "$VERBOSE" = 1 ] && echo "[vfl-run] zink + VK_ICD_FILENAMES=$ICD" >&2
         else
             echo "[vfl-run] 警告: $ICD 不存在" >&2
-        fi
-        ;;
-    mobilegl)
-        MG="$VFL_ROOT/lib/mobilegl"
-        if [ -d "$MG" ]; then
-            export LD_LIBRARY_PATH="$MG${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-            [ "$VERBOSE" = 1 ] && echo "[vfl-run] MobileGL LD_LIBRARY_PATH=$MG" >&2
-        else
-            echo "[vfl-run] 警告: $MG 不存在" >&2
         fi
         ;;
     gl)
