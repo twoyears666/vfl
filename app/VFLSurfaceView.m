@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 #import "VFLSurfaceView.h"
 
-#import <IOSurface/IOSurface.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
 #import <dlfcn.h>
 #import <stdio.h>
+
+typedef struct __IOSurface *IOSurfaceRef;
+typedef uint32_t IOSurfaceID;
+extern IOSurfaceRef IOSurfaceLookup(IOSurfaceID csid);
 
 static NSString * const VFLDisplayJSON = @"/var/mobile/Media/VFL/run/display.json";
 

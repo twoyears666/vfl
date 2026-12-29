@@ -8,10 +8,22 @@
 #include "VFLDisplaySurface.h"
 
 #include <CoreFoundation/CoreFoundation.h>
-#include <IOSurface/IOSurface.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <string.h>
+
+/* iOS SDK 不带 IOSurface 头文件，这里手写需要的 C 接口（IOSurface.framework 导出）。 */
+typedef struct __IOSurface *IOSurfaceRef;
+extern IOSurfaceRef IOSurfaceCreate(CFDictionaryRef properties);
+extern int IOSurfaceLock(IOSurfaceRef buffer, uint32_t options, uint32_t *seed);
+extern int IOSurfaceUnlock(IOSurfaceRef buffer, uint32_t options, uint32_t *seed);
+extern void *IOSurfaceGetBaseAddress(IOSurfaceRef buffer);
+extern size_t IOSurfaceGetBytesPerRow(IOSurfaceRef buffer);
+extern uint32_t IOSurfaceGetID(IOSurfaceRef buffer);
+extern const CFStringRef kIOSurfaceWidth;
+extern const CFStringRef kIOSurfaceHeight;
+extern const CFStringRef kIOSurfaceBytesPerElement;
+extern const CFStringRef kIOSurfacePixelFormat;
 
 #define VFL_DISPLAY_JSON "/var/mobile/Media/VFL/run/display.json"
 
