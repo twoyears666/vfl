@@ -907,12 +907,19 @@ static int op_get_image_memory_requirements(const uint8_t *p, uint32_t n,
     return 0;
 }
 
+static uint64_t g_scanout_img_id = 0;
+static uint32_t g_scanout_w = 0, g_scanout_h = 0;
+static uint64_t g_scanout_last_ms = 0;
+static pthread_mutex_t g_scanout_lock = PTHREAD_MUTEX_INITIALIZER;
+static uint8_t *g_scanout = NULL;
+static uint32_t g_scanout_len = 0, g_scanout_seq = 0;
 static int op_destroy_image(const uint8_t *p, uint32_t n) {
     if (n < 8 || !p_vkDestroyImage) return 0;
     uint64_t id = rd64(p);
     VkImage img = (VkImage)mirror_get(id, 0);
     if (img) p_vkDestroyImage(g_device, img, NULL);
     mirror_del(id);
+    if (id == g_scanout_img_id) { g_scanout_img_id = 0; g_scanout_w = g_scanout_h = 0; }
     return 0;
 }
 
@@ -1043,6 +1050,123 @@ static int vfl_vk_emul_sem_consume(uint64_t host_semaphore) {
     return 0;
 }
 
+/* 精确 scanout 追踪：guest ICD 在导出 dumb buffer 时通知 host 该 VkImage，
+ * host 仅在 vkQueueSubmit 后读回这一张已确认有效的 image，避免遍历/触碰
+ * 已销毁或临时 image 导致 MoltenVK 崩溃。 */
+
+static uint64_t vfl_scanout_now_ms(void) {
+    struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000 + (uint64_t)(ts.tv_nsec / 1000000);
+}
+
+int VFLVkGetScanout(uint8_t *dst, uint32_t cap, uint32_t *out_len) {
+    pthread_mutex_lock(&g_scanout_lock);
+    uint32_t n = g_scanout_len;
+    if (n > cap) n = 0;
+    if (n && dst) memcpy(dst, g_scanout, n);
+    *out_len = n;
+    pthread_mutex_unlock(&g_scanout_lock);
+    return n ? 0 : -1;
+}
+
+/* 调用方已持 g_backend_lock；只操作 g_scanout_img_id 对应的有效 image */
+static void vfl_capture_scanout(void) {
+    uint64_t now = vfl_scanout_now_ms();
+    if (now - g_scanout_last_ms < 100) return;
+    if (!g_scanout_img_id || !g_scanout_w || !g_scanout_h) return;
+    g_scanout_last_ms = now;
+    if (!g_ready || !p_vkCreateBuffer || !p_vkQueueWaitIdle || !p_vkMapMemory ||
+        !p_vkCmdCopyImageToBuffer || !p_vkCmdPipelineBarrier) return;
+    VkImage img = (VkImage)mirror_get(g_scanout_img_id, VFL_VK_HANDLE_IMAGE);
+    if (!img) return;
+    uint32_t sw = g_scanout_w, sh = g_scanout_h;
+    uint64_t need = (uint64_t)sw * sh * 4;
+    if (need > 32u * 1024u * 1024u) return;
+
+    VkBuffer buf = VK_NULL_HANDLE;
+    VkBufferCreateInfo bci; memset(&bci, 0, sizeof(bci));
+    bci.sType = 12; bci.size = need; bci.usage = 0x2;
+    if (p_vkCreateBuffer(g_device, &bci, NULL, &buf) != VK_SUCCESS) return;
+    VkMemoryRequirements req; memset(&req, 0, sizeof(req));
+    p_vkGetBufferMemoryRequirements(g_device, buf, &req);
+    VkPhysicalDeviceMemoryProperties mp; memset(&mp, 0, sizeof(mp));
+    p_vkGetPhysicalDeviceMemoryProperties(g_physical, &mp);
+    uint32_t mtype = UINT32_MAX;
+    for (uint32_t i = 0; i < mp.memoryTypeCount; ++i) {
+        if (!(req.memoryTypeBits & (1u << i))) continue;
+        uint32_t f = mp.memoryTypes[i].propertyFlags;
+        if ((f & 0x2) && (f & 0x4)) { mtype = i; break; }
+    }
+    if (mtype == UINT32_MAX) { p_vkDestroyBuffer(g_device, buf, NULL); return; }
+    VkMemoryAllocateInfo mai; memset(&mai, 0, sizeof(mai));
+    mai.sType = 5; mai.allocationSize = req.size; mai.memoryTypeIndex = mtype;
+    VkDeviceMemory mem = VK_NULL_HANDLE;
+    if (p_vkAllocateMemory(g_device, &mai, NULL, &mem) != VK_SUCCESS) {
+        p_vkDestroyBuffer(g_device, buf, NULL); return;
+    }
+    p_vkBindBufferMemory(g_device, buf, mem, 0);
+    static VkCommandPool s_pool = VK_NULL_HANDLE;
+    if (!s_pool) {
+        VkCommandPoolCreateInfo pci; memset(&pci, 0, sizeof(pci));
+        pci.sType = 39; pci.flags = 1; pci.queueFamilyIndex = 0;
+        if (p_vkCreateCommandPool(g_device, &pci, NULL, &s_pool) != VK_SUCCESS) s_pool = VK_NULL_HANDLE;
+    }
+    if (!s_pool) { p_vkFreeMemory(g_device, mem, NULL); p_vkDestroyBuffer(g_device, buf, NULL); return; }
+    VkCommandBuffer cb = VK_NULL_HANDLE;
+    VkCommandBufferAllocateInfo cai; memset(&cai, 0, sizeof(cai));
+    cai.sType = 40; cai.commandPool = s_pool; cai.commandBufferCount = 1;
+    p_vkAllocateCommandBuffers(g_device, &cai, &cb);
+    VkCommandBufferBeginInfo bi; memset(&bi, 0, sizeof(bi));
+    bi.sType = 42; bi.flags = 1;
+    p_vkBeginCommandBuffer(cb, &bi);
+    VkImageMemoryBarrier bar; memset(&bar, 0, sizeof(bar));
+    bar.sType = 45; bar.srcAccessMask = 0x400; bar.dstAccessMask = 0x800;
+    bar.oldLayout = 0; bar.newLayout = 6;
+    bar.srcQueueFamilyIndex = bar.dstQueueFamilyIndex = UINT32_MAX;
+    bar.image = img; bar.subresourceRange.levelCount = 1; bar.subresourceRange.layerCount = 1;
+    p_vkCmdPipelineBarrier(cb, 0x400, 0x800, 0, 0, NULL, 1, &bar);
+    VkBufferImageCopy region; memset(&region, 0, sizeof(region));
+    region.imageSubresource.aspectMask = 1; region.imageSubresource.layerCount = 1;
+    region.imageExtent = (VkExtent3D){ sw, sh, 1 };
+    p_vkCmdCopyImageToBuffer(cb, img, 6, buf, 1, &region);
+    p_vkEndCommandBuffer(cb);
+    VkQueue q = VK_NULL_HANDLE;
+    p_vkGetDeviceQueue(g_device, 0, 0, &q);
+    if (!q) { p_vkFreeMemory(g_device, mem, NULL); p_vkDestroyBuffer(g_device, buf, NULL); return; }
+    VkSubmitInfo si; memset(&si, 0, sizeof(si));
+    si.sType = 4; si.commandBufferCount = 1; si.pCommandBuffers = &cb;
+    if (p_vkQueueSubmit(q, 1, &si, VK_NULL_HANDLE) != VK_SUCCESS) {
+        p_vkFreeMemory(g_device, mem, NULL); p_vkDestroyBuffer(g_device, buf, NULL); return;
+    }
+    p_vkQueueWaitIdle(q);
+    void *ptr = NULL;
+    if (p_vkMapMemory(g_device, mem, 0, need, 0, &ptr) == VK_SUCCESS && ptr) {
+        uint32_t step = 1;
+        while (sw / step > 800 || sh / step > 600) step++;
+        uint32_t dw = sw / step, dh = sh / step;
+        uint32_t fbytes = dw * dh * 4;
+        uint8_t *out = malloc(12 + fbytes);
+        if (out) {
+            uint32_t w = dw, h = dh, seq = ++g_scanout_seq;
+            memcpy(out, &w, 4); memcpy(out + 4, &h, 4); memcpy(out + 8, &seq, 4);
+            const uint8_t *src = (const uint8_t *)ptr;
+            for (uint32_t y = 0; y < dh; ++y)
+                for (uint32_t x = 0; x < dw; ++x) {
+                    const uint8_t *sp = src + ((size_t)(y * step) * sw + x * step) * 4;
+                    uint8_t *dp = out + 12 + ((size_t)y * dw + x) * 4;
+                    dp[0] = sp[0]; dp[1] = sp[1]; dp[2] = sp[2]; dp[3] = 255;
+                }
+            pthread_mutex_lock(&g_scanout_lock);
+            free(g_scanout);
+            g_scanout = out; g_scanout_len = 12 + fbytes;
+            pthread_mutex_unlock(&g_scanout_lock);
+        }
+        p_vkUnmapMemory(g_device, mem);
+    }
+    p_vkFreeMemory(g_device, mem, NULL);
+    p_vkDestroyBuffer(g_device, buf, NULL);
+}
+
 static int op_queue_submit(const uint8_t *p, uint32_t n) {
     if (n < 20 || !p_vkQueueSubmit) return VFL_VK_STATUS_NOT_IMPLEMENTED;
     uint64_t q_id = rd64(p), fence_id = rd64(p + 8);
@@ -1126,6 +1250,7 @@ static int op_queue_submit(const uint8_t *p, uint32_t n) {
     VkResult r = p_vkQueueSubmit(q, submitCount, subs, fence);
     if (r != VK_SUCCESS && vfl_hook_logf)
         vfl_hook_logf("[VFL VK] vkQueueSubmit failed: %d (submits=%u)", (int)r, submitCount);
+    if (r == VK_SUCCESS) vfl_capture_scanout();
     return r == VK_SUCCESS ? 0 : VFL_VK_STATUS_ERROR_DEVICE_LOST;
 }
 
@@ -1307,6 +1432,15 @@ int VFLVulkanCall(uint32_t opcode, const void *params, uint32_t plen,
         case VFL_VK_OP(VFL_VK_READ_PIXELS): return op_read_pixels(p, plen, result, rlen);
         case VFL_VK_OP(VFL_VK_MAP_MEMORY): return op_map_memory(p, plen, result, rlen);
         case VFL_VK_OP(VFL_VK_UNMAP_MEMORY): return op_unmap_memory(p, plen);
+        case VFL_VK_OP(VFL_VK_NOTE_SCANOUT): {
+            if (plen < 16) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
+            uint64_t iid = rd64(p);
+            uint32_t w = rd32(p + 8), h = rd32(p + 12);
+            if (mirror_get(iid, VFL_VK_HANDLE_IMAGE)) {
+                g_scanout_img_id = iid; g_scanout_w = w; g_scanout_h = h;
+            }
+            return 0;
+        }
         case VFL_VK_OP(VFL_VK_NOTE_EMULATED_SEM): {
             if (plen < 8) return VFL_VK_STATUS_ERROR_BAD_PAYLOAD;
             uint64_t sid = rd64(p);

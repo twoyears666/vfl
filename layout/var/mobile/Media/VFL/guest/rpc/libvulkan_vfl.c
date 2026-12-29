@@ -1301,6 +1301,13 @@ VkResult VKAPI vkGetMemoryFdKHR(VkDevice device, const VkMemoryGetFdInfoKHR *pGe
                             break;
                         }
                 }
+                if (w >= 800 && h >= 600) {
+                    uint8_t np[16];
+                    memcpy(np, &img, 8);
+                    memcpy(np + 8, &w, 4);
+                    memcpy(np + 12, &h, 4);
+                    vfl_vk_rpc_call(VFL_VK_OP(VFL_VK_NOTE_SCANOUT), np, 16, NULL, NULL);
+                }
                 *pFd = dfd;
                 return VK_SUCCESS;
             }

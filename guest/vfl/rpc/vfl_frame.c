@@ -1,6 +1,7 @@
-/* guest 桌面帧抓取器：X11 根窗口 → vsock 6666 → host render server → App 显示。
- * 不依赖 virtio-gpu KMS/扫描输出，Xorg 仍由 zink GPU 渲染桌面，
- * 只是把画面经已有 GPU RPC 通道送回 App。每帧 2x 降采样到 800x600 RGBA。
+/* guest 原生 VZ 显示回写器：
+ * 经 vsock 拉取 host 在 vkQueueSubmit 后同步读回的 scanout 帧（host Metal 结果），
+ * 再通过标准 DRM API 找到当前 CRTC 的 FB，PRIME_HANDLE_TO_FD + mmap 写入像素。
+ * 不调用 XGetImage、不并发读 Metal、不覆盖系统 Mesa，跨发行版通用。
  */
 #define _GNU_SOURCE
 #include <stdio.h>
@@ -9,129 +10,111 @@
 #include <unistd.h>
 #include <errno.h>
 #include <time.h>
-#include <dirent.h>
+#include <fcntl.h>
+#include <sys/mman.h>
 #include <sys/socket.h>
 #include <linux/vm_sockets.h>
-
+#include <xf86drm.h>
+#include <xf86drmMode.h>
 #include "vfl_rpc_protocol.h"
-
-typedef struct _XDisplay Display;
-typedef unsigned long Window;
-extern Display *XOpenDisplay(const char *);
-extern Window XDefaultRootWindow(Display *);
-extern void *XGetImage(Display *, Window, int, int, unsigned int, unsigned int, unsigned long, int);
-extern void XDestroyImage(void *);
-extern void XCloseDisplay(Display *);
 
 static int write_full(int fd, const void *buf, size_t n) {
     const char *p = (const char *)buf;
-    while (n > 0) {
-        ssize_t w = write(fd, p, n);
-        if (w <= 0) return -1;
-        p += w; n -= (size_t)w;
-    }
+    while (n > 0) { ssize_t w = write(fd, p, n); if (w <= 0) return -1; p += w; n -= (size_t)w; }
     return 0;
 }
-
+static int read_full(int fd, void *buf, size_t n) {
+    char *p = (char *)buf;
+    while (n > 0) { ssize_t r = read(fd, p, n); if (r <= 0) return -1; p += r; n -= (size_t)r; }
+    return 0;
+}
 static int connect_host(void) {
     int fd = socket(AF_VSOCK, SOCK_STREAM, 0);
     if (fd < 0) return -1;
-    struct sockaddr_vm addr;
-    memset(&addr, 0, sizeof(addr));
-    addr.svm_family = AF_VSOCK;
-    addr.svm_cid = VMADDR_CID_HOST;
-    addr.svm_port = VFL_VSOCK_PORT;
-    if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
-        close(fd);
-        return -1;
-    }
+    struct sockaddr_vm a; memset(&a, 0, sizeof(a));
+    a.svm_family = AF_VSOCK; a.svm_cid = VMADDR_CID_HOST; a.svm_port = VFL_VSOCK_PORT;
+    if (connect(fd, (struct sockaddr *)&a, sizeof(a)) != 0) { close(fd); return -1; }
     return fd;
 }
-
-/* 从 /run/sddm/xauth_* 找一个 XAUTHORITY（以 root 启动） */
-static const char *find_xauth(void) {
-    DIR *d = opendir("/run/sddm");
-    if (!d) return NULL;
-    static char path[512];
-    struct dirent *e;
-    while ((e = readdir(d)) != NULL) {
-        if (strncmp(e->d_name, "xauth_", 6) != 0) continue;
-        snprintf(path, sizeof(path), "/run/sddm/%s", e->d_name);
-        closedir(d);
-        return path;
-    }
-    closedir(d);
-    return NULL;
-}
-
 static void msleep(int ms) {
     struct timespec ts = { ms / 1000, (long)(ms % 1000) * 1000000L };
     nanosleep(&ts, NULL);
 }
 
-int main(void) {
-    const char *xauth = find_xauth();
-    if (xauth) setenv("XAUTHORITY", xauth, 1);
-    setenv("DISPLAY", ":0", 1);
+/* 取当前 CRTC 的 FB 并 mmap（每帧重取，兼容 Xorg page flip） */
+static uint8_t *map_current_fb(int drmfd, uint32_t *out_w, uint32_t *out_h,
+                               uint32_t *out_pitch, size_t *out_size, int *out_prime) {
+    *out_prime = -1;
+    drmModeResPtr res = drmModeGetResources(drmfd);
+    if (!res || res->count_crtcs < 1) { if (res) drmModeFreeResources(res); return NULL; }
+    drmModeCrtcPtr crtc = drmModeGetCrtc(drmfd, res->crtcs[0]);
+    drmModeFreeResources(res);
+    if (!crtc || !crtc->buffer_id) { if (crtc) drmModeFreeCrtc(crtc); return NULL; }
+    drmModeFBPtr fb = drmModeGetFB(drmfd, crtc->buffer_id);
+    drmModeFreeCrtc(crtc);
+    if (!fb || !fb->handle || fb->width < 320 || fb->height < 240 ||
+        fb->width > 4096 || fb->height > 4096 || fb->bpp != 32) {
+        if (fb) drmModeFreeFB(fb);
+        return NULL;
+    }
+    int pfd = -1;
+    if (drmPrimeHandleToFD(drmfd, fb->handle, 0, &pfd) != 0 || pfd < 0) {
+        drmModeFreeFB(fb); return NULL;
+    }
+    size_t sz = (size_t)fb->pitch * fb->height;
+    uint8_t *map = mmap(NULL, sz, PROT_READ | PROT_WRITE, MAP_SHARED, pfd, 0);
+    if (map == MAP_FAILED) { close(pfd); drmModeFreeFB(fb); return NULL; }
+    *out_w = fb->width; *out_h = fb->height; *out_pitch = fb->pitch; *out_size = sz;
+    *out_prime = pfd;
+    drmModeFreeFB(fb);
+    return map;
+}
 
+int main(void) {
+    int drmfd = open("/dev/dri/card0", O_RDWR | O_CLOEXEC);
+    if (drmfd < 0) { perror("/dev/dri/card0"); return 1; }
     int fd = -1;
     uint32_t seq = 0;
-    const int SW = 800, SH = 600, DW = 800, DH = 600;   /* 直接抓 800x600，减少 GPU 读回开销 */
-    size_t frame_bytes = (size_t)DW * DH * 4;
-    size_t payload_len = 12 + frame_bytes;
-    uint8_t *payload = malloc(payload_len);
-    if (!payload) return 1;
-
     for (;;) {
-        Display *d = XOpenDisplay(NULL);
-        if (!d) { msleep(1000); continue; }
-        while (1) {
-            if (fd < 0) { fd = connect_host(); if (fd < 0) { msleep(500); continue; } }
-            void *img = XGetImage(d, XDefaultRootWindow(d), 0, 0, SW, SH, ~0UL, 2);
-            if (!img) { msleep(500); continue; }
-            int iw = *(int *)img, ih = *(int *)((char *)img + 4);
-            char *data = *(char **)((char *)img + 16);
-            int ibpl = *(int *)((char *)img + 44);
-            if (iw == SW && ih == SH) {
-                uint32_t w = DW, h = DH;
-                memcpy(payload, &w, 4);
-                memcpy(payload + 4, &h, 4);
-                memcpy(payload + 8, &seq, 4);
-                uint8_t *out = payload + 12;
-                for (int y = 0; y < DH; ++y) {
-                    const char *src = data + (size_t)y * ibpl;
-                    uint8_t *dst = out + (size_t)y * DW * 4;
-                    for (int x = 0; x < DW; ++x) {
-                        const unsigned char *p = (const unsigned char *)src + (size_t)x * 4;
-                        dst[x * 4 + 0] = p[0];   /* X11 BGRX -> BGRA (App CGImage) */
-                        dst[x * 4 + 1] = p[1];
-                        dst[x * 4 + 2] = p[2];
-                        dst[x * 4 + 3] = 255;
-                    }
-                }
-                VFLRpcRequestHeader hdr = {
-                    VFL_RPC_MAGIC, seq, VFL_OP_FRAME, (uint32_t)payload_len
-                };
-                if (write_full(fd, &hdr, sizeof(hdr)) != 0 ||
-                    write_full(fd, payload, payload_len) != 0) {
-                    close(fd); fd = -1;
-                } else {
-                    seq++;
-                    /* 每次请求 host 会回响应头，读掉避免管道堆积 */
-                    VFLRpcResponseHeader resp;
-                    size_t got = 0;
-                    while (got < sizeof(resp)) {
-                        ssize_t r = read(fd, (char *)&resp + got, sizeof(resp) - got);
-                        if (r <= 0) { close(fd); fd = -1; break; }
-                        got += (size_t)r;
-                    }
-                }
-            }
-            XDestroyImage(img);
-            msleep(100);   /* 10 fps */
+        if (fd < 0) { fd = connect_host(); if (fd < 0) { msleep(500); continue; } }
+        VFLRpcRequestHeader hdr = { VFL_RPC_MAGIC, ++seq, VFL_OP_GET_SCANOUT, 0 };
+        if (write_full(fd, &hdr, sizeof(hdr)) != 0) { close(fd); fd = -1; continue; }
+        VFLRpcResponseHeader resp;
+        if (read_full(fd, &resp, sizeof(resp)) != 0) { close(fd); fd = -1; continue; }
+        if (resp.status != 0 || resp.result_len < 12 || resp.result_len > 16u * 1024u * 1024u) {
+            msleep(150); continue;
         }
-        XCloseDisplay(d);
+        uint8_t *buf = malloc(resp.result_len);
+        if (!buf) { msleep(150); continue; }
+        if (read_full(fd, buf, resp.result_len) != 0) {
+            free(buf); close(fd); fd = -1; continue;
+        }
+        uint32_t w = buf[0] | (buf[1] << 8) | (buf[2] << 16) | (buf[3] << 24);
+        uint32_t h = buf[4] | (buf[5] << 8) | (buf[6] << 16) | (buf[7] << 24);
+        uint32_t s = buf[8] | (buf[9] << 8) | (buf[10] << 16) | (buf[11] << 24);
+        if (w && h && w <= 4096 && h <= 4096 && resp.result_len >= 12 + (size_t)w * h * 4 && s != 0) {
+            uint32_t fw = 0, fh = 0, fpitch = 0; size_t fsz = 0; int pfd = -1;
+            uint8_t *fbmap = map_current_fb(drmfd, &fw, &fh, &fpitch, &fsz, &pfd);
+            if (fbmap) {
+                const uint8_t *src = buf + 12;
+                for (uint32_t y = 0; y < fh; ++y) {
+                    uint32_t sy = (uint64_t)y * h / fh;
+                    uint8_t *dst = fbmap + (size_t)y * fpitch;
+                    for (uint32_t x = 0; x < fw; ++x) {
+                        uint32_t sx = (uint64_t)x * w / fw;
+                        const uint8_t *sp = src + ((size_t)sy * w + sx) * 4;
+                        uint8_t *dp = dst + (size_t)x * 4;
+                        dp[0] = sp[0]; dp[1] = sp[1]; dp[2] = sp[2]; dp[3] = 255;
+                    }
+                }
+                msync(fbmap, fsz, MS_SYNC);
+                munmap(fbmap, fsz);
+                close(pfd);
+            }
+        }
+        free(buf);
+        msleep(100);
     }
-    free(payload);
+    close(drmfd);
     return 0;
 }

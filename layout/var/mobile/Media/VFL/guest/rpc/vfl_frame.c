@@ -1,6 +1,7 @@
-/* guest scanout 回写器：经 vsock 拉取 host 同步读回的桌面帧（host Metal 结果），
- * 直接写入 /dev/fb0（virtio-gpu DRM framebuffer），使原生 VZ 显示实时更新。
- * 不调用 XGetImage，避免 zink GPU→guest 读回 4~8 秒的慢路径。
+/* guest 原生 VZ 显示回写器：
+ * 经 vsock 拉取 host 在 vkQueueSubmit 后同步读回的 scanout 帧（host Metal 结果），
+ * 再通过标准 DRM API 找到当前 CRTC 的 FB，PRIME_HANDLE_TO_FD + mmap 写入像素。
+ * 不调用 XGetImage、不并发读 Metal、不覆盖系统 Mesa，跨发行版通用。
  */
 #define _GNU_SOURCE
 #include <stdio.h>
@@ -13,24 +14,18 @@
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <linux/vm_sockets.h>
+#include <xf86drm.h>
+#include <xf86drmMode.h>
 #include "vfl_rpc_protocol.h"
 
 static int write_full(int fd, const void *buf, size_t n) {
     const char *p = (const char *)buf;
-    while (n > 0) {
-        ssize_t w = write(fd, p, n);
-        if (w <= 0) return -1;
-        p += w; n -= (size_t)w;
-    }
+    while (n > 0) { ssize_t w = write(fd, p, n); if (w <= 0) return -1; p += w; n -= (size_t)w; }
     return 0;
 }
 static int read_full(int fd, void *buf, size_t n) {
     char *p = (char *)buf;
-    while (n > 0) {
-        ssize_t r = read(fd, p, n);
-        if (r <= 0) return -1;
-        p += r; n -= (size_t)r;
-    }
+    while (n > 0) { ssize_t r = read(fd, p, n); if (r <= 0) return -1; p += r; n -= (size_t)r; }
     return 0;
 }
 static int connect_host(void) {
@@ -46,17 +41,38 @@ static void msleep(int ms) {
     nanosleep(&ts, NULL);
 }
 
-int main(void) {
-    int fb = open("/dev/fb0", O_RDWR);
-    if (fb < 0) { perror("/dev/fb0"); return 1; }
-    /* fbdev 固定 1600x1200x32，从 sysfs 读尺寸 */
-    unsigned int fbw = 1600, fbh = 1200;
-    FILE *f = fopen("/sys/class/graphics/fb0/virtual_size", "r");
-    if (f) { if (fscanf(f, "%u,%u", &fbw, &fbh) != 2) { fbw = 1600; fbh = 1200; } fclose(f); }
-    size_t mapsz = (size_t)fbw * fbh * 4;
-    uint8_t *fbmap = mmap(NULL, mapsz, PROT_READ | PROT_WRITE, MAP_SHARED, fb, 0);
-    if (fbmap == MAP_FAILED) { perror("mmap fb0"); return 1; }
+/* 取当前 CRTC 的 FB 并 mmap（每帧重取，兼容 Xorg page flip） */
+static uint8_t *map_current_fb(int drmfd, uint32_t *out_w, uint32_t *out_h,
+                               uint32_t *out_pitch, size_t *out_size, int *out_prime) {
+    *out_prime = -1;
+    drmModeResPtr res = drmModeGetResources(drmfd);
+    if (!res || res->count_crtcs < 1) { if (res) drmModeFreeResources(res); return NULL; }
+    drmModeCrtcPtr crtc = drmModeGetCrtc(drmfd, res->crtcs[0]);
+    drmModeFreeResources(res);
+    if (!crtc || !crtc->buffer_id) { if (crtc) drmModeFreeCrtc(crtc); return NULL; }
+    drmModeFBPtr fb = drmModeGetFB(drmfd, crtc->buffer_id);
+    drmModeFreeCrtc(crtc);
+    if (!fb || !fb->handle || fb->width < 320 || fb->height < 240 ||
+        fb->width > 4096 || fb->height > 4096 || fb->bpp != 32) {
+        if (fb) drmModeFreeFB(fb);
+        return NULL;
+    }
+    int pfd = -1;
+    if (drmPrimeHandleToFD(drmfd, fb->handle, 0, &pfd) != 0 || pfd < 0) {
+        drmModeFreeFB(fb); return NULL;
+    }
+    size_t sz = (size_t)fb->pitch * fb->height;
+    uint8_t *map = mmap(NULL, sz, PROT_READ | PROT_WRITE, MAP_SHARED, pfd, 0);
+    if (map == MAP_FAILED) { close(pfd); drmModeFreeFB(fb); return NULL; }
+    *out_w = fb->width; *out_h = fb->height; *out_pitch = fb->pitch; *out_size = sz;
+    *out_prime = pfd;
+    drmModeFreeFB(fb);
+    return map;
+}
 
+int main(void) {
+    int drmfd = open("/dev/dri/card0", O_RDWR | O_CLOEXEC);
+    if (drmfd < 0) { perror("/dev/dri/card0"); return 1; }
     int fd = -1;
     uint32_t seq = 0;
     for (;;) {
@@ -77,22 +93,28 @@ int main(void) {
         uint32_t h = buf[4] | (buf[5] << 8) | (buf[6] << 16) | (buf[7] << 24);
         uint32_t s = buf[8] | (buf[9] << 8) | (buf[10] << 16) | (buf[11] << 24);
         if (w && h && w <= 4096 && h <= 4096 && resp.result_len >= 12 + (size_t)w * h * 4 && s != 0) {
-            const uint8_t *src = buf + 12;
-            for (uint32_t y = 0; y < fbh; ++y) {
-                uint32_t sy = (uint64_t)y * h / fbh;
-                uint8_t *dst = fbmap + (size_t)y * fbw * 4;
-                for (uint32_t x = 0; x < fbw; ++x) {
-                    uint32_t sx = (uint64_t)x * w / fbw;
-                    const uint8_t *sp = src + ((size_t)sy * w + sx) * 4;
-                    uint8_t *dp = dst + (size_t)x * 4;
-                    dp[0] = sp[0]; dp[1] = sp[1]; dp[2] = sp[2]; dp[3] = 255;
+            uint32_t fw = 0, fh = 0, fpitch = 0; size_t fsz = 0; int pfd = -1;
+            uint8_t *fbmap = map_current_fb(drmfd, &fw, &fh, &fpitch, &fsz, &pfd);
+            if (fbmap) {
+                const uint8_t *src = buf + 12;
+                for (uint32_t y = 0; y < fh; ++y) {
+                    uint32_t sy = (uint64_t)y * h / fh;
+                    uint8_t *dst = fbmap + (size_t)y * fpitch;
+                    for (uint32_t x = 0; x < fw; ++x) {
+                        uint32_t sx = (uint64_t)x * w / fw;
+                        const uint8_t *sp = src + ((size_t)sy * w + sx) * 4;
+                        uint8_t *dp = dst + (size_t)x * 4;
+                        dp[0] = sp[0]; dp[1] = sp[1]; dp[2] = sp[2]; dp[3] = 255;
+                    }
                 }
+                msync(fbmap, fsz, MS_SYNC);
+                munmap(fbmap, fsz);
+                close(pfd);
             }
         }
         free(buf);
         msleep(100);
     }
-    munmap(fbmap, mapsz);
-    close(fb);
+    close(drmfd);
     return 0;
 }

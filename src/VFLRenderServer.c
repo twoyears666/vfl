@@ -23,6 +23,7 @@
 #include "VFLGLDispatch.h"
 #include "gl_opcodes.h"
 extern void (*vfl_hook_logf)(const char *fmt, ...);
+extern int VFLVkGetScanout(uint8_t *dst, uint32_t cap, uint32_t *out_len);
 
 #define VFL_RENDER_SOCKET "/var/mobile/Media/VFL/run/render.sock"
 
@@ -110,6 +111,8 @@ static int handle_request(int client, const VFLRpcRequestHeader *req,
             }
         }
         rlen = 0;
+    } else if (req->opcode == VFL_OP_GET_SCANOUT) {
+        VFLVkGetScanout(result, rlen, &rlen);
     } else if (req->opcode == VFL_OP_PING) {
         rlen = 0;  /* PONG：无返回值 */
     } else if (req->opcode == VFL_OP_CREATE_CTX) {
