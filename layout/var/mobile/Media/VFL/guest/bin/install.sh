@@ -72,12 +72,12 @@ else
 fi
 
 # 安装 VFL 补丁 Mesa 驱动包（zink drm_fd + gbm_dri fd->handle，修 AddFB -22）
-# 备份/恢复由 vfl-mesa-driver.sh 管理，便于后续切换 MobileGL
+# 独立前缀 /opt/vfl/mesa + 环境变量激活，系统库零改动；切换 MobileGL 前 deactivate 即可
 if [ -f "$SRC/bin/vfl-mesa-driver.sh" ] && [ -f "$SRC/mesa/libdril_dri.so" ]; then
 	cp "$SRC/bin/vfl-mesa-driver.sh" "$DEST/bin/"
 	chmod +x "$DEST/bin/vfl-mesa-driver.sh"
 	ln -sf "$DEST/bin/vfl-mesa-driver.sh" /usr/local/bin/vfl-mesa-driver 2>/dev/null || true
-	VFL_SHARE_MOUNT="$SRC" sh "$DEST/bin/vfl-mesa-driver.sh" install || \
+	VFL_SHARE_MOUNT="$SRC" sh "$DEST/bin/vfl-mesa-driver.sh" activate || \
 		echo "[vfl-install] 警告: Mesa 驱动包安装失败" >&2
 fi
 
@@ -100,15 +100,8 @@ ENV
 cat > /etc/profile.d/vfl-gpu.sh <<'ENV'
 export GALLIUM_DRIVER=zink
 ENV
-# Xorg 自身 2D 合成/扫描输出走本地 CPU (llvmpipe)：virtio-gpu 不接受 zink 的
-# GEM handle，zink 下桌面无法 KMS 输出且 XGetImage 读回需 4~8 秒；llvmpipe 下
-# 本地帧缓冲读回仅 5~17ms，vfl-frame 可 5~10fps 经 vsock 送 App 显示。
-# 所有桌面 GL/VK 3D 应用仍由 /etc/environment.d/90-vfl-gpu.conf 走 zink GPU。
-mkdir -p /etc/systemd/system/sddm.service.d
-cat > /etc/systemd/system/sddm.service.d/10-vfl-gpu.conf <<'ENV'
-[Service]
-Environment=GALLIUM_DRIVER=zink
-ENV
+# sddm/Xorg 的 GPU 环境变量由 vfl-mesa-driver.sh activate 统一写入
+# （独立前缀 GBM_BACKENDS_PATH/LIBGL_DRIVERS_PATH，不覆盖系统 Mesa 库）。
 # 桌面帧流服务：Xorg 本地帧缓冲 → vsock → host frame.rgba → App 显示
 if [ -x "$DEST/bin/vfl-frame" ]; then
 	cat > /etc/systemd/system/vfl-frame.service <<'SERVICE'

@@ -1,7 +1,9 @@
 # VFL patched Mesa driver (25.0.7, arm64)
 
 预编译驱动包，解决 virtio-gpu KMS 扫描输出不接受 zink GEM handle（`drmModeAddFB -22`）的问题。
-由 `bin/vfl-mesa-driver.sh install` 安装，`restore` 可完整回退到系统原版。
+以独立前缀 `/opt/vfl/mesa` 安装，通过 `GBM_BACKENDS_PATH` /
+`LIBGL_DRIVERS_PATH` / `LD_LIBRARY_PATH` 激活，**不覆盖任何系统 Mesa 库**。
+`bin/vfl-mesa-driver.sh activate` 启用，`deactivate` 停用回到系统原版。
 
 ## 两处源码补丁（Mesa 25.0.7）
 
@@ -28,6 +30,12 @@ ninja -C build-dri -j4
 
 ## 与 MobileGL 切换共存
 
-`vfl-mesa-driver.sh` 只管理上述三个库，且首次安装会把系统原版备份到 `/opt/vfl/mesa-stock/`。
-切换到 MobileGL 等其它 GL 实现前执行 `vfl-mesa-driver.sh restore` 即可干净回退；
-切回 VFL 时再执行 `install`。安装脚本幂等，不抢 `GALLIUM_DRIVER` 之外的全局配置。
+`vfl-mesa-driver.sh` 只写 `/opt/vfl/mesa/` 和 sddm 的 `10-vfl-gpu.conf` 环境变量，
+系统 `/usr/lib/aarch64-linux-gnu/` 下一个文件都不改，因此不会与系统 Mesa、
+libEGL/libGLX、MobileGL 或 apt 升级产生 ABI 冲突。
+
+切换到 MobileGL：
+```sh
+vfl-mesa-driver deactivate     # 删除 sddm drop-in，恢复系统默认 Mesa/GL 环境
+```
+切回 VFL：`vfl-mesa-driver activate`。两条命令都幂等，可反复切换。
