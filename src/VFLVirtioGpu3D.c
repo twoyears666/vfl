@@ -83,8 +83,8 @@ static int vfl_scan_each(uint64_t needle, vfl_match_fn fn, void *ctx) {
         kern_return_t kr = vm_region_recurse_64(mach_task_self(), &address, &size,
                                                 &depth, (vm_region_recurse_info_t)&info, &count);
         if (kr != KERN_SUCCESS) break;
-        if (size > (1ULL << 31) || !(info.protection & VM_PROT_READ)) {
-            if (size > (1ULL << 31)) vlog("skip region %p size=%llu", (void *)address,
+        if (size > (1ULL << 32) || !(info.protection & VM_PROT_READ)) {
+            if (size > (1ULL << 32)) vlog("skip region %p size=%llu", (void *)address,
                                            (unsigned long long)size);
             address += size;
             continue;
