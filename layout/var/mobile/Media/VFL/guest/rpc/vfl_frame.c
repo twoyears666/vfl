@@ -10,6 +10,7 @@
 #include <errno.h>
 #include <time.h>
 #include <dirent.h>
+#include <sys/stat.h>
 #include <sys/socket.h>
 #include <linux/vm_sockets.h>
 
@@ -48,20 +49,60 @@ static int connect_host(void) {
     return fd;
 }
 
-/* 从 /run/sddm/xauth_* 找一个 XAUTHORITY（以 root 启动） */
+/* 找到正在运行的 Xorg 的 -auth 文件（Xorg 重启后会换 xauth 文件，不能按名字猜） */
 static const char *find_xauth(void) {
-    DIR *d = opendir("/run/sddm");
-    if (!d) return NULL;
     static char path[512];
+    DIR *proc = opendir("/proc");
+    if (proc != NULL) {
+        struct dirent *pe;
+        while ((pe = readdir(proc)) != NULL) {
+            if (pe->d_name[0] < '0' || pe->d_name[0] > '9') continue;
+            char cfile[64];
+            snprintf(cfile, sizeof(cfile), "/proc/%s/cmdline", pe->d_name);
+            FILE *f = fopen(cfile, "rb");
+            if (f == NULL) continue;
+            char buf[4096];
+            size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+            fclose(f);
+            buf[n] = 0;
+            /* cmdline 是 NUL 分隔的参数表 */
+            char *arg = buf;
+            int is_xorg = 0;
+            const char *auth = NULL;
+            for (size_t i = 0; i < n; ) {
+                if (strstr(arg, "Xorg") != NULL) is_xorg = 1;
+                if (strcmp(arg, "-auth") == 0) {
+                    size_t j = i + strlen(arg) + 1;
+                    if (j < n) auth = buf + j;
+                }
+                i += strlen(arg) + 1;
+                arg = buf + i;
+            }
+            if (is_xorg && auth != NULL && auth[0] == '/') {
+                snprintf(path, sizeof(path), "%s", auth);
+                closedir(proc);
+                return path;
+            }
+        }
+        closedir(proc);
+    }
+    /* 回退：取 /run/sddm 下最新的 xauth_* */
+    DIR *d = opendir("/run/sddm");
+    if (d == NULL) return NULL;
     struct dirent *e;
+    time_t best = 0;
     while ((e = readdir(d)) != NULL) {
         if (strncmp(e->d_name, "xauth_", 6) != 0) continue;
-        snprintf(path, sizeof(path), "/run/sddm/%s", e->d_name);
-        closedir(d);
-        return path;
+        char cand[512];
+        snprintf(cand, sizeof(cand), "/run/sddm/%s", e->d_name);
+        struct stat st;
+        if (stat(cand, &st) == 0 && st.st_mtime >= best) {
+            best = st.st_mtime;
+            snprintf(path, sizeof(path), "%s", cand);
+        }
     }
     closedir(d);
-    return NULL;
+    return best > 0 ? path : NULL;
 }
 
 static void msleep(int ms) {
