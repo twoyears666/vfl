@@ -440,6 +440,14 @@
 }
 
 - (void)handleVMCommand:(NSDictionary *)request connection:(VFLServerConnection *)connection {
+	// 同一台机器的命令串行处理：否则并发 start 会各自 discard/ensure 出两个会话，
+	// 连续点「启动」会叠加出多台虚拟机。
+	[_lock lock];
+	[self handleVMCommandLocked:request connection:connection];
+	[_lock unlock];
+}
+
+- (void)handleVMCommandLocked:(NSDictionary *)request connection:(VFLServerConnection *)connection {
 	NSString *command = request[VFLKeyCmd];
 	NSString *name = request[VFLKeyVM];
 

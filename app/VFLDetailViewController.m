@@ -28,6 +28,8 @@
 @property (nonatomic, strong) UISegmentedControl *displayModeControl;
 @property (nonatomic, strong) UILabel *statusLabel;
 @property (nonatomic, strong) UIButton *primaryButton;
+/// 有命令在途时忽略重复点击（否则连续点「启动」会叠加多个启动请求/多个控制台页面）。
+@property (nonatomic, assign) BOOL commandInFlight;
 
 @end
 
@@ -888,12 +890,19 @@
 	if (name.length == 0) {
 		return;
 	}
+	if (self.commandInFlight) {
+		return;
+	}
+	self.commandInFlight = YES;
+	self.primaryButton.enabled = NO;
 	self.statusLabel.text = @"正在处理…";
 	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
 		NSError *error = nil;
 		VFLClient *client = [VFLClient connectWithError:&error];
 		if (client == nil) {
 			dispatch_async(dispatch_get_main_queue(), ^{
+				self.commandInFlight = NO;
+				self.primaryButton.enabled = YES;
 				[VFLUIKitFactory presentAlertOn:self title:@"连不上守护进程"
 										 detail:@"请确认 VFL 已正确安装并重启过设备。"];
 				if (completion != nil) {
@@ -910,6 +919,8 @@
 		[client close];
 		BOOL ok = [response[@"ok"] boolValue];
 		dispatch_async(dispatch_get_main_queue(), ^{
+			self.commandInFlight = NO;
+			self.primaryButton.enabled = YES;
 			if (!ok) {
 				NSString *detail = response[@"error"] ?: error.localizedDescription ?: @"命令失败";
 				[VFLUIKitFactory presentAlertOn:self title:@"操作失败" detail:detail];
@@ -927,6 +938,12 @@
 }
 
 - (void)presentConsoleForVMNamed:(NSString *)name {
+	if ([self.navigationController.topViewController isKindOfClass:VFLFullScreenViewController.class]) {
+		return;
+	}
+	if ([self.presentedViewController isKindOfClass:VFLFullScreenViewController.class]) {
+		return;
+	}
 	VFLFullScreenViewController *controller =
 		[[VFLFullScreenViewController alloc] initWithVMName:name
 												displayCount:self.definition.displayCount];
