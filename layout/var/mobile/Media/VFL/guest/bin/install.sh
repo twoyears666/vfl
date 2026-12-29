@@ -127,7 +127,7 @@ ExecStart=/opt/vfl/bin/vfl-frame
 WantedBy=multi-user.target
 SERVICE
 	systemctl daemon-reload 2>/dev/null || true
-	systemctl disable --now vfl-frame.service 2>/dev/null || true
+	systemctl enable --now vfl-frame.service 2>/dev/null || true
 fi
 
 systemctl daemon-reload 2>/dev/null || true
