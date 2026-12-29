@@ -477,12 +477,21 @@
 }
 
 - (void)mountGuestFrameFallback {
-	if (self.surfaceView != nil) {
-		self.surfaceView.running = NO;
-		[self.surfaceView removeFromSuperview];
-		self.surfaceView = nil;
-	}
 	if (self.frameView != nil) return;
+	// host 直显视图保留在最上层：先隐藏，等它真的收到帧再接管显示。
+	__weak typeof(self) weakSelf = self;
+	if (self.surfaceView != nil) {
+		self.surfaceView.hidden = YES;
+		self.surfaceView.onFirstFrame = ^{
+			VFLFullScreenViewController *strongSelf = weakSelf;
+			if (strongSelf == nil) return;
+			strongSelf.surfaceView.hidden = NO;
+			strongSelf.frameView.running = NO;
+			[strongSelf.frameView removeFromSuperview];
+			strongSelf.frameView = nil;
+			NSLog(@"[VFL] host 渲染帧到达，已切到 Metal 直显");
+		};
+	}
 		VFLFrameImageView *fv = [[VFLFrameImageView alloc] initWithFrame:CGRectZero];
 		fv.translatesAutoresizingMaskIntoConstraints = NO;
 		fv.running = YES;

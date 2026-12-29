@@ -6,5 +6,7 @@
 @interface VFLSurfaceView : UIView
 /// 是否已经收到过至少一帧 host 渲染结果。
 @property (nonatomic, readonly) BOOL hasReceivedFrame;
+/// 第一次收到 host 渲染帧时回调（主线程）。
+@property (nonatomic, copy, nullable) void (^onFirstFrame)(void);
 @property (nonatomic, assign, getter=isRunning) BOOL running;
 @end

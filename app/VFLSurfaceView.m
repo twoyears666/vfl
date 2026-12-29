@@ -109,8 +109,13 @@ static NSString * const VFLDisplayJSON = @"/var/mobile/Media/VFL/run/display.jso
 	self.texture = texture;
 	self.texW = w;
 	self.texH = h;
+	BOOL first = !_hasReceivedFrame;
 	_hasReceivedFrame = YES;
 	[self draw];
+	if (first) {
+		void (^cb)(void) = self.onFirstFrame;
+		if (cb != nil) dispatch_async(dispatch_get_main_queue(), cb);
+	}
 }
 
 - (void)layoutSubviews {
