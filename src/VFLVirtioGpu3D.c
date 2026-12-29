@@ -84,6 +84,8 @@ static int vfl_scan_each(uint64_t needle, vfl_match_fn fn, void *ctx) {
                                                 &depth, (vm_region_recurse_info_t)&info, &count);
         if (kr != KERN_SUCCESS) break;
         if (size > (1ULL << 26) || !(info.protection & VM_PROT_READ)) {
+            if (size > (1ULL << 26)) vlog("skip region %p size=%llu", (void *)address,
+                                           (unsigned long long)size);
             address += size;
             continue;
         }
@@ -126,7 +128,15 @@ static int vfl_check_device(uintptr_t ref, void *ctxp) {
                           (vm_address_t)&dvptr, &out) != KERN_SUCCESS || out != 8) {
         return 0;
     }
-    if ((dvptr & 0x0000FFFFFFFFFFFFULL) != (uint64_t)ctx->device_vt) return 0;
+    if ((dvptr & 0x0000FFFFFFFFFFFFULL) != (uint64_t)ctx->device_vt) {
+        if (ctx->device == 0) {
+            ctx->device = device;
+            vlog("candidate device @ %p vptr=%llx (want %llx)", (void *)device,
+                 (unsigned long long)dvptr, (unsigned long long)ctx->device_vt);
+            ctx->device = 0;
+        }
+        return 0;
+    }
     ctx->device = device;
     return 1;
 }
