@@ -1288,6 +1288,17 @@ int VFLVkCaptureDesktop(const char *path) {
             img = g_cap_imgs[i].img; sw = g_cap_imgs[i].w; sh = g_cap_imgs[i].h;
             break;
         }
+    /* 若 color-attachment 追踪未匹配，取最大的 color 图像（通常即 Xorg 桌面） */
+    if (!img) {
+        uint64_t best = 0;
+        for (uint32_t i = 0; i < g_cap_img_n; ++i) {
+            uint64_t area = (uint64_t)g_cap_imgs[i].w * g_cap_imgs[i].h;
+            if (area > best) {
+                best = area;
+                img = g_cap_imgs[i].img; sw = g_cap_imgs[i].w; sh = g_cap_imgs[i].h;
+            }
+        }
+    }
     if (!img || sw < 320 || sh < 240 || sw > 4096 || sh > 4096) return -1;
     uint64_t need = (uint64_t)sw * sh * 4;
     if (need > 32u * 1024u * 1024u) return -1;
