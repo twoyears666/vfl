@@ -66,8 +66,11 @@ static void vfl_build_vtable(uintptr_t base) {
          (unsigned long long)g_object[0]);
 }
 
-/* 在可读、且不大的内存区里找 8 字节值（低 48 位匹配 needle） */
-static uintptr_t vfl_scan(uint64_t needle) {
+typedef int (*vfl_match_fn)(uintptr_t addr, void *ctx);
+
+/* 在可读、不大的内存区里枚举所有低 48 位等于 needle 的 8 字节值；
+ * fn 返回非 0 时停止并返回 1。 */
+static int vfl_scan_each(uint64_t needle, vfl_match_fn fn, void *ctx) {
     vm_address_t address = 0;
     vm_size_t size = 0;
     natural_t depth = 0;
@@ -78,7 +81,7 @@ static uintptr_t vfl_scan(uint64_t needle) {
     for (;;) {
         count = VM_REGION_SUBMAP_INFO_COUNT_64;
         kern_return_t kr = vm_region_recurse_64(mach_task_self(), &address, &size,
-                                                  &depth, (vm_region_recurse_info_t)&info, &count);
+                                                &depth, (vm_region_recurse_info_t)&info, &count);
         if (kr != KERN_SUCCESS) break;
         if (size > (1ULL << 26) || !(info.protection & VM_PROT_READ)) {
             address += size;
@@ -90,12 +93,14 @@ static uintptr_t vfl_scan(uint64_t needle) {
             if (chunk > (1 << 20)) chunk = 1 << 20;
             vm_size_t out = 0;
             if (vm_read_overwrite(mach_task_self(), p, chunk,
-                                       (vm_address_t)buf, &out) != KERN_SUCCESS) break;
+                                  (vm_address_t)buf, &out) != KERN_SUCCESS) break;
             for (vm_size_t i = 0; i + 8 <= out; i += 8) {
                 uint64_t v = *(uint64_t *)(buf + i);
                 if ((v & 0x0000FFFFFFFFFFFFULL) == needle) {
-                    free(buf);
-                    return (uintptr_t)(p + i);
+                    if (fn((uintptr_t)(p + i), ctx)) {
+                        free(buf);
+                        return 1;
+                    }
                 }
             }
             p += chunk;
@@ -106,6 +111,33 @@ static uintptr_t vfl_scan(uint64_t needle) {
     return 0;
 }
 
+struct vfl_dev_ctx {
+    uintptr_t renderer;
+    uintptr_t device_vt;
+    uintptr_t device;
+};
+
+static int vfl_check_device(uintptr_t ref, void *ctxp) {
+    struct vfl_dev_ctx *ctx = (struct vfl_dev_ctx *)ctxp;
+    uintptr_t device = ref - VFL_VGPU_RENDERER_OFF;
+    uint64_t dvptr = 0;
+    vm_size_t out = 0;
+    if (vm_read_overwrite(mach_task_self(), (vm_address_t)device, 8,
+                          (vm_address_t)&dvptr, &out) != KERN_SUCCESS || out != 8) {
+        return 0;
+    }
+    if ((dvptr & 0x0000FFFFFFFFFFFFULL) != (uint64_t)ctx->device_vt) return 0;
+    ctx->device = device;
+    return 1;
+}
+
+struct vfl_renderer_ctx { uintptr_t vt; uintptr_t obj; };
+static int vfl_check_renderer(uintptr_t addr, void *ctxp) {
+    struct vfl_renderer_ctx *ctx = (struct vfl_renderer_ctx *)ctxp;
+    ctx->obj = addr;   /* vptr 在对象偏移 0，值所在地址就是对象地址 */
+    return 1;
+}
+
 static void *vfl_vgpu3d_thread(void *arg) {
     (void)arg;
     if (access("/var/mobile/Media/VFL/run/virgl3d", F_OK) != 0) {
@@ -113,29 +145,24 @@ static void *vfl_vgpu3d_thread(void *arg) {
         return NULL;
     }
     uintptr_t base = (uintptr_t)_dyld_get_image_header(0);
+    uintptr_t renderer_vt = base + VFL_VGPU_RENDERER_VTABLE_OFF;
+    uintptr_t device_vt = base + VFL_VGPU_DEVICE_VTABLE_OFF;
     vlog("start base=%p renderer_vt=%p device_vt=%p", (void *)base,
-         (void *)(base + VFL_VGPU_RENDERER_VTABLE_OFF),
-         (void *)(base + VFL_VGPU_DEVICE_VTABLE_OFF));
+         (void *)renderer_vt, (void *)device_vt);
     vfl_build_vtable(base);
     for (int tries = 0; tries < 1500 && !g_done; tries++) {
-        uintptr_t renderer = vfl_scan(base + VFL_VGPU_RENDERER_VTABLE_OFF);
-        if (renderer != 0) {
-            vlog("renderer object @ %p vptr=%llx", (void *)renderer,
-                 (unsigned long long)*(volatile uint64_t *)renderer);
-            uintptr_t ref = vfl_scan(renderer);
-            if (ref != 0) {
-                uintptr_t device = ref - VFL_VGPU_RENDERER_OFF;
-                uint64_t dvptr = *(volatile uint64_t *)device;
-                vlog("device @ %p (ref @ %p) vptr=%llx", (void *)device, (void *)ref,
-                     (unsigned long long)dvptr);
-                if ((dvptr & 0x0000FFFFFFFFFFFFULL) == (uint64_t)(base + VFL_VGPU_DEVICE_VTABLE_OFF)) {
-                    *(volatile uint64_t *)(device + VFL_VGPU_RENDERER_OFF) =
-                        (uint64_t)(uintptr_t)g_object;
-                    vlog("REPLACED device->renderer = %p", (void *)g_object);
-                    g_done = 1;
-                    break;
-                }
-                vlog("device vtable mismatch, skip");
+        struct vfl_renderer_ctx rc = { renderer_vt, 0 };
+        if (vfl_scan_each(renderer_vt, vfl_check_renderer, &rc) && rc.obj != 0) {
+            vlog("renderer object @ %p vptr=%llx", (void *)rc.obj,
+                 (unsigned long long)*(volatile uint64_t *)rc.obj);
+            struct vfl_dev_ctx dc = { rc.obj, device_vt, 0 };
+            if (vfl_scan_each(rc.obj, vfl_check_device, &dc) && dc.device != 0) {
+                vlog("device @ %p", (void *)dc.device);
+                *(volatile uint64_t *)(dc.device + VFL_VGPU_RENDERER_OFF) =
+                    (uint64_t)(uintptr_t)g_object;
+                vlog("REPLACED device->renderer = %p", (void *)g_object);
+                g_done = 1;
+                break;
             }
         }
         usleep(tries < 200 ? 20 * 1000 : 500 * 1000);
