@@ -95,7 +95,10 @@ static int vfl_scan_each(uint64_t needle, vfl_match_fn fn, void *ctx) {
             if (chunk > (1 << 20)) chunk = 1 << 20;
             vm_size_t out = 0;
             if (vm_read_overwrite(mach_task_self(), p, chunk,
-                                  (vm_address_t)buf, &out) != KERN_SUCCESS) break;
+                                  (vm_address_t)buf, &out) != KERN_SUCCESS) {
+                p += chunk;   /* 这一块读不了，跳过，别丢掉整个区域 */
+                continue;
+            }
             for (vm_size_t i = 0; i + 8 <= out; i += 8) {
                 uint64_t v = *(uint64_t *)(buf + i);
                 if ((v & 0x0000FFFFFFFFFFFFULL) == needle) {
