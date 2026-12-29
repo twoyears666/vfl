@@ -89,6 +89,19 @@ def ensure_includes(src):
     return src
 
 
+def patch_virgl_3d(src):
+    """在 VMM hook constructor 里启动 virtio-gpu 3D 激活线程。"""
+    old = "    VFLRenderServerStart();"
+    new = """    VFLRenderServerStart();
+    {
+        extern void VFLVirtioGpu3DStart(void);
+        VFLVirtioGpu3DStart();
+    }"""
+    if old not in src:
+        return src
+    return src.replace(old, new, 1)
+
+
 def patch_metal_probe(src):
     """POC: 在 VMM hook constructor 里探测 Metal 设备，写日志。"""
     old = "    logf_(\"[vmmhook] loaded pid %d\", getpid());"
@@ -155,6 +168,7 @@ def main():
     src = patch_vmm_map(src)
     src = patch_metal_probe(src)
     src = patch_virgl_feature(src)
+    src = patch_virgl_3d(src)
     with open(out_path, "w", encoding="utf8") as f:
         f.write(src)
     print(f"patched vmmhook.m -> {out_path}")
