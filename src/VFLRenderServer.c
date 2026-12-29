@@ -118,6 +118,7 @@ static int handle_request(int client, const VFLRpcRequestHeader *req,
         pthread_mutex_unlock(&g_backend_lock);
         rlen = 0;
     } else if (req->opcode == VFL_OP_FLUSH || req->opcode == VFL_OP_READ_PIXELS ||
+               req->opcode == VFL_OP_PRESENT ||
                (req->opcode >= VFL_GL_OP_BASE &&
                 req->opcode < VFL_GL_OP_BASE + gVFLGLDispatchCount)) {
         pthread_mutex_lock(&g_backend_lock);

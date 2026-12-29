@@ -165,6 +165,14 @@ static int ensure_buffer(uint32_t need) {
     return 0;
 }
 
+/* 直显：让 host 渲染器把当前帧发布成 IOSurface，App 用 Metal 直接显示。
+ * 不回传像素，不依赖 X11/Wayland。 */
+static void present_to_host(uint32_t w, uint32_t h) {
+    int32_t params[4] = { g_vp_x, g_vp_y, (int32_t)w, (int32_t)h };
+    uint32_t rlen = 0;
+    (void)vfl_rpc_call(VFL_OP_PRESENT, params, (uint32_t)sizeof(params), NULL, &rlen);
+}
+
 /* 返回： 0 = 已画入 back buffer；1 = 像素已就绪但 GL blit 不可用（走 X11 回退）；
  *       -1 = 读回失败（不贴图，只做真 swap）。 */
 static int present_readback(uint32_t w, uint32_t h) {
@@ -277,6 +285,7 @@ void glXSwapBuffers(VFLDisplay dpy, VFLDrawable drawable) {
     g_in_present = 1;
     ensure_real();
     query_glx_size(dpy, drawable, &w, &h);
+    present_to_host(w, h);
     need_x11 = (present_readback(w, h) == 1);
 
     /* 真 swap 总是要调：RPC 失败也不能让应用卡死。 */
@@ -300,6 +309,7 @@ void eglSwapBuffers(VFLEGLDisplay dpy, VFLEGLSurface surf) {
     g_in_present = 1;
     ensure_real();
     query_egl_size(dpy, surf, &w, &h);
+    present_to_host(w, h);
     (void)present_readback(w, h);   /* 写入当前 GL back buffer，再让真 swap 翻出去 */
     if (real_eglSwapBuffers) real_eglSwapBuffers(dpy, surf);
     g_in_present = 0;

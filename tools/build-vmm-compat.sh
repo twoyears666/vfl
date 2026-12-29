@@ -46,7 +46,7 @@ xcrun --sdk iphoneos clang \
 	-arch arm64e -miphoneos-version-min=16.0 -isysroot "$SDK" \
 	-dynamiclib -fblocks -Wl,-undefined,dynamic_lookup \
 	-framework CoreFoundation -framework CoreServices \
-	-framework Foundation -framework IOKit -framework Metal \
+	-framework Foundation -framework IOKit -framework Metal -framework IOSurface \
 	-Wl,-reexport_framework,CoreServices \
 	-install_name "@rpath/LaunchServicesCompat.dylib" \
 	"$VMM_SRC/lsshim.m" \
@@ -54,6 +54,7 @@ xcrun --sdk iphoneos clang \
 	"$VMM_SRC/VZNativeTouchBackend.m" \
 	"$VMM_SRC/pvg_trace.m" \
 	"$REPO_ROOT/src/VFLRenderServer.c" \
+	"$REPO_ROOT/src/VFLDisplaySurface.c" \
 	"$REPO_ROOT/src/VFLANGLEBackend.c" \
 	"$REPO_ROOT/src/VFLGLDispatch.c" \
 	"$REPO_ROOT/src/VFLVulkanBackend.c" \

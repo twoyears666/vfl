@@ -5,6 +5,7 @@
  * 编译进 LaunchServicesCompat.dylib（VMM hook）。
  */
 #include "VFLANGLEBackend.h"
+#include "VFLDisplaySurface.h"
 #include "vfl_rpc_protocol.h"
 #include "VFLGLDispatch.h"
 #include "gl_opcodes.h"
@@ -335,6 +336,18 @@ int VFLANGLECall(uint32_t opcode, const void *params, uint32_t plen,
     if (opcode == VFL_OP_FLUSH) return 0;
     if (opcode == VFL_OP_GL_IMMEDIATE)
         return VFLANGLEImmediate((const uint8_t *)params, plen);
+    if (opcode == VFL_OP_PRESENT) {
+        /* 呈现：把当前帧读回并发布成 IOSurface，App 直接显示（不回传 guest）。
+         * params: x,y,w,h 四个 int32；result 仅作读回缓冲。 */
+        if (plen < 16 || !p_glReadPixels || !result || !rlen) return -2;
+        const int *r = (const int *)params;
+        int x = r[0], y = r[1], w = r[2], h = r[3];
+        if (w <= 0 || h <= 0 || (uint64_t)w * (uint64_t)h * 4ULL > (uint64_t)(*rlen)) return -3;
+        p_glReadPixels(x, y, w, h, 0x1908 /*GL_RGBA*/, 0x1401 /*GL_UNSIGNED_BYTE*/, result);
+        VFLDisplayPublish(result, (uint32_t)w, (uint32_t)h);
+        *rlen = 0;
+        return 0;
+    }
     if (opcode == VFL_OP_READ_PIXELS) {
         /* params: x,y,w,h (4 x int32)；result: RGBA8888 像素 */
         if (plen < 16 || !p_glReadPixels || !result || !rlen) return -2;

@@ -43,6 +43,8 @@ typedef struct {
 #define VFL_OP_FLUSH       (VFL_OP_SYS_BASE + 3)
 #define VFL_OP_READ_PIXELS (VFL_OP_SYS_BASE + 4)
 #define VFL_OP_FRAME       (VFL_OP_SYS_BASE + 5)
+/* 呈现：host 渲染器把当前帧直接发布给 App 显示（payload: x,y,w,h 四个 int32） */
+#define VFL_OP_PRESENT     (VFL_OP_SYS_BASE + 6)
 
 /* GL opcode 由 gl_opcodes.h 生成（VFL_GL_OP_BASE + 函数索引），
  * 与 guest 侧 gl_stubs.c 的 VFL_GL_OPCODE_glXXX 一一对应。 */

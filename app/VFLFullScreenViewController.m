@@ -11,6 +11,7 @@
 #import "VFLDisplayView.h"
 #import "VFLHostService.h"
 #import "VFLFrameImageView.h"
+#import "VFLSurfaceView.h"
 #import "VFLInputOverlayView.h"
 #import "VFLDpiSetupViewController.h"
 #import "VFLHIDInput.h"
@@ -39,6 +40,8 @@
 /// App 内托管时才有画面；daemon 模式下为 nil，界面保持串口控制台。
 @property (nonatomic, strong, nullable) VFLDisplayView *displayView;
 @property (nonatomic, strong, nullable) VFLFrameImageView *frameView;
+/// host 渲染器直显（IOSurface → Metal）；优先于 guest 抓帧。
+@property (nonatomic, strong, nullable) VFLSurfaceView *surfaceView;
 /// 独立透明输入层（铺满最上层），负责触控板/触屏 → 客户机 HID。
 @property (nonatomic, strong, nullable) VFLInputOverlayView *inputOverlay;
 @property (nonatomic, assign) BOOL displayActive;
@@ -398,31 +401,40 @@
 
 /// App 内托管时才有 VZVirtualMachine；拿到 framebuffer 只挂载画面，默认仍显示终端。
 - (void)prepareDisplayIfPossible {
-	if (self.displayView != nil || self.frameView != nil) {
+	if (self.displayView != nil || self.frameView != nil || self.surfaceView != nil) {
 		return;
 	}
 	VFLMachineSession *session = [[VFLHostService shared] sessionNamed:self.vmName];
 	id machine = session.virtualMachine;
 	if (machine == nil) {
-		// 无 VZ framebuffer（App 客户端模式）时回退到 vsock 桌面帧视图
-		VFLFrameImageView *fv = [[VFLFrameImageView alloc] initWithFrame:CGRectZero];
-		fv.translatesAutoresizingMaskIntoConstraints = NO;
-		fv.running = YES;
-		[self.view insertSubview:fv aboveSubview:self.terminalView];
+		// 客户端模式：优先显示 host 渲染器发布的 IOSurface（Metal 直显）。
+		// 收不到帧时才退回 guest 抓帧（调试兜底）。
+		VFLSurfaceView *sv = [[VFLSurfaceView alloc] initWithFrame:CGRectZero];
+		sv.translatesAutoresizingMaskIntoConstraints = NO;
+		sv.running = YES;
+		[self.view insertSubview:sv aboveSubview:self.terminalView];
 		[NSLayoutConstraint activateConstraints:@[
-			[fv.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
-			[fv.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-			[fv.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
-			[fv.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+			[sv.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+			[sv.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+			[sv.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+			[sv.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
 		]];
-		self.frameView = fv;
+		self.surfaceView = sv;
 		self.terminalView.hidden = YES;
 		self.inputOverlay.hidInput = [[VFLHostService shared] hidInputForVMNamed:self.vmName];
 		self.inputOverlay.inputEnabled = YES;
 		if (self.controlBar != nil) [self.view bringSubviewToFront:self.controlBar];
 		if (self.hudContainer != nil) [self.view bringSubviewToFront:self.hudContainer];
 		if (self.keyInputView != nil) [self.view bringSubviewToFront:self.keyInputView];
-		NSLog(@"[VFL] 已挂载 vsock 桌面帧视图（framebuffer 数：%lu）", (unsigned long)self.displayCount);
+		__weak typeof(self) weakSelf = self;
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
+					   dispatch_get_main_queue(), ^{
+			VFLFullScreenViewController *strongSelf = weakSelf;
+			if (strongSelf == nil || strongSelf.surfaceView.hasReceivedFrame) return;
+			NSLog(@"[VFL] host 渲染器暂无帧，退回 guest 抓帧（X11 调试兜底）");
+			[strongSelf mountGuestFrameFallback];
+		});
+		NSLog(@"[VFL] 已挂载 host 渲染器直显视图（IOSurface → Metal）");
 		return;
 	}
 	// 优先复用 start 之前就建好的那份（帧更新处理器要在 start 前安装）。
@@ -463,6 +475,34 @@
 	[self setDisplayActive:YES];
 	[self rebuildControlMenu];
 }
+
+- (void)mountGuestFrameFallback {
+	if (self.surfaceView != nil) {
+		self.surfaceView.running = NO;
+		[self.surfaceView removeFromSuperview];
+		self.surfaceView = nil;
+	}
+	if (self.frameView != nil) return;
+		VFLFrameImageView *fv = [[VFLFrameImageView alloc] initWithFrame:CGRectZero];
+		fv.translatesAutoresizingMaskIntoConstraints = NO;
+		fv.running = YES;
+		[self.view insertSubview:fv aboveSubview:self.terminalView];
+		[NSLayoutConstraint activateConstraints:@[
+			[fv.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+			[fv.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+			[fv.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+			[fv.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+		]];
+		self.frameView = fv;
+		self.terminalView.hidden = YES;
+		self.inputOverlay.hidInput = [[VFLHostService shared] hidInputForVMNamed:self.vmName];
+		self.inputOverlay.inputEnabled = YES;
+		if (self.controlBar != nil) [self.view bringSubviewToFront:self.controlBar];
+		if (self.hudContainer != nil) [self.view bringSubviewToFront:self.hudContainer];
+		if (self.keyInputView != nil) [self.view bringSubviewToFront:self.keyInputView];
+		NSLog(@"[VFL] 已挂载 vsock 桌面帧视图（framebuffer 数：%lu）", (unsigned long)self.displayCount);
+}
+
 
 /// 客户机可能还在启动，framebuffer 晚一点才发布；延长到约 30 秒的重试窗口。
 - (void)scheduleDisplayPreparation {
@@ -507,6 +547,9 @@
 	[self.frameView removeFromSuperview];
 	self.frameView.running = NO;
 	self.frameView = nil;
+	self.surfaceView.running = NO;
+	[self.surfaceView removeFromSuperview];
+	self.surfaceView = nil;
 	// setter 在 displayView 为 nil 时会提前返回，先直接改 ivar 再清视图，状态才不会残留 YES。
 	_displayActive = NO;
 	self.displayPinnedByUser = NO;
