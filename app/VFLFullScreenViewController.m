@@ -401,9 +401,10 @@
 	if (self.displayView != nil || self.frameView != nil) {
 		return;
 	}
-	// 优先用 vsock 桌面帧流（不依赖 virtio-gpu KMS，桌面始终可见）。
-	// HID 输入仍来自 VFLHostService（App 托管时）或键鼠兼容层。
-	{
+	VFLMachineSession *session = [[VFLHostService shared] sessionNamed:self.vmName];
+	id machine = session.virtualMachine;
+	if (machine == nil) {
+		// 无 VZ framebuffer（App 客户端模式）时回退到 vsock 桌面帧视图
 		VFLFrameImageView *fv = [[VFLFrameImageView alloc] initWithFrame:CGRectZero];
 		fv.translatesAutoresizingMaskIntoConstraints = NO;
 		fv.running = YES;
@@ -422,11 +423,6 @@
 		if (self.hudContainer != nil) [self.view bringSubviewToFront:self.hudContainer];
 		if (self.keyInputView != nil) [self.view bringSubviewToFront:self.keyInputView];
 		NSLog(@"[VFL] 已挂载 vsock 桌面帧视图（framebuffer 数：%lu）", (unsigned long)self.displayCount);
-		return;
-	}
-	VFLMachineSession *session = [[VFLHostService shared] sessionNamed:self.vmName];
-	id machine = session.virtualMachine;
-	if (machine == nil) {
 		return;
 	}
 	// 优先复用 start 之前就建好的那份（帧更新处理器要在 start 前安装）。

@@ -71,6 +71,16 @@ else
 	echo "[vfl-install] 警告: 未找到 gcc，跳过编译" >&2
 fi
 
+# 安装 VFL 补丁 Mesa 驱动包（zink drm_fd + gbm_dri fd->handle，修 AddFB -22）
+# 备份/恢复由 vfl-mesa-driver.sh 管理，便于后续切换 MobileGL
+if [ -f "$SRC/bin/vfl-mesa-driver.sh" ] && [ -f "$SRC/mesa/libdril_dri.so" ]; then
+	cp "$SRC/bin/vfl-mesa-driver.sh" "$DEST/bin/"
+	chmod +x "$DEST/bin/vfl-mesa-driver.sh"
+	ln -sf "$DEST/bin/vfl-mesa-driver.sh" /usr/local/bin/vfl-mesa-driver 2>/dev/null || true
+	VFL_SHARE_MOUNT="$SRC" sh "$DEST/bin/vfl-mesa-driver.sh" install || \
+		echo "[vfl-install] 警告: Mesa 驱动包安装失败" >&2
+fi
+
 cp "$SRC/bin/vfl-run" "$DEST/bin/" 2>/dev/null || true
 chmod +x "$DEST/bin/vfl-run" 2>/dev/null || true
 ln -sf "$DEST/bin/vfl-run" /usr/local/bin/vfl-run 2>/dev/null || true
@@ -117,7 +127,7 @@ ExecStart=/opt/vfl/bin/vfl-frame
 WantedBy=multi-user.target
 SERVICE
 	systemctl daemon-reload 2>/dev/null || true
-	systemctl enable --now vfl-frame.service 2>/dev/null || true
+	systemctl disable --now vfl-frame.service 2>/dev/null || true
 fi
 
 systemctl daemon-reload 2>/dev/null || true
