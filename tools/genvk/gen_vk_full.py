@@ -894,11 +894,6 @@ def gen_host_cmd(cmd, structs, handles):
         L[idx:idx] = diag
     if name == 'vkCreateDescriptorUpdateTemplate':
         L.append('    if ((int)_ret >= 0) VFLVkRecordDescriptorTemplate(_pDescriptorUpdateTemplate_id, &pCreateInfo);')
-    if name == 'vkCreateImageView':
-        L.append('    if ((int)_ret >= 0) VFLVkNoteImageView(_pView_id, (uint64_t)pCreateInfo.image);')
-    if name == 'vkCmdBeginRendering':
-        L.append('    if (_pRenderingInfo_present && pRenderingInfo.colorAttachmentCount && pRenderingInfo.pColorAttachments)'
-                 ' VFLVkSetLastColorImageId(VFLVkImageViewImage((uint64_t)pRenderingInfo.pColorAttachments[0].imageView));')
     # 销毁/释放对象时回收镜像表项（否则多客户端长时间运行后表满，新句柄映射失败）
     if name.startswith('vkDestroy') or name in ('vkFreeMemory', 'vkFreeDescriptorSets'):
         for p in params:

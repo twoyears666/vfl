@@ -692,17 +692,6 @@ static int op_get_device_queue(const uint8_t *p, uint32_t n) {
     return mirror_put(q_id, VFL_VK_HANDLE_QUEUE, (uint64_t)q);
 }
 
-/* host 侧桌面图像表：Xorg/zink 的桌面 VkImage 由 guest 创建，
- * host 直接读回呈现给 App，无需把像素送回 guest 再经 vsock 发回来。 */
-#define CAP_IMG_CAP 256
-typedef struct { uint64_t id; VkImage img; uint32_t w, h; } VFLVkCapImg;
-static VFLVkCapImg g_cap_imgs[CAP_IMG_CAP];
-static uint32_t g_cap_img_n = 0;
-static uint64_t g_last_color_image_id = 0;
-
-uint64_t VFLVkLastColorImageId(void) { return g_last_color_image_id; }
-void VFLVkSetLastColorImageId(uint64_t id) { g_last_color_image_id = id; }
-
 static int op_create_image(const uint8_t *p, uint32_t n) {
     if (n < 56 || !p_vkCreateImage) return VFL_VK_STATUS_NOT_IMPLEMENTED;
     uint64_t img_id = rd64(p), dev_id = rd64(p + 8);
@@ -728,9 +717,6 @@ static int op_create_image(const uint8_t *p, uint32_t n) {
     VkImage img = VK_NULL_HANDLE;
     VkResult r = p_vkCreateImage(dev, &info, NULL, &img);
     if (r != VK_SUCCESS) return VFL_VK_STATUS_ERROR_OUT_OF_DEVICE;
-    if (g_cap_img_n < CAP_IMG_CAP) {
-        g_cap_imgs[g_cap_img_n++] = (VFLVkCapImg){ img_id, img, info.extent.width, info.extent.height };
-    }
     return mirror_put(img_id, VFL_VK_HANDLE_IMAGE, (uint64_t)img);
 }
 
@@ -1273,126 +1259,6 @@ static int op_read_pixels(const uint8_t *p, uint32_t n,
     p_vkFreeMemory(g_device, mem, NULL);
     p_vkDestroyBuffer(g_device, buf, NULL);
     return 0;
-}
-
-/* host 直接抓桌面帧：从当前 color attachment VkImage 读回像素，
- * 降采样到 800x600 BGRA 写到 frame.rgba，App 直接显示。
- * 全程不经过 guest 的 XGetImage / vsock 回传。 */
-int VFLVkCaptureDesktop(const char *path) {
-    if (!g_ready || !path || !p_vkCreateBuffer || !p_vkQueueWaitIdle) return -1;
-    uint64_t cid = g_last_color_image_id;
-    VkImage img = VK_NULL_HANDLE;
-    uint32_t sw = 0, sh = 0;
-    for (uint32_t i = 0; i < g_cap_img_n; ++i)
-        if (g_cap_imgs[i].id == cid) {
-            img = g_cap_imgs[i].img; sw = g_cap_imgs[i].w; sh = g_cap_imgs[i].h;
-            break;
-        }
-    /* 若 color-attachment 追踪未匹配，取最大的 color 图像（通常即 Xorg 桌面） */
-    if (!img) {
-        uint64_t best = 0;
-        for (uint32_t i = 0; i < g_cap_img_n; ++i) {
-            uint64_t area = (uint64_t)g_cap_imgs[i].w * g_cap_imgs[i].h;
-            if (area > best) {
-                best = area;
-                img = g_cap_imgs[i].img; sw = g_cap_imgs[i].w; sh = g_cap_imgs[i].h;
-            }
-        }
-    }
-    if (!img || sw < 320 || sh < 240 || sw > 4096 || sh > 4096) return -1;
-    uint64_t need = (uint64_t)sw * sh * 4;
-    if (need > 32u * 1024u * 1024u) return -1;
-
-    VkBuffer buf = VK_NULL_HANDLE;
-    VkBufferCreateInfo bci;
-    memset(&bci, 0, sizeof(bci));
-    bci.sType = 12; bci.size = need; bci.usage = 0x2;
-    if (p_vkCreateBuffer(g_device, &bci, NULL, &buf) != VK_SUCCESS) return -1;
-    VkMemoryRequirements req; memset(&req, 0, sizeof(req));
-    p_vkGetBufferMemoryRequirements(g_device, buf, &req);
-    VkPhysicalDeviceMemoryProperties mp; memset(&mp, 0, sizeof(mp));
-    p_vkGetPhysicalDeviceMemoryProperties(g_physical, &mp);
-    uint32_t mtype = UINT32_MAX;
-    for (uint32_t i = 0; i < mp.memoryTypeCount; ++i) {
-        if (!(req.memoryTypeBits & (1u << i))) continue;
-        uint32_t f = mp.memoryTypes[i].propertyFlags;
-        if ((f & 0x2) && (f & 0x4)) { mtype = i; break; }
-    }
-    if (mtype == UINT32_MAX) { p_vkDestroyBuffer(g_device, buf, NULL); return -1; }
-    VkMemoryAllocateInfo mai; memset(&mai, 0, sizeof(mai));
-    mai.sType = 5; mai.allocationSize = req.size; mai.memoryTypeIndex = mtype;
-    VkDeviceMemory mem = VK_NULL_HANDLE;
-    if (p_vkAllocateMemory(g_device, &mai, NULL, &mem) != VK_SUCCESS) {
-        p_vkDestroyBuffer(g_device, buf, NULL); return -1;
-    }
-    p_vkBindBufferMemory(g_device, buf, mem, 0);
-
-    static VkCommandPool s_cap_pool = VK_NULL_HANDLE;
-    if (!s_cap_pool) {
-        VkCommandPoolCreateInfo pci; memset(&pci, 0, sizeof(pci));
-        pci.sType = 39; pci.flags = 1; pci.queueFamilyIndex = 0;
-        if (p_vkCreateCommandPool(g_device, &pci, NULL, &s_cap_pool) != VK_SUCCESS)
-            s_cap_pool = VK_NULL_HANDLE;
-    }
-    if (!s_cap_pool) { p_vkFreeMemory(g_device, mem, NULL); p_vkDestroyBuffer(g_device, buf, NULL); return -1; }
-    VkCommandBuffer cb = VK_NULL_HANDLE;
-    VkCommandBufferAllocateInfo cai; memset(&cai, 0, sizeof(cai));
-    cai.sType = 40; cai.commandPool = s_cap_pool; cai.commandBufferCount = 1;
-    p_vkAllocateCommandBuffers(g_device, &cai, &cb);
-    VkCommandBufferBeginInfo bi; memset(&bi, 0, sizeof(bi));
-    bi.sType = 42; bi.flags = 1;
-    p_vkBeginCommandBuffer(cb, &bi);
-    VkImageMemoryBarrier bar; memset(&bar, 0, sizeof(bar));
-    bar.sType = 45; bar.srcAccessMask = 0x400; bar.dstAccessMask = 0x800;
-    bar.oldLayout = 0; bar.newLayout = 6;
-    bar.srcQueueFamilyIndex = bar.dstQueueFamilyIndex = UINT32_MAX;
-    bar.image = img; bar.subresourceRange.levelCount = 1; bar.subresourceRange.layerCount = 1;
-    if (p_vkCmdPipelineBarrier)
-        p_vkCmdPipelineBarrier(cb, 0x400, 0x800, 0, 0, NULL, 1, &bar);
-    VkBufferImageCopy region; memset(&region, 0, sizeof(region));
-    region.imageSubresource.aspectMask = 1; region.imageSubresource.layerCount = 1;
-    region.imageExtent = (VkExtent3D){ sw, sh, 1 };
-    p_vkCmdCopyImageToBuffer(cb, img, 6, buf, 1, &region);
-    p_vkEndCommandBuffer(cb);
-    VkQueue q = VK_NULL_HANDLE;
-    p_vkGetDeviceQueue(g_device, 0, 0, &q);
-    if (!q) { p_vkFreeMemory(g_device, mem, NULL); p_vkDestroyBuffer(g_device, buf, NULL); return -1; }
-    VkSubmitInfo si; memset(&si, 0, sizeof(si));
-    si.sType = 4; si.commandBufferCount = 1; si.pCommandBuffers = &cb;
-    if (p_vkQueueSubmit(q, 1, &si, VK_NULL_HANDLE) != VK_SUCCESS) {
-        p_vkFreeMemory(g_device, mem, NULL); p_vkDestroyBuffer(g_device, buf, NULL); return -1;
-    }
-    p_vkQueueWaitIdle(q);
-    void *ptr = NULL;
-    int ok = (p_vkMapMemory(g_device, mem, 0, need, 0, &ptr) == VK_SUCCESS && ptr);
-    if (ok) {
-        /* 降采样到 <= 800x600，避免大文件写盘 */
-        uint32_t step = 1;
-        while (sw / step > 800 || sh / step > 600) step++;
-        uint32_t dw = sw / step, dh = sh / step;
-        uint32_t fbytes = dw * dh * 4;
-        uint8_t *out = malloc(12 + fbytes);
-        if (out) {
-            static uint32_t seq = 0;
-            uint32_t w = dw, h = dh, s = ++seq;
-            memcpy(out, &w, 4); memcpy(out + 4, &h, 4); memcpy(out + 8, &s, 4);
-            const uint8_t *src = (const uint8_t *)ptr;
-            for (uint32_t y = 0; y < dh; ++y)
-                for (uint32_t x = 0; x < dw; ++x) {
-                    const uint8_t *sp = src + ((size_t)(y * step) * sw + x * step) * 4;
-                    uint8_t *dp = out + 12 + ((size_t)y * dw + x) * 4;
-                    dp[0] = sp[0]; dp[1] = sp[1]; dp[2] = sp[2]; dp[3] = 255;
-                }
-            char tmp[512]; snprintf(tmp, sizeof(tmp), "%s.tmp", path);
-            FILE *f = fopen(tmp, "wb");
-            if (f) { fwrite(out, 1, 12 + fbytes, f); fclose(f); rename(tmp, path); }
-            free(out);
-        }
-        p_vkUnmapMemory(g_device, mem);
-    }
-    p_vkFreeMemory(g_device, mem, NULL);
-    p_vkDestroyBuffer(g_device, buf, NULL);
-    return ok ? 0 : -1;
 }
 
 int VFLVulkanCall(uint32_t opcode, const void *params, uint32_t plen,

@@ -613,7 +613,6 @@ static void vfl_vk_disp_vkCreateImageView(VflVkReader *r, VflVkWriter *w) {
     VkResult _ret = VK_ERROR_INITIALIZATION_FAILED;
     if (_fn) _ret = ((VkResult(*)(VkDevice, const VkImageViewCreateInfo*, const VkAllocationCallbacks*, VkImageView*))_fn)(device, &pCreateInfo, (_pAllocator_present ? &pAllocator : NULL), &pView); else VFLVkLogMissing("vkCreateImageView");
     if ((int)_ret < 0) VFLVkLogError("vkCreateImageView", (int)_ret);
-    if ((int)_ret >= 0) VFLVkNoteImageView(_pView_id, (uint64_t)pCreateInfo.image);
     if ((int)_ret >= 0) VFLVkMirrorPut(_pView_id, (uint64_t)pView);
     vfl_vk_w_u32(w, (uint32_t)_ret);
     vfl_vk_w_u32(w, 0);
@@ -5231,7 +5230,6 @@ static void vfl_vk_disp_vkCmdBeginRendering(VflVkReader *r, VflVkWriter *w) {
     if (_fn && _commandBuffer_id && !commandBuffer) { if (vfl_hook_logf) vfl_hook_logf("[VFL VK] vkCmdBeginRendering: handle mirror miss (commandBuffer=%llu)", (unsigned long long)_commandBuffer_id); _fn = NULL; }
     VkResult _ret = VK_SUCCESS;
     if (_fn) ((void(*)(VkCommandBuffer, const VkRenderingInfo*))_fn)(commandBuffer, &pRenderingInfo); else VFLVkLogMissing("vkCmdBeginRendering");
-    if (_pRenderingInfo_present && pRenderingInfo.colorAttachmentCount && pRenderingInfo.pColorAttachments) VFLVkSetLastColorImageId(VFLVkImageViewImage((uint64_t)pRenderingInfo.pColorAttachments[0].imageView));
     vfl_vk_w_u32(w, (uint32_t)_ret);
 }
 static void vfl_vk_disp_vkCmdEndRendering(VflVkReader *r, VflVkWriter *w) {

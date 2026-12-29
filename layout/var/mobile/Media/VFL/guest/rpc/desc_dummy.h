@@ -262,22 +262,3 @@ static void *VFLVkBuildDescriptorData(uint64_t id, const uint8_t *blob, uint32_t
     return buf;
 }
 
-/* 桌面图像追踪：imageView → image，vkCmdBeginRendering 记录当前 color attachment。
- * host 直接从该 VkImage 读回像素送 App，避免 GPU→guest→vsock→App 的绕路。 */
-extern void VFLVkSetLastColorImageId(uint64_t id);
-static uint64_t g_vfl_iv_img[256][2];
-static uint32_t g_vfl_iv_n = 0;
-void VFLVkNoteImageView(uint64_t iv_id, uint64_t img_id) {
-    if (!iv_id) return;
-    for (uint32_t i = 0; i < g_vfl_iv_n; ++i)
-        if (g_vfl_iv_img[i][0] == iv_id) { g_vfl_iv_img[i][1] = img_id; return; }
-    if (g_vfl_iv_n < 256) {
-        g_vfl_iv_img[g_vfl_iv_n][0] = iv_id;
-        g_vfl_iv_img[g_vfl_iv_n++][1] = img_id;
-    }
-}
-uint64_t VFLVkImageViewImage(uint64_t iv_id) {
-    for (uint32_t i = 0; i < g_vfl_iv_n; ++i)
-        if (g_vfl_iv_img[i][0] == iv_id) return g_vfl_iv_img[i][1];
-    return 0;
-}

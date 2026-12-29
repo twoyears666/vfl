@@ -1264,7 +1264,6 @@ VkResult VKAPI vkImportSemaphoreFdKHR(VkDevice device, const VkImportSemaphoreFd
 
 VkResult VKAPI vkGetMemoryFdKHR(VkDevice device, const VkMemoryGetFdInfoKHR *pGetFdInfo, int *pFd) {
     if (!pGetFdInfo || !pFd) return VK_ERROR_OUT_OF_HOST_MEMORY;
-    { FILE *_l = fopen("/tmp/vflmem.log", "a"); if (_l) { fprintf(_l, "GetFd mem=%llu size=%llu img=%llu\n", (unsigned long long)pGetFdInfo->memory, (unsigned long long)vfl_mem_size_get((uint64_t)pGetFdInfo->memory), (unsigned long long)vfl_mem_to_image((uint64_t)pGetFdInfo->memory)); fclose(_l); } }
     uint64_t mem = vfl_vk_unwrap_memory((uint64_t)pGetFdInfo->memory);
     uint64_t size = vfl_mem_size_get(mem);
     if (!size) size = 4096;
@@ -1276,7 +1275,6 @@ VkResult VKAPI vkGetMemoryFdKHR(VkDevice device, const VkMemoryGetFdInfoKHR *pGe
             void *dmap = NULL;
             uint32_t pitch = 0;
             int dfd = vfl_drm_dumb_export(w, h, &dmap, &pitch);
-            { FILE *_l = fopen("/tmp/vflmem.log", "a"); if (_l) { fprintf(_l, "  dumb %ux%u dfd=%d\n", w, h, dfd); fclose(_l); } }
             if (dfd >= 0) {
                 if (dmap) {
                     void *ptr = NULL;
@@ -1308,7 +1306,6 @@ VkResult VKAPI vkGetMemoryFdKHR(VkDevice device, const VkMemoryGetFdInfoKHR *pGe
             }
         }
     }
-    { FILE *_l = fopen("/tmp/vflmem.log", "a"); if (_l) { fprintf(_l, "  FALLBACK memfd\n"); fclose(_l); } }
     int fd = (int)syscall(SYS_memfd_create, "vfl-mem", 0);
     if (fd < 0) return VK_ERROR_OUT_OF_HOST_MEMORY;
     if (ftruncate(fd, (off_t)size) != 0) { close(fd); return VK_ERROR_OUT_OF_HOST_MEMORY; }

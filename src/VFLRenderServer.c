@@ -23,7 +23,6 @@
 #include "VFLGLDispatch.h"
 #include "gl_opcodes.h"
 extern void (*vfl_hook_logf)(const char *fmt, ...);
-extern int VFLVkCaptureDesktop(const char *path);
 
 #define VFL_RENDER_SOCKET "/var/mobile/Media/VFL/run/render.sock"
 
@@ -72,19 +71,6 @@ static void *watchdog_thread(void *arg) {
         uint64_t held = vfl_now_ms() - g_cur_start_ms;
         if (held > 5000 && vfl_hook_logf)
             vfl_hook_logf("[VFL render] WEDGE opcode=0x%x held=%llums", op, (unsigned long long)held);
-    }
-    return NULL;
-}
-
-/* host 直接抓桌面帧线程：每 100ms 从当前 color attachment VkImage 读回，
- * 写 frame.rgba 供 App 显示，不需要 guest 的 XGetImage / vsock 帧回传。 */
-static void *desktop_capture_thread(void *arg) {
-    (void)arg;
-    for (;;) {
-        usleep(100000);
-        pthread_mutex_lock(&g_backend_lock);
-        VFLVkCaptureDesktop("/var/mobile/Media/VFL/run/frame.rgba");
-        pthread_mutex_unlock(&g_backend_lock);
     }
     return NULL;
 }
@@ -204,9 +190,6 @@ static void *server_thread(void *arg) {
     pthread_t wtid;
     if (pthread_create(&wtid, NULL, watchdog_thread, NULL) == 0)
         pthread_detach(wtid);
-    pthread_t ctid_cap;
-    if (pthread_create(&ctid_cap, NULL, desktop_capture_thread, NULL) == 0)
-        pthread_detach(ctid_cap);
     for (;;) {
         int client = accept(server, NULL, NULL);
         if (client < 0) {
