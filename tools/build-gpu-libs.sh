@@ -193,6 +193,13 @@ if [ ! -d epoxy ]; then
 fi
 cd epoxy
 git checkout bf98587477fe68d07b93319ece7b40a7d0e2eabe 2>/dev/null || true
+# epoxy 在 iOS 上默认 dlopen("EGL.framework/EGL")（系统里没有），改成我们的 ANGLE 库绝对路径，
+# 否则 virglrenderer 走 EGL 时 epoxy 直接 abort。
+sed -i '' \
+  -e 's|#define EGL_LIB "EGL.framework/EGL"|#define EGL_LIB "/var/jb/var/mobile/Media/VFL/gpu/angle/libEGL.dylib"|' \
+  -e 's|#define GLES2_LIB "GLESv2.framework/GLESv2"|#define GLES2_LIB "/var/jb/var/mobile/Media/VFL/gpu/angle/libGLESv2.dylib"|' \
+  src/dispatch_common.c
+grep -q 'VFL/gpu/angle/libEGL.dylib' src/dispatch_common.c || die "epoxy 补丁没打上"
 # 缓存里可能有旧 meson 版本生成的 build 目录，重建避免版本不兼容
 rm -rf build-ios
 SDK=$(xcrun --sdk iphoneos --show-sdk-path)
