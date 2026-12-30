@@ -304,6 +304,125 @@ static uintptr_t vfl_vmm_base(void) {
     return (uintptr_t)_dyld_get_image_header(0);
 }
 
+
+/* ---- virglrenderer 桥接 ---- */
+typedef int (*vgr_init_fn)(void *cookie, int flags, void *cb);
+typedef void (*vgr_get_cap_fn)(uint32_t set, uint32_t *ver, uint32_t *size);
+typedef void (*vgr_fill_caps_fn)(uint32_t set, uint32_t ver, void *caps);
+typedef int (*vgr_ctx_create_fn)(uint32_t handle, uint32_t nlen, const char *name);
+typedef void (*vgr_ctx_destroy_fn)(uint32_t handle);
+typedef int (*vgr_submit_fn)(void *buf, int ctx_id, int ndw);
+typedef void (*vgr_ctx_res_fn)(int ctx_id, int res);
+typedef int (*vgr_res_create_fn)(void *args, void *iov, uint32_t num);
+typedef void (*vgr_res_unref_fn)(uint32_t handle);
+
+static vgr_init_fn p_vgr_init;
+static vgr_get_cap_fn p_vgr_get_cap;
+static vgr_fill_caps_fn p_vgr_fill_caps;
+static vgr_ctx_create_fn p_vgr_ctx_create;
+static vgr_ctx_destroy_fn p_vgr_ctx_destroy;
+static vgr_submit_fn p_vgr_submit;
+static vgr_ctx_res_fn p_vgr_ctx_attach;
+static vgr_ctx_res_fn p_vgr_ctx_detach;
+static vgr_res_create_fn p_vgr_res_create;
+static vgr_res_unref_fn p_vgr_res_unref;
+
+static void vfl_vgr_resolve(void) {
+    p_vgr_init = (vgr_init_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_init");
+    p_vgr_get_cap = (vgr_get_cap_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_get_cap_set");
+    p_vgr_fill_caps = (vgr_fill_caps_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_fill_caps");
+    p_vgr_ctx_create = (vgr_ctx_create_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_context_create");
+    p_vgr_ctx_destroy = (vgr_ctx_destroy_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_context_destroy");
+    p_vgr_submit = (vgr_submit_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_submit_cmd");
+    p_vgr_ctx_attach = (vgr_ctx_res_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_ctx_attach_resource");
+    p_vgr_ctx_detach = (vgr_ctx_res_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_ctx_detach_resource");
+    p_vgr_res_create = (vgr_res_create_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_resource_create");
+    p_vgr_res_unref = (vgr_res_unref_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_resource_unref");
+}
+
+static void vfl_write_fence(void *cookie, uint32_t fence) { (void)cookie; (void)fence; }
+static int vfl_get_drm_fd(void *cookie) { (void)cookie; return -1; }
+
+struct vfl_vgr_callbacks {
+    int version;
+    void (*write_fence)(void *cookie, uint32_t fence);
+    void *create_gl_context;
+    void *destroy_gl_context;
+    void *make_current;
+    int (*get_drm_fd)(void *cookie);
+    void *write_context_fence;
+    void *get_device_fd;
+};
+
+static uint64_t vfl_vgr_slot10(void) {
+    static int inited = 0;
+    if (!inited) {
+        inited = 1;
+        vfl_vgr_resolve();
+        vlog("virgl bridge: init=%p get_cap=%p fill=%p ctx=%p submit=%p res=%p",
+             (void *)p_vgr_init, (void *)p_vgr_get_cap, (void *)p_vgr_fill_caps,
+             (void *)p_vgr_ctx_create, (void *)p_vgr_submit, (void *)p_vgr_res_create);
+        if (p_vgr_init) {
+            struct vfl_vgr_callbacks cb;
+            memset(&cb, 0, sizeof(cb));
+            cb.version = 2;
+            cb.write_fence = vfl_write_fence;
+            cb.get_drm_fd = vfl_get_drm_fd;
+            int rc = p_vgr_init(NULL, 1 /*USE_EGL*/ | 2 /*THREAD_SYNC*/ | 16 /*USE_GLES*/, &cb);
+            vlog("virgl_renderer_init rc=%d", rc);
+        }
+    }
+    return 2;   /* capsets: virgl + virgl2 */
+}
+
+static uint64_t vfl_vgr_slot11(uint32_t id) {
+    uint32_t ver = 0, size = 0;
+    if (p_vgr_get_cap) p_vgr_get_cap(id, &ver, &size);
+    vlog("get_cap_set id=%u -> ver=%u size=%u", id, ver, size);
+    return ((uint64_t)size << 32) | ver;
+}
+
+static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint64_t *out) {
+    static void *buf;
+    static uint32_t cap;
+    uint32_t mv = 0, ms = 0;
+    if (p_vgr_get_cap) p_vgr_get_cap(id, &mv, &ms);
+    if (ms > cap) { free(buf); buf = malloc(ms); cap = buf ? ms : 0; }
+    if (buf && p_vgr_fill_caps) p_vgr_fill_caps(id, ver, buf);
+    if (out) { out[0] = ms; out[1] = (uint64_t)(uintptr_t)buf; }
+    vlog("fill_caps id=%u ver=%u size=%u", id, ver, ms);
+    return 0;
+}
+
+static uint64_t vfl_vgr_slot13(uint32_t ctx, const char *name, uint32_t nlen) {
+    int rc = p_vgr_ctx_create ? p_vgr_ctx_create(ctx, nlen, name) : -1;
+    vlog("ctx_create id=%u nlen=%u rc=%d", ctx, nlen, rc);
+    return (uint64_t)rc;
+}
+
+static uint64_t vfl_vgr_slot14(uint32_t ctx) {
+    if (p_vgr_ctx_destroy) p_vgr_ctx_destroy(ctx);
+    vlog("ctx_destroy id=%u", ctx);
+    return 0;
+}
+
+static uint64_t vfl_vgr_slot15(uint32_t ctx, uint32_t res) {
+    if (p_vgr_ctx_attach) p_vgr_ctx_attach((int)ctx, (int)res);
+    vlog("ctx_attach ctx=%u res=%u", ctx, res);
+    return 0;
+}
+
+static uint64_t vfl_vgr_slot16(uint32_t ctx, uint32_t res) {
+    if (p_vgr_ctx_detach) p_vgr_ctx_detach((int)ctx, (int)res);
+    vlog("ctx_detach ctx=%u res=%u", ctx, res);
+    return 0;
+}
+
+static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
+    vlog("submit ctx=%u cmd=%p", ctx, cmd);
+    return 0;
+}
+
 /* ---- 3D 渲染器 vtable 分发（由 VMM 里的 trampoline 跳进来） ----
  * 调用点的返回地址（VMM 相对基址的偏移）用于区分是哪个 slot：
  *   10: 0x160c28  11: 0x163f78  12: 0x163c7c
@@ -345,7 +464,17 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
             }
         }
     }
-    return 0;
+    switch (slot) {
+        case 10: return vfl_vgr_slot10();
+        case 11: return vfl_vgr_slot11((uint32_t)a1);
+        case 12: return vfl_vgr_slot12((uint32_t)a1, (uint32_t)a2, (uint64_t *)(uintptr_t)a3);
+        case 13: return vfl_vgr_slot13((uint32_t)a1, (const char *)(uintptr_t)a2, (uint32_t)a3);
+        case 14: return vfl_vgr_slot14((uint32_t)a1);
+        case 15: return vfl_vgr_slot15((uint32_t)a1, (uint32_t)a2);
+        case 16: return vfl_vgr_slot16((uint32_t)a1, (uint32_t)a2);
+        case 17: return vfl_vgr_slot17((uint32_t)a1, (void *)(uintptr_t)a2);
+        default: return 0;
+    }
 }
 
 void VFLVirtioGpu3DBind(void) {
