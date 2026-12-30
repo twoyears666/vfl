@@ -538,12 +538,22 @@ static uint64_t vfl_vgr_slot11(uint32_t id) {
     return ((uint64_t)size << 32) | ver;
 }
 
+/* vrend 的 fill_caps 直接调 GL，需要当前线程有 GL 上下文 */
+static void vfl_ensure_gl_current(void) {
+    void *(*getCurrent)(void) = vfl_angle_sym("EGL_GetCurrentContext");
+    if (!getCurrent) getCurrent = vfl_angle_sym("eglGetCurrentContext");
+    if (getCurrent && getCurrent() != NULL) return;
+    void *ctx = vfl_egl_create_context(NULL, 0, NULL);
+    if (ctx) vfl_egl_make_current(NULL, 0, ctx);
+}
+
 static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint64_t *out) {
     static void *buf;
     static uint32_t cap;
     uint32_t mv = 0, ms = 0;
     if (p_vgr_get_cap) p_vgr_get_cap(id, &mv, &ms);
     if (ms > cap) { free(buf); buf = malloc(ms); cap = buf ? ms : 0; }
+    vfl_ensure_gl_current();
     if (buf && p_vgr_fill_caps) p_vgr_fill_caps(id, ver, buf);
     if (out) { out[0] = ms; out[1] = (uint64_t)(uintptr_t)buf; }
     vlog("fill_caps id=%u ver=%u size=%u", id, ver, ms);
