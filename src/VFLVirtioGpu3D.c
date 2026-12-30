@@ -457,7 +457,10 @@ static int vfl_egl_make_current(void *cookie, int scanout_idx, void *ctx) {
     if (!makeCurrent) makeCurrent = vfl_angle_sym("eglMakeCurrent");
     if (!makeCurrent) return -1;
     if (!makeCurrent(dpy, g_vfl_egl_surf, g_vfl_egl_surf, ctx)) {
-        vlog("EGL: eglMakeCurrent 失败 (dpy=%p surf=%p ctx=%p)", dpy, g_vfl_egl_surf, ctx);
+        int (*getError)(void) = vfl_angle_sym("EGL_GetError");
+        if (!getError) getError = vfl_angle_sym("eglGetError");
+        vlog("EGL: eglMakeCurrent 失败 (dpy=%p surf=%p ctx=%p) err=0x%x", dpy, g_vfl_egl_surf,
+             ctx, getError ? getError() : 0);
         return -1;
     }
     vlog("EGL: makeCurrent ok (surf=%p ctx=%p)", g_vfl_egl_surf, ctx);
