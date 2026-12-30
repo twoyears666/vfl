@@ -10,7 +10,13 @@ BUILD="$ROOT/.gpu-build"
 OUT="$ROOT/layout/var/mobile/Media/VFL/gpu"
 mkdir -p "$BUILD" "$OUT"
 
-echo "==> [3/4] 编译 epoxy (arm64e)"
+# epoxy 需要 EGL 头文件（EGL/eglplatform.h）；完整构建里由 ANGLE 提供，这里只取头文件。
+if [ ! -d "$BUILD/angle/include/EGL" ]; then
+  git clone --depth 1 https://github.com/google/angle.git "$BUILD/angle" 2>/dev/null || true
+fi
+[[ -f "$BUILD/angle/include/EGL/eglplatform.h" ]] || die "缺少 ANGLE 头文件"
+
+echo "==> 编译 epoxy (arm64e)"
 cd "$BUILD"
 if [ ! -d epoxy ]; then
   git clone https://github.com/utmapp/libepoxy.git epoxy
@@ -54,7 +60,7 @@ mkdir -p "$OUT/epoxy"
 cp "$BUILD/out-epoxy/lib/"libepoxy*.dylib "$OUT/epoxy/" 2>/dev/null || cp "$BUILD/out-epoxy/lib/"libepoxy*.a "$OUT/epoxy/" 2>/dev/null || true
 ls -la "$OUT/epoxy/" | head
 
-echo "==> [4/4] 编译 virglrenderer (arm64e)"
+echo "==> 编译 virglrenderer (arm64e)"
 cd "$BUILD"
 if [ ! -d virglrenderer ]; then
   git clone https://github.com/utmapp/virglrenderer.git virglrenderer
