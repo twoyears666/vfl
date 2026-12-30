@@ -416,7 +416,7 @@ static void *vfl_egl_create_context(void *cookie, int scanout_idx, void *param) 
     if (!createContext || !g_vfl_egl_cfg) { vlog("EGL: 缺 eglCreateContext"); return NULL; }
     const int ctx_attribs[] = { 0x3098 /*EGL_CONTEXT_CLIENT_VERSION*/, 3, 0x3038 };
     void *ctx = createContext(dpy, g_vfl_egl_cfg, NULL, ctx_attribs);
-    if (!ctx) vlog("EGL: eglCreateContext 失败");
+    vlog("EGL: createContext -> %p (cfg=%p)", ctx, g_vfl_egl_cfg);
     return ctx;
 }
 
@@ -443,9 +443,10 @@ static int vfl_egl_make_current(void *cookie, int scanout_idx, void *ctx) {
     if (!makeCurrent) makeCurrent = dlsym(RTLD_DEFAULT, "eglMakeCurrent");
     if (!makeCurrent) return -1;
     if (!makeCurrent(dpy, g_vfl_egl_surf, g_vfl_egl_surf, ctx)) {
-        vlog("EGL: eglMakeCurrent 失败");
+        vlog("EGL: eglMakeCurrent 失败 (dpy=%p surf=%p ctx=%p)", dpy, g_vfl_egl_surf, ctx);
         return -1;
     }
+    vlog("EGL: makeCurrent ok (surf=%p ctx=%p)", g_vfl_egl_surf, ctx);
     return 0;
 }
 
