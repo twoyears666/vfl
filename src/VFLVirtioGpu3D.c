@@ -360,12 +360,26 @@ static int g_vfl_egl_inited;
 static void *vfl_egl_get_display(void *cookie) {
     (void)cookie;
     if (g_vfl_egl_dpy) return g_vfl_egl_dpy;
-    vfl_EGLDisplay (*getDisplay)(void *) = dlsym(RTLD_DEFAULT, "eglGetDisplay");
-    vfl_EGLBoolean (*initialize)(void *, void *, void *) = dlsym(RTLD_DEFAULT, "eglInitialize");
-    if (!getDisplay || !initialize) { vlog("EGL: 缺 eglGetDisplay/eglInitialize"); return NULL; }
-    vfl_EGLDisplay d = getDisplay((void *)0);   /* EGL_DEFAULT_DISPLAY */
-    if (!d) { vlog("EGL: eglGetDisplay 失败"); return NULL; }
-    vfl_EGLint maj = 0, min = 0;
+    /* 和 App 里一样：强制 ANGLE 的 Metal 后端（默认走 Vulkan/MoltenVK 会崩）。 */
+    setenv("ANGLE_DEFAULT_PLATFORM", "metal", 1);
+    void *(*getPlatformDisplay)(unsigned int, void *, const int *) =
+        dlsym(RTLD_DEFAULT, "EGL_GetPlatformDisplayEXT");
+    unsigned int (*initialize)(void *, int *, int *) = dlsym(RTLD_DEFAULT, "EGL_Initialize");
+    void *d = NULL;
+    if (getPlatformDisplay) {
+        const int attribs[] = { 0x3203 /*EGL_PLATFORM_ANGLE_TYPE_ANGLE*/,
+                                0x3489 /*EGL_PLATFORM_ANGLE_TYPE_METAL_ANGLE*/, 0x3038 };
+        d = getPlatformDisplay(0x3202 /*EGL_PLATFORM_ANGLE_ANGLE*/, NULL, attribs);
+    }
+    if (!d) {
+        void *(*getDisplay)(void *) = dlsym(RTLD_DEFAULT, "eglGetDisplay");
+        if (getDisplay) d = getDisplay(NULL);
+        initialize = dlsym(RTLD_DEFAULT, "eglInitialize");
+    }
+    if (!d) { vlog("EGL: 取 display 失败"); return NULL; }
+    if (!initialize) initialize = dlsym(RTLD_DEFAULT, "eglInitialize");
+    if (!initialize) { vlog("EGL: 缺 eglInitialize"); return NULL; }
+    int maj = 0, min = 0;
     if (!initialize(d, &maj, &min)) { vlog("EGL: eglInitialize 失败"); return NULL; }
     vlog("EGL 初始化成功 %d.%d", maj, min);
     g_vfl_egl_dpy = d;
@@ -376,30 +390,31 @@ static void *vfl_egl_create_context(void *cookie, int scanout_idx, void *param) 
     (void)cookie; (void)scanout_idx; (void)param;
     void *dpy = vfl_egl_get_display(NULL);
     if (!dpy) return NULL;
+    unsigned int (*bindAPI)(unsigned int) = dlsym(RTLD_DEFAULT, "EGL_BindAPI");
+    if (!bindAPI) bindAPI = dlsym(RTLD_DEFAULT, "eglBindAPI");
+    if (bindAPI) bindAPI(0x30A0 /*EGL_OPENGL_ES_API*/);
     if (!g_vfl_egl_cfg) {
-        vfl_EGLBoolean (*bindAPI)(vfl_EGLenum) = dlsym(RTLD_DEFAULT, "eglBindAPI");
-        vfl_EGLBoolean (*chooseConfig)(void *, const vfl_EGLint *, void **, vfl_EGLint, vfl_EGLint *) =
-            dlsym(RTLD_DEFAULT, "eglChooseConfig");
-        if (bindAPI) bindAPI(0x30A0 /*EGL_OPENGL_ES_API*/);
+        unsigned int (*chooseConfig)(void *, const int *, void **, int, int *) =
+            dlsym(RTLD_DEFAULT, "EGL_ChooseConfig");
+        if (!chooseConfig) chooseConfig = dlsym(RTLD_DEFAULT, "eglChooseConfig");
         if (chooseConfig) {
-            const vfl_EGLint attribs[] = {
+            const int attribs[] = {
                 0x3033 /*EGL_SURFACE_TYPE*/, 0x0001 /*EGL_PBUFFER_BIT*/,
                 0x3040 /*EGL_RENDERABLE_TYPE*/, 0x0040 /*EGL_OPENGL_ES3_BIT*/,
-                0x3024 /*EGL_RED_SIZE*/, 8, 0x3023 /*EGL_GREEN_SIZE*/, 8,
-                0x3022 /*EGL_BLUE_SIZE*/, 8, 0x3021 /*EGL_ALPHA_SIZE*/, 8,
-                0x3038 /*EGL_NONE*/
+                0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 8,
+                0x3038
             };
-            vfl_EGLint n = 0;
+            int n = 0;
             if (!chooseConfig(dpy, attribs, &g_vfl_egl_cfg, 1, &n) || n < 1 || !g_vfl_egl_cfg) {
                 vlog("EGL: eglChooseConfig 失败");
                 return NULL;
             }
         }
     }
-    vfl_EGLContext (*createContext)(void *, void *, void *, const vfl_EGLint *) =
-        dlsym(RTLD_DEFAULT, "eglCreateContext");
+    void *(*createContext)(void *, void *, void *, const int *) = dlsym(RTLD_DEFAULT, "EGL_CreateContext");
+    if (!createContext) createContext = dlsym(RTLD_DEFAULT, "eglCreateContext");
     if (!createContext || !g_vfl_egl_cfg) { vlog("EGL: 缺 eglCreateContext"); return NULL; }
-    const vfl_EGLint ctx_attribs[] = { 0x3098 /*EGL_CONTEXT_CLIENT_VERSION*/, 3, 0x3038 };
+    const int ctx_attribs[] = { 0x3098 /*EGL_CONTEXT_CLIENT_VERSION*/, 3, 0x3038 };
     void *ctx = createContext(dpy, g_vfl_egl_cfg, NULL, ctx_attribs);
     if (!ctx) vlog("EGL: eglCreateContext 失败");
     return ctx;
@@ -407,7 +422,8 @@ static void *vfl_egl_create_context(void *cookie, int scanout_idx, void *param) 
 
 static void vfl_egl_destroy_context(void *cookie, void *ctx) {
     (void)cookie;
-    void (*destroyContext)(void *, void *) = dlsym(RTLD_DEFAULT, "eglDestroyContext");
+    void (*destroyContext)(void *, void *) = dlsym(RTLD_DEFAULT, "EGL_DestroyContext");
+    if (!destroyContext) destroyContext = dlsym(RTLD_DEFAULT, "eglDestroyContext");
     if (destroyContext && ctx) destroyContext(g_vfl_egl_dpy, ctx);
 }
 
@@ -416,14 +432,15 @@ static int vfl_egl_make_current(void *cookie, int scanout_idx, void *ctx) {
     void *dpy = g_vfl_egl_dpy;
     if (!dpy) return -1;
     if (!g_vfl_egl_surf && g_vfl_egl_cfg) {
-        void *(*createPbuffer)(void *, void *, const vfl_EGLint *) =
-            dlsym(RTLD_DEFAULT, "eglCreatePbufferSurface");
+        void *(*createPbuffer)(void *, void *, const int *) = dlsym(RTLD_DEFAULT, "EGL_CreatePbufferSurface");
+        if (!createPbuffer) createPbuffer = dlsym(RTLD_DEFAULT, "eglCreatePbufferSurface");
         if (createPbuffer) {
-            const vfl_EGLint attribs[] = { 0x3057 /*EGL_WIDTH*/, 1, 0x3056 /*EGL_HEIGHT*/, 1, 0x3038 };
+            const int attribs[] = { 0x3057, 16, 0x3056, 16, 0x3038 };
             g_vfl_egl_surf = createPbuffer(dpy, g_vfl_egl_cfg, attribs);
         }
     }
-    vfl_EGLBoolean (*makeCurrent)(void *, void *, void *, void *) = dlsym(RTLD_DEFAULT, "eglMakeCurrent");
+    unsigned int (*makeCurrent)(void *, void *, void *, void *) = dlsym(RTLD_DEFAULT, "EGL_MakeCurrent");
+    if (!makeCurrent) makeCurrent = dlsym(RTLD_DEFAULT, "eglMakeCurrent");
     if (!makeCurrent) return -1;
     if (!makeCurrent(dpy, g_vfl_egl_surf, g_vfl_egl_surf, ctx)) {
         vlog("EGL: eglMakeCurrent 失败");
