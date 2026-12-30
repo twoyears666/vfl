@@ -548,15 +548,14 @@ static void vfl_ensure_gl_current(void) {
 }
 
 static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint64_t *out) {
-    static void *buf;
-    static uint32_t cap;
     uint32_t mv = 0, ms = 0;
     if (p_vgr_get_cap) p_vgr_get_cap(id, &mv, &ms);
-    if (ms > cap) { free(buf); buf = malloc(ms); cap = buf ? ms : 0; }
+    /* 每次新分配：VZ 拿到 out->data 后会 free() 它（实测 0x1001651a4 处 bl free）。 */
+    void *buf = ms ? malloc(ms) : NULL;
     vfl_ensure_gl_current();
     if (buf && p_vgr_fill_caps) p_vgr_fill_caps(id, ver, buf);
     if (out) { out[0] = ms; out[1] = (uint64_t)(uintptr_t)buf; }
-    vlog("fill_caps id=%u ver=%u size=%u", id, ver, ms);
+    vlog("fill_caps id=%u ver=%u size=%u buf=%p", id, ver, ms, buf);
     return 0;
 }
 
