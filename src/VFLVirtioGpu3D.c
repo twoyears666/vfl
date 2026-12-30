@@ -145,7 +145,7 @@ static int vfl_check_device(uintptr_t ref, void *ctxp) {
     return 1;
 }
 
-struct vfl_vptr_ctx { uintptr_t vt; int replaced; };
+struct vfl_vptr_ctx { uintptr_t vt; uintptr_t device_vt; int replaced; };
 
 /* 找到带有效 ptrauth 签名的 renderer vptr 就地把 vptr 换成我们的 vtable。
  * 不跑 autda（这台 CPU 上验签失败会 SIGBUS）：用构造函数写下的字段指纹确认
@@ -173,8 +173,17 @@ static int vfl_check_vptr(uintptr_t addr, void *ctxp) {
              (unsigned long long)*(uint64_t *)(obj + 72),
              (unsigned long long)*(uint64_t *)(obj + 80));
     }
-    /* 指纹只认构造函数写下的 1.0f（[56]）；其余字段初始化后可能被改。 */
-    if (*(uint32_t *)(obj + 56) != 0x3F800000u) return 0;
+    /* 构造函数写了 [8] = device + 0x1BC0；反推 device，核对它的 vptr。 */
+    uint64_t q8 = *(uint64_t *)(obj + 8);
+    if (q8 == 0) return 0;
+    uintptr_t device = (uintptr_t)q8 - 0x1BC0;
+    uint64_t dvptr = 0;
+    vm_size_t dout = 0;
+    if (vm_read_overwrite(mach_task_self(), (vm_address_t)device, 8,
+                          (vm_address_t)&dvptr, &dout) != KERN_SUCCESS || dout != 8) return 0;
+    if ((dvptr & 0x0000FFFFFFFFFFFFULL) != (uint64_t)ctx->device_vt) return 0;
+    vlog("fingerprint hit: obj=%p q8=%llx device=%p f56=%08x", (void *)addr,
+         (unsigned long long)q8, (void *)device, *(uint32_t *)(obj + 56));
     uintptr_t modifier = addr | ((uintptr_t)VFL_VGPU_VPTR_DIVERSITY << 48);
     uint64_t signed_ours = (uint64_t)(uintptr_t)ptrauth_sign_unauthenticated(
         (void *)g_vtable, ptrauth_key_asda, modifier);
@@ -226,7 +235,7 @@ static void *vfl_vgpu3d_thread(void *arg) {
         /* 直接改 renderer 对象的 vptr：找到值低 48 位等于 renderer vtable 的 8 字节，
          * 用 ptrauth 验签（diversity 0x0FA1，modifier = 对象地址）确认它确实是
          * 带签名的 vptr，再换成我们 vtable 的签名指针。 */
-        struct vfl_vptr_ctx { uintptr_t vt; int replaced; } vc = { renderer_vt, 0 };
+        struct vfl_vptr_ctx { uintptr_t vt; uintptr_t device_vt; int replaced; } vc = { renderer_vt, device_vt, 0 };
         if (vfl_scan_each(renderer_vt, vfl_check_vptr, &vc) && vc.replaced) {
             g_done = 1;
             break;
