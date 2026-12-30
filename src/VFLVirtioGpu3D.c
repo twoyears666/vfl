@@ -88,8 +88,12 @@ static int vfl_scan_each(uint64_t needle, vfl_match_fn fn, void *ctx) {
             continue;
         }
         if (size > (1ULL << 32) || !(info.protection & VM_PROT_READ)) {
-            if (size > (1ULL << 32)) vlog("skip region %p size=%llu", (void *)address,
-                                           (unsigned long long)size);
+            static int skipped_logged = 0;
+            if (skipped_logged < 12) {
+                skipped_logged++;
+                vlog("skip region %p size=%llu prot=%x", (void *)address,
+                     (unsigned long long)size, (unsigned)info.protection);
+            }
             address += size;
             continue;
         }
