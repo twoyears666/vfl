@@ -126,6 +126,9 @@ jobs:
           cp tweak/VFLKeyboardTweak.plist layout/usr/lib/TweakInject/
           strings layout/usr/lib/TweakInject/VFLKeyboardTweak.dylib | grep -q "vfl-vm-active"
 
+      - name: 签名 GPU 动态库（未签名的 dylib 在 iOS 上不可执行）
+        run: ./tools/sign-gpu-libs.sh
+
       - name: 编译并打包 rootless deb
         run: make package FINALPACKAGE=1
 
