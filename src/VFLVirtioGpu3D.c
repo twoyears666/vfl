@@ -390,6 +390,12 @@ static void *vfl_egl_get_display(void *cookie) {
     int maj = 0, min = 0;
     if (!initialize(d, &maj, &min)) { vlog("EGL: eglInitialize 失败"); return NULL; }
     vlog("EGL 初始化成功 %d.%d", maj, min);
+    {
+        const char *(*queryString)(void *, int) = vfl_angle_sym("EGL_QueryString");
+        if (!queryString) queryString = vfl_angle_sym("eglQueryString");
+        const char *ext = queryString ? queryString(d, 0x3055 /*EGL_EXTENSIONS*/) : NULL;
+        vlog("EGL extensions: %s", ext ? ext : "(null)");
+    }
     g_vfl_egl_dpy = d;
     return d;
 }
