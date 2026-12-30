@@ -12,7 +12,7 @@ jobs:
       - name: Install build tools
         run: |
           /usr/bin/python3 -m venv "$HOME/vg-venv"
-          "$HOME/vg-venv/bin/pip" install --quiet meson ninja
+          "$HOME/vg-venv/bin/pip" install --quiet meson ninja pyyaml
           echo "$HOME/vg-venv/bin" >> "$GITHUB_PATH"
           command -v pkg-config || brew install pkg-config
 
