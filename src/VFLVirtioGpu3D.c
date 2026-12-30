@@ -352,6 +352,14 @@ static void vfl_write_fence(void *cookie, uint32_t fence) { (void)cookie; (void)
 typedef void *vfl_EGLDisplay, *vfl_EGLConfig, *vfl_EGLContext, *vfl_EGLSurface;
 typedef unsigned int vfl_EGLBoolean, vfl_EGLenum, vfl_EGLint;
 
+static void *g_angle_h;
+static void *vfl_angle_sym(const char *name) {
+    if (!g_angle_h) {
+        g_angle_h = dlopen("/var/jb/var/mobile/Media/VFL/gpu/angle/libGLESv2.dylib", RTLD_NOW | RTLD_GLOBAL);
+    }
+    return g_angle_h ? dlsym(g_angle_h, name) : NULL;
+}
+
 static void *g_vfl_egl_dpy;
 static void *g_vfl_egl_cfg;
 static void *g_vfl_egl_surf;
@@ -363,8 +371,8 @@ static void *vfl_egl_get_display(void *cookie) {
     /* 和 App 里一样：强制 ANGLE 的 Metal 后端（默认走 Vulkan/MoltenVK 会崩）。 */
     setenv("ANGLE_DEFAULT_PLATFORM", "metal", 1);
     void *(*getPlatformDisplay)(unsigned int, void *, const int *) =
-        dlsym(RTLD_DEFAULT, "EGL_GetPlatformDisplayEXT");
-    unsigned int (*initialize)(void *, int *, int *) = dlsym(RTLD_DEFAULT, "EGL_Initialize");
+        vfl_angle_sym("EGL_GetPlatformDisplayEXT");
+    unsigned int (*initialize)(void *, int *, int *) = vfl_angle_sym("EGL_Initialize");
     void *d = NULL;
     if (getPlatformDisplay) {
         const int attribs[] = { 0x3203 /*EGL_PLATFORM_ANGLE_TYPE_ANGLE*/,
@@ -372,12 +380,12 @@ static void *vfl_egl_get_display(void *cookie) {
         d = getPlatformDisplay(0x3202 /*EGL_PLATFORM_ANGLE_ANGLE*/, NULL, attribs);
     }
     if (!d) {
-        void *(*getDisplay)(void *) = dlsym(RTLD_DEFAULT, "eglGetDisplay");
+        void *(*getDisplay)(void *) = vfl_angle_sym("eglGetDisplay");
         if (getDisplay) d = getDisplay(NULL);
         initialize = dlsym(RTLD_DEFAULT, "eglInitialize");
     }
     if (!d) { vlog("EGL: 取 display 失败"); return NULL; }
-    if (!initialize) initialize = dlsym(RTLD_DEFAULT, "eglInitialize");
+    if (!initialize) initialize = vfl_angle_sym("eglInitialize");
     if (!initialize) { vlog("EGL: 缺 eglInitialize"); return NULL; }
     int maj = 0, min = 0;
     if (!initialize(d, &maj, &min)) { vlog("EGL: eglInitialize 失败"); return NULL; }
@@ -390,13 +398,13 @@ static void *vfl_egl_create_context(void *cookie, int scanout_idx, void *param) 
     (void)cookie; (void)scanout_idx; (void)param;
     void *dpy = vfl_egl_get_display(NULL);
     if (!dpy) return NULL;
-    unsigned int (*bindAPI)(unsigned int) = dlsym(RTLD_DEFAULT, "EGL_BindAPI");
-    if (!bindAPI) bindAPI = dlsym(RTLD_DEFAULT, "eglBindAPI");
+    unsigned int (*bindAPI)(unsigned int) = vfl_angle_sym("EGL_BindAPI");
+    if (!bindAPI) bindAPI = vfl_angle_sym("eglBindAPI");
     if (bindAPI) bindAPI(0x30A0 /*EGL_OPENGL_ES_API*/);
     if (!g_vfl_egl_cfg) {
         unsigned int (*chooseConfig)(void *, const int *, void **, int, int *) =
-            dlsym(RTLD_DEFAULT, "EGL_ChooseConfig");
-        if (!chooseConfig) chooseConfig = dlsym(RTLD_DEFAULT, "eglChooseConfig");
+            vfl_angle_sym("EGL_ChooseConfig");
+        if (!chooseConfig) chooseConfig = vfl_angle_sym("eglChooseConfig");
         if (chooseConfig) {
             const int attribs[] = {
                 0x3033 /*EGL_SURFACE_TYPE*/, 0x0001 /*EGL_PBUFFER_BIT*/,
@@ -411,8 +419,8 @@ static void *vfl_egl_create_context(void *cookie, int scanout_idx, void *param) 
             }
         }
     }
-    void *(*createContext)(void *, void *, void *, const int *) = dlsym(RTLD_DEFAULT, "EGL_CreateContext");
-    if (!createContext) createContext = dlsym(RTLD_DEFAULT, "eglCreateContext");
+    void *(*createContext)(void *, void *, void *, const int *) = vfl_angle_sym("EGL_CreateContext");
+    if (!createContext) createContext = vfl_angle_sym("eglCreateContext");
     if (!createContext || !g_vfl_egl_cfg) { vlog("EGL: 缺 eglCreateContext"); return NULL; }
     const int ctx_attribs[] = { 0x3098 /*EGL_CONTEXT_CLIENT_VERSION*/, 3, 0x3038 };
     void *ctx = createContext(dpy, g_vfl_egl_cfg, NULL, ctx_attribs);
@@ -422,8 +430,8 @@ static void *vfl_egl_create_context(void *cookie, int scanout_idx, void *param) 
 
 static void vfl_egl_destroy_context(void *cookie, void *ctx) {
     (void)cookie;
-    void (*destroyContext)(void *, void *) = dlsym(RTLD_DEFAULT, "EGL_DestroyContext");
-    if (!destroyContext) destroyContext = dlsym(RTLD_DEFAULT, "eglDestroyContext");
+    void (*destroyContext)(void *, void *) = vfl_angle_sym("EGL_DestroyContext");
+    if (!destroyContext) destroyContext = vfl_angle_sym("eglDestroyContext");
     if (destroyContext && ctx) destroyContext(g_vfl_egl_dpy, ctx);
 }
 
@@ -432,15 +440,15 @@ static int vfl_egl_make_current(void *cookie, int scanout_idx, void *ctx) {
     void *dpy = g_vfl_egl_dpy;
     if (!dpy) return -1;
     if (!g_vfl_egl_surf && g_vfl_egl_cfg) {
-        void *(*createPbuffer)(void *, void *, const int *) = dlsym(RTLD_DEFAULT, "EGL_CreatePbufferSurface");
-        if (!createPbuffer) createPbuffer = dlsym(RTLD_DEFAULT, "eglCreatePbufferSurface");
+        void *(*createPbuffer)(void *, void *, const int *) = vfl_angle_sym("EGL_CreatePbufferSurface");
+        if (!createPbuffer) createPbuffer = vfl_angle_sym("eglCreatePbufferSurface");
         if (createPbuffer) {
             const int attribs[] = { 0x3057, 16, 0x3056, 16, 0x3038 };
             g_vfl_egl_surf = createPbuffer(dpy, g_vfl_egl_cfg, attribs);
         }
     }
-    unsigned int (*makeCurrent)(void *, void *, void *, void *) = dlsym(RTLD_DEFAULT, "EGL_MakeCurrent");
-    if (!makeCurrent) makeCurrent = dlsym(RTLD_DEFAULT, "eglMakeCurrent");
+    unsigned int (*makeCurrent)(void *, void *, void *, void *) = vfl_angle_sym("EGL_MakeCurrent");
+    if (!makeCurrent) makeCurrent = vfl_angle_sym("eglMakeCurrent");
     if (!makeCurrent) return -1;
     if (!makeCurrent(dpy, g_vfl_egl_surf, g_vfl_egl_surf, ctx)) {
         vlog("EGL: eglMakeCurrent 失败 (dpy=%p surf=%p ctx=%p)", dpy, g_vfl_egl_surf, ctx);
