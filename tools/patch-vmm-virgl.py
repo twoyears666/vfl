@@ -19,7 +19,7 @@ NEW = bytes.fromhex("20008052c0035fd6")   # mov w0,#1 ; ret
 #   br   x16
 VTABLE = 0x1B9358
 TRAMP_OFF = 0xC5C08
-TRAMP = bytes.fromhex("108000b0100240f900021fd6")
+TRAMP = bytes.fromhex("100800b0100240f900021fd6")   # adrp x16,#0x101000 (0x1000c5000+0x101000=0x1001c6000)
 VTABLE_SLOTS = range(10, 16)
 DATA_SLOT_OFF = 0x1C6000   # __DATA 里未用的空隙，运行时写 dispatcher 指针
 
