@@ -158,7 +158,13 @@ static int vfl_check_vptr(uintptr_t addr, void *ctxp) {
                           (vm_address_t)obj, &out) != KERN_SUCCESS || out != sizeof(obj)) return 0;
     uint64_t vptr = *(uint64_t *)obj;
     if ((vptr & 0x0000FFFFFFFFFFFFULL) != (uint64_t)ctx->vt) return 0;
-    static int logged = 0;
+    static int logged = 0, logged_signed = 0;
+    if ((vptr >> 48) != 0 && logged_signed < 4) {
+        logged_signed++;
+        vlog("signed cand @ %p vptr=%llx f56=%08x q8=%llx", (void *)addr,
+             (unsigned long long)vptr, *(uint32_t *)(obj + 56),
+             (unsigned long long)*(uint64_t *)(obj + 8));
+    }
     if (logged < 4) {
         logged++;
         vlog("cand @ %p vptr=%llx f56=%08x q64=%llx q72=%llx q80=%llx", (void *)addr,
