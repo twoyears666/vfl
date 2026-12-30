@@ -486,7 +486,8 @@ static uint64_t vfl_vgr_slot10(void) {
             cb.get_drm_fd = vfl_get_drm_fd;
             cb.get_egl_display = vfl_egl_get_display;
             /* 不走 USE_EGL（那条路要 ENABLE_GBM）；用 v4 外部 EGL winsys + ANGLE。 */
-            int rc = p_vgr_init(NULL, 2 /*THREAD_SYNC*/ | 16 /*USE_GLES*/, &cb);
+            static int vfl_vgr_cookie;
+            int rc = p_vgr_init(&vfl_vgr_cookie, 2 /*THREAD_SYNC*/ | 16 /*USE_GLES*/, &cb);
             vlog("virgl_renderer_init rc=%d", rc);
         }
     }
@@ -558,6 +559,8 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 0x163bd4: slot = 13; break;
         case 0x164004: slot = 14; break;
         case 0x163d6c: slot = 15; break;
+        case 0x163e10: slot = 16; break;
+        case 0x1642ac: slot = 17; break;
     }
     vlog("3D slot=%d off=%llx args=%llx %llx %llx %llx %llx %llx", slot,
          (unsigned long long)off, (unsigned long long)a0, (unsigned long long)a1,
