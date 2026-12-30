@@ -334,7 +334,8 @@ void VFLVirtioGpu3DBind(void) {
     volatile uint64_t *slot = (volatile uint64_t *)(base + 0x1C6000);
     vlog("3D bind: base=%p slot=%p fn=%p", (void *)base, (void *)slot,
          (void *)&vfl_vgpu3d_dispatch);
-    *slot = (uint64_t)(uintptr_t)&vfl_vgpu3d_dispatch;
+    /* arm64e 上函数指针带签名（高 16 位是签名），trampoline 是裸 br，必须存去签名地址 */
+    *slot = (uint64_t)(uintptr_t)ptrauth_strip((void *)&vfl_vgpu3d_dispatch, ptrauth_key_asia);
     vlog("3D dispatcher bound");
 }
 
