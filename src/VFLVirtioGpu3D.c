@@ -167,9 +167,8 @@ static int vfl_check_vptr(uintptr_t addr, void *ctxp) {
              (unsigned long long)*(uint64_t *)(obj + 72),
              (unsigned long long)*(uint64_t *)(obj + 80));
     }
+    /* 指纹只认构造函数写下的 1.0f（[56]）；其余字段初始化后可能被改。 */
     if (*(uint32_t *)(obj + 56) != 0x3F800000u) return 0;
-    if (*(uint64_t *)(obj + 64) != 0 || *(uint64_t *)(obj + 72) != 0 ||
-        *(uint64_t *)(obj + 80) != 0) return 0;
     uintptr_t modifier = addr | ((uintptr_t)VFL_VGPU_VPTR_DIVERSITY << 48);
     uint64_t signed_ours = (uint64_t)(uintptr_t)ptrauth_sign_unauthenticated(
         (void *)g_vtable, ptrauth_key_asda, modifier);
