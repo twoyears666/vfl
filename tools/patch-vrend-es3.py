@@ -9,6 +9,7 @@ abort（实测崩在 gl::LogMessage::~LogMessage）。所以 GLES 下先按 ES3 
 import sys
 
 HELPER = r'''
+#include <stdio.h>
 /* VFL: ES3 允许的 (format, type) 组合白名单（用于探测前过滤，避免 ANGLE 报错崩溃） */
 static bool vfl_es3_combo_ok(GLenum fmt, GLenum type)
 {
@@ -55,7 +56,10 @@ static bool vfl_es3_combo_ok(GLenum fmt, GLenum type)
 
 ANCHOR = 'static void vrend_add_formats(struct vrend_format_table *table, int num_entries)'
 GUARD_ANCHOR = '    if (vrend_get_format_table_entry(table[i].format)->format)\n       continue;\n'
-GUARD = GUARD_ANCHOR + '    if (!is_desktop_gl && !vfl_es3_combo_ok(table[i].glformat, table[i].gltype))\n       continue;\n'
+GUARD = GUARD_ANCHOR + '''    fprintf(stderr, "[vrend probe] fmt=0x%x type=0x%x internal=0x%x\\n",
+            (unsigned)table[i].glformat, (unsigned)table[i].gltype,
+            (unsigned)table[i].internalformat);
+''' + '    if (!is_desktop_gl && !vfl_es3_combo_ok(table[i].glformat, table[i].gltype))\n       continue;\n'
 
 
 def main():
