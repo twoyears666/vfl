@@ -147,24 +147,26 @@ static int vfl_check_device(uintptr_t ref, void *ctxp) {
 
 struct vfl_vptr_ctx { uintptr_t vt; int replaced; };
 
-/* 用内联汇编做 autda：ptrauth_auth_data 内建在验签失败时会 brk（SIGBUS），
- * 扫描时大量候选值不是合法签名指针，不能让它 trap。 */
-static inline uint64_t vfl_autda(uint64_t value, uint64_t modifier) {
-    __asm__ volatile("autda %0, %1" : "+r"(value) : "r"(modifier));
-    return value;
-}
-
-/* 找到带有效 ptrauth 签名的 renderer vptr 就地把 vptr 换成我们的 vtable。 */
+/* 找到带有效 ptrauth 签名的 renderer vptr 就地把 vptr 换成我们的 vtable。
+ * 不跑 autda（这台 CPU 上验签失败会 SIGBUS）：用构造函数写下的字段指纹确认
+ * 对象确实是 SoftwareVirtioGpuRenderer（[56] = 1.0f，[64..88) 全 0）。 */
 static int vfl_check_vptr(uintptr_t addr, void *ctxp) {
     struct vfl_vptr_ctx *ctx = (struct vfl_vptr_ctx *)ctxp;
-    uint64_t stored = *(volatile uint64_t *)addr;
+    uint8_t obj[96];
+    vm_size_t out = 0;
+    if (vm_read_overwrite(mach_task_self(), (vm_address_t)addr, sizeof(obj),
+                          (vm_address_t)obj, &out) != KERN_SUCCESS || out != sizeof(obj)) return 0;
+    uint64_t vptr = *(uint64_t *)obj;
+    if ((vptr & 0x0000FFFFFFFFFFFFULL) != (uint64_t)ctx->vt) return 0;
+    if (*(uint32_t *)(obj + 56) != 0x3F800000u) return 0;
+    if (*(uint64_t *)(obj + 64) != 0 || *(uint64_t *)(obj + 72) != 0 ||
+        *(uint64_t *)(obj + 80) != 0) return 0;
     uintptr_t modifier = addr | ((uintptr_t)VFL_VGPU_VPTR_DIVERSITY << 48);
-    uint64_t authed = vfl_autda(stored, (uint64_t)modifier);
-    if (authed != (uint64_t)ctx->vt) return 0;   /* 签名不对：不是真的 renderer 对象 */
     uint64_t signed_ours = (uint64_t)(uintptr_t)ptrauth_sign_unauthenticated(
         (void *)g_vtable, ptrauth_key_asda, modifier);
     *(volatile uint64_t *)addr = signed_ours;
-    vlog("REPLACED renderer vptr @ %p -> %p", (void *)addr, (void *)g_vtable);
+    vlog("REPLACED renderer vptr @ %p (orig=%llx sig=%llx)", (void *)addr,
+         (unsigned long long)vptr, (unsigned long long)signed_ours);
     ctx->replaced = 1;
     return 1;
 }
