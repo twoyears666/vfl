@@ -139,6 +139,8 @@ def patch_virgl_feature(src):
     {
         const char *libs[] = {
             "/var/jb/var/mobile/Media/VFL/gpu/epoxy/libepoxy.0.dylib",
+            "/var/jb/var/mobile/Media/VFL/gpu/angle/libEGL.dylib",
+            "/var/jb/var/mobile/Media/VFL/gpu/angle/libGLESv2.dylib",
             "/var/jb/var/mobile/Media/VFL/gpu/virgl/libvirglrenderer.1.dylib",
         };
         for (unsigned i = 0; i < sizeof(libs)/sizeof(libs[0]); i++) {

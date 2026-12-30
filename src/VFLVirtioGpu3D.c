@@ -340,6 +340,11 @@ static void vfl_vgr_resolve(void) {
     p_vgr_res_unref = (vgr_res_unref_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_resource_unref");
 }
 
+static void vfl_vgr_log(int level, const char *msg, void *ud) {
+    (void)ud;
+    vlog("virgl[%d] %s", level, msg ? msg : "(null)");
+}
+
 static void vfl_write_fence(void *cookie, uint32_t fence) { (void)cookie; (void)fence; }
 static int vfl_get_drm_fd(void *cookie) { (void)cookie; return -1; }
 
@@ -362,6 +367,10 @@ static uint64_t vfl_vgr_slot10(void) {
         vlog("virgl bridge: init=%p get_cap=%p fill=%p ctx=%p submit=%p res=%p",
              (void *)p_vgr_init, (void *)p_vgr_get_cap, (void *)p_vgr_fill_caps,
              (void *)p_vgr_ctx_create, (void *)p_vgr_submit, (void *)p_vgr_res_create);
+        {
+            void (*setlog)(void *, void *) = (void (*)(void *, void *))dlsym(RTLD_DEFAULT, "virgl_set_log_callback");
+            if (setlog) setlog((void *)vfl_vgr_log, NULL);
+        }
         if (p_vgr_init) {
             struct vfl_vgr_callbacks cb;
             memset(&cb, 0, sizeof(cb));
