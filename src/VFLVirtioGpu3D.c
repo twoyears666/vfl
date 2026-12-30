@@ -494,7 +494,8 @@ static uint64_t vfl_vgr_slot10(void) {
             if (setlog) setlog((void *)vfl_vgr_log, NULL);
         }
         if (p_vgr_init) {
-            struct vfl_vgr_callbacks cb;
+            /* 必须 static：virglrenderer 只存指针，slot10 返回后栈上的 cb 就失效了。 */
+            static struct vfl_vgr_callbacks cb;
             memset(&cb, 0, sizeof(cb));
             cb.version = 4;
             cb.write_fence = vfl_write_fence;
