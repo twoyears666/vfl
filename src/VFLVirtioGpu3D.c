@@ -71,8 +71,11 @@ typedef int (*vfl_match_fn)(uintptr_t addr, void *ctx);
 /* 在可读、不大的内存区里枚举所有低 48 位等于 needle 的 8 字节值；
  * fn 返回非 0 时停止并返回 1。 */
 static int vfl_scan_each(uint64_t needle, vfl_match_fn fn, void *ctx) {
+    static int pass_count = 0;
+    int this_pass = __sync_add_and_fetch(&pass_count, 1);
     vm_address_t address = 0;
     vm_size_t size = 0;
+    uint64_t scanned_bytes = 0;
     natural_t depth = 0;
     vm_region_submap_info_data_64_t info;
     mach_msg_type_number_t count = VM_REGION_SUBMAP_INFO_COUNT_64;
@@ -107,6 +110,7 @@ static int vfl_scan_each(uint64_t needle, vfl_match_fn fn, void *ctx) {
                 p += chunk;   /* 这一块读不了，跳过，别丢掉整个区域 */
                 continue;
             }
+            scanned_bytes += out;
             for (vm_size_t i = 0; i + 8 <= out; i += 8) {
                 uint64_t v = *(uint64_t *)(buf + i);
                 if ((v & 0x0000FFFFFFFFFFFFULL) == needle) {
@@ -121,6 +125,9 @@ static int vfl_scan_each(uint64_t needle, vfl_match_fn fn, void *ctx) {
         address += size;
         depth = 0;
     }
+    if (this_pass <= 2) vlog("scan pass %d needle=%llx scanned=%llu bytes",
+                             this_pass, (unsigned long long)needle,
+                             (unsigned long long)scanned_bytes);
     free(buf);
     return 0;
 }
