@@ -364,6 +364,9 @@ static void *g_vfl_egl_dpy;
 static void *g_vfl_egl_cfg;
 static void *g_vfl_egl_surf;
 static int g_vfl_egl_inited;
+struct vfl_surf_entry { pthread_t thread; void *surf; };
+static struct vfl_surf_entry g_vfl_surfs[32];
+static int g_vfl_surf_count;
 
 static void *vfl_egl_get_display(void *cookie) {
     (void)cookie;
@@ -445,25 +448,40 @@ static int vfl_egl_make_current(void *cookie, int scanout_idx, void *ctx) {
     (void)cookie; (void)scanout_idx;
     void *dpy = g_vfl_egl_dpy;
     if (!dpy) return -1;
-    if (!g_vfl_egl_surf && g_vfl_egl_cfg) {
-        void *(*createPbuffer)(void *, void *, const int *) = vfl_angle_sym("EGL_CreatePbufferSurface");
-        if (!createPbuffer) createPbuffer = vfl_angle_sym("eglCreatePbufferSurface");
-        if (createPbuffer) {
-            const int attribs[] = { 0x3057, 16, 0x3056, 16, 0x3038 };
-            g_vfl_egl_surf = createPbuffer(dpy, g_vfl_egl_cfg, attribs);
+    /* 每个线程一个 pbuffer surface：ANGLE 不允许同一个 surface 在两个线程 current
+     * （否则 eglMakeCurrent 报 EGL_BAD_ACCESS）。 */
+    void *surf = NULL;
+    {
+        pthread_t me = pthread_self();
+        for (int i = 0; i < g_vfl_surf_count; i++) {
+            if (pthread_equal(g_vfl_surfs[i].thread, me)) { surf = g_vfl_surfs[i].surf; break; }
+        }
+        if (!surf && g_vfl_egl_cfg && g_vfl_surf_count < 32) {
+            void *(*createPbuffer)(void *, void *, const int *) = vfl_angle_sym("EGL_CreatePbufferSurface");
+            if (!createPbuffer) createPbuffer = vfl_angle_sym("eglCreatePbufferSurface");
+            if (createPbuffer) {
+                const int attribs[] = { 0x3057, 16, 0x3056, 16, 0x3038 };
+                surf = createPbuffer(dpy, g_vfl_egl_cfg, attribs);
+                if (surf) {
+                    g_vfl_surfs[g_vfl_surf_count].thread = me;
+                    g_vfl_surfs[g_vfl_surf_count].surf = surf;
+                    g_vfl_surf_count++;
+                }
+            }
         }
     }
+    if (!surf) return -1;
     unsigned int (*makeCurrent)(void *, void *, void *, void *) = vfl_angle_sym("EGL_MakeCurrent");
     if (!makeCurrent) makeCurrent = vfl_angle_sym("eglMakeCurrent");
     if (!makeCurrent) return -1;
-    if (!makeCurrent(dpy, g_vfl_egl_surf, g_vfl_egl_surf, ctx)) {
+    if (!makeCurrent(dpy, surf, surf, ctx)) {
         int (*getError)(void) = vfl_angle_sym("EGL_GetError");
         if (!getError) getError = vfl_angle_sym("eglGetError");
-        vlog("EGL: eglMakeCurrent 失败 (dpy=%p surf=%p ctx=%p) err=0x%x", dpy, g_vfl_egl_surf,
+        vlog("EGL: eglMakeCurrent 失败 (dpy=%p surf=%p ctx=%p) err=0x%x", dpy, surf,
              ctx, getError ? getError() : 0);
         return -1;
     }
-    vlog("EGL: makeCurrent ok (surf=%p ctx=%p)", g_vfl_egl_surf, ctx);
+    vlog("EGL: makeCurrent ok (surf=%p ctx=%p)", surf, ctx);
     return 0;
 }
 
