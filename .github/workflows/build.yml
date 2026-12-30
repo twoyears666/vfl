@@ -98,6 +98,14 @@ jobs:
           test -f vendor/app/VZHostCompat.dylib
           test -f vendor/app/VirtualMachine.xpc/Contents/MacOS/com.apple.Virtualization.VirtualMachine
 
+      - name: 补丁 VMM supportsVirgl（让 VZ 协商 VIRTIO_GPU_F_VIRGL）
+        run: |
+          VMM=vendor/app/VirtualMachine.xpc/Contents/MacOS/com.apple.Virtualization.VirtualMachine
+          tools/ldid -e "$VMM" > /tmp/vmm.ents
+          python3 tools/patch-vmm-virgl.py "$VMM"
+          tools/ldid -S/tmp/vmm.ents "$VMM"
+          python3 -c "d=open('$VMM','rb').read(); assert d[0xc6934:0xc693c].hex()=='20008052c0035fd6'"
+
       - name: 重编译 VMM hook（host 层修 4K guest Oops）
         run: |
           ./tools/build-vmm-compat.sh
