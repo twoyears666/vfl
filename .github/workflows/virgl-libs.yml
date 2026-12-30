@@ -1,0 +1,34 @@
+name: virgl-libs
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          /usr/bin/python3 -m venv "$HOME/vg-venv"
+          "$HOME/vg-venv/bin/pip" install --quiet meson ninja
+          echo "$HOME/vg-venv/bin" >> "$GITHUB_PATH"
+          command -v pkg-config || brew install pkg-config
+
+      - name: Fetch ldid (for signing)
+        run: |
+          curl -sSL -o "$PWD/tools/ldid" \
+            https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_x86_64
+          chmod +x "$PWD/tools/ldid"
+
+      - name: Build epoxy + virglrenderer (arm64e)
+        run: ./tools/build-virgl-libs.sh
+
+      - name: Upload dylibs
+        uses: actions/upload-artifact@v4
+        with:
+          name: virgl-libs
+          path: |
+            layout/var/mobile/Media/VFL/gpu/virgl/*.dylib
+            layout/var/mobile/Media/VFL/gpu/epoxy/*.dylib

@@ -1,0 +1,92 @@
+#!/bin/bash
+# 只编译 epoxy + virglrenderer（iOS arm64e），产物放 layout/var/mobile/Media/VFL/gpu/。
+# 用于更新 libvirglrenderer（例如修 HAVE_EPOXY_EGL_H 缺失导致的
+# "EGL is not supported on this platform"）。完整构建见 tools/build-gpu-libs.sh。
+set -euo pipefail
+die() { echo "ERROR: $*" >&2; exit 1; }
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+BUILD="$ROOT/.gpu-build"
+OUT="$ROOT/layout/var/mobile/Media/VFL/gpu"
+mkdir -p "$BUILD" "$OUT"
+
+echo "==> [3/4] 编译 epoxy (arm64e)"
+cd "$BUILD"
+if [ ! -d epoxy ]; then
+  git clone https://github.com/utmapp/libepoxy.git epoxy
+fi
+cd epoxy
+git checkout bf98587477fe68d07b93319ece7b40a7d0e2eabe 2>/dev/null || true
+# 缓存里可能有旧 meson 版本生成的 build 目录，重建避免版本不兼容
+rm -rf build-ios
+SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+cat > "$BUILD/meson-arm64e.cross" <<CROSS
+[binaries]
+c = ['xcrun', '--sdk', 'iphoneos', 'clang']
+cpp = ['xcrun', '--sdk', 'iphoneos', 'clang++']
+ar = ['xcrun', '--sdk', 'iphoneos', 'ar']
+strip = ['xcrun', '--sdk', 'iphoneos', 'strip']
+objc = ['xcrun', '--sdk', 'iphoneos', 'clang']
+objcpp = ['xcrun', '--sdk', 'iphoneos', 'clang++']
+pkgconfig = 'pkg-config'
+
+[properties]
+needs_exe_wrapper = true
+
+[host_machine]
+system = 'ios'
+cpu_family = 'aarch64'
+cpu = 'arm64e'
+endian = 'little'
+
+[built-in options]
+c_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0', '-I$BUILD/angle/include']
+c_link_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0']
+objc_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0', '-I$BUILD/angle/include']
+objc_link_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0']
+objcpp_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0', '-I$BUILD/angle/include']
+objcpp_link_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0']
+CROSS
+meson setup build-ios --cross-file "$BUILD/meson-arm64e.cross" --prefix "$BUILD/out-epoxy" -Dtests=false -Dglx=no -Degl=yes
+meson compile -C build-ios
+meson install -C build-ios
+mkdir -p "$OUT/epoxy"
+cp "$BUILD/out-epoxy/lib/"libepoxy*.dylib "$OUT/epoxy/" 2>/dev/null || cp "$BUILD/out-epoxy/lib/"libepoxy*.a "$OUT/epoxy/" 2>/dev/null || true
+ls -la "$OUT/epoxy/" | head
+
+echo "==> [4/4] 编译 virglrenderer (arm64e)"
+cd "$BUILD"
+if [ ! -d virglrenderer ]; then
+  git clone https://github.com/utmapp/virglrenderer.git virglrenderer
+fi
+cd virglrenderer
+git checkout dd0652b13e589c4c124ea79123a3adcd85173f4f 2>/dev/null || true
+rm -rf build-ios
+export PKG_CONFIG_PATH="$BUILD/out-epoxy/lib/pkgconfig"
+# virglrenderer 用 host_machine.system() == 'darwin' 判断 Apple 平台；
+# iOS 要像 UTM 那样用 system='darwin' + subsystem='ios'（否则 objc 语言不开，
+# vrend_metal.m 编译报 "No host machine compiler"）。
+sed 's/^system = .ios./system = '"'"'darwin'"'"'\nkernel = '"'"'xnu'"'"'\nsubsystem = '"'"'ios'"'"'/' \
+  "$BUILD/meson-arm64e.cross" > "$BUILD/meson-virgl.cross"
+meson setup build-ios --cross-file "$BUILD/meson-virgl.cross" --prefix "$BUILD/out-virgl" \
+  -Dtests=false -Dcheck-gl-errors=false -Dvenus=false -Dneptune=false \
+  -Drender-server-mode=thread -Dplatforms=egl
+meson compile -C build-ios
+meson install -C build-ios
+mkdir -p "$OUT/virgl"
+cp "$BUILD/out-virgl/lib/"libvirglrenderer*.dylib "$OUT/virgl/" 2>/dev/null || \
+  cp "$BUILD/out-virgl/lib/"libvirglrenderer*.a "$OUT/virgl/" 2>/dev/null || true
+# 修依赖路径：CI 绝对路径 → 设备相对路径（@loader_path），否则 dlopen 找不到 epoxy。
+for dylib in "$OUT/virgl/"libvirglrenderer*.dylib; do
+  [ -f "$dylib" ] || continue
+  install_name_tool -id "@loader_path/$(basename "$dylib")" "$dylib" 2>/dev/null || true
+  # meson 编出来的依赖是 @rpath/libepoxy.0.dylib，改成设备绝对路径
+  install_name_tool -change "@rpath/libepoxy.0.dylib" \
+    "/var/jb/var/mobile/Media/VFL/gpu/epoxy/libepoxy.0.dylib" "$dylib" 2>/dev/null || true
+  install_name_tool -change "$BUILD/out-epoxy/lib/libepoxy.0.dylib" \
+    "/var/jb/var/mobile/Media/VFL/gpu/epoxy/libepoxy.0.dylib" "$dylib" 2>/dev/null || true
+  "$ROOT/tools/ldid" -S "$dylib" 2>/dev/null || true
+done
+ls -la "$OUT/virgl/" | head
+
+echo "==> 完成"
