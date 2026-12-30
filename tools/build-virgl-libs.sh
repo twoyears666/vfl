@@ -74,6 +74,7 @@ if [ ! -d virglrenderer ]; then
 fi
 cd virglrenderer
 git checkout dd0652b13e589c4c124ea79123a3adcd85173f4f 2>/dev/null || true
+python3 "$ROOT/tools/patch-vrend-es3.py" src/vrend/vrend_formats.c
 rm -rf build-ios
 export PKG_CONFIG_PATH="$BUILD/out-epoxy/lib/pkgconfig"
 # virglrenderer 用 host_machine.system() == 'darwin' 判断 Apple 平台；
