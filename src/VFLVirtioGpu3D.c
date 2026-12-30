@@ -326,6 +326,25 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
          (unsigned long long)off, (unsigned long long)a0, (unsigned long long)a1,
          (unsigned long long)a2, (unsigned long long)a3, (unsigned long long)a4,
          (unsigned long long)a5);
+    /* dump 可能是指针的参数，看清结构体布局 */
+    {
+        uint64_t ptrs[3] = { a1, a2, a3 };
+        for (int pi = 0; pi < 3; pi++) {
+            uint64_t pv = ptrs[pi];
+            if (pv < 0x100000000ULL || pv > 0x800000000000ULL || (pv & 7)) continue;
+            uint64_t mem[8] = {0};
+            vm_size_t out = 0;
+            if (vm_read_overwrite(mach_task_self(), (vm_address_t)pv, sizeof(mem),
+                                  (vm_address_t)mem, &out) == KERN_SUCCESS && out == sizeof(mem)) {
+                vlog("   arg%d@%llx: %016llx %016llx %016llx %016llx %016llx %016llx %016llx %016llx",
+                     pi + 1, (unsigned long long)pv,
+                     (unsigned long long)mem[0], (unsigned long long)mem[1],
+                     (unsigned long long)mem[2], (unsigned long long)mem[3],
+                     (unsigned long long)mem[4], (unsigned long long)mem[5],
+                     (unsigned long long)mem[6], (unsigned long long)mem[7]);
+            }
+        }
+    }
     return 0;
 }
 
