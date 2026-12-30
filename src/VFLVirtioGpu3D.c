@@ -187,6 +187,13 @@ static int vfl_check_vptr(uintptr_t addr, void *ctxp) {
              (unsigned long long)*(uint64_t *)(obj + 64),
              (unsigned long long)*(uint64_t *)(obj + 72),
              (unsigned long long)*(uint64_t *)(obj + 80));
+        if (logged == 1) {
+            for (int row = 0; row < 8; row++) {
+                vlog("  +%02x: %016llx %016llx", row * 16,
+                     (unsigned long long)*(uint64_t *)(obj + row * 16),
+                     (unsigned long long)*(uint64_t *)(obj + row * 16 + 8));
+            }
+        }
     }
     /* 构造函数写了 [8] = device + 0x1BC0；反推 device，核对它的 vptr。 */
     uint64_t q8 = *(uint64_t *)(obj + 8);
