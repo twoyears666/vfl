@@ -147,13 +147,20 @@ static int vfl_check_device(uintptr_t ref, void *ctxp) {
 
 struct vfl_vptr_ctx { uintptr_t vt; int replaced; };
 
+/* 用内联汇编做 autda：ptrauth_auth_data 内建在验签失败时会 brk（SIGBUS），
+ * 扫描时大量候选值不是合法签名指针，不能让它 trap。 */
+static inline uint64_t vfl_autda(uint64_t value, uint64_t modifier) {
+    __asm__ volatile("autda %0, %1" : "+r"(value) : "r"(modifier));
+    return value;
+}
+
 /* 找到带有效 ptrauth 签名的 renderer vptr 就地把 vptr 换成我们的 vtable。 */
 static int vfl_check_vptr(uintptr_t addr, void *ctxp) {
     struct vfl_vptr_ctx *ctx = (struct vfl_vptr_ctx *)ctxp;
     uint64_t stored = *(volatile uint64_t *)addr;
     uintptr_t modifier = addr | ((uintptr_t)VFL_VGPU_VPTR_DIVERSITY << 48);
-    void *authed = ptrauth_auth_data((void *)(uintptr_t)stored, ptrauth_key_asda, modifier);
-    if ((uintptr_t)authed != ctx->vt) return 0;   /* 签名不对：不是真的 renderer 对象 */
+    uint64_t authed = vfl_autda(stored, (uint64_t)modifier);
+    if (authed != (uint64_t)ctx->vt) return 0;   /* 签名不对：不是真的 renderer 对象 */
     uint64_t signed_ours = (uint64_t)(uintptr_t)ptrauth_sign_unauthenticated(
         (void *)g_vtable, ptrauth_key_asda, modifier);
     *(volatile uint64_t *)addr = signed_ours;
