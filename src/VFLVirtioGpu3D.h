@@ -5,5 +5,6 @@
 #define VFLVirtioGpu3D_h
 
 void VFLVirtioGpu3DStart(void);
+void VFLVirtioGpu3DBind(void);
 
 #endif

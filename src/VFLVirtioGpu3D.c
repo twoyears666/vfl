@@ -291,6 +291,39 @@ static void *vfl_vgpu3d_thread(void *arg) {
     return NULL;
 }
 
+
+/* ---- 3D 渲染器 vtable 分发（由 VMM 里的 trampoline 跳进来） ----
+ * 调用点的返回地址（VMM 相对基址的偏移）用于区分是哪个 slot：
+ *   10: 0x160c28  11: 0x163f78  12: 0x163c7c
+ *   13: 0x163bd4  14: 0x164004  15: 0x163d6c
+ */
+__attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3,
+                                    uint64_t a4, uint64_t a5) {
+    uintptr_t base = (uintptr_t)_dyld_get_image_header(0);
+    uintptr_t off = (uintptr_t)__builtin_return_address(0) - base;
+    int slot = -1;
+    switch (off) {
+        case 0x160c28: slot = 10; break;
+        case 0x163f78: slot = 11; break;
+        case 0x163c7c: slot = 12; break;
+        case 0x163bd4: slot = 13; break;
+        case 0x164004: slot = 14; break;
+        case 0x163d6c: slot = 15; break;
+    }
+    vlog("3D slot=%d off=%llx args=%llx %llx %llx %llx %llx %llx", slot,
+         (unsigned long long)off, (unsigned long long)a0, (unsigned long long)a1,
+         (unsigned long long)a2, (unsigned long long)a3, (unsigned long long)a4,
+         (unsigned long long)a5);
+    return 0;
+}
+
+void VFLVirtioGpu3DBind(void) {
+    uintptr_t base = (uintptr_t)_dyld_get_image_header(0);
+    volatile uint64_t *slot = (volatile uint64_t *)(base + 0x1C6000);
+    *slot = (uint64_t)(uintptr_t)&vfl_vgpu3d_dispatch;
+    vlog("3D dispatcher bound: fn=%p slot=%p", (void *)&vfl_vgpu3d_dispatch, (void *)slot);
+}
+
 void VFLVirtioGpu3DStart(void) {
     pthread_t tid;
     if (pthread_create(&tid, NULL, vfl_vgpu3d_thread, NULL) == 0) {

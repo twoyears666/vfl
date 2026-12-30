@@ -95,6 +95,8 @@ def patch_virgl_3d(src):
     new = """    VFLRenderServerStart();
     {
         extern void VFLVirtioGpu3DStart(void);
+        extern void VFLVirtioGpu3DBind(void);
+        VFLVirtioGpu3DBind();
         VFLVirtioGpu3DStart();
     }"""
     if old not in src:
