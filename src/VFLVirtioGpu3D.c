@@ -292,6 +292,18 @@ static void *vfl_vgpu3d_thread(void *arg) {
 }
 
 
+/* 找 VMM 主映像（不要盲信 image 0：早期构造函数里它不一定是主程序）。 */
+static uintptr_t vfl_vmm_base(void) {
+    uint32_t count = _dyld_image_count();
+    for (uint32_t i = 0; i < count; i++) {
+        const char *name = _dyld_get_image_name(i);
+        if (name != NULL && strstr(name, "VirtualMachine") != NULL) {
+            return (uintptr_t)_dyld_get_image_header(i);
+        }
+    }
+    return (uintptr_t)_dyld_get_image_header(0);
+}
+
 /* ---- 3D 渲染器 vtable 分发（由 VMM 里的 trampoline 跳进来） ----
  * 调用点的返回地址（VMM 相对基址的偏移）用于区分是哪个 slot：
  *   10: 0x160c28  11: 0x163f78  12: 0x163c7c
@@ -299,7 +311,7 @@ static void *vfl_vgpu3d_thread(void *arg) {
  */
 __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3,
                                     uint64_t a4, uint64_t a5) {
-    uintptr_t base = (uintptr_t)_dyld_get_image_header(0);
+    uintptr_t base = vfl_vmm_base();
     uintptr_t off = (uintptr_t)__builtin_return_address(0) - base;
     int slot = -1;
     switch (off) {
@@ -318,10 +330,12 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
 }
 
 void VFLVirtioGpu3DBind(void) {
-    uintptr_t base = (uintptr_t)_dyld_get_image_header(0);
+    uintptr_t base = vfl_vmm_base();
     volatile uint64_t *slot = (volatile uint64_t *)(base + 0x1C6000);
+    vlog("3D bind: base=%p slot=%p fn=%p", (void *)base, (void *)slot,
+         (void *)&vfl_vgpu3d_dispatch);
     *slot = (uint64_t)(uintptr_t)&vfl_vgpu3d_dispatch;
-    vlog("3D dispatcher bound: fn=%p slot=%p", (void *)&vfl_vgpu3d_dispatch, (void *)slot);
+    vlog("3D dispatcher bound");
 }
 
 void VFLVirtioGpu3DStart(void) {
