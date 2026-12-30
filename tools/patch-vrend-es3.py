@@ -16,7 +16,6 @@ static bool vfl_es3_combo_ok(GLenum fmt, GLenum type)
    switch (type) {
    case GL_UNSIGNED_BYTE:
       return fmt == GL_RED || fmt == GL_RG || fmt == GL_RGB || fmt == GL_RGBA ||
-             fmt == GL_LUMINANCE || fmt == GL_LUMINANCE_ALPHA || fmt == GL_ALPHA ||
              fmt == GL_RED_INTEGER || fmt == GL_RG_INTEGER || fmt == GL_RGB_INTEGER ||
              fmt == GL_RGBA_INTEGER;
    case GL_BYTE: case GL_SHORT: case GL_INT:
@@ -24,7 +23,7 @@ static bool vfl_es3_combo_ok(GLenum fmt, GLenum type)
              fmt == GL_RGBA_INTEGER;
    case GL_UNSIGNED_SHORT:
       return fmt == GL_DEPTH_COMPONENT || fmt == GL_RED || fmt == GL_RG || fmt == GL_RGB ||
-             fmt == GL_RGBA || fmt == GL_LUMINANCE || fmt == GL_LUMINANCE_ALPHA || fmt == GL_ALPHA ||
+             fmt == GL_RGBA ||
              fmt == GL_RED_INTEGER || fmt == GL_RG_INTEGER || fmt == GL_RGB_INTEGER ||
              fmt == GL_RGBA_INTEGER;
    case GL_UNSIGNED_INT:
