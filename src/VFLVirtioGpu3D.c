@@ -557,7 +557,7 @@ static void vfl_ensure_gl_current(void) {
 
 static uintptr_t g_vfl_dispatch_sp;
 static uint64_t g_vfl_entry_regs[9];
-static uintptr_t g_vfl_entry_x19;
+static uintptr_t g_vfl_entry_x23;
 
 /* VZ 的 slot 12 用 x8 传入 VMM 栈帧基址（sp），函数通过它填写 >=1536 字节的
  * 大结果结构体（相对 sp 的偏移）：
@@ -724,7 +724,9 @@ static uint64_t vfl_call_vz_slot(int slot_idx, uint32_t div_high16) {
 static uint64_t vfl_vgr_slot9(void) {
     uint8_t *sp = (uint8_t *)g_vfl_dispatch_sp;
     int res = *(uint32_t *)(sp + 1544);
-    uintptr_t dev = *(uint64_t *)(g_vfl_dispatch_sp + 56);
+    uintptr_t dev = g_vfl_entry_x23;
+    vlog("   x23=%p [x23+7136]=%p renderer=%p", (void *)dev,
+         dev ? (void *)*(uint64_t *)(dev + 7136) : NULL, (void *)g_vfl_entry_regs[0]);
     int cnt = dev ? *(uint32_t *)(dev + 7144) : 0;
     struct iovec *iov = dev ? (struct iovec *)(dev + 7160) : NULL;
     vlog("attach_backing res=%d cnt=%d iov=%p dev=%p", res, cnt, iov, (void *)dev);
@@ -765,7 +767,7 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
                                     uint64_t a4, uint64_t a5) {
     g_vfl_dispatch_sp = (uintptr_t)__builtin_frame_address(0) + 16;
     vfl_save_regs(g_vfl_entry_regs);
-    __asm__ volatile("mov %0, x19" : "=r"(g_vfl_entry_x19));
+    __asm__ volatile("mov %0, x23" : "=r"(g_vfl_entry_x23));
     uint64_t a8;
     __asm__ volatile("mov %0, x8" : "=r"(a8));
     uintptr_t base = vfl_vmm_base();
