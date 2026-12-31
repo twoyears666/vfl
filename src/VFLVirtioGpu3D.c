@@ -604,11 +604,26 @@ static uint64_t vfl_vgr_slot16(uint32_t ctx, uint32_t res) {
 }
 
 
-static uint64_t vfl_vgr_slot_xfer(int slot, void *arg) {
-    char h[320]; int p = 0;
-    const uint32_t *w = (const uint32_t *)arg;
-    for (int i = 0; i < 24; i++) p += snprintf(h + p, sizeof(h) - p, " %u", w[i]);
-    vlog("xfer slot=%d arg=%p:%s", slot, arg, h);
+static uint64_t vfl_vgr_slot_xfer(int slot, void *arg, void *a3, void *a4) {
+    static int printed;
+    if (printed < 8) {
+        printed++;
+        char h[320]; int p = 0;
+        const uint32_t *w = (const uint32_t *)arg;
+        for (int i = 0; i < 24; i++) p += snprintf(h + p, sizeof(h) - p, " %u", w[i]);
+        vlog("xfer slot=%d arg=%p:%s", slot, arg, h);
+        for (int k = 0; k < 2; k++) {
+            void *ptr = k == 0 ? a3 : a4;
+            if (!ptr || (uintptr_t)ptr < 0x100000000ULL) continue;
+            uint32_t mem[12] = {0}; vm_size_t out = 0;
+            if (vm_read_overwrite(mach_task_self(), (vm_address_t)ptr, sizeof(mem),
+                                  (vm_address_t)mem, &out) == KERN_SUCCESS && out == sizeof(mem)) {
+                char hh[160]; int q = 0;
+                for (int i = 0; i < 12; i++) q += snprintf(hh + q, sizeof(hh) - q, " %08x", mem[i]);
+                vlog("   xfer a%d=%p:%s", k + 3, ptr, hh);
+            }
+        }
+    }
     return 0;
 }
 
@@ -769,8 +784,8 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 15: return vfl_vgr_slot15((uint32_t)a1, (uint32_t)a2);
         case 16: return vfl_vgr_slot16((uint32_t)a1, (uint32_t)a2);
         case 17: return vfl_vgr_slot17((uint32_t)a1, (void *)(uintptr_t)a2);
-        case 19: return vfl_vgr_slot_xfer(19, (void *)(uintptr_t)a1);
-        case 20: return vfl_vgr_slot_xfer(20, (void *)(uintptr_t)a1);
+        case 19: return vfl_vgr_slot_xfer(19, (void *)(uintptr_t)a1, (void *)(uintptr_t)a3, (void *)(uintptr_t)a4);
+        case 20: return vfl_vgr_slot_xfer(20, (void *)(uintptr_t)a1, (void *)(uintptr_t)a3, (void *)(uintptr_t)a4);
         default: return 0;
     }
 }
