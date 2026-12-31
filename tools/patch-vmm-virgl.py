@@ -44,11 +44,11 @@ def main():
         raise SystemExit(__doc__)
     path = sys.argv[1]
     data = bytearray(open(path, "rb").read())
-    if data[OFFSET:OFFSET + 8] != OLD:
+    if data[OFFSET:OFFSET + 8] != OLD and data[OFFSET:OFFSET + 8] != NEW:
         raise SystemExit("unexpected bytes at 0x%x: %s" % (OFFSET, data[OFFSET:OFFSET + 8].hex()))
     data[OFFSET:OFFSET + 8] = NEW
     brk = bytes.fromhex("200020d4")   # brk #0x1
-    if data[TRAMP_OFF:TRAMP_OFF + 12] != brk * 3:
+    if data[TRAMP_OFF:TRAMP_OFF + 12] != brk * 3 and data[TRAMP_OFF:TRAMP_OFF + 12] != TRAMP:
         raise SystemExit("trampoline 区域不是 brk 桩：%s" % data[TRAMP_OFF:TRAMP_OFF + 12].hex())
     data[TRAMP_OFF:TRAMP_OFF + 12] = TRAMP
     for slot in VTABLE_SLOTS:
@@ -59,8 +59,9 @@ def main():
     # 2D 的 slot 6/19/20 仍走 VZ 自带的软件 renderer）。
     for off, enc in BL_SITES:
         expect = "11093fd7"
-        if data[off:off + 4] != bytes.fromhex(expect):
-            raise SystemExit("call site 0x%x 字节不对: %s" % (off, data[off:off + 4].hex()))
+        cur = data[off:off + 4].hex()
+        if cur != expect and cur != enc.to_bytes(4, "little").hex():
+            raise SystemExit("call site 0x%x 字节不对: %s" % (off, cur))
         data[off:off + 4] = enc.to_bytes(4, "little")
     for off in FREE_NOP_SITES:
         data[off:off + 4] = bytes.fromhex("1f2003d5")   # nop
