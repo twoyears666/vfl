@@ -614,13 +614,25 @@ static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
     for (int i = 0; i < 8; i++) p += snprintf(h + p, sizeof(h) - p, " %llx", (unsigned long long)w[i]);
     vlog("submit ctx=%u cmd=%p off=%lld:%s", ctx, cmd,
          (long long)((uintptr_t)cmd - g_vfl_dispatch_sp), h);
-    for (int i = 1; i <= 6; i++) {
-        if (w[i] < 0x100000000ULL || w[i] > 0x800000000000ULL) continue;
-        uint32_t mem[8] = {0}; vm_size_t out = 0;
-        if (vm_read_overwrite(mach_task_self(), (vm_address_t)w[i], sizeof(mem),
-                              (vm_address_t)mem, &out) == KERN_SUCCESS && out == sizeof(mem)) {
-            vlog("   submit ptr[%d]=%p: %08x %08x %08x %08x %08x %08x %08x %08x",
-                 i, (void *)w[i], mem[0], mem[1], mem[2], mem[3], mem[4], mem[5], mem[6], mem[7]);
+    /* cmd[1..3] 是 16 字节描述符数组的 begin/end/cap；每个描述符 {u64 addr, u32 len, u32 pad} */
+    if (w[1] && w[2] > w[1]) {
+        int n = (int)((w[2] - w[1]) / 16);
+        if (n > 8) n = 8;
+        for (int i = 0; i < n; i++) {
+            uint64_t ent[2] = {0};
+            vm_size_t out = 0;
+            if (vm_read_overwrite(mach_task_self(), (vm_address_t)(w[1] + i * 16), 16,
+                                  (vm_address_t)ent, &out) != KERN_SUCCESS || out != 16) break;
+            uint64_t addr = ent[0]; uint32_t len = (uint32_t)ent[1];
+            vlog("   submit iov[%d]: addr=%p len=%u", i, (void *)addr, len);
+            if (addr >= 0x100000000ULL && addr < 0x800000000000ULL && len >= 8) {
+                uint32_t mem[8] = {0};
+                if (vm_read_overwrite(mach_task_self(), (vm_address_t)addr, sizeof(mem),
+                                      (vm_address_t)mem, &out) == KERN_SUCCESS && out == sizeof(mem)) {
+                    vlog("      data: %08x %08x %08x %08x %08x %08x %08x %08x",
+                         mem[0], mem[1], mem[2], mem[3], mem[4], mem[5], mem[6], mem[7]);
+                }
+            }
         }
     }
     return 0;
