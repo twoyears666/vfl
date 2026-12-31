@@ -736,6 +736,18 @@ static uint64_t vfl_vgr_slot9(void) {
         for (int i = 0; i < 12; i++) q += snprintf(hh + q, sizeof(hh) - q, " %llx", (unsigned long long)dp[i]);
         vlog("   dev+7144:%s", hh);
     }
+    {
+        uint64_t *p24 = (uint64_t *)(g_vfl_dispatch_sp + 24);
+        vlog("   sp+24: %llx %llx %llx %llx", (unsigned long long)p24[0],
+             (unsigned long long)p24[1], (unsigned long long)p24[2], (unsigned long long)p24[3]);
+        if (p24[0] > 0x100000000ULL && p24[0] < 0x800000000000ULL) {
+            uint64_t m[4] = {0}; vm_size_t o = 0;
+            if (vm_read_overwrite(mach_task_self(), (vm_address_t)p24[0], sizeof(m),
+                                  (vm_address_t)m, &o) == KERN_SUCCESS && o == sizeof(m))
+                vlog("   @sp+24[0]: %llx %llx %llx %llx", (unsigned long long)m[0],
+                     (unsigned long long)m[1], (unsigned long long)m[2], (unsigned long long)m[3]);
+        }
+    }
     uint64_t *arr = iov ? (uint64_t *)iov : NULL;
     if (arr) {
         char hh[320]; int q = 0;
