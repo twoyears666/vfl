@@ -602,9 +602,10 @@ static vfl_orig_slot6_fn vfl_orig_slot6(void) {
      * diversity 来自二进制里的 chained fixup 条目（slot 6 = 0xE20A）。 */
     uintptr_t addr = (uintptr_t)(raw & 0x0000FFFFFFFFFFFFULL);
     uintptr_t modifier = (uintptr_t)&vt[6] | ((uintptr_t)0xE20A << 48);
-    fn = (vfl_orig_slot6_fn)ptrauth_auth_function((void *)addr, ptrauth_key_asia, modifier);
-    vlog("orig slot6 = %p (raw=%llx mod=%p)", (void *)fn, (unsigned long long)raw, (void *)modifier);
-    return fn;
+    vlog("orig slot6: vt=%p raw=%llx addr=%p mod=%p", (void *)vt,
+         (unsigned long long)raw, (void *)addr, (void *)modifier);
+    /* 先只打日志、不认证（认证失败会 SIGBUS），下个版本再调 */
+    return NULL;
 }
 
 /* 我们通过 virglrenderer 创建的 3D 资源 */
