@@ -694,8 +694,28 @@ static void vfl_vz_pacibsp(uintptr_t vz_sp) {
                      :: "r"(vz_sp) : "x9", "memory");
 }
 
-static uint64_t vfl_vgr_slot96(void *self, const uint32_t *args, uintptr_t vz_sp) {
-    (void)self;
+/* 原函数序言被我们替换成 bl，因此 x0..x8 必须原样保留给原函数继续用 */
+static void vfl_save_regs(uint64_t r[9]) {
+    __asm__ volatile("stp x0, x1, [%0, #0]\n\t"
+                     "stp x2, x3, [%0, #16]\n\t"
+                     "stp x4, x5, [%0, #32]\n\t"
+                     "stp x6, x7, [%0, #48]\n\t"
+                     "str x8, [%0, #64]\n\t"
+                     :: "r"(r) : "memory");
+}
+static void vfl_restore_regs(const uint64_t r[9]) {
+    __asm__ volatile("ldp x0, x1, [%0, #0]\n\t"
+                     "ldp x2, x3, [%0, #16]\n\t"
+                     "ldp x4, x5, [%0, #32]\n\t"
+                     "ldp x6, x7, [%0, #48]\n\t"
+                     "ldr x8, [%0, #64]\n\t"
+                     :: "r"(r)
+                     : "x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "memory");
+}
+
+static uint64_t vfl_vgr_slot96(uintptr_t vz_sp) {
+    uint64_t r[9]; vfl_save_regs(r);
+    const uint32_t *args = (const uint32_t *)(uintptr_t)r[1];
     if (args && p_vgr_res_create) {
         uint32_t a[11]; memcpy(a, args, sizeof(a));
         vfl_ensure_gl_current();
@@ -703,15 +723,18 @@ static uint64_t vfl_vgr_slot96(void *self, const uint32_t *args, uintptr_t vz_sp
         vlog("dual res_create h=%u target=%u fmt=%u bind=%u %ux%u rc=%d",
              a[0], a[1], a[2], a[3], a[4], a[5], rc);
     }
+    vfl_restore_regs(r);
     vfl_vz_pacibsp(vz_sp);
     return 0;
 }
 
-static uint64_t vfl_vgr_slot97(int res, struct iovec *iov, int cnt, uintptr_t vz_sp) {
-    if (p_vgr_res_attach_iov && iov && cnt > 0) {
-        p_vgr_res_attach_iov(res, iov, cnt);
-        vlog("dual attach_iov res=%d cnt=%d", res, cnt);
+static uint64_t vfl_vgr_slot97(uintptr_t vz_sp) {
+    uint64_t r[9]; vfl_save_regs(r);
+    if (p_vgr_res_attach_iov && r[2] && (int)r[3] > 0) {
+        p_vgr_res_attach_iov((int)r[1], (struct iovec *)(uintptr_t)r[2], (int)r[3]);
+        vlog("dual attach_iov res=%d cnt=%d", (int)r[1], (int)r[3]);
     }
+    vfl_restore_regs(r);
     vfl_vz_pacibsp(vz_sp);
     return 0;
 }
@@ -792,8 +815,8 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 15: return vfl_vgr_slot15((uint32_t)a1, (uint32_t)a2);
         case 16: return vfl_vgr_slot16((uint32_t)a1, (uint32_t)a2);
         case 17: return vfl_vgr_slot17((uint32_t)a1, (void *)(uintptr_t)a2);
-        case 96: return vfl_vgr_slot96((void *)a0, (const uint32_t *)(uintptr_t)a1, g_vfl_dispatch_sp);
-        case 97: return vfl_vgr_slot97((int)a1, (struct iovec *)(uintptr_t)a2, (int)a3, g_vfl_dispatch_sp);
+        case 96: return vfl_vgr_slot96(g_vfl_dispatch_sp);
+        case 97: return vfl_vgr_slot97(g_vfl_dispatch_sp);
         case 19: return vfl_vgr_slot_xfer(19, (void *)(uintptr_t)a1, (void *)(uintptr_t)a3, (void *)(uintptr_t)a4);
         case 20: return vfl_vgr_slot_xfer(20, (void *)(uintptr_t)a1, (void *)(uintptr_t)a3, (void *)(uintptr_t)a4);
         default: return 0;
