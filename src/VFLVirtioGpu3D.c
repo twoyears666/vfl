@@ -722,66 +722,39 @@ static uint64_t vfl_call_vz_slot(int slot_idx, uint32_t div_high16) {
 
 /* 0x106 RESOURCE_ATTACH_BACKING：VZ 已把 guest 物理地址翻译成主机 iovec，
  * 直接挂给 virglrenderer（不再调用只认 2D 资源表的 VZ 软件 renderer）。 */
+/* vmmhook 把 guest RAM wire 在固定地址 0x280004000（size 2GB），
+ * guest 的 virtio_gpu_mem_entry.addr 是 guest 物理地址，线性映射到这里。 */
+#define VFL_GUEST_RAM_BASE 0x280004000ULL
+static size_t g_vfl_guest_ram_size = 0x80000000ULL;
+
 static uint64_t vfl_vgr_slot9(void) {
     uint8_t *sp = (uint8_t *)g_vfl_dispatch_sp;
     int res = *(uint32_t *)(sp + 1544);
     uintptr_t dev = g_vfl_entry_x23;
-    vlog("   x23=%p [x23+7136]=%p renderer=%p", (void *)dev,
-         dev ? (void *)*(uint64_t *)(dev + 7136) : NULL, (void *)g_vfl_entry_regs[0]);
     int cnt = dev ? *(uint32_t *)(dev + 7144) : 0;
-    struct iovec *iov = dev ? (struct iovec *)(dev + 7160) : NULL;
-    vlog("attach_backing res=%d cnt=%d iov=%p dev=%p", res, cnt, iov, (void *)dev);
-    {
-        uint64_t *dp = (uint64_t *)(dev + 7144);
-        char hh[320]; int q = 0;
-        for (int i = 0; i < 12; i++) q += snprintf(hh + q, sizeof(hh) - q, " %llx", (unsigned long long)dp[i]);
-        vlog("   dev+7144:%s", hh);
+    uint64_t *entries = (uint64_t *)g_vfl_entry_x22;
+    if (!p_vgr_res_attach_iov || !entries || cnt <= 0 || cnt > 64) {
+        vlog("attach_backing res=%d cnt=%d entries=%p (skip)", res, cnt, entries);
+        return 0;
     }
-    {
-        uint64_t *p24 = (uint64_t *)(g_vfl_dispatch_sp + 24);
-        vlog("   sp+24: %llx %llx %llx %llx", (unsigned long long)p24[0],
-             (unsigned long long)p24[1], (unsigned long long)p24[2], (unsigned long long)p24[3]);
-        uint64_t *g22 = (uint64_t *)g_vfl_entry_x22;
-        vlog("   x22=%p", (void *)g_vfl_entry_x22);
-        if (g_vfl_entry_x22 > 0x100000000ULL && g_vfl_entry_x22 < 0x800000000000ULL) {
-            uint64_t m[6] = {0}; vm_size_t o = 0;
-            if (vm_read_overwrite(mach_task_self(), (vm_address_t)g_vfl_entry_x22, sizeof(m),
-                                  (vm_address_t)m, &o) == KERN_SUCCESS && o == sizeof(m))
-                vlog("   @x22: %llx %llx %llx %llx %llx %llx", (unsigned long long)m[0],
-                     (unsigned long long)m[1], (unsigned long long)m[2], (unsigned long long)m[3],
-                     (unsigned long long)m[4], (unsigned long long)m[5]);
-        }
-        if (p24[0] > 0x100000000ULL && p24[0] < 0x800000000000ULL) {
-            uint64_t m[4] = {0}; vm_size_t o = 0;
-            if (vm_read_overwrite(mach_task_self(), (vm_address_t)p24[0], sizeof(m),
-                                  (vm_address_t)m, &o) == KERN_SUCCESS && o == sizeof(m))
-                vlog("   @sp+24[0]: %llx %llx %llx %llx", (unsigned long long)m[0],
-                     (unsigned long long)m[1], (unsigned long long)m[2], (unsigned long long)m[3]);
-        }
+    struct iovec iovs[64];
+    char h[256]; int q = 0;
+    int n = 0;
+    for (int i = 0; i < cnt; i++) {
+        uint64_t gpa = entries[2 * i];
+        uint32_t len = (uint32_t)entries[2 * i + 1];
+        uintptr_t host = VFL_GUEST_RAM_BASE + gpa;
+        if (gpa >= g_vfl_guest_ram_size || len == 0) continue;
+        iovs[n].iov_base = (void *)host;
+        iovs[n].iov_len = len;
+        q += snprintf(h + q, sizeof(h) - q, " [gpa=%llx len=%u -> %p]",
+                      (unsigned long long)gpa, len, (void *)host);
+        n++;
     }
-    uint64_t *arr = iov ? (uint64_t *)iov : NULL;
-    if (arr) {
-        char hh[320]; int q = 0;
-        for (int i = 0; i < 8; i++) q += snprintf(hh + q, sizeof(hh) - q, " %llx", (unsigned long long)arr[i]);
-        vlog("   @iov:%s", hh);
-    }
-    /* [dev+7160] 是 std::vector：{begin, end, cap}，元素是 16 字节 {ptr,len} */
-    struct iovec *real_iov = arr ? (struct iovec *)(uintptr_t)arr[0] : NULL;
-    int real_cnt = arr && arr[1] > arr[0] ? (int)((arr[1] - arr[0]) / 16) : 0;
-    if (real_iov) {
-        uint64_t *p = (uint64_t *)real_iov;
-        char hh[256]; int q = 0;
-        for (int i = 0; i < 8; i++) q += snprintf(hh + q, sizeof(hh) - q, " %llx", (unsigned long long)p[i]);
-        vlog("   @begin:%s cnt=%d", hh, real_cnt);
-    }
-    cnt = real_cnt;
-    if (p_vgr_res_attach_iov && real_iov && cnt > 0 && cnt < 1024) {
-        char h[256]; int q = 0;
-        for (int i = 0; i < cnt && i < 4; i++)
-            q += snprintf(h + q, sizeof(h) - q, " [%p,%zu]", real_iov[i].iov_base, real_iov[i].iov_len);
-        vlog("   virgl attach_iov:%s", h);
-        p_vgr_res_attach_iov(res, real_iov, cnt);
-        sp[1524] = 1;   /* 告诉 VZ 成功 */
+    if (n > 0) {
+        p_vgr_res_attach_iov(res, iovs, n);
+        sp[1524] = 1;   /* VZ 成功标志 */
+        vlog("attach_backing res=%d n=%d:%s", res, n, h);
     }
     return 0;
 }
@@ -875,7 +848,6 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
 
 /* 找到 VMM 里映射的 guest RAM（2GB），用于把 guest 物理地址换成主机 VA */
 static uintptr_t g_vfl_guest_ram_base;
-static size_t g_vfl_guest_ram_size;
 static void vfl_find_guest_ram(void) {
     vm_address_t addr = 0;
     for (int i = 0; i < 4096; i++) {
