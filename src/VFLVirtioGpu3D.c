@@ -718,13 +718,22 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 17: return vfl_vgr_slot17((uint32_t)a1, (void *)(uintptr_t)a2);
         case 19: return vfl_vgr_slot_xfer(19, (void *)(uintptr_t)a1);
         case 20: return vfl_vgr_slot_xfer(20, (void *)(uintptr_t)a1);
+        case 98: {
+            uint64_t *sp = (uint64_t *)g_vfl_dispatch_sp;
+            vlog("capset ERROR path: +1416=%llu +1424=%p +1440=%u +688=%llu +1524=%u",
+                 (unsigned long long)sp[1416 / 8], (void *)sp[1424 / 8],
+                 (unsigned)sp[1440 / 4], (unsigned long long)sp[688 / 8],
+                 (unsigned)*(uint8_t *)(g_vfl_dispatch_sp + 1524));
+            __asm__ volatile("mov w0, #96" ::: "w0");
+            return 0;
+        }
         case 99: {
             uint64_t *sp = (uint64_t *)g_vfl_dispatch_sp;
-            vlog("capset probe: +1416=%llu +1424=%p +1440=%u +1444=%u +1448=%p +1524=%u +1528=%p +688=%llu +696=%p",
+            vlog("capset OK path: +1416=%llu +1424=%p +688=%llu +1524=%u",
                  (unsigned long long)sp[1416 / 8], (void *)sp[1424 / 8],
-                 (unsigned)sp[1440 / 4], (unsigned)sp[1444 / 4], (void *)sp[1448 / 8],
-                 (unsigned)*(uint8_t *)(g_vfl_dispatch_sp + 1524), (void *)sp[1528 / 8],
-                 (unsigned long long)sp[688 / 8], (void *)sp[696 / 8]);
+                 (unsigned long long)sp[688 / 8],
+                 (unsigned)*(uint8_t *)(g_vfl_dispatch_sp + 1524));
+            __asm__ volatile("ldrb w9, [%0, #1524]" :: "r"(g_vfl_dispatch_sp) : "w9");
             return 0;
         }
         default: return 0;
