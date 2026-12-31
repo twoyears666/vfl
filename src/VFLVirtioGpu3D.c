@@ -571,8 +571,8 @@ static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint8_t *out) {
     if (p_vgr_get_cap) p_vgr_get_cap(id, &mv, &ms);
     /* VZ 用 operator new[](0x10017f370) 分配 caps 缓冲、operator delete[](0x10017f340) 释放，
      * 所以这里必须用 __Znam 分配，malloc/delete[] 混用会破坏堆。 */
-    void *(*opnew)(size_t) = (void *(*)(size_t))dlsym(RTLD_DEFAULT, "_Znwm");
-    if (!opnew) opnew = (void *(*)(size_t))dlsym(RTLD_DEFAULT, "_Znam");
+    void *(*opnew)(size_t) = (void *(*)(size_t))dlsym(RTLD_DEFAULT, "_Znam");
+    if (!opnew) opnew = (void *(*)(size_t))dlsym(RTLD_DEFAULT, "_Znwm");
     void *buf = ms ? (opnew ? opnew(ms) : malloc(ms)) : NULL;
     vfl_ensure_gl_current();
     if (buf && p_vgr_fill_caps) p_vgr_fill_caps(id, ver, buf);
