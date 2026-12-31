@@ -736,12 +736,20 @@ static uint64_t vfl_vgr_slot9(void) {
         for (int i = 0; i < 12; i++) q += snprintf(hh + q, sizeof(hh) - q, " %llx", (unsigned long long)dp[i]);
         vlog("   dev+7144:%s", hh);
     }
-    if (p_vgr_res_attach_iov && iov && cnt > 0 && cnt < 1024) {
+    uint64_t *arr = iov ? (uint64_t *)iov : NULL;
+    if (arr) {
+        char hh[320]; int q = 0;
+        for (int i = 0; i < 8; i++) q += snprintf(hh + q, sizeof(hh) - q, " %llx", (unsigned long long)arr[i]);
+        vlog("   @iov:%s", hh);
+    }
+    /* [dev+7160] 指向的描述符数组里，第 0 个 16 字节是头，iovec 从 +16 开始 */
+    struct iovec *real_iov = arr ? (struct iovec *)((uint8_t *)arr + 16) : NULL;
+    if (p_vgr_res_attach_iov && real_iov && cnt > 0 && cnt < 1024) {
         char h[256]; int q = 0;
         for (int i = 0; i < cnt && i < 4; i++)
-            q += snprintf(h + q, sizeof(h) - q, " [%p,%zu]", iov[i].iov_base, iov[i].iov_len);
+            q += snprintf(h + q, sizeof(h) - q, " [%p,%zu]", real_iov[i].iov_base, real_iov[i].iov_len);
         vlog("   virgl attach_iov:%s", h);
-        p_vgr_res_attach_iov(res, iov, cnt);
+        p_vgr_res_attach_iov(res, real_iov, cnt);
         sp[1524] = 1;   /* 告诉 VZ 成功 */
     }
     return 0;
