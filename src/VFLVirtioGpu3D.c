@@ -687,11 +687,11 @@ static void vfl_mark_3d_res(uint32_t h) {
 
 /* 在 VZ 软件 renderer 的入口挂钩：先让 virglrenderer 建资源，
  * 然后用 VZ 原来的 SP 执行 pacibsp 重签 LR，返回后原函数照常执行并 retab 成功。 */
-static uintptr_t g_vfl_vz_sp;
+uintptr_t g_vfl_vz_sp;
 /* 用 VZ 原来的 SP 重签 LR，并以该 SP 直接 retab 跳回原函数体（绕过 dispatcher 的 retab） */
 __attribute__((naked)) static void vfl_vz_enter_orig(void) {
-    __asm__ volatile("adrp x16, g_vfl_vz_sp@PAGE\n\t"
-                     "ldr x16, [x16, g_vfl_vz_sp@PAGEOFF]\n\t"
+    __asm__ volatile("adrp x16, _g_vfl_vz_sp@PAGE\n\t"
+                     "ldr x16, [x16, _g_vfl_vz_sp@PAGEOFF]\n\t"
                      "mov sp, x16\n\t"
                      "pacibsp\n\t"
                      "retab\n\t");
