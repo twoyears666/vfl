@@ -327,7 +327,7 @@ static vgr_ctx_res_fn p_vgr_ctx_attach;
 static vgr_ctx_res_fn p_vgr_ctx_detach;
 static vgr_res_create_fn p_vgr_res_create;
 static vgr_res_unref_fn p_vgr_res_unref;
-typedef void (*vgr_res_attach_iov_fn)(int, struct iovec *, int);
+typedef int (*vgr_res_attach_iov_fn)(int, struct iovec *, int);
 static vgr_res_attach_iov_fn p_vgr_res_attach_iov;
 
 static void vfl_vgr_resolve(void) {
@@ -702,6 +702,59 @@ static void vfl_save_regs(uint64_t r[9]) {
                      :: "r"(r) : "x16", "memory");
 }
 
+/* ---- RESOURCE_ATTACH_BACKING（0x106）----
+ * VZ 软件 renderer 的资源表里没有我们的 3D 资源，原 slot 9 必返回 INVALID_RESOURCE_ID。
+ * 只在失败分支（返回地址 0x1629dc）接管 3D 资源的 backing：
+ *   sp+1544 = resource_id, sp+1548 = nr_entries, sp+1552 起每项 16 字节 {gpa:u64, len:u32, pad:u32}。
+ * 返回值写入 VZ 响应头 sp+1440（virtio 响应类型）：
+ *   成功必须返回 0x1100（VIRTIO_GPU_RESP_OK_NODATA），失败返回 0x1203。
+ *   （之前返回 0 导致 VZ 发出 type=0 的非法响应，guest 控制队列卡死。） */
+#define VFL_VIRTIO_RESP_OK_NODATA 0x1100u
+#define VFL_VIRTIO_RESP_ERR_RES   0x1203u
+/* VZ guest RAM 的 IPA 基址（arm64 VZ 固定 0x40000000）与宿主映射基址（vmmhook 日志） */
+#define VFL_GUEST_RAM_IPA_BASE 0x40000000ULL
+#define VFL_GUEST_RAM_HOST_BASE 0x280004000ULL
+#define VFL_GUEST_RAM_SIZE 0x80000000ULL
+
+static uint64_t vfl_vgr_slot9_attach(void) {
+    uint8_t *sp = (uint8_t *)g_vfl_dispatch_sp;
+    uint32_t res = *(uint32_t *)(sp + 1544);
+    uint32_t nr = *(uint32_t *)(sp + 1548);
+    if (!vfl_is_3d_res(res)) return VFL_VIRTIO_RESP_ERR_RES;
+    if (!p_vgr_res_attach_iov || nr == 0 || nr > 64) {
+        vlog("attach_backing(3D) res=%u nr=%u invalid", res, nr);
+        return VFL_VIRTIO_RESP_ERR_RES;
+    }
+    struct iovec *iovs = calloc(nr, sizeof(struct iovec));
+    if (!iovs) return VFL_VIRTIO_RESP_ERR_RES;
+    int n = 0;
+    char h[256]; int q = 0;
+    for (uint32_t i = 0; i < nr; i++) {
+        const uint8_t *e = sp + 1552 + i * 16;
+        uint64_t gpa = *(const uint64_t *)e;
+        uint32_t len = *(const uint32_t *)(e + 8);
+        if (gpa < VFL_GUEST_RAM_IPA_BASE || len == 0) continue;
+        uintptr_t host = VFL_GUEST_RAM_HOST_BASE + (gpa - VFL_GUEST_RAM_IPA_BASE);
+        uint64_t sample = 0;
+        vm_size_t out = 0;
+        vm_read_overwrite(mach_task_self(), (vm_address_t)host, 8, (vm_address_t)&sample, &out);
+        iovs[n].iov_base = (void *)host;
+        iovs[n].iov_len = len;
+        q += snprintf(h + q, sizeof(h) - q, " [gpa=%llx len=%u host=%p data0=%llx]",
+                      (unsigned long long)gpa, len, (void *)host, (unsigned long long)sample);
+        n++;
+    }
+    if (n == 0) { free(iovs); return VFL_VIRTIO_RESP_ERR_RES; }
+    /* 先 detach 清掉可能存在的旧 iov，再 attach */
+    typedef void (*detach_fn)(int, struct iovec **, int *);
+    detach_fn det = (detach_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_resource_detach_iov");
+    if (det) det((int)res, NULL, NULL);
+    int rc = p_vgr_res_attach_iov((int)res, iovs, n);
+    vlog("attach_backing(3D) res=%u n=%d rc=%d:%s", res, n, rc, h);
+    if (rc != 0) { free(iovs); return VFL_VIRTIO_RESP_ERR_RES; }
+    return VFL_VIRTIO_RESP_OK_NODATA;
+}
+
 static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
     /* VZ 的 struct：handle, target, format, bind, width, height, depth, array_size,
      * last_level, nr_samples, flags（= virgl_renderer_resource_create_args） */
@@ -747,6 +800,7 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 0x163ed0: slot = 6; break;
         case 0x1640dc: slot = 19; break;
         case 0x1641d8: slot = 20; break;
+        case 0x1629dc: slot = 9; break;
     }
     vlog("3D slot=%d off=%llx args=%llx %llx %llx %llx %llx %llx", slot,
          (unsigned long long)off, (unsigned long long)a0, (unsigned long long)a1,
@@ -783,6 +837,7 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 17: return vfl_vgr_slot17((uint32_t)a1, (void *)(uintptr_t)a2);
         case 19: return vfl_vgr_slot_xfer(19, (void *)(uintptr_t)a1, (void *)(uintptr_t)a3, (void *)(uintptr_t)a4);
         case 20: return vfl_vgr_slot_xfer(20, (void *)(uintptr_t)a1, (void *)(uintptr_t)a3, (void *)(uintptr_t)a4);
+        case 9: return vfl_vgr_slot9_attach();
         default: return 0;
     }
 }
