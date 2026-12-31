@@ -733,6 +733,11 @@ static uint64_t vfl_vgr_slot9(void) {
     uintptr_t dev = g_vfl_entry_x23;
     int cnt = dev ? *(uint32_t *)(dev + 7144) : 0;
     uint64_t *entries = (uint64_t *)g_vfl_entry_x22;
+    /* 2D 资源由 VZ 软件 renderer 管理，交还它自己的 attach_backing；
+     * 只有我们建在 virglrenderer 里的 3D 资源才走我们的映射。 */
+    if (!vfl_is_3d_res(res)) {
+        return vfl_call_vz_slot(9, 0xC3D2);
+    }
     if (!p_vgr_res_attach_iov || !entries || cnt <= 0 || cnt > 64) {
         vlog("attach_backing res=%d cnt=%d entries=%p (skip)", res, cnt, entries);
         return 0;
