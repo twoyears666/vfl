@@ -721,21 +721,18 @@ static uint64_t vfl_call_vz_slot(int slot_idx, uint32_t div_high16) {
 /* 0x106 RESOURCE_ATTACH_BACKING：VZ 已把 guest 物理地址翻译成主机 iovec，
  * 直接挂给 virglrenderer（不再调用只认 2D 资源表的 VZ 软件 renderer）。 */
 static uint64_t vfl_vgr_slot9(void) {
-    const uint64_t *r = g_vfl_entry_regs;
-    int res = (int)r[1];
-    struct iovec *iov = (struct iovec *)(uintptr_t)r[2];
-    int cnt = (int)r[3];
-    uint64_t p3 = g_vfl_entry_regs[3];
-    vlog("attach_backing res=%d x2=%p x3=%p x4=%p", res, iov, (void *)p3,
-         (void *)g_vfl_entry_regs[4]);
-    if (p3 >= 0x100000000ULL && p3 < 0x800000000000ULL) {
-        uint64_t mem[8] = {0}; vm_size_t out = 0;
-        if (vm_read_overwrite(mach_task_self(), (vm_address_t)p3, sizeof(mem),
-                              (vm_address_t)mem, &out) == KERN_SUCCESS && out == sizeof(mem)) {
-            char h[256]; int q = 0;
-            for (int i = 0; i < 8; i++) q += snprintf(h + q, sizeof(h) - q, " %llx", (unsigned long long)mem[i]);
-            vlog("   @x3:%s", h);
-        }
+    uint8_t *sp = (uint8_t *)g_vfl_dispatch_sp;
+    int res = *(uint32_t *)(sp + 1544);
+    int cnt = *(uint32_t *)(sp + 1548);
+    struct iovec *iov = *(struct iovec **)(sp + 1424);
+    vlog("attach_backing res=%d cnt=%d iov=%p", res, cnt, iov);
+    if (p_vgr_res_attach_iov && iov && cnt > 0 && cnt < 1024) {
+        char h[256]; int q = 0;
+        for (int i = 0; i < cnt && i < 4; i++)
+            q += snprintf(h + q, sizeof(h) - q, " [%p,%zu]", iov[i].iov_base, iov[i].iov_len);
+        vlog("   virgl attach_iov:%s", h);
+        p_vgr_res_attach_iov(res, iov, cnt);
+        sp[1524] = 1;   /* 告诉 VZ 成功 */
     }
     return 0;
 }
