@@ -28,6 +28,9 @@ git checkout bf98587477fe68d07b93319ece7b40a7d0e2eabe 2>/dev/null || true
 sed -i '' \
   -e 's|#define EGL_LIB "EGL.framework/EGL"|#define EGL_LIB "/var/jb/var/mobile/Media/VFL/gpu/angle/libEGL.dylib"|' \
   -e 's|#define GLES2_LIB "GLESv2.framework/GLESv2"|#define GLES2_LIB "/var/jb/var/mobile/Media/VFL/gpu/angle/libGLESv2.dylib"|' \
+  -e 's|#define OPENGL_LIB ".*"|#define OPENGL_LIB "/var/jb/var/mobile/Media/VFL/gpu/angle/libGLESv2.dylib"|' \
+  -e 's|#define GLX_LIB ".*"|#define GLX_LIB "/var/jb/var/mobile/Media/VFL/gpu/angle/libGLESv2.dylib"|' \
+  -e 's|#define GLES1_LIB "GLESv1_CM.framework/GLESv1_CM"|#define GLES1_LIB "/var/jb/var/mobile/Media/VFL/gpu/angle/libGLESv2.dylib"|' \
   src/dispatch_common.c
 grep -q 'VFL/gpu/angle/libEGL.dylib' src/dispatch_common.c || die "epoxy 补丁没打上"
 # 缓存里可能有旧 meson 版本生成的 build 目录，重建避免版本不兼容
