@@ -558,6 +558,7 @@ static void vfl_ensure_gl_current(void) {
 static uintptr_t g_vfl_dispatch_sp;
 static uint64_t g_vfl_entry_regs[9];
 static uintptr_t g_vfl_entry_x23;
+static uintptr_t g_vfl_entry_x22;
 
 /* VZ 的 slot 12 用 x8 传入 VMM 栈帧基址（sp），函数通过它填写 >=1536 字节的
  * 大结果结构体（相对 sp 的偏移）：
@@ -740,6 +741,16 @@ static uint64_t vfl_vgr_slot9(void) {
         uint64_t *p24 = (uint64_t *)(g_vfl_dispatch_sp + 24);
         vlog("   sp+24: %llx %llx %llx %llx", (unsigned long long)p24[0],
              (unsigned long long)p24[1], (unsigned long long)p24[2], (unsigned long long)p24[3]);
+        uint64_t *g22 = (uint64_t *)g_vfl_entry_x22;
+        vlog("   x22=%p", (void *)g_vfl_entry_x22);
+        if (g_vfl_entry_x22 > 0x100000000ULL && g_vfl_entry_x22 < 0x800000000000ULL) {
+            uint64_t m[6] = {0}; vm_size_t o = 0;
+            if (vm_read_overwrite(mach_task_self(), (vm_address_t)g_vfl_entry_x22, sizeof(m),
+                                  (vm_address_t)m, &o) == KERN_SUCCESS && o == sizeof(m))
+                vlog("   @x22: %llx %llx %llx %llx %llx %llx", (unsigned long long)m[0],
+                     (unsigned long long)m[1], (unsigned long long)m[2], (unsigned long long)m[3],
+                     (unsigned long long)m[4], (unsigned long long)m[5]);
+        }
         if (p24[0] > 0x100000000ULL && p24[0] < 0x800000000000ULL) {
             uint64_t m[4] = {0}; vm_size_t o = 0;
             if (vm_read_overwrite(mach_task_self(), (vm_address_t)p24[0], sizeof(m),
@@ -802,6 +813,7 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
     g_vfl_dispatch_sp = (uintptr_t)__builtin_frame_address(0) + 16;
     vfl_save_regs(g_vfl_entry_regs);
     __asm__ volatile("mov %0, x23" : "=r"(g_vfl_entry_x23));
+    __asm__ volatile("mov %0, x22" : "=r"(g_vfl_entry_x22));
     uint64_t a8;
     __asm__ volatile("mov %0, x8" : "=r"(a8));
     uintptr_t base = vfl_vmm_base();
