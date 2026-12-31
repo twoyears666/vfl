@@ -363,6 +363,7 @@ static void *vfl_angle_sym(const char *name) {
 static void *g_vfl_egl_dpy;
 static void *g_vfl_egl_cfg;
 static void *g_vfl_egl_surf;
+static void *g_vfl_egl_master_ctx;   /* 所有 ANGLE 上下文共享同一个 share group */
 static int g_vfl_egl_inited;
 struct vfl_surf_entry { pthread_t thread; void *surf; };
 static struct vfl_surf_entry g_vfl_surfs[32];
@@ -432,8 +433,10 @@ static void *vfl_egl_create_context(void *cookie, int scanout_idx, void *param) 
     if (!createContext) createContext = vfl_angle_sym("eglCreateContext");
     if (!createContext || !g_vfl_egl_cfg) { vlog("EGL: 缺 eglCreateContext"); return NULL; }
     const int ctx_attribs[] = { 0x3098 /*EGL_CONTEXT_CLIENT_VERSION*/, 3, 0x3038 };
-    void *ctx = createContext(dpy, g_vfl_egl_cfg, NULL, ctx_attribs);
-    vlog("EGL: createContext -> %p (cfg=%p) th=%p", ctx, g_vfl_egl_cfg, (void *)pthread_self());
+    void *ctx = createContext(dpy, g_vfl_egl_cfg, g_vfl_egl_master_ctx, ctx_attribs);
+    if (ctx && !g_vfl_egl_master_ctx) g_vfl_egl_master_ctx = ctx;
+    vlog("EGL: createContext -> %p (share=%p cfg=%p) th=%p", ctx, g_vfl_egl_master_ctx,
+         g_vfl_egl_cfg, (void *)pthread_self());
     return ctx;
 }
 
@@ -442,6 +445,7 @@ static void vfl_egl_destroy_context(void *cookie, void *ctx) {
     void (*destroyContext)(void *, void *) = vfl_angle_sym("EGL_DestroyContext");
     if (!destroyContext) destroyContext = vfl_angle_sym("eglDestroyContext");
     if (destroyContext && ctx) destroyContext(g_vfl_egl_dpy, ctx);
+    if (ctx == g_vfl_egl_master_ctx) g_vfl_egl_master_ctx = NULL;
 }
 
 static int vfl_egl_make_current(void *cookie, int scanout_idx, void *ctx) {
@@ -638,6 +642,7 @@ static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
     char hex[160]; int p = 0;
     for (int i = 0; i < 18; i++) p += snprintf(hex + p, sizeof(hex) - p, " %u", a[i]);
     vlog("res_create3d raw:%s", hex);
+    vfl_ensure_gl_current();
     uint32_t args[11] = { a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10] };
     int rc = p_vgr_res_create ? p_vgr_res_create(args, NULL, 0) : -1;
     vlog("res_create3d h=%u target=%u fmt=%u bind=%u %ux%ux%u arr=%u lvl=%u ns=%u flags=%u rc=%d",
