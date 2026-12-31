@@ -808,7 +808,6 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 0x163d6c: slot = 15; break;
         case 0x163e10: slot = 16; break;
         case 0x1642ac: slot = 17; break;
-        case 0x162928: slot = 98; break;
         case 0x163ed0: slot = 6; break;
         case 0x1640dc: slot = 19; break;
         case 0x1641d8: slot = 20; break;
@@ -839,7 +838,6 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
     }
     switch (slot) {
         case 6: return vfl_vgr_slot6((void *)a0, (const uint32_t *)(uintptr_t)a1);
-        case 98: return vfl_call_vz_slot(6, 0xE20A);   /* 2D 资源：原样交给 VZ 软件 renderer */
         case 10: return vfl_vgr_slot10();
         case 11: return vfl_vgr_slot11((uint32_t)a1);
         case 12: return vfl_vgr_slot12((uint32_t)a1, (uint32_t)a2, (uint8_t *)(uintptr_t)a8);
