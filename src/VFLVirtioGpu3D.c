@@ -689,16 +689,18 @@ static void vfl_mark_3d_res(uint32_t h) {
  * 然后用 VZ 原来的 SP 执行 pacibsp 重签 LR，返回后原函数照常执行并 retab 成功。 */
 uintptr_t g_vfl_vz_sp;
 uintptr_t g_vfl_entry_lr;
-uintptr_t g_vfl_entry_lr_ptr;   /* 别名，供裸汇编通过 @PAGE 读取 */
+uintptr_t g_vfl_saved_lr;   /* blraa 传进来的、指向 VZ 调用者的带签名 LR */
 /* 用 VZ 原来的 SP 重签 LR，并以该 SP 直接 retab 跳回原函数体（绕过 dispatcher 的 retab） */
 __attribute__((naked)) static void vfl_vz_enter_orig(void) {
     __asm__ volatile("adrp x16, _g_vfl_vz_sp@PAGE\n\t"
                      "ldr x16, [x16, _g_vfl_vz_sp@PAGEOFF]\n\t"
                      "mov sp, x16\n\t"
-                     "adrp x16, _g_vfl_entry_lr@PAGE\n\t"
-                     "ldr x30, [x16, _g_vfl_entry_lr@PAGEOFF]\n\t"
+                     "adrp x16, _g_vfl_saved_lr@PAGE\n\t"
+                     "ldr x30, [x16, _g_vfl_saved_lr@PAGEOFF]\n\t"
                      "pacibsp\n\t"
-                     "retab\n\t");
+                     "adrp x16, _g_vfl_entry_lr@PAGE\n\t"
+                     "ldr x17, [x16, _g_vfl_entry_lr@PAGEOFF]\n\t"
+                     "br x17\n\t");
 }
 
 /* 原函数序言被我们替换成 bl，因此 x0..x8 必须原样保留给原函数继续用 */
@@ -780,6 +782,7 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
                                     uint64_t a4, uint64_t a5) {
     g_vfl_dispatch_sp = (uintptr_t)__builtin_frame_address(0) + 16;
     vfl_save_regs(g_vfl_entry_regs);
+    __asm__ volatile("mov %0, x30" : "=r"(g_vfl_saved_lr));
     g_vfl_entry_lr = (uintptr_t)__builtin_return_address(0);
     uint64_t a8;
     __asm__ volatile("mov %0, x8" : "=r"(a8));
