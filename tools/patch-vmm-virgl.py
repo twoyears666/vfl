@@ -57,7 +57,7 @@ def main():
     # 3D 命令处理里的 blraa 直接改成 bl trampoline（只影响 3D 路径；
     # 2D 的 slot 6/19/20 仍走 VZ 自带的软件 renderer）。
     for off, enc in BL_SITES:
-        expect = {"0x163C90": "000c8052", "0x1645DC": "e9d35739"}.get(hex(off), "11093fd7")
+        expect = {0x163C90: "000c8052", 0x1645DC: "e9d35739"}.get(off, "11093fd7")
         if data[off:off + 4] != bytes.fromhex(expect):
             raise SystemExit("call site 0x%x 字节不对: %s" % (off, data[off:off + 4].hex()))
         data[off:off + 4] = enc.to_bytes(4, "little")
