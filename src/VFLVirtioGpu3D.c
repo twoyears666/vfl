@@ -566,9 +566,10 @@ static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint8_t *out) {
     vfl_ensure_gl_current();
     if (buf && p_vgr_fill_caps) p_vgr_fill_caps(id, ver, buf);
     if (out) {
-        *(uint32_t *)(out + 1416) = ms;
+        *(uint64_t *)(out + 1416) = ms;   /* 64 位字段！只写低 32 位会留下高 32 位垃圾 → VZ 判定缓冲区不足 */
         *(uint64_t *)(out + 1424) = (uint64_t)(uintptr_t)buf;
         out[1524] = 1;
+        *(uint64_t *)(out + 1528) = 0;
     }
     vlog("fill_caps id=%u ver=%u size=%u buf=%p out=%p", id, ver, ms, buf, out);
     return 0;
