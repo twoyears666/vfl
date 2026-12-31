@@ -717,11 +717,11 @@ static uint64_t vfl_call_vz_orig_slot(uint32_t idx, uint32_t div16, uint64_t a0,
     register uint64_t x1 __asm__("x1") = a1;
     register uint64_t x2 __asm__("x2") = a2;
     __asm__ volatile(
-        "mov x8, %1\n\t"
-        "mov x17, %2\n\t"
+        "mov x8, %[fn]\n\t"
+        "mov x17, %[div]\n\t"
         "blraa x8, x17\n\t"
-        : "+r"(x0), "+r"(x1), "+r"(x2)
-        : "r"(fn), "r"(diversity)
+        : [x0] "+r"(x0), [x1] "+r"(x1), [x2] "+r"(x2)
+        : [fn] "r"(fn), [div] "r"(diversity)
         : "x8", "x17", "x30", "memory");
     return x0;
 }
