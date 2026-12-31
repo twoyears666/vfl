@@ -718,18 +718,26 @@ static uint64_t vfl_call_vz_slot(int slot_idx, uint32_t div_high16) {
     return rc;
 }
 
+/* 0x106 RESOURCE_ATTACH_BACKING：VZ 已把 guest 物理地址翻译成主机 iovec，
+ * 直接挂给 virglrenderer（不再调用只认 2D 资源表的 VZ 软件 renderer）。 */
 static uint64_t vfl_vgr_slot9(void) {
     const uint64_t *r = g_vfl_entry_regs;
     int res = (int)r[1];
     struct iovec *iov = (struct iovec *)(uintptr_t)r[2];
     int cnt = (int)r[3];
+    vlog("attach_backing res=%d iov=%p cnt=%d", res, iov, cnt);
+    if (iov && cnt > 0) {
+        char h[256]; int p = 0;
+        for (int i = 0; i < cnt && i < 4; i++)
+            p += snprintf(h + p, sizeof(h) - p, " [%p,%zu]", iov[i].iov_base, iov[i].iov_len);
+        vlog("   iovecs:%s", h);
+    }
     if (p_vgr_res_attach_iov && iov && cnt > 0) {
         p_vgr_res_attach_iov(res, iov, cnt);
-        vlog("dual attach_iov res=%d cnt=%d", res, cnt);
+        vlog("   virgl attach_iov ok");
+        *(uint8_t *)(g_vfl_dispatch_sp + 1524) = 1;   /* VZ 成功标志 */
     }
-    uint64_t rc = vfl_call_vz_slot(9, 0xC3D2);
-    vlog("   orig VZ slot9 rc=%llu", (unsigned long long)rc);
-    return rc;
+    return 0;
 }
 
 static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
@@ -746,8 +754,6 @@ static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
          args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7], args[8], args[9],
          args[10], rc);
     if (rc == 0) vfl_mark_3d_res(args[0]);
-    uint64_t rc2 = vfl_call_vz_slot(6, 0xE20A);
-    vlog("   orig VZ slot6 rc=%llu", (unsigned long long)rc2);
     return (uint64_t)(int64_t)rc;
 }
 

@@ -33,9 +33,7 @@ BL_SITES = [
     (0x1640D8, 0x97FD86CC),   # TRANSFER_TO_HOST_3D → slot 19
     (0x1641D4, 0x97FD868D),   # TRANSFER_FROM_HOST_3D → slot 20
     (0x1642A8, 0x97FD8658),   # SUBMIT_3D → slot 17
-    (0x162924, 0x97FD8CB9),   # RESOURCE_CREATE_3D → slot 6（同时调 virglrenderer + 原 VZ slot6）
-    (0x163ECC, 0x97FD874F),   # RESOURCE_CREATE_2D → slot 6
-    (0x1629CC, 0x97FD8C8F),   # RESOURCE_ATTACH_BACKING → slot 9（同时 attach_iov + 原 VZ slot9）
+    (0x1629CC, 0x97FD8C8F),   # RESOURCE_ATTACH_BACKING → slot 9（直接 attach_iov 给 virglrenderer）
 ]
 
 
