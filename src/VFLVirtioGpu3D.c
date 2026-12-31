@@ -683,8 +683,6 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 0x162928: case 0x163ed0: slot = 6; break;
         case 0x1640dc: slot = 19; break;
         case 0x1641d8: slot = 20; break;
-        case 0x163C94: slot = 98; break;
-        case 0x1645E0: slot = 99; break;
     }
     vlog("3D slot=%d off=%llx args=%llx %llx %llx %llx %llx %llx", slot,
          (unsigned long long)off, (unsigned long long)a0, (unsigned long long)a1,
@@ -721,24 +719,6 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 17: return vfl_vgr_slot17((uint32_t)a1, (void *)(uintptr_t)a2);
         case 19: return vfl_vgr_slot_xfer(19, (void *)(uintptr_t)a1);
         case 20: return vfl_vgr_slot_xfer(20, (void *)(uintptr_t)a1);
-        case 98: {
-            uint64_t *sp = (uint64_t *)g_vfl_dispatch_sp;
-            vlog("capset ERROR path: +1416=%llu +1424=%p +1440=%u +688=%llu +1524=%u",
-                 (unsigned long long)sp[1416 / 8], (void *)sp[1424 / 8],
-                 (unsigned)sp[1440 / 4], (unsigned long long)sp[688 / 8],
-                 (unsigned)*(uint8_t *)(g_vfl_dispatch_sp + 1524));
-            __asm__ volatile("mov w0, #96" ::: "w0");
-            return 0;
-        }
-        case 99: {
-            uint64_t *sp = (uint64_t *)g_vfl_dispatch_sp;
-            vlog("capset OK path: +1416=%llu +1424=%p +688=%llu +1524=%u",
-                 (unsigned long long)sp[1416 / 8], (void *)sp[1424 / 8],
-                 (unsigned long long)sp[688 / 8],
-                 (unsigned)*(uint8_t *)(g_vfl_dispatch_sp + 1524));
-            __asm__ volatile("ldrb w9, [%0, #1524]" :: "r"(g_vfl_dispatch_sp) : "w9");
-            return 0;
-        }
         default: return 0;
     }
 }
