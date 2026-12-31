@@ -560,27 +560,22 @@ static uint64_t g_vfl_entry_regs[9];
 static uintptr_t g_vfl_entry_x23;
 static uintptr_t g_vfl_entry_x22;
 
-/* VZ 的 slot 12 用 x8 传入 VMM 栈帧基址（sp），函数通过它填写 >=1536 字节的
- * 大结果结构体（相对 sp 的偏移）：
- *   +1416 u32   caps 大小（VZ 用 size+24 校验响应缓冲区，并 memcpy 到 guest）
- *   +1424 void* caps 数据指针（VZ 在 0x16507c 处 free 它 → 必须 malloc）
- *   +1524 u8    ok 标志（bit0=1 → VZ 填 VIRTIO_GPU_RESP_OK_CAPSET）
+/* VZ slot 12（GET_CAPSET）用 x8（sret 指针 = sp_VZ + 1416）传出一个结果结构体：
+ *   out+0    u64  caps 字节数（VZ 用 64 位 ldr 读，并用 size+24 校验响应缓冲区）
+ *   out+8    u64  caps 数据指针（VZ 会 free 它；CI 里 NOP 掉 free 故不释放也安全）
+ *   out+108  u8   ok 标志（= sp+1524，非 0 时 VZ 填 VIRTIO_GPU_RESP_OK_CAPSET=0x1103）
  */
 static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint8_t *out) {
     uint32_t mv = 0, ms = 0;
     if (p_vgr_get_cap) p_vgr_get_cap(id, &mv, &ms);
-    /* VZ 用 operator new[](0x10017f370) 分配 caps 缓冲、operator delete[](0x10017f340) 释放，
-     * 所以这里必须用 __Znam 分配，malloc/delete[] 混用会破坏堆。 */
-    void *(*opnew)(size_t) = (void *(*)(size_t))dlsym(RTLD_DEFAULT, "_Znam");
-    if (!opnew) opnew = (void *(*)(size_t))dlsym(RTLD_DEFAULT, "_Znwm");
-    void *buf = ms ? (opnew ? opnew(ms) : malloc(ms)) : NULL;
+    void *buf = ms ? calloc(1, ms) : NULL;
     vfl_ensure_gl_current();
     if (buf && p_vgr_fill_caps) p_vgr_fill_caps(id, ver, buf);
     if (out) {
-        *(uint64_t *)(out + 1416) = ms;   /* 64 位字段！只写低 32 位会留下高 32 位垃圾 → VZ 判定缓冲区不足 */
-        *(uint64_t *)(out + 1424) = (uint64_t)(uintptr_t)buf;
-        out[1524] = 1;
-        *(uint64_t *)(out + 1528) = 0;
+        *(uint64_t *)(out + 0) = ms;
+        *(uint64_t *)(out + 8) = (uint64_t)(uintptr_t)buf;
+        out[108] = 1;
+        *(uint64_t *)(out + 112) = 0;
     }
     vlog("fill_caps id=%u ver=%u size=%u buf=%p out=%p", id, ver, ms, buf, out);
     return 0;
