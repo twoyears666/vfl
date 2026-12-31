@@ -610,9 +610,19 @@ static uint64_t vfl_vgr_slot_xfer(int slot, void *arg) {
 
 static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
     char h[256]; int p = 0;
-    const uint32_t *w = (const uint32_t *)cmd;
-    for (int i = 0; i < 16; i++) p += snprintf(h + p, sizeof(h) - p, " %u", w[i]);
-    vlog("submit ctx=%u cmd=%p:%s", ctx, cmd, h);
+    const uint64_t *w = (const uint64_t *)cmd;
+    for (int i = 0; i < 8; i++) p += snprintf(h + p, sizeof(h) - p, " %llx", (unsigned long long)w[i]);
+    vlog("submit ctx=%u cmd=%p off=%lld:%s", ctx, cmd,
+         (long long)((uintptr_t)cmd - g_vfl_dispatch_sp), h);
+    for (int i = 1; i <= 6; i++) {
+        if (w[i] < 0x100000000ULL || w[i] > 0x800000000000ULL) continue;
+        uint32_t mem[8] = {0}; vm_size_t out = 0;
+        if (vm_read_overwrite(mach_task_self(), (vm_address_t)w[i], sizeof(mem),
+                              (vm_address_t)mem, &out) == KERN_SUCCESS && out == sizeof(mem)) {
+            vlog("   submit ptr[%d]=%p: %08x %08x %08x %08x %08x %08x %08x %08x",
+                 i, (void *)w[i], mem[0], mem[1], mem[2], mem[3], mem[4], mem[5], mem[6], mem[7]);
+        }
+    }
     return 0;
 }
 
