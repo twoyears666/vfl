@@ -702,66 +702,6 @@ static void vfl_save_regs(uint64_t r[9]) {
                      :: "r"(r) : "x16", "memory");
 }
 
-/* 用 VZ 未改动的 vtable 带签名指针调用原软件 renderer 方法（blraa），
- * 让 VZ 的资源表与 virglrenderer 同步，且完全不破坏 ptrauth/LR。 */
-static uint64_t vfl_call_vz_slot(int slot_idx, uint32_t div_high16) {
-    uintptr_t base = vfl_vmm_base();
-    uint64_t *vt = (uint64_t *)(base + 0x1B9358);
-    uint64_t signed_ptr = vt[slot_idx];
-    uintptr_t diversity = (uintptr_t)&vt[slot_idx] | ((uintptr_t)div_high16 << 48);
-    const uint64_t *r = g_vfl_entry_regs;
-    uint64_t rc = 0;
-    __asm__ volatile("mov x16, %1\n\t"
-                     "ldp x0, x1, [x16, #0]\n\t"
-                     "ldp x2, x3, [x16, #16]\n\t"
-                     "mov x8, %2\n\t"
-                     "mov x17, %3\n\t"
-                     "blraa x8, x17\n\t"
-                     "mov %0, x0\n\t"
-                     : "=r"(rc)
-                     : "r"(r), "r"(signed_ptr), "r"(diversity)
-                     : "x0", "x1", "x2", "x3", "x8", "x16", "x17", "memory");
-    return rc;
-}
-
-/* 0x106 RESOURCE_ATTACH_BACKING：VZ 已把 guest 物理地址翻译成主机 iovec，
- * 直接挂给 virglrenderer（不再调用只认 2D 资源表的 VZ 软件 renderer）。 */
-/* vmmhook 把 guest RAM wire 在固定地址 0x280004000（size 2GB），
- * guest 的 virtio_gpu_mem_entry.addr 是 guest 物理地址，线性映射到这里。 */
-#define VFL_GUEST_RAM_BASE 0x280004000ULL
-static size_t g_vfl_guest_ram_size = 0x80000000ULL;
-
-static uint64_t vfl_vgr_slot9(void) {
-    uint8_t *sp = (uint8_t *)g_vfl_dispatch_sp;
-    int res = *(uint32_t *)(sp + 1544);
-    if (!vfl_is_3d_res(res)) return 0;
-    uintptr_t dev = g_vfl_entry_x23;
-    int cnt = dev ? *(uint32_t *)(dev + 7144) : 0;
-    uint64_t *entries = (uint64_t *)g_vfl_entry_x22;
-    if (!p_vgr_res_attach_iov || !entries || cnt <= 0 || cnt > 64) {
-        vlog("attach_backing res=%d cnt=%d entries=%p (skip)", res, cnt, entries);
-        return 0;
-    }
-    struct iovec *iovs = calloc(cnt, sizeof(struct iovec));
-    if (!iovs) return 0;
-    char h[256]; int q = 0; int n = 0;
-    for (int i = 0; i < cnt; i++) {
-        uint64_t gpa = entries[2 * i];
-        uint32_t len = (uint32_t)entries[2 * i + 1];
-        if (gpa >= g_vfl_guest_ram_size || len == 0) continue;
-        iovs[n].iov_base = (void *)(VFL_GUEST_RAM_BASE + gpa);
-        iovs[n].iov_len = len;
-        q += snprintf(h + q, sizeof(h) - q, " [gpa=%llx len=%u]", (unsigned long long)gpa, len);
-        n++;
-    }
-    if (n > 0) {
-        p_vgr_res_attach_iov(res, iovs, n);
-        sp[1524] = 1;
-        vlog("attach_backing res=%d n=%d:%s", res, n, h);
-    } else free(iovs);
-    return 0;
-}
-
 static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
     /* VZ 的 struct：handle, target, format, bind, width, height, depth, array_size,
      * last_level, nr_samples, flags（= virgl_renderer_resource_create_args） */
@@ -807,7 +747,6 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 0x163ed0: slot = 6; break;
         case 0x1640dc: slot = 19; break;
         case 0x1641d8: slot = 20; break;
-        case 0x1629DC: slot = 9; break;
     }
     vlog("3D slot=%d off=%llx args=%llx %llx %llx %llx %llx %llx", slot,
          (unsigned long long)off, (unsigned long long)a0, (unsigned long long)a1,
@@ -844,33 +783,8 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 17: return vfl_vgr_slot17((uint32_t)a1, (void *)(uintptr_t)a2);
         case 19: return vfl_vgr_slot_xfer(19, (void *)(uintptr_t)a1, (void *)(uintptr_t)a3, (void *)(uintptr_t)a4);
         case 20: return vfl_vgr_slot_xfer(20, (void *)(uintptr_t)a1, (void *)(uintptr_t)a3, (void *)(uintptr_t)a4);
-        case 9: return vfl_vgr_slot9();
         default: return 0;
     }
-}
-
-/* 找到 VMM 里映射的 guest RAM（2GB），用于把 guest 物理地址换成主机 VA */
-static uintptr_t g_vfl_guest_ram_base;
-static void vfl_find_guest_ram(void) {
-    vm_address_t addr = 0;
-    for (int i = 0; i < 4096; i++) {
-        vm_region_basic_info_data_64_t info;
-        mach_msg_type_number_t count = VM_REGION_BASIC_INFO_COUNT_64;
-        mach_port_t obj = MACH_PORT_NULL;
-        vm_size_t size = 0;
-        if (vm_region_recurse_64(mach_task_self(), &addr, &size, &count,
-                                 (vm_region_info_t)&info, &obj) != KERN_SUCCESS) break;
-        if (size >= (1ULL << 30) && size <= (4ULL << 30)) {
-            vlog("guest RAM candidate: base=%p size=%llu", (void *)addr, (unsigned long long)size);
-            if (!g_vfl_guest_ram_base || size > g_vfl_guest_ram_size) {
-                g_vfl_guest_ram_base = addr;
-                g_vfl_guest_ram_size = size;
-            }
-        }
-        addr += size;
-    }
-    vlog("guest RAM chosen: base=%p size=%llu", (void *)g_vfl_guest_ram_base,
-         (unsigned long long)g_vfl_guest_ram_size);
 }
 
 void VFLVirtioGpu3DBind(void) {
@@ -881,7 +795,6 @@ void VFLVirtioGpu3DBind(void) {
     /* arm64e 上函数指针带签名（高 16 位是签名），trampoline 是裸 br，必须存去签名地址 */
     *slot = (uint64_t)(uintptr_t)ptrauth_strip((void *)&vfl_vgpu3d_dispatch, ptrauth_key_asia);
     vlog("3D dispatcher bound");
-    vfl_find_guest_ram();
 }
 
 void VFLVirtioGpu3DStart(void) {
