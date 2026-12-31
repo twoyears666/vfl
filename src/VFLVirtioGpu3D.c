@@ -556,6 +556,7 @@ static void vfl_ensure_gl_current(void) {
 }
 
 static uintptr_t g_vfl_dispatch_sp;
+static uint64_t g_vfl_slot_calls;
 static uint64_t g_vfl_entry_regs[9];
 static uintptr_t g_vfl_entry_x23;
 static uintptr_t g_vfl_entry_x22;
@@ -781,6 +782,7 @@ static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
  */
 __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3,
                                     uint64_t a4, uint64_t a5) {
+    g_vfl_slot_calls++;
     g_vfl_dispatch_sp = (uintptr_t)__builtin_frame_address(0) + 16;
     vfl_save_regs(g_vfl_entry_regs);
     __asm__ volatile("mov %0, x23" : "=r"(g_vfl_entry_x23));
@@ -846,6 +848,42 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
     }
 }
 
+
+/* ---- 看门狗：定位 virtio 控制队列线程是否卡死 ---- */
+static void *vfl_watchdog_thread(void *unused) {
+    (void)unused;
+    for (;;) {
+        sleep(5);
+        uintptr_t base = vfl_vmm_base();
+        thread_act_array_t threads = NULL;
+        mach_msg_type_number_t cnt = 0;
+        if (task_threads(mach_task_self(), &threads, &cnt) != KERN_SUCCESS) continue;
+        char pcs[16][32]; int n = 0;
+        for (mach_msg_type_number_t i = 0; i < cnt && n < 16; i++) {
+            arm_thread_state64_t st;
+            mach_msg_type_number_t sc = ARM_THREAD_STATE64_COUNT;
+            if (thread_get_state(threads[i], ARM_THREAD_STATE64,
+                                 (thread_state_t)&st, &sc) == KERN_SUCCESS) {
+                uintptr_t pc = (uintptr_t)arm_thread_state64_get_pc(st);
+                if (pc >= base && pc < base + 0x1B0000) {
+                    /* 排除 hv_vcpus_exit / 主运行循环常见 PC，只记录疑似卡点 */
+                    uintptr_t off = pc - base;
+                    snprintf(pcs[n], sizeof(pcs[n]), "%llx(sp=%llx)",
+                             (unsigned long long)off,
+                             (unsigned long long)(uintptr_t)arm_thread_state64_get_sp(st));
+                    n++;
+                }
+            }
+            mach_port_deallocate(mach_task_self(), threads[i]);
+        }
+        if (threads) vm_deallocate(mach_task_self(), (vm_address_t)threads, cnt * sizeof(thread_t));
+        char line[1024]; int q = 0;
+        for (int i = 0; i < n; i++) q += snprintf(line + q, sizeof(line) - q, " %s", pcs[i]);
+        vlog("watchdog calls=%llu vmm-pcs:%s", (unsigned long long)g_vfl_slot_calls, line);
+    }
+    return NULL;
+}
+
 void VFLVirtioGpu3DBind(void) {
     uintptr_t base = vfl_vmm_base();
     volatile uint64_t *slot = (volatile uint64_t *)(base + 0x1C6000);
@@ -854,6 +892,7 @@ void VFLVirtioGpu3DBind(void) {
     /* arm64e 上函数指针带签名（高 16 位是签名），trampoline 是裸 br，必须存去签名地址 */
     *slot = (uint64_t)(uintptr_t)ptrauth_strip((void *)&vfl_vgpu3d_dispatch, ptrauth_key_asia);
     vlog("3D dispatcher bound");
+    { pthread_t wt; pthread_create(&wt, NULL, vfl_watchdog_thread, NULL); pthread_detach(wt); }
 }
 
 void VFLVirtioGpu3DStart(void) {
