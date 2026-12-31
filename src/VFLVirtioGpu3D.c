@@ -556,6 +556,7 @@ static void vfl_ensure_gl_current(void) {
 }
 
 static uintptr_t g_vfl_dispatch_sp;
+static uint64_t g_vfl_entry_regs[9];
 
 /* VZ 的 slot 12 用 x8 传入 VMM 栈帧基址（sp），函数通过它填写 >=1536 字节的
  * 大结果结构体（相对 sp 的偏移）：
@@ -714,7 +715,7 @@ static void vfl_restore_regs(const uint64_t r[9]) {
 }
 
 static uint64_t vfl_vgr_slot96(uintptr_t vz_sp) {
-    uint64_t r[9]; vfl_save_regs(r);
+    const uint64_t *r = g_vfl_entry_regs;
     const uint32_t *args = (const uint32_t *)(uintptr_t)r[1];
     if (args && p_vgr_res_create) {
         uint32_t a[11]; memcpy(a, args, sizeof(a));
@@ -729,7 +730,7 @@ static uint64_t vfl_vgr_slot96(uintptr_t vz_sp) {
 }
 
 static uint64_t vfl_vgr_slot97(uintptr_t vz_sp) {
-    uint64_t r[9]; vfl_save_regs(r);
+    const uint64_t *r = g_vfl_entry_regs;
     if (p_vgr_res_attach_iov && r[2] && (int)r[3] > 0) {
         p_vgr_res_attach_iov((int)r[1], (struct iovec *)(uintptr_t)r[2], (int)r[3]);
         vlog("dual attach_iov res=%d cnt=%d", (int)r[1], (int)r[3]);
@@ -764,6 +765,7 @@ static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
 __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3,
                                     uint64_t a4, uint64_t a5) {
     g_vfl_dispatch_sp = (uintptr_t)__builtin_frame_address(0) + 16;
+    vfl_save_regs(g_vfl_entry_regs);
     uint64_t a8;
     __asm__ volatile("mov %0, x8" : "=r"(a8));
     uintptr_t base = vfl_vmm_base();
