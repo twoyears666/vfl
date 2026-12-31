@@ -598,8 +598,10 @@ static vfl_orig_slot6_fn vfl_orig_slot6(void) {
     uintptr_t base = vfl_vmm_base();
     uint64_t *vt = (uint64_t *)(base + 0x1B9358);
     uint64_t raw = vt[6];
+    /* 运行时槽里是已签名的指针：低 48 位是地址，高 16 位是签名。
+     * diversity 来自二进制里的 chained fixup 条目（slot 6 = 0xE20A）。 */
     uintptr_t addr = (uintptr_t)(raw & 0x0000FFFFFFFFFFFFULL);
-    uintptr_t modifier = (uintptr_t)&vt[6] | ((uintptr_t)((raw >> 32) & 0xFFFF) << 48);
+    uintptr_t modifier = (uintptr_t)&vt[6] | ((uintptr_t)0xE20A << 48);
     fn = (vfl_orig_slot6_fn)ptrauth_auth_function((void *)addr, ptrauth_key_asia, modifier);
     vlog("orig slot6 = %p (raw=%llx mod=%p)", (void *)fn, (unsigned long long)raw, (void *)modifier);
     return fn;
