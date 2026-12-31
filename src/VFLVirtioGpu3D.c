@@ -734,37 +734,31 @@ static size_t g_vfl_guest_ram_size = 0x80000000ULL;
 static uint64_t vfl_vgr_slot9(void) {
     uint8_t *sp = (uint8_t *)g_vfl_dispatch_sp;
     int res = *(uint32_t *)(sp + 1544);
+    if (!vfl_is_3d_res(res)) return 0;
     uintptr_t dev = g_vfl_entry_x23;
     int cnt = dev ? *(uint32_t *)(dev + 7144) : 0;
     uint64_t *entries = (uint64_t *)g_vfl_entry_x22;
-    /* 2D 资源由 VZ 软件 renderer 管理，交还它自己的 attach_backing；
-     * 只有我们建在 virglrenderer 里的 3D 资源才走我们的映射。 */
-    if (!vfl_is_3d_res(res)) return 0;
     if (!p_vgr_res_attach_iov || !entries || cnt <= 0 || cnt > 64) {
         vlog("attach_backing res=%d cnt=%d entries=%p (skip)", res, cnt, entries);
         return 0;
     }
-    /* virglrenderer 直接保存 iov 指针并在 detach/unref 时 free() 它 → 必须堆分配 */
     struct iovec *iovs = calloc(cnt, sizeof(struct iovec));
     if (!iovs) return 0;
-    char h[256]; int q = 0;
-    int n = 0;
+    char h[256]; int q = 0; int n = 0;
     for (int i = 0; i < cnt; i++) {
         uint64_t gpa = entries[2 * i];
         uint32_t len = (uint32_t)entries[2 * i + 1];
-        uintptr_t host = VFL_GUEST_RAM_BASE + gpa;
         if (gpa >= g_vfl_guest_ram_size || len == 0) continue;
-        iovs[n].iov_base = (void *)host;
+        iovs[n].iov_base = (void *)(VFL_GUEST_RAM_BASE + gpa);
         iovs[n].iov_len = len;
-        q += snprintf(h + q, sizeof(h) - q, " [gpa=%llx len=%u -> %p]",
-                      (unsigned long long)gpa, len, (void *)host);
+        q += snprintf(h + q, sizeof(h) - q, " [gpa=%llx len=%u]", (unsigned long long)gpa, len);
         n++;
     }
     if (n > 0) {
         p_vgr_res_attach_iov(res, iovs, n);
-        sp[1524] = 1;   /* VZ 成功标志 */
+        sp[1524] = 1;
         vlog("attach_backing res=%d n=%d:%s", res, n, h);
-    }
+    } else free(iovs);
     return 0;
 }
 
@@ -813,6 +807,7 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 0x163ed0: slot = 6; break;
         case 0x1640dc: slot = 19; break;
         case 0x1641d8: slot = 20; break;
+        case 0x1629DC: slot = 9; break;
     }
     vlog("3D slot=%d off=%llx args=%llx %llx %llx %llx %llx %llx", slot,
          (unsigned long long)off, (unsigned long long)a0, (unsigned long long)a1,
@@ -849,6 +844,7 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 17: return vfl_vgr_slot17((uint32_t)a1, (void *)(uintptr_t)a2);
         case 19: return vfl_vgr_slot_xfer(19, (void *)(uintptr_t)a1, (void *)(uintptr_t)a3, (void *)(uintptr_t)a4);
         case 20: return vfl_vgr_slot_xfer(20, (void *)(uintptr_t)a1, (void *)(uintptr_t)a3, (void *)(uintptr_t)a4);
+        case 9: return vfl_vgr_slot9();
         default: return 0;
     }
 }
