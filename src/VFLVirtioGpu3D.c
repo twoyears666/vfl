@@ -786,6 +786,8 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 0x162928: case 0x163ed0: slot = 6; break;
         case 0x1640dc: slot = 19; break;
         case 0x1641d8: slot = 20; break;
+        case 0x0C6138: slot = 96; break;
+        case 0x0C5C2C: slot = 97; break;
     }
     vlog("3D slot=%d off=%llx args=%llx %llx %llx %llx %llx %llx", slot,
          (unsigned long long)off, (unsigned long long)a0, (unsigned long long)a1,
