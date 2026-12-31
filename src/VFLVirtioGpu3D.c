@@ -769,8 +769,6 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 15: return vfl_vgr_slot15((uint32_t)a1, (uint32_t)a2);
         case 16: return vfl_vgr_slot16((uint32_t)a1, (uint32_t)a2);
         case 17: return vfl_vgr_slot17((uint32_t)a1, (void *)(uintptr_t)a2);
-        case 96: return vfl_vgr_slot96((void *)a0, (const uint32_t *)(uintptr_t)a1);
-        case 97: return vfl_vgr_slot97((int)a1, (struct iovec *)(uintptr_t)a2, (int)a3);
         case 19: return vfl_vgr_slot_xfer(19, (void *)(uintptr_t)a1);
         case 20: return vfl_vgr_slot_xfer(20, (void *)(uintptr_t)a1);
         default: return 0;

@@ -29,9 +29,7 @@ FREE_NOP_SITES = []
 
 # 3D 路径里的 blraa 调用点（file offset）→ 改成 bl 0xc5c08（trampoline）
 BL_SITES = [
-    (0x0C6134, 0x97FEBEB5),   # 软件 renderer resource_create 序言 → slot 96
-    (0x0C5C28, 0x9FFFFFF8),   # 软件 renderer attach_backing 序言 → slot 97
-    # 0x162924 不再改：3D RESOURCE_CREATE 走 vtable slot 6 → 0xc6134 序言钩子（两边都建资源）
+    (0x162924, 0x97FD8CB9),   # RESOURCE_CREATE_3D → slot 6
     (0x1640D8, 0x97FD86CC),   # TRANSFER_TO_HOST_3D → slot 19
     (0x1641D4, 0x97FD868D),   # TRANSFER_FROM_HOST_3D → slot 20
     (0x1642A8, 0x97FD8658),   # SUBMIT_3D → slot 17
@@ -57,7 +55,7 @@ def main():
     # 3D 命令处理里的 blraa 直接改成 bl trampoline（只影响 3D 路径；
     # 2D 的 slot 6/19/20 仍走 VZ 自带的软件 renderer）。
     for off, enc in BL_SITES:
-        expect = {0x0C6134: "7f2303d5", 0x0C5C28: "7f2303d5"}.get(off, "11093fd7")
+        expect = "11093fd7"
         if data[off:off + 4] != bytes.fromhex(expect):
             raise SystemExit("call site 0x%x 字节不对: %s" % (off, data[off:off + 4].hex()))
         data[off:off + 4] = enc.to_bytes(4, "little")
