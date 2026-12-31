@@ -33,8 +33,8 @@ BL_SITES = [
     (0x1640D8, 0x97FD86CC),   # TRANSFER_TO_HOST_3D → slot 19
     (0x1641D4, 0x97FD868D),   # TRANSFER_FROM_HOST_3D → slot 20
     (0x1642A8, 0x97FD8658),   # SUBMIT_3D → slot 17
-    (0x0C6134, 0x97FEBEB5),   # 软件 renderer resource_create 序言 → slot 96（pacibsp 后继续原函数）
-    (0x0C5C28, 0x9FFFFFF8),   # 软件 renderer attach_backing 序言 → slot 97
+    (0x0C6134, 0x97FFFEB5),   # 软件 renderer resource_create 序言 → slot 96（pacibsp 后继续原函数）
+    (0x0C5C28, 0x97FFFFF8),   # 软件 renderer attach_backing 序言 → slot 97
 ]
 
 
