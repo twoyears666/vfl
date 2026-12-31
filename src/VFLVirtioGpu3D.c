@@ -627,30 +627,6 @@ static uint64_t vfl_vgr_slot_xfer(int slot, void *arg, void *a3, void *a4) {
     return 0;
 }
 
-/* ---- 原软件 renderer 函数序言钩子：让 VZ 的 2D 资源表和 virglrenderer 同步 ---- */
-static uint64_t vfl_vgr_slot96(void *self, const uint32_t *args) {
-    (void)self;
-    if (args && p_vgr_res_create) {
-        uint32_t a[11];
-        memcpy(a, args, sizeof(a));
-        vfl_ensure_gl_current();
-        int rc = p_vgr_res_create(a, NULL, 0);
-        vlog("dual res_create h=%u target=%u %ux%u rc=%d",
-             a[0], a[1], a[4], a[5], rc);
-    }
-    __asm__ volatile("pacibsp");
-    return 0;
-}
-
-static uint64_t vfl_vgr_slot97(int res, struct iovec *iov, int cnt) {
-    if (p_vgr_res_attach_iov && iov && cnt > 0) {
-        p_vgr_res_attach_iov(res, iov, cnt);
-        vlog("attach_iov res=%d cnt=%d", res, cnt);
-    }
-    __asm__ volatile("pacibsp");
-    return 0;
-}
-
 static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
     uint64_t *w = (uint64_t *)cmd;
     if (!w || !w[1] || w[2] <= w[1] || !p_vgr_submit) return 0;
@@ -708,22 +684,35 @@ static void vfl_mark_3d_res(uint32_t h) {
     if (g_vfl_3d_res_n < 64 && !vfl_is_3d_res(h)) g_vfl_3d_res[g_vfl_3d_res_n++] = h;
 }
 
-static uint64_t vfl_vgr_slot9(uint64_t a1, uint64_t a2, uint64_t a3, uintptr_t sp) {
-    static int n;
-    if (n++ < 6) {
-        vlog("attach_backing a1=%llu a2=%p a3=%llu", (unsigned long long)a1, (void *)a2, (unsigned long long)a3);
-        if (a2 >= 0x100000000ULL && a2 < 0x800000000000ULL) {
-            uint64_t mem[8] = {0}; vm_size_t out = 0;
-            if (vm_read_overwrite(mach_task_self(), (vm_address_t)a2, sizeof(mem),
-                                  (vm_address_t)mem, &out) == KERN_SUCCESS && out == sizeof(mem)) {
-                vlog("   iov: %llx %llx %llx %llx | %llx %llx %llx %llx",
-                     (unsigned long long)mem[0], (unsigned long long)mem[1],
-                     (unsigned long long)mem[2], (unsigned long long)mem[3],
-                     (unsigned long long)mem[4], (unsigned long long)mem[5],
-                     (unsigned long long)mem[6], (unsigned long long)mem[7]);
-            }
-        }
+/* 在 VZ 软件 renderer 的入口挂钩：先让 virglrenderer 建资源，
+ * 然后用 VZ 原来的 SP 执行 pacibsp 重签 LR，返回后原函数照常执行并 retab 成功。 */
+static void vfl_vz_pacibsp(uintptr_t vz_sp) {
+    __asm__ volatile("mov x9, sp\n\t"
+                     "mov sp, %0\n\t"
+                     "pacibsp\n\t"
+                     "mov sp, x9\n\t"
+                     :: "r"(vz_sp) : "x9", "memory");
+}
+
+static uint64_t vfl_vgr_slot96(void *self, const uint32_t *args, uintptr_t vz_sp) {
+    (void)self;
+    if (args && p_vgr_res_create) {
+        uint32_t a[11]; memcpy(a, args, sizeof(a));
+        vfl_ensure_gl_current();
+        int rc = p_vgr_res_create(a, NULL, 0);
+        vlog("dual res_create h=%u target=%u fmt=%u bind=%u %ux%u rc=%d",
+             a[0], a[1], a[2], a[3], a[4], a[5], rc);
     }
+    vfl_vz_pacibsp(vz_sp);
+    return 0;
+}
+
+static uint64_t vfl_vgr_slot97(int res, struct iovec *iov, int cnt, uintptr_t vz_sp) {
+    if (p_vgr_res_attach_iov && iov && cnt > 0) {
+        p_vgr_res_attach_iov(res, iov, cnt);
+        vlog("dual attach_iov res=%d cnt=%d", res, cnt);
+    }
+    vfl_vz_pacibsp(vz_sp);
     return 0;
 }
 
@@ -803,7 +792,8 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 15: return vfl_vgr_slot15((uint32_t)a1, (uint32_t)a2);
         case 16: return vfl_vgr_slot16((uint32_t)a1, (uint32_t)a2);
         case 17: return vfl_vgr_slot17((uint32_t)a1, (void *)(uintptr_t)a2);
-        case 9: return vfl_vgr_slot9(a1, a2, a3, g_vfl_dispatch_sp);
+        case 96: return vfl_vgr_slot96((void *)a0, (const uint32_t *)(uintptr_t)a1, g_vfl_dispatch_sp);
+        case 97: return vfl_vgr_slot97((int)a1, (struct iovec *)(uintptr_t)a2, (int)a3, g_vfl_dispatch_sp);
         case 19: return vfl_vgr_slot_xfer(19, (void *)(uintptr_t)a1, (void *)(uintptr_t)a3, (void *)(uintptr_t)a4);
         case 20: return vfl_vgr_slot_xfer(20, (void *)(uintptr_t)a1, (void *)(uintptr_t)a3, (void *)(uintptr_t)a4);
         default: return 0;
