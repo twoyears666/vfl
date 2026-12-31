@@ -809,7 +809,6 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 0x163ed0: slot = 6; break;
         case 0x1640dc: slot = 19; break;
         case 0x1641d8: slot = 20; break;
-        case 0x1629DC: slot = 9; break;
     }
     vlog("3D slot=%d off=%llx args=%llx %llx %llx %llx %llx %llx", slot,
          (unsigned long long)off, (unsigned long long)a0, (unsigned long long)a1,
@@ -844,7 +843,6 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 15: return vfl_vgr_slot15((uint32_t)a1, (uint32_t)a2);
         case 16: return vfl_vgr_slot16((uint32_t)a1, (uint32_t)a2);
         case 17: return vfl_vgr_slot17((uint32_t)a1, (void *)(uintptr_t)a2);
-        case 9: return vfl_vgr_slot9();
         case 19: return vfl_vgr_slot_xfer(19, (void *)(uintptr_t)a1, (void *)(uintptr_t)a3, (void *)(uintptr_t)a4);
         case 20: return vfl_vgr_slot_xfer(20, (void *)(uintptr_t)a1, (void *)(uintptr_t)a3, (void *)(uintptr_t)a4);
         default: return 0;
