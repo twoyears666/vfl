@@ -697,21 +697,24 @@ static void vfl_vz_pacibsp(uintptr_t vz_sp) {
 
 /* 原函数序言被我们替换成 bl，因此 x0..x8 必须原样保留给原函数继续用 */
 static void vfl_save_regs(uint64_t r[9]) {
-    __asm__ volatile("stp x0, x1, [%0, #0]\n\t"
-                     "stp x2, x3, [%0, #16]\n\t"
-                     "stp x4, x5, [%0, #32]\n\t"
-                     "stp x6, x7, [%0, #48]\n\t"
-                     "str x8, [%0, #64]\n\t"
-                     :: "r"(r) : "memory");
+    __asm__ volatile("mov x16, %0\n\t"
+                     "stp x0, x1, [x16, #0]\n\t"
+                     "stp x2, x3, [x16, #16]\n\t"
+                     "stp x4, x5, [x16, #32]\n\t"
+                     "stp x6, x7, [x16, #48]\n\t"
+                     "str x8, [x16, #64]\n\t"
+                     :: "r"(r)
+                     : "x16", "memory");
 }
 static void vfl_restore_regs(const uint64_t r[9]) {
-    __asm__ volatile("ldp x0, x1, [%0, #0]\n\t"
-                     "ldp x2, x3, [%0, #16]\n\t"
-                     "ldp x4, x5, [%0, #32]\n\t"
-                     "ldp x6, x7, [%0, #48]\n\t"
-                     "ldr x8, [%0, #64]\n\t"
+    __asm__ volatile("mov x16, %0\n\t"
+                     "ldp x0, x1, [x16, #0]\n\t"
+                     "ldp x2, x3, [x16, #16]\n\t"
+                     "ldp x4, x5, [x16, #32]\n\t"
+                     "ldp x6, x7, [x16, #48]\n\t"
+                     "ldr x8, [x16, #64]\n\t"
                      :: "r"(r)
-                     : "x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "memory");
+                     : "x16", "x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "memory");
 }
 
 static uint64_t vfl_vgr_slot96(uintptr_t vz_sp) {
