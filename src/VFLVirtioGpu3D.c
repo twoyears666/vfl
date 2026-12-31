@@ -588,6 +588,53 @@ static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
     return 0;
 }
 
+
+/* ---- 资源创建（slot 6）：3D 走 virglrenderer，2D 调回原 SoftwareVirtioGpuRenderer ---- */
+typedef int (*vfl_orig_slot6_fn)(void *self, const uint32_t *args);
+
+static vfl_orig_slot6_fn vfl_orig_slot6(void) {
+    static vfl_orig_slot6_fn fn;
+    if (fn) return fn;
+    uintptr_t base = vfl_vmm_base();
+    uint64_t *vt = (uint64_t *)(base + 0x1B9358);
+    uint64_t raw = vt[6];
+    uintptr_t addr = (uintptr_t)(raw & 0x0000FFFFFFFFFFFFULL);
+    uintptr_t modifier = (uintptr_t)&vt[6] | ((uintptr_t)((raw >> 32) & 0xFFFF) << 48);
+    fn = (vfl_orig_slot6_fn)ptrauth_auth_function((void *)addr, ptrauth_key_asia, modifier);
+    vlog("orig slot6 = %p (raw=%llx mod=%p)", (void *)fn, (unsigned long long)raw, (void *)modifier);
+    return fn;
+}
+
+/* 我们通过 virglrenderer 创建的 3D 资源 */
+static uint32_t g_vfl_3d_res[64];
+static int g_vfl_3d_res_n;
+static int vfl_is_3d_res(uint32_t h) {
+    for (int i = 0; i < g_vfl_3d_res_n; i++) if (g_vfl_3d_res[i] == h) return 1;
+    return 0;
+}
+static void vfl_mark_3d_res(uint32_t h) {
+    if (g_vfl_3d_res_n < 64 && !vfl_is_3d_res(h)) g_vfl_3d_res[g_vfl_3d_res_n++] = h;
+}
+
+static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
+    /* VZ 的 struct：handle, target, format, bind, width, height, depth, array_size,
+     * last_level, nr_samples, flags（= virgl_renderer_resource_create_args） */
+    uint32_t target = a[1];
+    int is3d = !(target == 2 && a[3] == 2);
+    if (!is3d) {
+        vfl_orig_slot6_fn orig = vfl_orig_slot6();
+        if (!orig) return 1;
+        return (uint64_t)(int64_t)orig(self, a);
+    }
+    uint32_t args[11] = { a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10] };
+    int rc = p_vgr_res_create ? p_vgr_res_create(args, NULL, 0) : -1;
+    vlog("res_create3d h=%u target=%u fmt=%u bind=%u %ux%ux%u arr=%u lvl=%u ns=%u flags=%u rc=%d",
+         args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7], args[8], args[9],
+         args[10], rc);
+    if (rc == 0) vfl_mark_3d_res(args[0]);
+    return (uint64_t)(int64_t)rc;
+}
+
 /* ---- 3D 渲染器 vtable 分发（由 VMM 里的 trampoline 跳进来） ----
  * 调用点的返回地址（VMM 相对基址的偏移）用于区分是哪个 slot：
  *   10: 0x160c28  11: 0x163f78  12: 0x163c7c
@@ -607,6 +654,7 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 0x163d6c: slot = 15; break;
         case 0x163e10: slot = 16; break;
         case 0x1642ac: slot = 17; break;
+        case 0x162928: case 0x163ed0: slot = 6; break;
     }
     vlog("3D slot=%d off=%llx args=%llx %llx %llx %llx %llx %llx", slot,
          (unsigned long long)off, (unsigned long long)a0, (unsigned long long)a1,
@@ -632,6 +680,7 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         }
     }
     switch (slot) {
+        case 6: return vfl_vgr_slot6((void *)a0, (const uint32_t *)(uintptr_t)a1);
         case 10: return vfl_vgr_slot10();
         case 11: return vfl_vgr_slot11((uint32_t)a1);
         case 12: return vfl_vgr_slot12((uint32_t)a1, (uint32_t)a2, (uint64_t *)(uintptr_t)a3);
