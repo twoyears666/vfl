@@ -635,6 +635,9 @@ static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
     /* VZ 的 struct：handle, target, format, bind, width, height, depth, array_size,
      * last_level, nr_samples, flags（= virgl_renderer_resource_create_args） */
     (void)self;
+    char hex[160]; int p = 0;
+    for (int i = 0; i < 18; i++) p += snprintf(hex + p, sizeof(hex) - p, " %u", a[i]);
+    vlog("res_create3d raw:%s", hex);
     uint32_t args[11] = { a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10] };
     int rc = p_vgr_res_create ? p_vgr_res_create(args, NULL, 0) : -1;
     vlog("res_create3d h=%u target=%u fmt=%u bind=%u %ux%ux%u arr=%u lvl=%u ns=%u flags=%u rc=%d",

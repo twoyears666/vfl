@@ -136,4 +136,9 @@ AA
 	fi
 fi
 
+# 诊断钩子：共享目录里有 bin/vfl-hook.sh 就执行（输出写串口，App 的控制台可见）
+if [ -f "$SRC/bin/vfl-hook.sh" ]; then
+	sh "$SRC/bin/vfl-hook.sh" 2>&1 | while IFS= read -r l; do echo "$l" > /dev/ttyAMA0; done
+fi
+
 echo "[vfl-install] 完成。用法: vfl-run <应用>"
