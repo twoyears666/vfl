@@ -578,7 +578,9 @@ static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint8_t *out) {
         out[108] = 1;
         *(uint64_t *)(out + 112) = (uint64_t)(uintptr_t)g_vfl_caps_buf;
     }
-    vlog("fill_caps id=%u ver=%u size=%u buf=%p out=%p", id, ver, ms, g_vfl_caps_buf, out);
+    vlog("fill_caps id=%u ver=%u size=%u buf=%p out=%p sp1416=%p sp688=%llu",
+         id, ver, ms, g_vfl_caps_buf, out, (void *)(g_vfl_dispatch_sp + 1416),
+         (unsigned long long)*(uint64_t *)(g_vfl_dispatch_sp + 688));
     return 0;
 }
 
