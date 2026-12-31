@@ -12,6 +12,7 @@
 #include "VFLVirtioGpu3D.h"
 
 #include <dlfcn.h>
+#include <sys/uio.h>
 #include <mach/mach.h>
 #include <mach-o/dyld.h>
 #include <pthread.h>
@@ -326,6 +327,8 @@ static vgr_ctx_res_fn p_vgr_ctx_attach;
 static vgr_ctx_res_fn p_vgr_ctx_detach;
 static vgr_res_create_fn p_vgr_res_create;
 static vgr_res_unref_fn p_vgr_res_unref;
+typedef void (*vgr_res_attach_iov_fn)(int, struct iovec *, int);
+static vgr_res_attach_iov_fn p_vgr_res_attach_iov;
 
 static void vfl_vgr_resolve(void) {
     p_vgr_init = (vgr_init_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_init");
@@ -338,6 +341,7 @@ static void vfl_vgr_resolve(void) {
     p_vgr_ctx_detach = (vgr_ctx_res_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_ctx_detach_resource");
     p_vgr_res_create = (vgr_res_create_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_resource_create");
     p_vgr_res_unref = (vgr_res_unref_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_resource_unref");
+    p_vgr_res_attach_iov = (vgr_res_attach_iov_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_resource_attach_iov");
 }
 
 static void vfl_vgr_log(int level, const char *msg, void *ud) {
@@ -608,6 +612,30 @@ static uint64_t vfl_vgr_slot_xfer(int slot, void *arg) {
     return 0;
 }
 
+/* ---- 原软件 renderer 函数序言钩子：让 VZ 的 2D 资源表和 virglrenderer 同步 ---- */
+static uint64_t vfl_vgr_slot96(void *self, const uint32_t *args) {
+    (void)self;
+    if (args && p_vgr_res_create) {
+        uint32_t a[11];
+        memcpy(a, args, sizeof(a));
+        vfl_ensure_gl_current();
+        int rc = p_vgr_res_create(a, NULL, 0);
+        vlog("dual res_create h=%u target=%u %ux%u rc=%d",
+             a[0], a[1], a[4], a[5], rc);
+    }
+    __asm__ volatile("pacibsp");
+    return 0;
+}
+
+static uint64_t vfl_vgr_slot97(int res, struct iovec *iov, int cnt) {
+    if (p_vgr_res_attach_iov && iov && cnt > 0) {
+        p_vgr_res_attach_iov(res, iov, cnt);
+        vlog("attach_iov res=%d cnt=%d", res, cnt);
+    }
+    __asm__ volatile("pacibsp");
+    return 0;
+}
+
 static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
     uint64_t *w = (uint64_t *)cmd;
     if (!w || !w[1] || w[2] <= w[1] || !p_vgr_submit) return 0;
@@ -741,6 +769,8 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 15: return vfl_vgr_slot15((uint32_t)a1, (uint32_t)a2);
         case 16: return vfl_vgr_slot16((uint32_t)a1, (uint32_t)a2);
         case 17: return vfl_vgr_slot17((uint32_t)a1, (void *)(uintptr_t)a2);
+        case 96: return vfl_vgr_slot96((void *)a0, (const uint32_t *)(uintptr_t)a1);
+        case 97: return vfl_vgr_slot97((int)a1, (struct iovec *)(uintptr_t)a2, (int)a3);
         case 19: return vfl_vgr_slot_xfer(19, (void *)(uintptr_t)a1);
         case 20: return vfl_vgr_slot_xfer(20, (void *)(uintptr_t)a1);
         default: return 0;
