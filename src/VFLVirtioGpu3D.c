@@ -742,8 +742,16 @@ static uint64_t vfl_vgr_slot9(void) {
         for (int i = 0; i < 8; i++) q += snprintf(hh + q, sizeof(hh) - q, " %llx", (unsigned long long)arr[i]);
         vlog("   @iov:%s", hh);
     }
-    /* [dev+7160] 指向的描述符数组里，第 0 个 16 字节是头，iovec 从 +16 开始 */
-    struct iovec *real_iov = arr ? (struct iovec *)((uint8_t *)arr + 16) : NULL;
+    /* [dev+7160] 是 std::vector：{begin, end, cap}，元素是 16 字节 {ptr,len} */
+    struct iovec *real_iov = arr ? (struct iovec *)(uintptr_t)arr[0] : NULL;
+    int real_cnt = arr && arr[1] > arr[0] ? (int)((arr[1] - arr[0]) / 16) : 0;
+    if (real_iov) {
+        uint64_t *p = (uint64_t *)real_iov;
+        char hh[256]; int q = 0;
+        for (int i = 0; i < 8; i++) q += snprintf(hh + q, sizeof(hh) - q, " %llx", (unsigned long long)p[i]);
+        vlog("   @begin:%s cnt=%d", hh, real_cnt);
+    }
+    cnt = real_cnt;
     if (p_vgr_res_attach_iov && real_iov && cnt > 0 && cnt < 1024) {
         char h[256]; int q = 0;
         for (int i = 0; i < cnt && i < 4; i++)
