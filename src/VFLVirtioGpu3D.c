@@ -850,10 +850,44 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
 
 
 /* ---- 看门狗：定位 virtio 控制队列线程是否卡死 ---- */
+static void vfl_dump_threads(void) {
+    thread_act_array_t threads = NULL;
+    mach_msg_type_number_t cnt = 0;
+    if (task_threads(mach_task_self(), &threads, &cnt) != KERN_SUCCESS) return;
+    for (mach_msg_type_number_t i = 0; i < cnt; i++) {
+        arm_thread_state64_t st;
+        mach_msg_type_number_t sc = ARM_THREAD_STATE64_COUNT;
+        if (thread_get_state(threads[i], ARM_THREAD_STATE64,
+                             (thread_state_t)&st, &sc) == KERN_SUCCESS) {
+            uintptr_t pc = (uintptr_t)arm_thread_state64_get_pc(st);
+            uintptr_t lr = (uintptr_t)arm_thread_state64_get_lr(st);
+            Dl_info di_pc = {0}, di_lr = {0};
+            dladdr((void *)pc, &di_pc);
+            dladdr((void *)lr, &di_lr);
+            vlog("thr[%u] pc=%s+%p lr=%s+%p", i,
+                 di_pc.dli_fname ? di_pc.dli_fname : "?",
+                 (void *)(di_pc.dli_fbase ? (uintptr_t)pc - (uintptr_t)di_pc.dli_fbase : pc),
+                 di_lr.dli_fname ? di_lr.dli_fname : "?",
+                 (void *)(di_lr.dli_fbase ? (uintptr_t)lr - (uintptr_t)di_lr.dli_fbase : lr));
+        }
+        mach_port_deallocate(mach_task_self(), threads[i]);
+    }
+    if (threads) vm_deallocate(mach_task_self(), (vm_address_t)threads, cnt * sizeof(thread_t));
+}
+
 static void *vfl_watchdog_thread(void *unused) {
     (void)unused;
+    int tick = 0;
     for (;;) {
         sleep(5);
+        if (++tick % 1 == 0) {
+            if (access("/var/mobile/Media/VFL/run/thread-dump", F_OK) == 0) {
+                unlink("/var/mobile/Media/VFL/run/thread-dump");
+                vlog("=== THREAD DUMP BEGIN ===");
+                vfl_dump_threads();
+                vlog("=== THREAD DUMP END ===");
+            }
+        }
         uintptr_t base = vfl_vmm_base();
         thread_act_array_t threads = NULL;
         mach_msg_type_number_t cnt = 0;
