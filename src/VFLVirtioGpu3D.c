@@ -551,8 +551,14 @@ static void vfl_ensure_gl_current(void) {
     if (ctx) vfl_egl_make_current(NULL, 0, ctx);
 }
 
+static uintptr_t g_vfl_dispatch_sp;
+
 static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint64_t *out) {
     uint32_t mv = 0, ms = 0;
+    if (g_vfl_dispatch_sp) {
+        uint64_t sp688 = *(uint64_t *)(g_vfl_dispatch_sp + 688);
+        vlog("capset buf: vmm_sp+688=%llu (want %u+24)", (unsigned long long)sp688, (unsigned)ms);
+    }
     if (p_vgr_get_cap) p_vgr_get_cap(id, &mv, &ms);
     /* 每次新分配：VZ 拿到 out->data 后会释放它（0x1001651a4 处调 0x10017f340）。
      * 用 C++ operator new 分配，保证和 VZ 的释放方式匹配（之前 malloc 导致
@@ -659,6 +665,7 @@ static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
  */
 __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3,
                                     uint64_t a4, uint64_t a5) {
+    g_vfl_dispatch_sp = (uintptr_t)__builtin_frame_address(0) + 16;
     uintptr_t base = vfl_vmm_base();
     uintptr_t off = (uintptr_t)__builtin_return_address(0) - base;
     int slot = -1;
