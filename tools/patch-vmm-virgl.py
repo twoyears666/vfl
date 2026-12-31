@@ -33,6 +33,7 @@ BL_SITES = [
     (0x1640D8, 0x97FD86CC),   # TRANSFER_TO_HOST_3D → slot 19
     (0x1641D4, 0x97FD868D),   # TRANSFER_FROM_HOST_3D → slot 20
     (0x1642A8, 0x97FD8658),   # SUBMIT_3D → slot 17
+    (0x1629CC, 0x97FD8C8F),   # RESOURCE_ATTACH_BACKING → slot 9（诊断 iovec）
 ]
 
 

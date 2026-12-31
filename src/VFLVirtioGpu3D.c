@@ -708,27 +708,6 @@ static void vfl_mark_3d_res(uint32_t h) {
     if (g_vfl_3d_res_n < 64 && !vfl_is_3d_res(h)) g_vfl_3d_res[g_vfl_3d_res_n++] = h;
 }
 
-/* 用 VZ 自己的 blraa 签名调用原软件 renderer 的 resource_create（0x1000c6134），
- * 让 VZ 的 2D 资源表（0x106 attach_backing / 0x102 unref）也认识这个资源。 */
-static uint64_t vfl_call_orig_slot6(void *self, const uint32_t *args) {
-    uintptr_t base = vfl_vmm_base();
-    uint64_t *vt = (uint64_t *)(base + 0x1B9358);
-    uint64_t orig = (vt[6] & 0xFFFFFFFF00000000ULL) | 0x000C6134ULL;
-    uintptr_t diversity = (uintptr_t)&vt[6] | (0xE20AULL << 48);
-    uint64_t rc = 0;
-    __asm__ volatile(
-        "mov x0, %1\n\t"
-        "mov x1, %2\n\t"
-        "mov x8, %3\n\t"
-        "mov x17, %4\n\t"
-        "blraa x8, x17\n\t"
-        "mov %0, x0\n\t"
-        : "=r"(rc)
-        : "r"(self), "r"(args), "r"(orig), "r"(diversity)
-        : "x0", "x1", "x8", "x17", "memory");
-    return rc;
-}
-
 static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
     /* VZ 的 struct：handle, target, format, bind, width, height, depth, array_size,
      * last_level, nr_samples, flags（= virgl_renderer_resource_create_args） */
@@ -743,9 +722,6 @@ static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
          args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7], args[8], args[9],
          args[10], rc);
     if (rc == 0) vfl_mark_3d_res(args[0]);
-    uint32_t args_copy[11]; memcpy(args_copy, args, sizeof(args));
-    uint64_t rc2 = vfl_call_orig_slot6(self, args_copy);
-    vlog("   orig slot6 rc=%llu", (unsigned long long)rc2);
     return (uint64_t)(int64_t)rc;
 }
 
@@ -808,6 +784,7 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 15: return vfl_vgr_slot15((uint32_t)a1, (uint32_t)a2);
         case 16: return vfl_vgr_slot16((uint32_t)a1, (uint32_t)a2);
         case 17: return vfl_vgr_slot17((uint32_t)a1, (void *)(uintptr_t)a2);
+        case 9: return vfl_vgr_slot9(a1, a2, a3, g_vfl_dispatch_sp);
         case 19: return vfl_vgr_slot_xfer(19, (void *)(uintptr_t)a1, (void *)(uintptr_t)a3, (void *)(uintptr_t)a4);
         case 20: return vfl_vgr_slot_xfer(20, (void *)(uintptr_t)a1, (void *)(uintptr_t)a3, (void *)(uintptr_t)a4);
         default: return 0;
