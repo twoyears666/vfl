@@ -687,12 +687,14 @@ static void vfl_mark_3d_res(uint32_t h) {
 
 /* 在 VZ 软件 renderer 的入口挂钩：先让 virglrenderer 建资源，
  * 然后用 VZ 原来的 SP 执行 pacibsp 重签 LR，返回后原函数照常执行并 retab 成功。 */
-static void vfl_vz_pacibsp(uintptr_t vz_sp) {
-    __asm__ volatile("mov x9, sp\n\t"
-                     "mov sp, %0\n\t"
+static uintptr_t g_vfl_vz_sp;
+/* 用 VZ 原来的 SP 重签 LR，并以该 SP 直接 retab 跳回原函数体（绕过 dispatcher 的 retab） */
+__attribute__((naked)) static void vfl_vz_enter_orig(void) {
+    __asm__ volatile("adrp x16, g_vfl_vz_sp@PAGE\n\t"
+                     "ldr x16, [x16, g_vfl_vz_sp@PAGEOFF]\n\t"
+                     "mov sp, x16\n\t"
                      "pacibsp\n\t"
-                     "mov sp, x9\n\t"
-                     :: "r"(vz_sp) : "x9", "memory");
+                     "retab\n\t");
 }
 
 /* 原函数序言被我们替换成 bl，因此 x0..x8 必须原样保留给原函数继续用 */
@@ -727,9 +729,10 @@ static uint64_t vfl_vgr_slot96(uintptr_t vz_sp) {
         vlog("dual res_create h=%u target=%u fmt=%u bind=%u %ux%u rc=%d",
              a[0], a[1], a[2], a[3], a[4], a[5], rc);
     }
+    g_vfl_vz_sp = vz_sp;
     vfl_restore_regs(r);
-    vfl_vz_pacibsp(vz_sp);
-    return 0;
+    vfl_vz_enter_orig();
+    __builtin_unreachable();
 }
 
 static uint64_t vfl_vgr_slot97(uintptr_t vz_sp) {
@@ -738,9 +741,10 @@ static uint64_t vfl_vgr_slot97(uintptr_t vz_sp) {
         p_vgr_res_attach_iov((int)r[1], (struct iovec *)(uintptr_t)r[2], (int)r[3]);
         vlog("dual attach_iov res=%d cnt=%d", (int)r[1], (int)r[3]);
     }
+    g_vfl_vz_sp = vz_sp;
     vfl_restore_regs(r);
-    vfl_vz_pacibsp(vz_sp);
-    return 0;
+    vfl_vz_enter_orig();
+    __builtin_unreachable();
 }
 
 static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
