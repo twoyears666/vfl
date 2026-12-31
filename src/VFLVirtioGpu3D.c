@@ -583,6 +583,12 @@ static uint64_t vfl_vgr_slot16(uint32_t ctx, uint32_t res) {
     return 0;
 }
 
+
+static uint64_t vfl_vgr_slot_xfer(int slot, void *arg) {
+    vlog("xfer slot=%d arg=%p", slot, arg);
+    return 0;
+}
+
 static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
     vlog("submit ctx=%u cmd=%p", ctx, cmd);
     return 0;
@@ -622,13 +628,7 @@ static void vfl_mark_3d_res(uint32_t h) {
 static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
     /* VZ 的 struct：handle, target, format, bind, width, height, depth, array_size,
      * last_level, nr_samples, flags（= virgl_renderer_resource_create_args） */
-    uint32_t target = a[1];
-    int is3d = !(target == 2 && a[3] == 2);
-    if (!is3d) {
-        vfl_orig_slot6_fn orig = vfl_orig_slot6();
-        if (!orig) return 1;
-        return (uint64_t)(int64_t)orig(self, a);
-    }
+    (void)self;
     uint32_t args[11] = { a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10] };
     int rc = p_vgr_res_create ? p_vgr_res_create(args, NULL, 0) : -1;
     vlog("res_create3d h=%u target=%u fmt=%u bind=%u %ux%ux%u arr=%u lvl=%u ns=%u flags=%u rc=%d",
@@ -658,6 +658,8 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 0x163e10: slot = 16; break;
         case 0x1642ac: slot = 17; break;
         case 0x162928: case 0x163ed0: slot = 6; break;
+        case 0x1640dc: slot = 19; break;
+        case 0x1641d8: slot = 20; break;
     }
     vlog("3D slot=%d off=%llx args=%llx %llx %llx %llx %llx %llx", slot,
          (unsigned long long)off, (unsigned long long)a0, (unsigned long long)a1,
@@ -692,6 +694,8 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 15: return vfl_vgr_slot15((uint32_t)a1, (uint32_t)a2);
         case 16: return vfl_vgr_slot16((uint32_t)a1, (uint32_t)a2);
         case 17: return vfl_vgr_slot17((uint32_t)a1, (void *)(uintptr_t)a2);
+        case 19: return vfl_vgr_slot_xfer(19, (void *)(uintptr_t)a1);
+        case 20: return vfl_vgr_slot_xfer(20, (void *)(uintptr_t)a1);
         default: return 0;
     }
 }

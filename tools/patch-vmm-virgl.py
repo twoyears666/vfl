@@ -20,8 +20,16 @@ NEW = bytes.fromhex("20008052c0035fd6")   # mov w0,#1 ; ret
 VTABLE = 0x1B9358
 TRAMP_OFF = 0xC5C08
 TRAMP = bytes.fromhex("100800b0100240f900021fd6")   # adrp x16,#0x101000 (0x1000c5000+0x101000=0x1001c6000)
-VTABLE_SLOTS = [6] + list(range(10, 18))
+VTABLE_SLOTS = list(range(10, 18))
 DATA_SLOT_OFF = 0x1C6000   # __DATA 里未用的空隙，运行时写 dispatcher 指针
+
+# 3D 路径里的 blraa 调用点（file offset）→ 改成 bl 0xc5c08（trampoline）
+BL_SITES = [
+    (0x163ECC, 0x97FD874F),   # RESOURCE_CREATE_3D → slot 6
+    (0x1640D8, 0x97FD86CC),   # TRANSFER_TO_HOST_3D → slot 19
+    (0x1641D4, 0x97FD868D),   # TRANSFER_FROM_HOST_3D → slot 20
+    (0x1642A8, 0x97FD8658),   # SUBMIT_3D → slot 17
+]
 
 
 def main():
@@ -40,8 +48,14 @@ def main():
         off = VTABLE + 8 * slot
         v = int.from_bytes(data[off:off + 8], "little")
         data[off:off + 8] = ((v & 0xFFFFFFFF00000000) | (TRAMP_OFF & 0xFFFFFFFF)).to_bytes(8, "little")
+    # 3D 命令处理里的 blraa 直接改成 bl trampoline（只影响 3D 路径；
+    # 2D 的 slot 6/19/20 仍走 VZ 自带的软件 renderer）。
+    for off, enc in BL_SITES:
+        if data[off:off + 4] != bytes.fromhex("11093fd7"):
+            raise SystemExit("3D call site 0x%x 不是 blraa x8,x17: %s" % (off, data[off:off + 4].hex()))
+        data[off:off + 4] = enc.to_bytes(4, "little")
     open(path, "wb").write(data)
-    print("patched supportsVirgl -> 1, trampoline @0x%x, vtable slots 10..15 -> 0x%x" % (TRAMP_OFF, TRAMP_OFF))
+    print("patched supportsVirgl -> 1, trampoline @0x%x, vtable slots 10..17, 3D bl sites" % TRAMP_OFF)
 
 
 if __name__ == "__main__":
