@@ -553,25 +553,32 @@ static void vfl_ensure_gl_current(void) {
 
 static uintptr_t g_vfl_dispatch_sp;
 
-static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint64_t *out) {
+/* VZ 的 slot 12 用 x8（AAPCS64 间接返回指针）传出一个 ~120 字节的结构体：
+ *   +0   u32   caps 大小（VZ 用 size+24 校验响应缓冲区）
+ *   +8   void* （VZ 在 0x1651a4 处会 free 它，保持 0）
+ *   +108 u8    ok 标志（bit0=1 → VZ 走成功路径）
+ *   +112 void* caps 数据指针（VZ  memcpy 到 guest 响应）
+ */
+static uint8_t *g_vfl_caps_buf;
+static uint32_t g_vfl_caps_cap;
+
+static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint8_t *out) {
     uint32_t mv = 0, ms = 0;
-    if (g_vfl_dispatch_sp) {
-        uint64_t sp688 = *(uint64_t *)(g_vfl_dispatch_sp + 688);
-        vlog("capset buf: vmm_sp+688=%llu (want %u+24)", (unsigned long long)sp688, (unsigned)ms);
-    }
     if (p_vgr_get_cap) p_vgr_get_cap(id, &mv, &ms);
-    /* 每次新分配：VZ 拿到 out->data 后会释放它（0x1001651a4 处调 0x10017f340）。
-     * 用 C++ operator new 分配，保证和 VZ 的释放方式匹配（之前 malloc 导致
-     * malloc_vreport abort）。 */
-    void *(*opnew)(size_t) = (void *(*)(size_t))dlsym(RTLD_DEFAULT, "_Znwm");
-    if (!opnew) opnew = (void *(*)(size_t))dlsym(RTLD_DEFAULT, "__Znwm");
-    void *buf = NULL;
-    if (ms) buf = opnew ? opnew(ms) : malloc(ms);
-    vlog("caps alloc: opnew=%p ms=%u buf=%p", (void *)opnew, ms, buf);
+    if (ms > g_vfl_caps_cap) {
+        free(g_vfl_caps_buf);
+        g_vfl_caps_buf = malloc(ms);
+        g_vfl_caps_cap = g_vfl_caps_buf ? ms : 0;
+    }
     vfl_ensure_gl_current();
-    if (buf && p_vgr_fill_caps) p_vgr_fill_caps(id, ver, buf);
-    if (out) { out[0] = ms; out[1] = (uint64_t)(uintptr_t)buf; }
-    vlog("fill_caps id=%u ver=%u size=%u buf=%p", id, ver, ms, buf);
+    if (g_vfl_caps_buf && p_vgr_fill_caps) p_vgr_fill_caps(id, ver, g_vfl_caps_buf);
+    if (out) {
+        *(uint32_t *)(out + 0) = ms;
+        *(uint64_t *)(out + 8) = 0;
+        out[108] = 1;
+        *(uint64_t *)(out + 112) = (uint64_t)(uintptr_t)g_vfl_caps_buf;
+    }
+    vlog("fill_caps id=%u ver=%u size=%u buf=%p out=%p", id, ver, ms, g_vfl_caps_buf, out);
     return 0;
 }
 
@@ -666,6 +673,8 @@ static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
 __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3,
                                     uint64_t a4, uint64_t a5) {
     g_vfl_dispatch_sp = (uintptr_t)__builtin_frame_address(0) + 16;
+    uint64_t a8;
+    __asm__ volatile("mov %0, x8" : "=r"(a8));
     uintptr_t base = vfl_vmm_base();
     uintptr_t off = (uintptr_t)__builtin_return_address(0) - base;
     int slot = -1;
@@ -709,7 +718,7 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 6: return vfl_vgr_slot6((void *)a0, (const uint32_t *)(uintptr_t)a1);
         case 10: return vfl_vgr_slot10();
         case 11: return vfl_vgr_slot11((uint32_t)a1);
-        case 12: return vfl_vgr_slot12((uint32_t)a1, (uint32_t)a2, (uint64_t *)(uintptr_t)a3);
+        case 12: return vfl_vgr_slot12((uint32_t)a1, (uint32_t)a2, (uint8_t *)(uintptr_t)a8);
         case 13: return vfl_vgr_slot13((uint32_t)a1, (const char *)(uintptr_t)a2, (uint32_t)a3);
         case 14: return vfl_vgr_slot14((uint32_t)a1);
         case 15: return vfl_vgr_slot15((uint32_t)a1, (uint32_t)a2);
