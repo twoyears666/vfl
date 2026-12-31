@@ -735,9 +735,7 @@ static uint64_t vfl_vgr_slot9(void) {
     uint64_t *entries = (uint64_t *)g_vfl_entry_x22;
     /* 2D 资源由 VZ 软件 renderer 管理，交还它自己的 attach_backing；
      * 只有我们建在 virglrenderer 里的 3D 资源才走我们的映射。 */
-    if (!vfl_is_3d_res(res)) {
-        return vfl_call_vz_slot(9, 0xC3D2);
-    }
+    if (!vfl_is_3d_res(res)) return 0;
     if (!p_vgr_res_attach_iov || !entries || cnt <= 0 || cnt > 64) {
         vlog("attach_backing res=%d cnt=%d entries=%p (skip)", res, cnt, entries);
         return 0;
@@ -811,7 +809,7 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 0x163ed0: slot = 6; break;
         case 0x1640dc: slot = 19; break;
         case 0x1641d8: slot = 20; break;
-        case 0x1629D0: slot = 9; break;
+        case 0x1629DC: slot = 9; break;
     }
     vlog("3D slot=%d off=%llx args=%llx %llx %llx %llx %llx %llx", slot,
          (unsigned long long)off, (unsigned long long)a0, (unsigned long long)a1,

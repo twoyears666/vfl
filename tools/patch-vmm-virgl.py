@@ -33,7 +33,7 @@ BL_SITES = [
     (0x1641D4, 0x97FD868D),   # TRANSFER_FROM_HOST_3D → slot 20
     (0x1642A8, 0x97FD8658),   # SUBMIT_3D → slot 17
     (0x163ECC, 0x97FD874F),   # RESOURCE_CREATE_3D → slot 6（建 virglrenderer 资源）
-    (0x1629CC, 0x97FD8C8F),   # RESOURCE_ATTACH_BACKING → slot 9
+    (0x1629D8, 0x97FD8C8C),   # RESOURCE_ATTACH_BACKING 失败路径（仅 3D 资源会走到）→ slot 9
 ]
 
 
@@ -56,7 +56,7 @@ def main():
     # 3D 命令处理里的 blraa 直接改成 bl trampoline（只影响 3D 路径；
     # 2D 的 slot 6/19/20 仍走 VZ 自带的软件 renderer）。
     for off, enc in BL_SITES:
-        expect = "11093fd7"
+        expect = {0x1629D8: "ffd702f9"}.get(off, "11093fd7")
         cur = data[off:off + 4].hex()
         if cur != expect and cur != enc.to_bytes(4, "little").hex():
             raise SystemExit("call site 0x%x 字节不对: %s" % (off, cur))
