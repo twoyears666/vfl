@@ -555,33 +555,22 @@ static uintptr_t g_vfl_dispatch_sp;
 
 /* VZ 的 slot 12 用 x8 传入 VMM 栈帧基址（sp），函数通过它填写 >=1536 字节的
  * 大结果结构体（相对 sp 的偏移）：
- *   +1416 u32   caps 大小（VZ 用 size+24 校验响应缓冲区）
- *   +1424 void* （VZ 在 0x1651a4 处会 free 它，保持 0）
- *   +1524 u8    ok 标志（bit0=1 → VZ 走成功路径）
- *   +1528 void* caps 数据指针（VZ memcpy 到 guest 响应）
+ *   +1416 u32   caps 大小（VZ 用 size+24 校验响应缓冲区，并 memcpy 到 guest）
+ *   +1424 void* caps 数据指针（VZ 在 0x16507c 处 free 它 → 必须 malloc）
+ *   +1524 u8    ok 标志（bit0=1 → VZ 填 VIRTIO_GPU_RESP_OK_CAPSET）
  */
-static uint8_t *g_vfl_caps_buf;
-static uint32_t g_vfl_caps_cap;
-
 static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint8_t *out) {
     uint32_t mv = 0, ms = 0;
     if (p_vgr_get_cap) p_vgr_get_cap(id, &mv, &ms);
-    if (ms > g_vfl_caps_cap) {
-        free(g_vfl_caps_buf);
-        g_vfl_caps_buf = malloc(ms);
-        g_vfl_caps_cap = g_vfl_caps_buf ? ms : 0;
-    }
+    void *buf = ms ? malloc(ms) : NULL;
     vfl_ensure_gl_current();
-    if (g_vfl_caps_buf && p_vgr_fill_caps) p_vgr_fill_caps(id, ver, g_vfl_caps_buf);
+    if (buf && p_vgr_fill_caps) p_vgr_fill_caps(id, ver, buf);
     if (out) {
         *(uint32_t *)(out + 1416) = ms;
-        *(uint64_t *)(out + 1424) = 0;
+        *(uint64_t *)(out + 1424) = (uint64_t)(uintptr_t)buf;
         out[1524] = 1;
-        *(uint64_t *)(out + 1528) = (uint64_t)(uintptr_t)g_vfl_caps_buf;
     }
-    vlog("fill_caps id=%u ver=%u size=%u buf=%p out=%p sp1416=%p sp688=%llu",
-         id, ver, ms, g_vfl_caps_buf, out, (void *)(g_vfl_dispatch_sp + 1416),
-         (unsigned long long)*(uint64_t *)(g_vfl_dispatch_sp + 688));
+    vlog("fill_caps id=%u ver=%u size=%u buf=%p out=%p", id, ver, ms, buf, out);
     return 0;
 }
 
