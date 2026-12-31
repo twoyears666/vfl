@@ -825,6 +825,31 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
     }
 }
 
+/* 找到 VMM 里映射的 guest RAM（2GB），用于把 guest 物理地址换成主机 VA */
+static uintptr_t g_vfl_guest_ram_base;
+static size_t g_vfl_guest_ram_size;
+static void vfl_find_guest_ram(void) {
+    vm_address_t addr = 0;
+    for (int i = 0; i < 4096; i++) {
+        vm_region_basic_info_data_64_t info;
+        mach_msg_type_number_t count = VM_REGION_BASIC_INFO_COUNT_64;
+        mach_port_t obj = MACH_PORT_NULL;
+        vm_size_t size = 0;
+        if (vm_region_recurse_64(mach_task_self(), &addr, &size, &count,
+                                 (vm_region_info_t)&info, &obj) != KERN_SUCCESS) break;
+        if (size >= (1ULL << 30) && size <= (4ULL << 30)) {
+            vlog("guest RAM candidate: base=%p size=%llu", (void *)addr, (unsigned long long)size);
+            if (!g_vfl_guest_ram_base || size > g_vfl_guest_ram_size) {
+                g_vfl_guest_ram_base = addr;
+                g_vfl_guest_ram_size = size;
+            }
+        }
+        addr += size;
+    }
+    vlog("guest RAM chosen: base=%p size=%llu", (void *)g_vfl_guest_ram_base,
+         (unsigned long long)g_vfl_guest_ram_size);
+}
+
 void VFLVirtioGpu3DBind(void) {
     uintptr_t base = vfl_vmm_base();
     volatile uint64_t *slot = (volatile uint64_t *)(base + 0x1C6000);
@@ -833,6 +858,7 @@ void VFLVirtioGpu3DBind(void) {
     /* arm64e 上函数指针带签名（高 16 位是签名），trampoline 是裸 br，必须存去签名地址 */
     *slot = (uint64_t)(uintptr_t)ptrauth_strip((void *)&vfl_vgpu3d_dispatch, ptrauth_key_asia);
     vlog("3D dispatcher bound");
+    vfl_find_guest_ram();
 }
 
 void VFLVirtioGpu3DStart(void) {
