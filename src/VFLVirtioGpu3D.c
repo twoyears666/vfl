@@ -553,11 +553,12 @@ static void vfl_ensure_gl_current(void) {
 
 static uintptr_t g_vfl_dispatch_sp;
 
-/* VZ 的 slot 12 用 x8（AAPCS64 间接返回指针）传出一个 ~120 字节的结构体：
- *   +0   u32   caps 大小（VZ 用 size+24 校验响应缓冲区）
- *   +8   void* （VZ 在 0x1651a4 处会 free 它，保持 0）
- *   +108 u8    ok 标志（bit0=1 → VZ 走成功路径）
- *   +112 void* caps 数据指针（VZ  memcpy 到 guest 响应）
+/* VZ 的 slot 12 用 x8 传入 VMM 栈帧基址（sp），函数通过它填写 >=1536 字节的
+ * 大结果结构体（相对 sp 的偏移）：
+ *   +1416 u32   caps 大小（VZ 用 size+24 校验响应缓冲区）
+ *   +1424 void* （VZ 在 0x1651a4 处会 free 它，保持 0）
+ *   +1524 u8    ok 标志（bit0=1 → VZ 走成功路径）
+ *   +1528 void* caps 数据指针（VZ memcpy 到 guest 响应）
  */
 static uint8_t *g_vfl_caps_buf;
 static uint32_t g_vfl_caps_cap;
@@ -573,10 +574,10 @@ static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint8_t *out) {
     vfl_ensure_gl_current();
     if (g_vfl_caps_buf && p_vgr_fill_caps) p_vgr_fill_caps(id, ver, g_vfl_caps_buf);
     if (out) {
-        *(uint32_t *)(out + 0) = ms;
-        *(uint64_t *)(out + 8) = 0;
-        out[108] = 1;
-        *(uint64_t *)(out + 112) = (uint64_t)(uintptr_t)g_vfl_caps_buf;
+        *(uint32_t *)(out + 1416) = ms;
+        *(uint64_t *)(out + 1424) = 0;
+        out[1524] = 1;
+        *(uint64_t *)(out + 1528) = (uint64_t)(uintptr_t)g_vfl_caps_buf;
     }
     vlog("fill_caps id=%u ver=%u size=%u buf=%p out=%p sp1416=%p sp688=%llu",
          id, ver, ms, g_vfl_caps_buf, out, (void *)(g_vfl_dispatch_sp + 1416),
