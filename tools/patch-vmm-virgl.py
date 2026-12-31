@@ -29,7 +29,6 @@ FREE_NOP_SITES = []
 
 # 3D 路径里的 blraa 调用点（file offset）→ 改成 bl 0xc5c08（trampoline）
 BL_SITES = [
-    (0x162924, 0x97FD8CB9),   # RESOURCE_CREATE_3D → slot 6
     (0x1640D8, 0x97FD86CC),   # TRANSFER_TO_HOST_3D → slot 19
     (0x1641D4, 0x97FD868D),   # TRANSFER_FROM_HOST_3D → slot 20
     (0x1642A8, 0x97FD8658),   # SUBMIT_3D → slot 17

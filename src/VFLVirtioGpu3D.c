@@ -808,7 +808,8 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
         case 0x163d6c: slot = 15; break;
         case 0x163e10: slot = 16; break;
         case 0x1642ac: slot = 17; break;
-        case 0x162928: case 0x163ed0: slot = 6; break;
+        case 0x162928: slot = 98; break;
+        case 0x163ed0: slot = 6; break;
         case 0x1640dc: slot = 19; break;
         case 0x1641d8: slot = 20; break;
         case 0x1629D0: slot = 9; break;
