@@ -724,7 +724,7 @@ static uint64_t vfl_call_vz_slot(int slot_idx, uint32_t div_high16) {
 static uint64_t vfl_vgr_slot9(void) {
     uint8_t *sp = (uint8_t *)g_vfl_dispatch_sp;
     int res = *(uint32_t *)(sp + 1544);
-    uintptr_t dev = g_vfl_entry_x19;
+    uintptr_t dev = *(uint64_t *)(g_vfl_dispatch_sp + 56);
     int cnt = dev ? *(uint32_t *)(dev + 7144) : 0;
     struct iovec *iov = dev ? (struct iovec *)(dev + 7160) : NULL;
     vlog("attach_backing res=%d cnt=%d iov=%p dev=%p", res, cnt, iov, (void *)dev);
