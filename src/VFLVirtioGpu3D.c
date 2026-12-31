@@ -730,6 +730,12 @@ static uint64_t vfl_vgr_slot9(void) {
     int cnt = dev ? *(uint32_t *)(dev + 7144) : 0;
     struct iovec *iov = dev ? (struct iovec *)(dev + 7160) : NULL;
     vlog("attach_backing res=%d cnt=%d iov=%p dev=%p", res, cnt, iov, (void *)dev);
+    {
+        uint64_t *dp = (uint64_t *)(dev + 7144);
+        char hh[320]; int q = 0;
+        for (int i = 0; i < 12; i++) q += snprintf(hh + q, sizeof(hh) - q, " %llx", (unsigned long long)dp[i]);
+        vlog("   dev+7144:%s", hh);
+    }
     if (p_vgr_res_attach_iov && iov && cnt > 0 && cnt < 1024) {
         char h[256]; int q = 0;
         for (int i = 0; i < cnt && i < 4; i++)
