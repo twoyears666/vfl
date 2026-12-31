@@ -708,6 +708,25 @@ static void vfl_mark_3d_res(uint32_t h) {
     if (g_vfl_3d_res_n < 64 && !vfl_is_3d_res(h)) g_vfl_3d_res[g_vfl_3d_res_n++] = h;
 }
 
+static uint64_t vfl_vgr_slot9(uint64_t a1, uint64_t a2, uint64_t a3, uintptr_t sp) {
+    static int n;
+    if (n++ < 6) {
+        vlog("attach_backing a1=%llu a2=%p a3=%llu", (unsigned long long)a1, (void *)a2, (unsigned long long)a3);
+        if (a2 >= 0x100000000ULL && a2 < 0x800000000000ULL) {
+            uint64_t mem[8] = {0}; vm_size_t out = 0;
+            if (vm_read_overwrite(mach_task_self(), (vm_address_t)a2, sizeof(mem),
+                                  (vm_address_t)mem, &out) == KERN_SUCCESS && out == sizeof(mem)) {
+                vlog("   iov: %llx %llx %llx %llx | %llx %llx %llx %llx",
+                     (unsigned long long)mem[0], (unsigned long long)mem[1],
+                     (unsigned long long)mem[2], (unsigned long long)mem[3],
+                     (unsigned long long)mem[4], (unsigned long long)mem[5],
+                     (unsigned long long)mem[6], (unsigned long long)mem[7]);
+            }
+        }
+    }
+    return 0;
+}
+
 static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
     /* VZ 的 struct：handle, target, format, bind, width, height, depth, array_size,
      * last_level, nr_samples, flags（= virgl_renderer_resource_create_args） */
