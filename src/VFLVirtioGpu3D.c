@@ -725,17 +725,17 @@ static uint64_t vfl_vgr_slot9(void) {
     int res = (int)r[1];
     struct iovec *iov = (struct iovec *)(uintptr_t)r[2];
     int cnt = (int)r[3];
-    vlog("attach_backing res=%d iov=%p cnt=%d", res, iov, cnt);
-    if (iov && cnt > 0) {
-        char h[256]; int p = 0;
-        for (int i = 0; i < cnt && i < 4; i++)
-            p += snprintf(h + p, sizeof(h) - p, " [%p,%zu]", iov[i].iov_base, iov[i].iov_len);
-        vlog("   iovecs:%s", h);
-    }
-    if (p_vgr_res_attach_iov && iov && cnt > 0) {
-        p_vgr_res_attach_iov(res, iov, cnt);
-        vlog("   virgl attach_iov ok");
-        *(uint8_t *)(g_vfl_dispatch_sp + 1524) = 1;   /* VZ 成功标志 */
+    uint64_t p3 = g_vfl_entry_regs[3];
+    vlog("attach_backing res=%d x2=%p x3=%p x4=%p", res, iov, (void *)p3,
+         (void *)g_vfl_entry_regs[4]);
+    if (p3 >= 0x100000000ULL && p3 < 0x800000000000ULL) {
+        uint64_t mem[8] = {0}; vm_size_t out = 0;
+        if (vm_read_overwrite(mach_task_self(), (vm_address_t)p3, sizeof(mem),
+                              (vm_address_t)mem, &out) == KERN_SUCCESS && out == sizeof(mem)) {
+            char h[256]; int q = 0;
+            for (int i = 0; i < 8; i++) q += snprintf(h + q, sizeof(h) - q, " %llx", (unsigned long long)mem[i]);
+            vlog("   @x3:%s", h);
+        }
     }
     return 0;
 }
