@@ -23,6 +23,10 @@ TRAMP = bytes.fromhex("100800b0100240f900021fd6")   # adrp x16,#0x101000 (0x1000
 VTABLE_SLOTS = list(range(10, 18))
 DATA_SLOT_OFF = 0x1C6000   # __DATA 里未用的空隙，运行时写 dispatcher 指针
 
+# 诊断：VZ 在 GET_CAPSET 收尾处 free 我们返回的 caps 指针会 abort（malloc_vreport）。
+# 先把这次 free NOP 掉，看后面的流程能不能走通。
+FREE_NOP_SITES = [0x1651A8]
+
 # 3D 路径里的 blraa 调用点（file offset）→ 改成 bl 0xc5c08（trampoline）
 BL_SITES = [
     (0x163ECC, 0x97FD874F),   # RESOURCE_CREATE_3D → slot 6
@@ -54,8 +58,10 @@ def main():
         if data[off:off + 4] != bytes.fromhex("11093fd7"):
             raise SystemExit("3D call site 0x%x 不是 blraa x8,x17: %s" % (off, data[off:off + 4].hex()))
         data[off:off + 4] = enc.to_bytes(4, "little")
+    for off in FREE_NOP_SITES:
+        data[off:off + 4] = bytes.fromhex("1f2003d5")   # nop
     open(path, "wb").write(data)
-    print("patched supportsVirgl -> 1, trampoline @0x%x, vtable slots 10..17, 3D bl sites" % TRAMP_OFF)
+    print("patched supportsVirgl -> 1, trampoline @0x%x, vtable slots 10..17, 3D bl sites, free nops" % TRAMP_OFF)
 
 
 if __name__ == "__main__":

@@ -557,6 +557,7 @@ static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint64_t *out) {
     if (!opnew) opnew = (void *(*)(size_t))dlsym(RTLD_DEFAULT, "__Znwm");
     void *buf = NULL;
     if (ms) buf = opnew ? opnew(ms) : malloc(ms);
+    vlog("caps alloc: opnew=%p ms=%u buf=%p", (void *)opnew, ms, buf);
     vfl_ensure_gl_current();
     if (buf && p_vgr_fill_caps) p_vgr_fill_caps(id, ver, buf);
     if (out) { out[0] = ms; out[1] = (uint64_t)(uintptr_t)buf; }
