@@ -550,8 +550,13 @@ static void vfl_ensure_gl_current(void) {
 static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint64_t *out) {
     uint32_t mv = 0, ms = 0;
     if (p_vgr_get_cap) p_vgr_get_cap(id, &mv, &ms);
-    /* 每次新分配：VZ 拿到 out->data 后会 free() 它（实测 0x1001651a4 处 bl free）。 */
-    void *buf = ms ? malloc(ms) : NULL;
+    /* 每次新分配：VZ 拿到 out->data 后会释放它（0x1001651a4 处调 0x10017f340）。
+     * 用 C++ operator new 分配，保证和 VZ 的释放方式匹配（之前 malloc 导致
+     * malloc_vreport abort）。 */
+    void *(*opnew)(size_t) = (void *(*)(size_t))dlsym(RTLD_DEFAULT, "_Znwm");
+    if (!opnew) opnew = (void *(*)(size_t))dlsym(RTLD_DEFAULT, "__Znwm");
+    void *buf = NULL;
+    if (ms) buf = opnew ? opnew(ms) : malloc(ms);
     vfl_ensure_gl_current();
     if (buf && p_vgr_fill_caps) p_vgr_fill_caps(id, ver, buf);
     if (out) { out[0] = ms; out[1] = (uint64_t)(uintptr_t)buf; }
