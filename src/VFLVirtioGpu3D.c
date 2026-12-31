@@ -601,12 +601,18 @@ static uint64_t vfl_vgr_slot16(uint32_t ctx, uint32_t res) {
 
 
 static uint64_t vfl_vgr_slot_xfer(int slot, void *arg) {
-    vlog("xfer slot=%d arg=%p", slot, arg);
+    char h[320]; int p = 0;
+    const uint32_t *w = (const uint32_t *)arg;
+    for (int i = 0; i < 24; i++) p += snprintf(h + p, sizeof(h) - p, " %u", w[i]);
+    vlog("xfer slot=%d arg=%p:%s", slot, arg, h);
     return 0;
 }
 
 static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
-    vlog("submit ctx=%u cmd=%p", ctx, cmd);
+    char h[256]; int p = 0;
+    const uint32_t *w = (const uint32_t *)cmd;
+    for (int i = 0; i < 16; i++) p += snprintf(h + p, sizeof(h) - p, " %u", w[i]);
+    vlog("submit ctx=%u cmd=%p:%s", ctx, cmd, h);
     return 0;
 }
 
