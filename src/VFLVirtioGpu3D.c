@@ -733,6 +733,9 @@ static uint64_t vfl_vgr_slot96(uintptr_t vz_sp) {
         vlog("dual res_create h=%u target=%u fmt=%u bind=%u %ux%u rc=%d",
              a[0], a[1], a[2], a[3], a[4], a[5], rc);
     }
+    vlog("slot97 enter: lr=%p vz_sp=%p r0=%p r1=%p r2=%p r3=%p",
+         (void *)g_vfl_entry_lr, (void *)vz_sp, (void *)r[0], (void *)r[1],
+         (void *)r[2], (void *)r[3]);
     g_vfl_vz_sp = vz_sp;
     vfl_restore_regs(r);
     vfl_vz_enter_orig();
