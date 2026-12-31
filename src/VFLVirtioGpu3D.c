@@ -737,7 +737,9 @@ static uint64_t vfl_vgr_slot9(void) {
         vlog("attach_backing res=%d cnt=%d entries=%p (skip)", res, cnt, entries);
         return 0;
     }
-    struct iovec iovs[64];
+    /* virglrenderer 直接保存 iov 指针并在 detach/unref 时 free() 它 → 必须堆分配 */
+    struct iovec *iovs = calloc(cnt, sizeof(struct iovec));
+    if (!iovs) return 0;
     char h[256]; int q = 0;
     int n = 0;
     for (int i = 0; i < cnt; i++) {
