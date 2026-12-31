@@ -838,6 +838,7 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
     }
     switch (slot) {
         case 6: return vfl_vgr_slot6((void *)a0, (const uint32_t *)(uintptr_t)a1);
+        case 98: return vfl_call_vz_slot(6, 0xE20A);   /* 2D 资源：原样交给 VZ 软件 renderer */
         case 10: return vfl_vgr_slot10();
         case 11: return vfl_vgr_slot11((uint32_t)a1);
         case 12: return vfl_vgr_slot12((uint32_t)a1, (uint32_t)a2, (uint8_t *)(uintptr_t)a8);
