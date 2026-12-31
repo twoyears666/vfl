@@ -783,7 +783,7 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
     g_vfl_dispatch_sp = (uintptr_t)__builtin_frame_address(0) + 16;
     vfl_save_regs(g_vfl_entry_regs);
     __asm__ volatile("mov %0, x30" : "=r"(g_vfl_saved_lr));
-    g_vfl_entry_lr = (uintptr_t)__builtin_return_address(0);
+    g_vfl_entry_lr = (uintptr_t)ptrauth_strip(__builtin_return_address(0), ptrauth_key_asia);
     uint64_t a8;
     __asm__ volatile("mov %0, x8" : "=r"(a8));
     uintptr_t base = vfl_vmm_base();
