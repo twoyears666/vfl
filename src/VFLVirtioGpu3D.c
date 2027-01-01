@@ -14,6 +14,7 @@
 #include "VFLVirtioGpu3D.h"
 
 #include <dlfcn.h>
+#include <errno.h>
 #include <sys/uio.h>
 #include <mach/mach.h>
 #include <mach-o/dyld.h>
