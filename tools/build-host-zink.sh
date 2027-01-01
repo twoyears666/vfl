@@ -91,6 +91,7 @@ cpu = 'arm64e'
 endian = 'little'
 
 [built-in options]
+werror = false
 c_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0', '-Wno-error', '-DVK_USE_PLATFORM_METAL_EXT', '-DVK_USE_PLATFORM_IOS_MVK', '-DVK_USE_PLATFORM_MACOS_MVK']
 cpp_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0', '-Wno-error', '-DVK_USE_PLATFORM_METAL_EXT', '-DVK_USE_PLATFORM_IOS_MVK', '-DVK_USE_PLATFORM_MACOS_MVK']
 c_link_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0']
