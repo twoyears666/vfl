@@ -29,6 +29,23 @@ jobs:
                   assert 'define ANGLE_ENABLE_ASSERTS' not in code, (p, line)
           print('Verified ANGLE_ENABLE_ASSERTS disabled in Debug.h and log_utils.h')
           PYEOF
+      - name: Remove -DANGLE_ENABLE_ASSERTS=0 from gen_cmake.py
+        run: |
+          python3 - <<'PYEOF'
+          p = 'angle/tools/gen_cmake.py'
+          s = open(p).read()
+          assert '"ANGLE_ENABLE_ASSERTS=0"' in s
+          s = s.replace('"ANGLE_ENABLE_ASSERTS=0",', '')
+          open(p, 'w').write(s)
+          # 重新 import 验证 collect_defines 结果里没有任何 ANGLE_ENABLE_ASSERTS 项
+          import importlib.util
+          spec = importlib.util.spec_from_file_location('gc', p)
+          gc = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(gc)
+          defs = gc.collect_defines('ios', 'arm64e', 'release')
+          assert not any('ANGLE_ENABLE_ASSERTS' in d for d in defs), defs
+          print('collect_defines verified clean of ANGLE_ENABLE_ASSERTS:', [d for d in defs if 'NDEBUG' in d])
+          PYEOF
       - name: Fetch deps
         run: |
           cd angle
