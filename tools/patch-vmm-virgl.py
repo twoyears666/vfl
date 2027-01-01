@@ -34,6 +34,7 @@ BL_SITES = [
     (0x1652EC, 0x97FD8247),   # RESOURCE_ATTACH_BACKING → slot 5（true attach_backing）
     (0x1629CC, 0x97FD8C8F),   # RESOURCE_UNREF → slot 9
     (0x163ECC, 0x97FD874F),   # RESOURCE_CREATE_3D → slot 6（建 virglrenderer 资源）
+    (0x162B68, 0x97FD8C28),   # RESOURCE_FLUSH → slot 8（3D 资源 readback 后回 OK，非 3D 转 VZ 原槽）
 ]
 
 
