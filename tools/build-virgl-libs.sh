@@ -32,6 +32,36 @@ sed -i '' \
   -e 's|#define GLX_LIB ".*"|#define GLX_LIB "/var/mobile/Media/VFL/run/current-gl.dylib"|' \
   -e 's|#define GLES1_LIB "GLESv1_CM.framework/GLESv1_CM"|#define GLES1_LIB "/var/mobile/Media/VFL/run/current-gl.dylib"|' \
   src/dispatch_common.c
+# host-zink 模式下 OSMesa 不通过 dlsym 导出扩展入口，改走 OSMesaGetProcAddress，
+# 缺失时返回 NULL 而不是 abort（ANGLE 模式无 VFL_HOST_ZINK，行为不变）。
+python3 - <<'PYEOF'
+p = 'src/dispatch_common.c'
+s = open(p).read()
+helper = """
+#ifdef __APPLE__
+static void *vfl_osm_proc(const char *name) {
+    if (!getenv("VFL_HOST_ZINK"))
+        return NULL;
+    static void *(*getp)(const char *) = NULL;
+    if (!getp) {
+        void *h = dlopen("/var/jb/var/mobile/Media/VFL/gpu/zink/libOSMesa.dylib",
+                         RTLD_NOLOAD | RTLD_LAZY);
+        if (h)
+            getp = (void *(*)(const char *))dlsym(h, "OSMesaGetProcAddress");
+    }
+    return getp ? getp(name) : NULL;
+}
+#endif
+"""
+a1 = "epoxy_gl_dlsym(const char *name)\n{\n"
+assert s.count(a1) == 1, 'epoxy_gl_dlsym anchor missing'
+s = s.replace(a1, helper + "\n" + a1.replace("{\n", "{\n#ifdef __APPLE__\n    void *vfl_p = vfl_osm_proc(name);\n    if (vfl_p) return vfl_p;\n    if (getenv(\"VFL_HOST_ZINK\")) return NULL;\n#endif\n"), 1)
+a2 = "epoxy_gles2_dlsym(const char *name)\n{\n"
+assert s.count(a2) == 1, 'epoxy_gles2_dlsym anchor missing'
+s = s.replace(a2, a2.replace("{\n", "{\n#ifdef __APPLE__\n    void *vfl_p = vfl_osm_proc(name);\n    if (vfl_p) return vfl_p;\n    if (getenv(\"VFL_HOST_ZINK\")) return NULL;\n#endif\n"), 1)
+open(p, 'w').write(s)
+print('epoxy OSMesaGetProcAddress patch applied')
+PYEOF
 grep -q 'VFL/gpu/angle/libEGL.dylib' src/dispatch_common.c || die "epoxy 补丁没打上"
 # 缓存里可能有旧 meson 版本生成的 build 目录，重建避免版本不兼容
 rm -rf build-ios

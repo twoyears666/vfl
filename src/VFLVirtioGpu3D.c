@@ -401,6 +401,7 @@ static void vfl_host_zink_init(void) {
     if (symlink(target, link) != 0)
         vlog("host-zink: symlink %s 失败: %s", link, strerror(errno));
     if (!g_host_zink) return;
+    setenv("VFL_HOST_ZINK", "1", 1);
     setenv("GALLIUM_DRIVER", "zink", 1);
     setenv("MESA_GL_VERSION_OVERRIDE", "4.5", 1);
     setenv("MESA_GLSL_VERSION_OVERRIDE", "450", 1);
