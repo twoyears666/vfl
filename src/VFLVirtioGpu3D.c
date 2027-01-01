@@ -795,6 +795,8 @@ __attribute__((naked)) void vfl_vmm_probe_asm(void) {
         "stp x21, x22, [sp, #160]\n\t"
         "stp x23, x24, [sp, #176]\n\t"
         "str x30, [sp, #192]\n\t"
+        "mrs x14, nzcv\n\t"
+        "str x14, [sp, #208]\n\t"
         "mov x0, sp\n\t"
         "bl _vfl_vmm_probe_c\n\t"
         "ldp x0, x1, [sp, #0]\n\t"
@@ -809,35 +811,27 @@ __attribute__((naked)) void vfl_vmm_probe_asm(void) {
         "ldp x19, x20, [sp, #144]\n\t"
         "ldp x21, x22, [sp, #160]\n\t"
         "ldp x23, x24, [sp, #176]\n\t"
+        "ldr x14, [sp, #208]\n\t"
+        "msr nzcv, x14\n\t"
         "ldr x30, [sp, #192]\n\t"
         "add sp, sp, #256\n\t"
         "br x30\n\t");
 }
 
 __attribute__((used)) void vfl_vmm_probe_c(uint64_t *regs) {
-    uintptr_t base = vfl_vmm_base();
+    // 探测点在 0x1614b8（sub w16, w8, #256）：w8 已是 cmd->type
+    uint32_t cmd_type = (uint32_t)regs[8];
+    regs[16] = (uint32_t)(cmd_type - 0x100);
+    if (cmd_type >= 0x300 && cmd_type < 0x400) return;   // 跳过光标命令
+    static uint64_t cnt;
+    cnt++;
+    // 打印指令头的更多字段（原 sp 在 regs + 256，vbuf 在 sp+1368..）
     uintptr_t orig_sp = (uintptr_t)regs + 256;
-    regs[21] = orig_sp + 1440;   /* 补回被替换的 add x21, sp, #1440 */
-    uint64_t hdr[8] = {0}; vm_size_t out = 0;
-    if (regs[3] < 0x100000000ULL) return;
-    if (vm_read_overwrite(mach_task_self(), (vm_address_t)regs[3], 64, (vm_address_t)hdr, &out) != KERN_SUCCESS || out != 64) return;
-    uint64_t s0 = hdr[1];
-    if (s0 == 56) return;   /* 跳过光标队列命令 */
-    static uint64_t noncur;
-    uint64_t n = ++noncur;
-    if (n > 400) return;
-    uint32_t cmd_type = 0;
-    // 在 64 字节里找一个像指针的项，尝试读其前 4 字节作为 type
-    for (int i = 0; i < 8; i++) {
-        if (hdr[i] > 0x100000000ULL && hdr[i] < 0x800000000000ULL) {
-            uint32_t t = 0; vm_size_t o2 = 0;
-            if (vm_read_overwrite(mach_task_self(), (vm_address_t)hdr[i], 4, (vm_address_t)&t, &out) == KERN_SUCCESS && out == 4) {
-                if (t >= 0x100 && t < 0x1000) { cmd_type = t; break; }
-            }
-        }
-    }
-    vlog("probe ctrl #%llu lr_off=%llx cmd_type=0x%x s0=%llu", (unsigned long long)n,
-         (unsigned long long)(regs[24] - base), cmd_type, (unsigned long long)s0);
+    uint64_t extra[4] = {0}; vm_size_t out = 0;
+    vm_read_overwrite(mach_task_self(), orig_sp + 1376, 32, (vm_address_t)extra, &out);
+    vlog("vmm cmd #%llu type=0x%x w16=%u f1=%u f2=%u f3=%u",
+         (unsigned long long)cnt, cmd_type, (unsigned)regs[16],
+         (unsigned)extra[0], (unsigned)(extra[0] >> 32), (unsigned)extra[1]);
 }
 
 /* ---- 3D 渲染器 vtable 分发（由 VMM 里的 trampoline 跳进来） ----
