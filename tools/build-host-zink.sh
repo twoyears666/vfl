@@ -53,7 +53,7 @@ s3 = open(p3).read()
 if '#include "zink/zink_public.h"' not in s3:
     a3 = '#include "target-helpers/inline_sw_helper.h"'
     assert a3 in s3, 'osmesa_target include anchor missing'
-    s3 = s3.replace(a3, '#include "zink/zink_public.h"\n\n' + a3, 1)
+    s3 = s3.replace(a3, '#include <stdint.h>\n#include "zink/zink_public.h"\n\n' + a3, 1)
     open(p3, 'w').write(s3)
 
 p2 = 'src/gallium/drivers/zink/zink_screen.c'
