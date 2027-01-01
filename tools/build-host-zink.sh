@@ -51,7 +51,7 @@ open(p, 'w').write(s)
 p3 = 'src/gallium/auxiliary/target-helpers/inline_sw_helper.h'
 s3 = open(p3).read()
 if '#include "zink/zink_public.h"' not in s3:
-    a3 = '#ifdef GALLIUM_ZINK'
+    a3 = '#if defined(GALLIUM_ZINK)'
     assert a3 in s3, 'inline_sw_helper GALLIUM_ZINK anchor missing'
     s3 = s3.replace(a3, '#include "zink/zink_public.h"\n' + a3, 1)
     open(p3, 'w').write(s3)
