@@ -389,9 +389,6 @@ static void *vfl_angle_sym(const char *name) {
 static void *g_vfl_egl_dpy;
 static void *g_vfl_egl_cfg;
 static void *g_vfl_egl_master_ctx;   /* 所有 ANGLE 上下文共享同一个 share group */
-struct vfl_surf_entry { pthread_t thread; void *surf; };
-static struct vfl_surf_entry g_vfl_surfs[32];
-static int g_vfl_surf_count;
 
 static void *vfl_egl_get_display(void *cookie) {
     (void)cookie;
@@ -430,8 +427,29 @@ static void *vfl_egl_get_display(void *cookie) {
     return d;
 }
 
+/* 每线程 TLS 保存一个 pbuffer surface（fallback）和 helper context，避免数量上限与上下文泄漏 */
+static pthread_once_t g_surf_key_once = PTHREAD_ONCE_INIT;
+static pthread_key_t g_surf_key;
+static void vfl_init_surf_key(void) { pthread_key_create(&g_surf_key, NULL); }
+
+static void *vfl_egl_pbuffer_for_thread(void *dpy) {
+    pthread_once(&g_surf_key_once, vfl_init_surf_key);
+    void *surf = (void *)pthread_getspecific(g_surf_key);
+    if (surf) return surf;
+    void *(*createPbuffer)(void *, void *, const int *) = vfl_angle_sym("EGL_CreatePbufferSurface");
+    if (createPbuffer && g_vfl_egl_cfg) {
+        const int attribs[] = { 0x3057, 16, 0x3056, 16, 0x3038 };
+        surf = createPbuffer(dpy, g_vfl_egl_cfg, attribs);
+        if (surf) pthread_setspecific(g_surf_key, surf);
+    }
+    return surf;
+}
+
 static void *vfl_egl_create_context(void *cookie, int scanout_idx, void *param) {
-    (void)cookie; (void)scanout_idx; (void)param;
+    (void)cookie; (void)scanout_idx;
+    struct vfl_gl_ctx_param { int version; unsigned char shared; int major_ver, minor_ver, compat_ctx; } *pp =
+        (struct vfl_gl_ctx_param *)param;
+    (void)pp;
     void *dpy = vfl_egl_get_display(NULL);
     if (!dpy) return NULL;
     unsigned int (*bindAPI)(unsigned int) = vfl_angle_sym("EGL_BindAPI");
@@ -441,78 +459,61 @@ static void *vfl_egl_create_context(void *cookie, int scanout_idx, void *param) 
         unsigned int (*chooseConfig)(void *, const int *, void **, int, int *) =
             vfl_angle_sym("EGL_ChooseConfig");
         if (!chooseConfig) chooseConfig = vfl_angle_sym("eglChooseConfig");
-        if (chooseConfig) {
-            const int attribs[] = {
-                0x3033 /*EGL_SURFACE_TYPE*/, 0x0001 /*EGL_PBUFFER_BIT*/,
-                0x3040 /*EGL_RENDERABLE_TYPE*/, 0x0040 /*EGL_OPENGL_ES3_BIT*/,
-                0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 8,
-                0x3038
-            };
-            int n = 0;
-            if (!chooseConfig(dpy, attribs, &g_vfl_egl_cfg, 1, &n) || n < 1 || !g_vfl_egl_cfg) {
-                vlog("EGL: eglChooseConfig 失败");
-                return NULL;
-            }
+        int n = 0;
+        if (!chooseConfig) return NULL;
+        const int attribs[] = {
+            0x3033 /*EGL_SURFACE_TYPE*/, 0x0001 /*EGL_PBUFFER_BIT*/,
+            0x3040 /*EGL_RENDERABLE_TYPE*/, 0x0040 /*EGL_OPENGL_ES3_BIT*/,
+            0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 8, 0x3038
+        };
+        if (!chooseConfig(dpy, attribs, &g_vfl_egl_cfg, 1, &n) || n < 1 || !g_vfl_egl_cfg) {
+            vlog("EGL: eglChooseConfig failed");
+            return NULL;
         }
     }
     void *(*createContext)(void *, void *, void *, const int *) = vfl_angle_sym("EGL_CreateContext");
     if (!createContext) createContext = vfl_angle_sym("eglCreateContext");
-    if (!createContext || !g_vfl_egl_cfg) { vlog("EGL: 缺 eglCreateContext"); return NULL; }
+    if (!createContext) return NULL;
     const int ctx_attribs[] = { 0x3098 /*EGL_CONTEXT_CLIENT_VERSION*/, 3, 0x3038 };
-    void *ctx = createContext(dpy, g_vfl_egl_cfg, g_vfl_egl_master_ctx, ctx_attribs);
+    void *share = g_vfl_egl_master_ctx ? g_vfl_egl_master_ctx : NULL;
+    void *ctx = createContext(dpy, g_vfl_egl_cfg, share, ctx_attribs);
     if (ctx && !g_vfl_egl_master_ctx) g_vfl_egl_master_ctx = ctx;
-    vlog("EGL: createContext -> %p (share=%p cfg=%p) th=%p", ctx, g_vfl_egl_master_ctx,
-         g_vfl_egl_cfg, (void *)pthread_self());
+    static int created_n = 0;
+    if (created_n < 12 || (!ctx && created_n < 40)) {
+        created_n++;
+        vlog("EGL createContext -> %p (share=%p)", ctx, share);
+    }
     return ctx;
 }
 
 static void vfl_egl_destroy_context(void *cookie, void *ctx) {
     (void)cookie;
+    /* master_ctx 常驻不销毁，避免共享组内其它上下文全部失效 */
+    if (!ctx || ctx == g_vfl_egl_master_ctx) return;
     void (*destroyContext)(void *, void *) = vfl_angle_sym("EGL_DestroyContext");
     if (!destroyContext) destroyContext = vfl_angle_sym("eglDestroyContext");
-    if (destroyContext && ctx) destroyContext(g_vfl_egl_dpy, ctx);
-    if (ctx == g_vfl_egl_master_ctx) g_vfl_egl_master_ctx = NULL;
+    if (destroyContext && g_vfl_egl_dpy) destroyContext(g_vfl_egl_dpy, ctx);
 }
 
 static int vfl_egl_make_current(void *cookie, int scanout_idx, void *ctx) {
     (void)cookie; (void)scanout_idx;
     void *dpy = g_vfl_egl_dpy;
     if (!dpy) return -1;
-    /* 每个线程一个 pbuffer surface：ANGLE 不允许同一个 surface 在两个线程 current
-     * （否则 eglMakeCurrent 报 EGL_BAD_ACCESS）。 */
-    void *surf = NULL;
-    {
-        pthread_t me = pthread_self();
-        for (int i = 0; i < g_vfl_surf_count; i++) {
-            if (pthread_equal(g_vfl_surfs[i].thread, me)) { surf = g_vfl_surfs[i].surf; break; }
-        }
-        if (!surf && g_vfl_egl_cfg && g_vfl_surf_count < 32) {
-            void *(*createPbuffer)(void *, void *, const int *) = vfl_angle_sym("EGL_CreatePbufferSurface");
-            if (!createPbuffer) createPbuffer = vfl_angle_sym("eglCreatePbufferSurface");
-            if (createPbuffer) {
-                const int attribs[] = { 0x3057, 16, 0x3056, 16, 0x3038 };
-                surf = createPbuffer(dpy, g_vfl_egl_cfg, attribs);
-                if (surf) {
-                    g_vfl_surfs[g_vfl_surf_count].thread = me;
-                    g_vfl_surfs[g_vfl_surf_count].surf = surf;
-                    g_vfl_surf_count++;
-                }
-            }
-        }
-    }
-    if (!surf) return -1;
     unsigned int (*makeCurrent)(void *, void *, void *, void *) = vfl_angle_sym("EGL_MakeCurrent");
     if (!makeCurrent) makeCurrent = vfl_angle_sym("eglMakeCurrent");
     if (!makeCurrent) return -1;
-    if (!makeCurrent(dpy, surf, surf, ctx)) {
+    /* 优先 surfaceless（EGL_KHR_surfaceless_context 已确认支持，无 surface 跨线程冲突） */
+    if (makeCurrent(dpy, NULL, NULL, ctx)) return 0;
+    void *surf = vfl_egl_pbuffer_for_thread(dpy);
+    if (surf && makeCurrent(dpy, surf, surf, ctx)) return 0;
+    static int mc_fail_logged = 0;
+    if (mc_fail_logged < 20) {
+        mc_fail_logged++;
         int (*getError)(void) = vfl_angle_sym("EGL_GetError");
-        if (!getError) getError = vfl_angle_sym("eglGetError");
-        vlog("EGL: eglMakeCurrent 失败 (dpy=%p surf=%p ctx=%p) err=0x%x th=%p", dpy, surf,
-             ctx, getError ? getError() : 0, (void *)pthread_self());
-        return -1;
+        vlog("EGL makeCurrent fail dpy=%p ctx=%p err=0x%x th=%p", dpy, ctx,
+             getError ? getError() : 0, (void *)pthread_self());
     }
-    vlog("EGL: makeCurrent ok (surf=%p ctx=%p) th=%p", surf, ctx, (void *)pthread_self());
-    return 0;
+    return -1;
 }
 
 static int vfl_get_drm_fd(void *cookie) { (void)cookie; return -1; }
@@ -569,25 +570,22 @@ static uint64_t vfl_vgr_slot11(uint32_t id) {
 }
 
 /* vrend 的 fill_caps 直接调 GL，需要当前线程有 GL 上下文 */
+static pthread_once_t g_hctx_key_once = PTHREAD_ONCE_INIT;
+static pthread_key_t g_hctx_key;
+static void vfl_init_hctx_key(void) { pthread_key_create(&g_hctx_key, NULL); }
+
+/* 给直接调 GL 的钩子（fill_caps 等）准备当前上下文：每线程只建一次并复用，不重复泄漏 */
 static void vfl_ensure_gl_current(void) {
     void *(*getCurrent)(void) = vfl_angle_sym("EGL_GetCurrentContext");
     if (!getCurrent) getCurrent = vfl_angle_sym("eglGetCurrentContext");
-    void (*setCompilerThreads)(unsigned int) = NULL;
-    void *ctx = NULL;
-    if (!getCurrent || getCurrent() == NULL) {
+    if (getCurrent && getCurrent() != NULL) return;
+    pthread_once(&g_hctx_key_once, vfl_init_hctx_key);
+    void *ctx = (void *)pthread_getspecific(g_hctx_key);
+    if (!ctx) {
         ctx = vfl_egl_create_context(NULL, 0, NULL);
-        if (ctx) vfl_egl_make_current(NULL, 0, ctx);
+        if (ctx) pthread_setspecific(g_hctx_key, ctx);
     }
-    static int s_compiler_cfg_done = 0;
-    if (!s_compiler_cfg_done && getCurrent && getCurrent() != NULL) {
-        s_compiler_cfg_done = 1;
-        /* KHR_parallel_shader_compile：限制后台编译线程为 1，避免并发编译共享符号环境竞态 */
-        setCompilerThreads = (void (*)(unsigned int))vfl_angle_sym("glMaxShaderCompilerThreadsKHR");
-        if (setCompilerThreads) {
-            setCompilerThreads(1);
-            vlog("glMaxShaderCompilerThreadsKHR(1) applied");
-        }
-    }
+    if (ctx) vfl_egl_make_current(NULL, 0, ctx);
 }
 
 static uintptr_t g_vfl_dispatch_sp;
