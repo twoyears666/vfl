@@ -27,10 +27,10 @@ git checkout bf98587477fe68d07b93319ece7b40a7d0e2eabe 2>/dev/null || true
 # 否则 virglrenderer 走 EGL 时 epoxy 直接 abort。
 sed -i '' \
   -e 's|#define EGL_LIB "EGL.framework/EGL"|#define EGL_LIB "/var/jb/var/mobile/Media/VFL/gpu/angle/libEGL.dylib"|' \
-  -e 's|#define GLES2_LIB "GLESv2.framework/GLESv2"|#define GLES2_LIB "/var/jb/var/mobile/Media/VFL/gpu/angle/libGLESv2.dylib"|' \
-  -e 's|#define OPENGL_LIB ".*"|#define OPENGL_LIB "/var/jb/var/mobile/Media/VFL/gpu/angle/libGLESv2.dylib"|' \
-  -e 's|#define GLX_LIB ".*"|#define GLX_LIB "/var/jb/var/mobile/Media/VFL/gpu/angle/libGLESv2.dylib"|' \
-  -e 's|#define GLES1_LIB "GLESv1_CM.framework/GLESv1_CM"|#define GLES1_LIB "/var/jb/var/mobile/Media/VFL/gpu/angle/libGLESv2.dylib"|' \
+  -e 's|#define GLES2_LIB "GLESv2.framework/GLESv2"|#define GLES2_LIB "/var/mobile/Media/VFL/run/current-gl.dylib"|' \
+  -e 's|#define OPENGL_LIB ".*"|#define OPENGL_LIB "/var/mobile/Media/VFL/run/current-gl.dylib"|' \
+  -e 's|#define GLX_LIB ".*"|#define GLX_LIB "/var/mobile/Media/VFL/run/current-gl.dylib"|' \
+  -e 's|#define GLES1_LIB "GLESv1_CM.framework/GLESv1_CM"|#define GLES1_LIB "/var/mobile/Media/VFL/run/current-gl.dylib"|' \
   src/dispatch_common.c
 grep -q 'VFL/gpu/angle/libEGL.dylib' src/dispatch_common.c || die "epoxy 补丁没打上"
 # 缓存里可能有旧 meson 版本生成的 build 目录，重建避免版本不兼容
@@ -77,6 +77,40 @@ if [ ! -d virglrenderer ]; then
 fi
 cd virglrenderer
 git checkout dd0652b13e589c4c124ea79123a3adcd85173f4f 2>/dev/null || true
+python3 - <<'PYEOF'
+p = 'src/virglrenderer.c'
+s = open(p).read()
+old = """      if (!egl_display) {
+         virgl_error("failed to get egl display\n");
+         ret = -1;
+         goto fail;
+      }
+      ret = vrend_winsys_init_external(egl_display);
+
+      if (ret) {
+         virgl_error("failed to initialize vrend winsys\n");
+         ret = -1;
+         goto fail;
+      }
+
+      state.external_winsys_initialized = true;"""
+new = """      if (egl_display) {
+         ret = vrend_winsys_init_external(egl_display);
+         if (ret) {
+            virgl_error("failed to initialize vrend winsys\n");
+            ret = -1;
+            goto fail;
+         }
+         state.external_winsys_initialized = true;
+      } else {
+         /* EGL-less host (OSMesa/zink): v4 GL callbacks handle context
+          * creation and make_current; no EGL winsys is needed. */
+         virgl_info("no EGL display supplied; external GL callbacks without EGL winsys\n");
+      }"""
+assert s.count(old) == 1, 'virgl_renderer_init EGL anchor missing'
+open(p, 'w').write(s.replace(old, new, 1))
+print('virglrenderer EGL-less patch applied')
+PYEOF
 python3 "$ROOT/tools/patch-vrend-es3.py" src/vrend/vrend_formats.c
 rm -rf build-ios
 export PKG_CONFIG_PATH="$BUILD/out-epoxy/lib/pkgconfig"
