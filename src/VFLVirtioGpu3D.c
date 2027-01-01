@@ -944,6 +944,7 @@ static const char *img_off(uintptr_t addr, char *buf, size_t n) {
 }
 
 static void vfl_dump_threads_once(int sample) {
+    uintptr_t vmm_base = vfl_vmm_base();
     thread_act_array_t threads = NULL;
     mach_msg_type_number_t cnt = 0;
     if (task_threads(mach_task_self(), &threads, &cnt) != KERN_SUCCESS) return;
@@ -951,24 +952,31 @@ static void vfl_dump_threads_once(int sample) {
         arm_thread_state64_t st;
         mach_msg_type_number_t sc = ARM_THREAD_STATE64_COUNT;
         if (thread_get_state(threads[i], ARM_THREAD_STATE64,
-                             (thread_state_t)&st, &sc) == KERN_SUCCESS) {
-            uintptr_t pc = (uintptr_t)arm_thread_state64_get_pc(st) & 0xFFFFFFFFFFFFULL;
-            uintptr_t lr = (uintptr_t)arm_thread_state64_get_lr(st) & 0xFFFFFFFFFFFFULL;
-            uintptr_t fp = (uintptr_t)arm_thread_state64_get_fp(st) & 0xFFFFFFFFFFFFULL;
-            uintptr_t lrs[7] = { lr, 0, 0, 0, 0, 0, 0 };
-            for (int k = 0; k < 6 && fp; k++) {
-                uint64_t fb[2] = {0}; vm_size_t out = 0;
-                if (vm_read_overwrite(mach_task_self(), fp, 16, (vm_address_t)fb, &out) != KERN_SUCCESS || out != 16) break;
-                lrs[k + 1] = fb[1] & 0xFFFFFFFFFFFFULL;
-                if (fb[0] <= fp) break;
-                fp = fb[0] & 0xFFFFFFFFFFFFULL;
-            }
-            char b[8][96];
-            vlog("ts%d t%u pc=%s lr=%s | %s | %s | %s | %s | %s", sample, i,
-                 img_off(pc, b[0], 96), img_off(lrs[0], b[1], 96),
-                 img_off(lrs[1], b[2], 96), img_off(lrs[2], b[3], 96),
-                 img_off(lrs[3], b[4], 96), img_off(lrs[4], b[5], 96), img_off(lrs[5], b[6], 96));
+                             (thread_state_t)&st, &sc) != KERN_SUCCESS) {
+            mach_port_deallocate(mach_task_self(), threads[i]);
+            continue;
         }
+        uintptr_t pc = (uintptr_t)arm_thread_state64_get_pc(st) & 0xFFFFFFFFFFFFULL;
+        uintptr_t sp = (uintptr_t)arm_thread_state64_get_sp(st) & 0xFFFFFFFFFFFFULL;
+        // 栈上扫 16KB，收集落在 VMM __TEXT 里的候选返回地址
+        uintptr_t offs[10]; int noff = 0;
+        uint64_t buf[512];
+        for (int chunk = 0; chunk < 16 && noff < 10; chunk++) {
+            vm_size_t out = 0;
+            uintptr_t cur = sp + chunk * 4096;
+            if (vm_read_overwrite(mach_task_self(), cur, 4096, (vm_address_t)buf, &out) != KERN_SUCCESS || out != 4096)
+                break;
+            for (int j = 0; j < 512 && noff < 10; j++) {
+                uintptr_t v = buf[j] & 0xFFFFFFFFFFFFULL;
+                if (v >= vmm_base + 0x100000 && v < vmm_base + 0x1B0000) {
+                    offs[noff++] = v - vmm_base;
+                }
+            }
+        }
+        char offstr[256]; int q = 0;
+        for (int k = 0; k < noff; k++) q += snprintf(offstr + q, sizeof(offstr) - q, " %llx", (unsigned long long)offs[k]);
+        char pcbuf[96];
+        vlog("ts%d t%u pc=%s vmm-stk:%s", sample, i, img_off(pc, pcbuf, 96), offstr);
         mach_port_deallocate(mach_task_self(), threads[i]);
     }
     if (threads) vm_deallocate(mach_task_self(), (vm_address_t)threads, cnt * sizeof(thread_t));
