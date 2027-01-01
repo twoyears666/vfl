@@ -26,12 +26,8 @@ if [ ! -f "$BUILD/mvk-sdk/include/MoltenVK/mvk_vulkan.h" ]; then
   VK_H="$(find "$BUILD/mvk-tar" -path '*/vulkan/vulkan_core.h' | head -1)"
   [ -n "$MVK_H" ] && [ -n "$VK_H" ] || { echo "MoltenVK 头文件未找到"; exit 1; }
   MVK_SUB="$(dirname "$MVK_H")"       # .../MoltenVK
-  VK_INC="$(dirname "$(dirname "$VK_H")")"  # .../include（含 vulkan/）
-  INC="$(pwd -P)"
   cd "$BUILD/mvk-sdk/include"
   ln -sfn "$MVK_SUB" MoltenVK
-  ln -sfn "$VK_INC/vulkan" vulkan
-  if [ -d "$VK_INC/vk_video" ]; then ln -sfn "$VK_INC/vk_video" vk_video; fi
   cd "$BUILD/mesa"
 fi
 
@@ -86,12 +82,12 @@ cpu = 'arm64e'
 endian = 'little'
 
 [built-in options]
-c_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0', '-I$MVK_INC', '-Wno-error']
-cpp_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0', '-I$MVK_INC', '-Wno-error']
+c_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0', '-Wno-error']
+cpp_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0', '-Wno-error']
 c_link_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0']
 cpp_link_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0']
-objc_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0', '-I$MVK_INC', '-Wno-error']
-objcpp_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0', '-I$MVK_INC', '-Wno-error']
+objc_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0', '-Wno-error']
+objcpp_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0', '-Wno-error']
 objc_link_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0']
 objcpp_link_args = ['-arch', 'arm64e', '-isysroot', '$SDK', '-miphoneos-version-min=16.0']
 CROSS
