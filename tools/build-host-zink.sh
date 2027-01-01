@@ -57,6 +57,9 @@ if '#include "zink/zink_public.h"' not in s3:
     # 宿主无 drirc 配置文件，xmlconfig 的两个查询符号用空实现提供默认选项
     s3 += '''
 /* Host zink has no drirc; provide default option behavior without expat. */
+void driParseConfigFiles(void *, const void *, int, const char *, const char *, const char *, const char *, uint32_t, const char *, uint32_t);
+unsigned char driQueryOptionb(const void *, const char *);
+int driQueryOptioni(const void *, const char *);
 void driParseConfigFiles(void *cache, const void *info, int screenNum,
                          const char *driverName, const char *kernelDriverName,
                          const char *deviceName, const char *applicationName,
