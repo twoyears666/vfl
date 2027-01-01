@@ -22778,55 +22778,54 @@ static int vfl_vk_pnext_skip(uint32_t st) {
     default: return 0;
     }
 }
-static uint32_t vfl_vk_pnext_count(const void *pnext) {
+static uint32_t vfl_vk_pnext_filter(const void *pnext, const uint8_t **out, uint32_t cap) {
     uint32_t n = 0; const uint8_t *cur = (const uint8_t *)pnext;
-    while (cur && n < 32) {
+    while (cur && n < cap) {
         uint32_t st; memcpy(&st, cur, 4);
         const VflVkStructInfo *info = vfl_vk_struct_find(st);
-        if (!info) break;
-        if (vfl_vk_pnext_skip(st)) { memcpy(&cur, cur + 8, 8); continue; }
-        ++n; memcpy(&cur, cur + 8, 8);
+        if (!info) break;   /* 未注册的结构体长度未知，停止向后走链保证安全 */
+        if (!vfl_vk_pnext_skip(st)) { out[n++] = cur; }
+        memcpy(&cur, cur + 8, 8);
     }
     return n;
 }
 static void vfl_vk_pack_pnext(VflVkWriter *w, const void *pnext) {
     static __thread int _pnext_depth = 0;
-    if (_pnext_depth > 0) { vfl_vk_w_u32(w, 0); return; }
+    if (_pnext_depth > 0) return;   /* 嵌套层与 unpack 对称：一个字节都不写 */
     _pnext_depth++;
-    uint32_t n = vfl_vk_pnext_count(pnext); vfl_vk_w_u32(w, n);
-    const uint8_t *cur = (const uint8_t *)pnext;
+    const uint8_t *nodes[128];
+    uint32_t n = vfl_vk_pnext_filter(pnext, nodes, 128);
+    vfl_vk_w_u32(w, n);
     for (uint32_t i = 0; i < n; ++i) {
-        uint32_t st; memcpy(&st, cur, 4);
+        uint32_t st; memcpy(&st, nodes[i], 4);
         const VflVkStructInfo *info = vfl_vk_struct_find(st);
-        if (vfl_vk_pnext_skip(st)) { memcpy(&cur, cur + 8, 8); continue; }
-        vfl_vk_w_u32(w, st); info->pack(w, cur);
-        memcpy(&cur, cur + 8, 8);
+        vfl_vk_w_u32(w, st); info->pack(w, nodes[i]);
     }
     _pnext_depth--;
 }
 static void *vfl_vk_unpack_pnext(VflVkReader *r, void *orig) {
     static __thread int _pnext_depth = 0;
-    uint32_t n; vfl_vk_r_u32(r, &n);
-    if (_pnext_depth > 0) return NULL;
-    if (n > 32) n = 32;
+    if (_pnext_depth > 0) return NULL;   /* 嵌套层与 pack 对称：一个字节都不读 */
+    uint32_t n = 0; vfl_vk_r_u32(r, &n);
+    if (n > 128) n = 128;
     _pnext_depth++;
     void *head = NULL, **tail = &head;
-    uint8_t *cur_orig = (uint8_t *)orig;
-    uint32_t _orig_st[32]; void *_orig_ptr[32]; int _orig_n = 0;
-    { uint8_t *p = cur_orig; while (p && _orig_n < 32) { uint32_t ost; memcpy(&ost, p, 4); _orig_st[_orig_n] = ost; _orig_ptr[_orig_n] = p; _orig_n++; memcpy(&p, p + 8, 8); } }
+    uint32_t _orig_st[128]; void *_orig_ptr[128]; int _orig_n = 0;
+    { uint8_t *p = (uint8_t *)orig; while (p && _orig_n < 128) { uint32_t ost; memcpy(&ost, p, 4); _orig_st[_orig_n] = ost; _orig_ptr[_orig_n] = p; _orig_n++; memcpy(&p, p + 8, 8); } }
+    uint8_t _used[128] = {0};
     for (uint32_t i = 0; i < n; ++i) {
         uint32_t st; vfl_vk_r_u32(r, &st);
         const VflVkStructInfo *info = vfl_vk_struct_find(st);
-        if (!info) break;
-        /* 写回调用方提供的链节点（按 sType 在整条原链里找，避免顺序错位），无则分配 */
-        void *s = NULL;
+        if (!info || vfl_vk_pnext_skip(st)) break;
+        void *s = NULL; int _found = -1;
         for (int _k = 0; _k < _orig_n; ++_k)
-            if (_orig_st[_k] == st) { s = _orig_ptr[_k]; break; }
+            if (!_used[_k] && _orig_st[_k] == st) { s = _orig_ptr[_k]; _found = _k; break; }
+        if (_found >= 0) _used[_found] = 1;
         if (!s) s = calloc(1, info->size);
         info->unpack(r, s);
+        *(void **)((uint8_t *)s + 8) = NULL;
         *tail = s; tail = (void **)((uint8_t *)s + 8);
-        (void)cur_orig;
     }
-    _pnext_depth--;
-    return head;
+    _pnext_depth--; return head;
 }
+
