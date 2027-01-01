@@ -850,6 +850,16 @@ __attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint6
 
 
 /* ---- 看门狗：定位 virtio 控制队列线程是否卡死 ---- */
+static const char *sym_short(uintptr_t addr, char *buf, size_t n) {
+    if (!addr) return "-";
+    Dl_info di = {0};
+    if (dladdr((void *)addr, &di) && di.dli_sname) {
+        snprintf(buf, n, "%s", di.dli_sname);
+        return buf;
+    }
+    return "?";
+}
+
 static void vfl_dump_threads_once(int sample) {
     thread_act_array_t threads = NULL;
     mach_msg_type_number_t cnt = 0;
@@ -859,31 +869,22 @@ static void vfl_dump_threads_once(int sample) {
         mach_msg_type_number_t sc = ARM_THREAD_STATE64_COUNT;
         if (thread_get_state(threads[i], ARM_THREAD_STATE64,
                              (thread_state_t)&st, &sc) == KERN_SUCCESS) {
-            uintptr_t pc = (uintptr_t)arm_thread_state64_get_pc(st);
-            uintptr_t lr = (uintptr_t)arm_thread_state64_get_lr(st);
-            uintptr_t fp = (uintptr_t)arm_thread_state64_get_fp(st);
-            // 手动走 2 层 frame pointer，取调用者 PC（比 dladdr 偏移好读）
-            uintptr_t f1_lr = 0, f2_lr = 0;
-            vm_size_t out = 0;
-            uint64_t fbuf[4] = {0};
-            if (fp > 0x100000000ULL && vm_read_overwrite(mach_task_self(), fp, 32, (vm_address_t)fbuf, &out) == KERN_SUCCESS && out == 32) {
-                f1_lr = fbuf[1];
-                if (fbuf[0] > fp) {
-                    uint64_t fbuf2[2] = {0};
-                    if (vm_read_overwrite(mach_task_self(), fbuf[0], 16, (vm_address_t)fbuf2, &out) == KERN_SUCCESS && out == 16)
-                        f2_lr = fbuf2[1];
-                }
+            uintptr_t pc = (uintptr_t)arm_thread_state64_get_pc(st) & 0xFFFFFFFFFFFFULL;
+            uintptr_t lr = (uintptr_t)arm_thread_state64_get_lr(st) & 0xFFFFFFFFFFFFULL;
+            uintptr_t fp = (uintptr_t)arm_thread_state64_get_fp(st) & 0xFFFFFFFFFFFFULL;
+            uintptr_t lrs[6] = { lr, 0, 0, 0, 0, 0 };
+            for (int k = 0; k < 5 && fp; k++) {
+                uint64_t fb[2] = {0}; vm_size_t out = 0;
+                if (vm_read_overwrite(mach_task_self(), fp, 16, (vm_address_t)fb, &out) != KERN_SUCCESS || out != 16) break;
+                lrs[k + 1] = fb[1] & 0xFFFFFFFFFFFFULL;
+                if (fb[0] <= fp) break;
+                fp = fb[0] & 0xFFFFFFFFFFFFULL;
             }
-            Dl_info di = {0}, d1 = {0}, d2 = {0};
-            dladdr((void *)pc, &di);
-            dladdr((void *)f1_lr, &d1);
-            dladdr((void *)f2_lr, &d2);
-            const char *img = di.dli_fname ? di.dli_fname : "?";
-            if (strstr(img, "/")) { const char *b = strrchr(img, '/'); if (b) img = b + 1; }
-            vlog("ts%d t%u pc=%s:%s fp1=%s:%s fp2=%s:%s", sample, i, img,
-                 di.dli_sname ? di.dli_sname : "?",
-                 d1.dli_sname ? d1.dli_sname : "?", d1.dli_fbase ? "x" : "",
-                 d2.dli_sname ? d2.dli_sname : "", "");
+            char b[6][128];
+            vlog("ts%d t%u pc=%s | lr=%s | %s | %s | %s | %s", sample, i,
+                 sym_short(pc, b[0], 128), sym_short(lrs[0], b[1], 128),
+                 sym_short(lrs[1], b[2], 128), sym_short(lrs[2], b[3], 128),
+                 sym_short(lrs[3], b[4], 128), sym_short(lrs[4], b[5], 128));
         }
         mach_port_deallocate(mach_task_self(), threads[i]);
     }
