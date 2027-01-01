@@ -795,6 +795,7 @@ __attribute__((naked)) void vfl_vmm_probe_asm(void) {
         "stp x21, x22, [sp, #160]\n\t"
         "stp x23, x24, [sp, #176]\n\t"
         "str x30, [sp, #192]\n\t"
+        "stp x25, x26, [sp, #224]\n\t"
         "mrs x14, nzcv\n\t"
         "str x14, [sp, #208]\n\t"
         "mov x0, sp\n\t"
@@ -811,6 +812,8 @@ __attribute__((naked)) void vfl_vmm_probe_asm(void) {
         "ldp x19, x20, [sp, #144]\n\t"
         "ldp x21, x22, [sp, #160]\n\t"
         "ldp x23, x24, [sp, #176]\n\t"
+        "ldp x25, x26, [sp, #224]\n\t"
+        "ldp x25, x26, [sp, #224]\n\t"
         "ldr x14, [sp, #208]\n\t"
         "msr nzcv, x14\n\t"
         "ldr x30, [sp, #192]\n\t"
@@ -819,19 +822,27 @@ __attribute__((naked)) void vfl_vmm_probe_asm(void) {
 }
 
 __attribute__((used)) void vfl_vmm_probe_c(uint64_t *regs) {
-    // 探测点在 0x1614b8（sub w16, w8, #256）：w8 已是 cmd->type
+    uintptr_t base = vfl_vmm_base();
+    uintptr_t lr_off = regs[24] - base;
+    if (lr_off == 0x161A60) {
+        // 0x161a5c: ldr x8, [x24]；x24 在 regs[23]，x26 在 regs[29]
+        uint64_t v = 0; vm_size_t out = 0;
+        uint64_t x24val = regs[23];
+        if (x24val > 0x100000000ULL)
+            vm_read_overwrite(mach_task_self(), (vm_address_t)x24val, 8, (vm_address_t)&v, &out);
+        regs[8] = v;
+        vlog("in 0x109 handler: x26(size)=%llu x24=%p v8=%llx",
+             (unsigned long long)regs[29], (void *)x24val, (unsigned long long)v);
+        return;
+    }
+    // 默认 0x1614b8 探针
     uint32_t cmd_type = (uint32_t)regs[8];
     regs[16] = (uint32_t)(cmd_type - 0x100);
-    if (cmd_type >= 0x300 && cmd_type < 0x400) return;   // 跳过光标命令
+    if (cmd_type >= 0x300 && cmd_type < 0x400) return;
+    if (cmd_type == 0x104 || cmd_type == 0x105) return;   // 桌面刷屏的 flush/transfer 不刷日志
     static uint64_t cnt;
     cnt++;
-    // 打印指令头的更多字段（原 sp 在 regs + 256，vbuf 在 sp+1368..）
-    uintptr_t orig_sp = (uintptr_t)regs + 256;
-    uint64_t extra[4] = {0}; vm_size_t out = 0;
-    vm_read_overwrite(mach_task_self(), orig_sp + 1376, 32, (vm_address_t)extra, &out);
-    vlog("vmm cmd #%llu type=0x%x w16=%u f1=%u f2=%u f3=%u",
-         (unsigned long long)cnt, cmd_type, (unsigned)regs[16],
-         (unsigned)extra[0], (unsigned)(extra[0] >> 32), (unsigned)extra[1]);
+    vlog("vmm cmd #%llu type=0x%x w16=%u", (unsigned long long)cnt, cmd_type, (unsigned)regs[16]);
 }
 
 /* ---- 3D 渲染器 vtable 分发（由 VMM 里的 trampoline 跳进来） ----

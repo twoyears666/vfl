@@ -70,6 +70,10 @@ def main():
         raise SystemExit("0x1614b8 字节不对: " + cur_b8)
     imm_b8 = ((TRAMP2_OFF - 0x1614B8) >> 2) & 0x3FFFFFF
     data[0x1614B8:0x1614BC] = (0x94000000 | imm_b8).to_bytes(4, "little")
+    # 0x109 处理块入口 0x161a5c（ldr x8,[x24]）→ 同一个探针 trampoline2
+    if data[0x161A5C:0x161A60] != bytes.fromhex("080340f9") and data[0x161A5C:0x161A60] != bytes.fromhex("6e90fd97"):
+        raise SystemExit("0x161a5c 字节不对: " + data[0x161A5C:0x161A60].hex())
+    data[0x161A5C:0x161A60] = bytes.fromhex("6e90fd97")
     for off, enc in BL_SITES:
         expect = "11093fd7"
         cur = data[off:off + 4].hex()
