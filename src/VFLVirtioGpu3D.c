@@ -380,6 +380,7 @@ static void vfl_write_fence(void *cookie, uint32_t fence) { (void)cookie; (void)
 static int g_host_zink;
 static void *g_osmesa_h;
 static void *(*p_osm_create)(int, int, int, int, void *);
+static void *(*p_osm_create_attr)(const int *, void *);
 static int (*p_osm_make)(void *, void *, unsigned int, int, int);
 static void (*p_osm_destroy)(void *);
 static void *g_osm_master_ctx;
@@ -387,24 +388,36 @@ static pthread_key_t g_osm_buf_key, g_osm_cur_key;
 static pthread_once_t g_osm_key_once = PTHREAD_ONCE_INIT;
 static void vfl_osm_init_key(void) { pthread_key_create(&g_osm_buf_key, free); pthread_key_create(&g_osm_cur_key, NULL); }
 
+static void *vfl_osm_create_ctx(void *share);
 static void vfl_host_zink_init(void) {
     g_host_zink = (access("/var/mobile/Media/VFL/run/host-zink", F_OK) == 0);
     if (!g_host_zink) return;
     setenv("GALLIUM_DRIVER", "zink", 1);
+    setenv("MESA_GL_VERSION_OVERRIDE", "4.5", 1);
+    setenv("MESA_GLSL_VERSION_OVERRIDE", "450", 1);
     g_osmesa_h = dlopen("/var/jb/var/mobile/Media/VFL/gpu/zink/libOSMesa.dylib", RTLD_NOW | RTLD_GLOBAL);
     if (!g_osmesa_h) { vlog("host-zink: dlopen libOSMesa 失败: %s", dlerror()); g_host_zink = 0; return; }
     p_osm_create = (void *(*)(int,int,int,int,void *))dlsym(g_osmesa_h, "OSMesaCreateContextExt");
+    p_osm_create_attr = (void *(*)(const int *, void *))dlsym(g_osmesa_h, "OSMesaCreateContextAttribs");
     p_osm_make = (int (*)(void *,void *,unsigned int,int,int))dlsym(g_osmesa_h, "OSMesaMakeCurrent");
     p_osm_destroy = (void (*)(void *))dlsym(g_osmesa_h, "OSMesaDestroyContext");
     pthread_once(&g_osm_key_once, vfl_osm_init_key);
-    if (!p_osm_create || !p_osm_make || !p_osm_destroy) { vlog("host-zink: 缺 OSMesa 符号"); g_host_zink = 0; return; }
-    g_osm_master_ctx = p_osm_create(0x1908 /*OSMESA_RGBA*/, 32, 8, 0, NULL);
+    if (!p_osm_create_attr || !p_osm_make || !p_osm_destroy) { vlog("host-zink: 缺 OSMesa 符号"); g_host_zink = 0; return; }
+    g_osm_master_ctx = vfl_osm_create_ctx(NULL);
     vlog("host-zink enabled: master=%p", g_osm_master_ctx);
 }
 static void *vfl_osm_create_ctx(void *share) {
-    if (!p_osm_create) return NULL;
-    void *ctx = p_osm_create(0x1908, 32, 8, 0, share ? share : g_osm_master_ctx);
-    return ctx;
+    if (!p_osm_create_attr) return NULL;
+    const int a[] = {
+        0x22 /*OSMESA_FORMAT*/, 0x1908 /*OSMESA_RGBA*/,
+        0x30 /*OSMESA_DEPTH_BITS*/, 32,
+        0x31 /*OSMESA_STENCIL_BITS*/, 8,
+        0x33 /*OSMESA_PROFILE*/, 0x35 /*OSMESA_COMPAT_PROFILE*/,
+        0x36 /*OSMESA_CONTEXT_MAJOR_VERSION*/, 4,
+        0x37 /*OSMESA_CONTEXT_MINOR_VERSION*/, 5,
+        0
+    };
+    return p_osm_create_attr(a, share ? share : g_osm_master_ctx);
 }
 static int vfl_osm_make_current(void *ctx) {
     if (!p_osm_make) return -1;
