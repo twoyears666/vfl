@@ -1,0 +1,69 @@
+name: Build ANGLE Release (no debug asserts)
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: twoyears666/angle
+          ref: develop
+          path: angle
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Disable ANGLE debug ASSERT
+        run: |
+          python3 - <<'PYEOF'
+          p = 'angle/src/common/log_utils.h'
+          s = open(p).read()
+          assert '#    define ANGLE_ENABLE_ASSERTS' in s or '#define ANGLE_ENABLE_ASSERTS' in s
+          s = s.replace('#    define ANGLE_ENABLE_ASSERTS', '// VFL: ANGLE_ENABLE_ASSERTS disabled for release host runtime')
+          s = s.replace('#define ANGLE_ENABLE_ASSERTS', '// VFL: ANGLE_ENABLE_ASSERTS disabled for release host runtime')
+          assert 'define ANGLE_ENABLE_ASSERTS' not in s
+          open(p, 'w').write(s)
+          print('ANGLE_ENABLE_ASSERTS disabled')
+          PYEOF
+      - name: Fetch deps
+        run: |
+          cd angle
+          python3 tools/fetch_deps.py --platform ios --arch arm64e --mode release
+      - name: Generate CMakeLists
+        run: |
+          cd angle
+          python3 tools/gen_cmake.py --platform ios --arch arm64e --mode release --out ios-arm64e/CMakeLists.txt
+      - name: Build
+        run: |
+          mkdir -p angle/ios-arm64e/obj
+          cd angle/ios-arm64e/obj
+          SYSROOT=$(xcrun --sdk iphoneos --show-sdk-path)
+          cmake \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_SYSROOT="$SYSROOT" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 \
+            -DCMAKE_OSX_ARCHITECTURES=arm64e \
+            -DCMAKE_XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH=NO \
+            -DCMAKE_CXX_FLAGS="-DNDEBUG" \
+            -DCMAKE_C_FLAGS="-DNDEBUG" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -G Ninja ..
+          cmake --build . -j $(sysctl -n hw.ncpu)
+      - name: Verify libGLESv2
+        run: |
+          test -f angle/ios-arm64e/obj/libGLESv2.dylib
+          python3 - <<'PYEOF'
+          import subprocess
+          out = subprocess.check_output(['nm', '-gU', 'angle/ios-arm64e/obj/libGLESv2.dylib']).decode()
+          assert '_EGL_GetPlatformDisplayEXT' in out or '_EGL_GetPlatformDisplay' in out
+          assert '_glClear' in out
+          print('libGLESv2.dylib exports verified')
+          PYEOF
+      - name: Upload ANGLE libGLESv2
+        uses: actions/upload-artifact@v4
+        with:
+          name: angle-nassert
+          path: angle/ios-arm64e/obj/libGLESv2.dylib
+          if-no-files-found: error
