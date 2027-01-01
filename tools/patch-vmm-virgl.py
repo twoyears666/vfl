@@ -23,8 +23,7 @@ TRAMP = bytes.fromhex("100800b0100240f900021fd6")   # adrp x16,#0x101000 (0x1000
 VTABLE_SLOTS = list(range(10, 18))
 DATA_SLOT_OFF = 0x1C6000   # __DATA 里未用的空隙，运行时写 dispatcher 指针
 
-# 诊断：VZ 在 GET_CAPSET 收尾处 free 我们返回的 caps 指针会 abort（malloc_vreport）。
-# 先把这次 free NOP 掉，看后面的流程能不能走通。
+# GET_CAPSET 的 caps 缓冲由我们的桥接层静态持有，VZ 收尾处的 delete[] 必须跳过。
 FREE_NOP_SITES = [0x1651A8]
 
 # 3D 路径里的 blraa 调用点（file offset）→ 改成 bl 0xc5c08（trampoline）
