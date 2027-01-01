@@ -789,7 +789,7 @@ static void vfl_mark_3d_res(uint32_t h) {
  *   unref:          slot 9 @ 0x1629cc（ret 0x1629d0），w1=res_id
  * 非 3D 资源直接调回 VZ 原 vtable 方法（blraa + 原 diversity），返回值原样交还。 */
 
-static uint64_t vfl_call_vz_orig_slot(uint32_t idx, uint32_t div16, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3) {
+static uint64_t vfl_call_vz_orig_slot(uint32_t idx, uint32_t div16, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4) {
     uintptr_t base = vfl_vmm_base();
     uint64_t *vt = (uint64_t *)(base + 0x1B9358);
     uint64_t fn = vt[idx];
@@ -798,11 +798,12 @@ static uint64_t vfl_call_vz_orig_slot(uint32_t idx, uint32_t div16, uint64_t a0,
     register uint64_t x1 __asm__("x1") = a1;
     register uint64_t x2 __asm__("x2") = a2;
     register uint64_t x3 __asm__("x3") = a3;
+    register uint64_t x4 __asm__("x4") = a4;
     __asm__ volatile(
         "mov x8, %[fn]\n\t"
         "mov x17, %[div]\n\t"
         "blraa x8, x17\n\t"
-        : [x0] "+r"(x0), [x1] "+r"(x1), [x2] "+r"(x2), [x3] "+r"(x3)
+        : [x0] "+r"(x0), [x1] "+r"(x1), [x2] "+r"(x2), [x3] "+r"(x3), [x4] "+r"(x4)
         : [fn] "r"(fn), [div] "r"(diversity)
         : "x8", "x17", "x30", "memory");
     return x0;
@@ -817,7 +818,7 @@ static void vfl_note_dim(uint32_t id, uint32_t w, uint32_t h) {
 }
 static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t a3) {
     if (!vfl_is_3d_res(res))
-        return vfl_call_vz_orig_slot(8, 0x1c8b, self, res, a2, a3);
+        return vfl_call_vz_orig_slot(8, 0x1c8b, self, res, a2, a3, 0);
     uint32_t w = 64, h = 64;
     for (int i = 0; i < g_res_dim_n; i++) if (g_res_dim[i].id == res) { w = g_res_dim[i].w; h = g_res_dim[i].h; break; }
     int rc = 0;
@@ -835,9 +836,21 @@ static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t
     return 0x1100u;
 }
 
+static uint64_t vfl_vgr_set_scanout(uint64_t self, uint64_t scanout_id, uint64_t res_id, uint64_t a3, uint64_t a4) {
+    static int so_log = 0;
+    if (vfl_is_3d_res((uint32_t)res_id)) {
+        if (so_log < 6) {
+            so_log++;
+            vlog("set_scanout 3D res=%llu scanout=%llu -> keep VZ 2D scanout, return OK", (unsigned long long)res_id, (unsigned long long)scanout_id);
+        }
+        return 0x1100u;
+    }
+    return vfl_call_vz_orig_slot(18, 0x7303u, self, scanout_id, res_id, a3, a4);
+}
+
 static uint64_t vfl_vgr_attach_backing(void *self, uint32_t res, void *vec_ptr) {
     if (!vfl_is_3d_res(res)) {
-        return vfl_call_vz_orig_slot(5, 0x8796, (uint64_t)(uintptr_t)self, res, (uint64_t)(uintptr_t)vec_ptr, 0);
+        return vfl_call_vz_orig_slot(5, 0x8796, (uint64_t)(uintptr_t)self, res, (uint64_t)(uintptr_t)vec_ptr, 0, 0);
     }
     struct iovec *begin = vec_ptr ? *(struct iovec **)vec_ptr : NULL;
     struct iovec *end = (vec_ptr && (uintptr_t)vec_ptr < 0x800000000000ULL) ?
@@ -861,7 +874,7 @@ static uint64_t vfl_vgr_attach_backing(void *self, uint32_t res, void *vec_ptr) 
 
 static uint64_t vfl_vgr_unref(void *self, uint32_t res) {
     if (!vfl_is_3d_res(res)) {
-        return vfl_call_vz_orig_slot(9, 0xC362, (uint64_t)(uintptr_t)self, res, 0, 0);
+        return vfl_call_vz_orig_slot(9, 0xC362, (uint64_t)(uintptr_t)self, res, 0, 0, 0);
     }
     if (p_vgr_res_unref) {
         p_vgr_res_unref((int)res);
@@ -923,6 +936,7 @@ __attribute__((noinline, used)) uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint64
         case 0x1652f0: slot = 105; break;
         case 0x1629d0: slot = 109; break;
         case 0x162b6c: slot = 8; break;
+        case 0x162a84: slot = 108; break;
     }
     int high_freq = (slot == 17 || slot == 19 || slot == 20);
     static int hf_logged[3];
@@ -969,13 +983,14 @@ __attribute__((noinline, used)) uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint64
             if (a1 > 0x10000ULL) memcpy(&h, (const void *)(uintptr_t)a1, 4);
             if (!vfl_is_3d_res(h)) {
                 /* 非 virgl 3D 资源交给 VZ 软件渲染器原槽 19/20 处理 */
-                return vfl_call_vz_orig_slot(slot, slot == 19 ? 0xfa1u : 0x4e3eu, a0, a1, 0, 0);
+                return vfl_call_vz_orig_slot(slot, slot == 19 ? 0xfa1u : 0x4e3eu, a0, a1, 0, 0, 0);
             }
             return vfl_vgr_slot_xfer(slot, (void *)(uintptr_t)a1, (void *)(uintptr_t)a3, (void *)(uintptr_t)a4);
         }
         case 105: return vfl_vgr_attach_backing((void *)(uintptr_t)a0, (uint32_t)a1, (void *)(uintptr_t)a2);
         case 109: return vfl_vgr_unref((void *)(uintptr_t)a0, (uint32_t)a1);
         case 8: return vfl_vgr_flush(a0, (uint32_t)a1, a2, a3);
+        case 108: return vfl_vgr_set_scanout(a0, a1, a2, a3, a4);
         default: return 0;
     }
 }
