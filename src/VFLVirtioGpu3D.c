@@ -517,6 +517,8 @@ static int vfl_debug_ctx_once(void *ctx) {
 }
 
 static void vfl_enable_gl_debug_on_current(void) {
+    /* GL_DEBUG_OUTPUT_SYNCHRONOUS 会降低正常帧率，只在存在诊断开关文件时启用 */
+    if (access("/var/mobile/Media/VFL/run/gl-debug", F_OK) != 0) return;
     void (*dbgCb)(void *, void *) = (void (*)(void *, void *))vfl_angle_sym("glDebugMessageCallback");
     void (*en)(unsigned int) = (void (*)(unsigned int))vfl_angle_sym("glEnable");
     if (dbgCb && en) {
