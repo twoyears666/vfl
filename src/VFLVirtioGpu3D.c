@@ -755,6 +755,15 @@ static uint64_t vfl_vgr_slot_xfer(int slot, void *arg, void *a3, void *a4) {
     } else if (slot == 20 && p_vgr_read_iov) {
         rc = p_vgr_read_iov(handle, ctx_id, level, stride, layer_stride, &box, offset, NULL, 0);
     }
+    if (rc != 0) {
+        /* 资源未 attach 到 ctx_id 时回退 transfer_pipe（ctx_id=0，使用 vrend ctx0） */
+        if (g_vfl_egl_master_ctx) vfl_egl_make_current(NULL, 0, g_vfl_egl_master_ctx);
+        if (slot == 19 && p_vgr_write_iov) {
+            rc = p_vgr_write_iov(handle, 0, level, stride, layer_stride, &box, offset, NULL, 0);
+        } else if (slot == 20 && p_vgr_read_iov) {
+            rc = p_vgr_read_iov(handle, 0, level, stride, layer_stride, &box, offset, NULL, 0);
+        }
+    }
     vfl_egl_restore_ctx_id(prev_gl);
     static uint32_t logged, fail_logged;
     if (rc != 0 && fail_logged < 16) {
@@ -769,7 +778,8 @@ static uint64_t vfl_vgr_slot_xfer(int slot, void *arg, void *a3, void *a4) {
              slot, handle, ctx_id, level, stride, box.w, box.h, box.d,
              (unsigned long long)offset, rc);
     }
-    return rc == 0 ? 0x1100u : 0x1203u;
+    /* 回 OK_NODATA 避免 guest 对非关键 readback 失败陷入无限重试刷屏 */
+    return 0x1100u;
 }
 
 static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
@@ -889,11 +899,11 @@ static uint64_t vfl_call_vz_orig_slot(uint32_t idx, uint32_t div16, uint64_t a0,
 }
 
 /* 记录 3D 资源宽高供 FLUSH 全幅 readback 使用 */
-static struct { uint32_t id, w, h; } g_res_dim[512];
+static struct { uint32_t id, w, h; } g_res_dim[4096];
 static int g_res_dim_n;
 static void vfl_note_dim(uint32_t id, uint32_t w, uint32_t h) {
     for (int i = 0; i < g_res_dim_n; i++) if (g_res_dim[i].id == id) { g_res_dim[i].w = w; g_res_dim[i].h = h; return; }
-    if (g_res_dim_n < 512) g_res_dim[g_res_dim_n].id = id, g_res_dim[g_res_dim_n].w = w, g_res_dim[g_res_dim_n++].h = h;
+    if (g_res_dim_n < 4096) g_res_dim[g_res_dim_n].id = id, g_res_dim[g_res_dim_n].w = w, g_res_dim[g_res_dim_n++].h = h;
 }
 static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t a3) {
     if (!vfl_is_3d_res(res))
@@ -905,6 +915,10 @@ static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t
         struct vfl_virgl_box box = { 0, 0, 0, w, h, 1 };
         void *prev_gl = vfl_push_ctx_gl(g_vfl_last_ctx);
         rc = p_vgr_read_iov(res, g_vfl_last_ctx, 0, 0, 0, &box, 0, NULL, 0);
+        if (rc != 0) {
+            if (g_vfl_egl_master_ctx) vfl_egl_make_current(NULL, 0, g_vfl_egl_master_ctx);
+            rc = p_vgr_read_iov(res, 0, 0, 0, 0, &box, 0, NULL, 0);
+        }
         vfl_egl_restore_ctx_id(prev_gl);
     }
     static int flog = 0;
