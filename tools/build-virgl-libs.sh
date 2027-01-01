@@ -49,7 +49,9 @@ static void *vfl_osm_proc(const char *name) {
         if (h)
             getp = (void *(*)(const char *))dlsym(h, "OSMesaGetProcAddress");
     }
-    return getp ? getp(name) : NULL;
+    void *proc = getp ? getp(name) : NULL;
+    /* Mesa glapi dispatch 返回未签名指针；virglrenderer 以 blraaz(IA, div=0) 调用 */
+    return proc ? __builtin_ptrauth_sign_unauthenticated(proc, 0, 0) : NULL;
 }
 #endif
 """
