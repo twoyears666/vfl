@@ -252,7 +252,7 @@ git checkout dd0652b13e589c4c124ea79123a3adcd85173f4f 2>/dev/null || true
 python3 - <<'PYEOF'
 p = 'src/virglrenderer.c'
 s = open(p).read()
-old = """      if (!egl_display) {
+old = r"""      if (!egl_display) {
          virgl_error("failed to get egl display\n");
          ret = -1;
          goto fail;
@@ -266,7 +266,7 @@ old = """      if (!egl_display) {
       }
 
       state.external_winsys_initialized = true;"""
-new = """      if (egl_display) {
+new = r"""      if (egl_display) {
          ret = vrend_winsys_init_external(egl_display);
          if (ret) {
             virgl_error("failed to initialize vrend winsys\n");
