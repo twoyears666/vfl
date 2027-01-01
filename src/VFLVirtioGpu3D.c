@@ -19,6 +19,7 @@
 #include <ptrauth.h>
 #include <stdarg.h>
 #include <stdint.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -36,12 +37,19 @@ static uint64_t g_object[2] __attribute__((aligned(16)));
 static int g_done = 0;
 
 static void vlog(const char *fmt, ...) {
-    char buf[400];
+    char buf[512];
     va_list ap;
     va_start(ap, fmt);
-    vsnprintf(buf, sizeof(buf), fmt, ap);
+    int n = vsnprintf(buf, sizeof(buf) - 2, fmt, ap);
     va_end(ap);
-    if (vfl_hook_logf) vfl_hook_logf("[VFL vgpu3d] %s", buf);
+    if (n < 0) return;
+    buf[n++] = '\n';
+    int fd = open("/var/mobile/Media/VFL/vmmhook.log", O_WRONLY | O_CREAT | O_APPEND, 0666);
+    if (fd >= 0) {
+        ssize_t w = write(fd, buf, (size_t)n);
+        (void)w;
+        close(fd);
+    }
 }
 
 /* slot 4: supportsVirgl */
@@ -956,27 +964,34 @@ static void vfl_dump_threads_once(int sample) {
             mach_port_deallocate(mach_task_self(), threads[i]);
             continue;
         }
-        uintptr_t pc = (uintptr_t)arm_thread_state64_get_pc(st) & 0xFFFFFFFFFFFFULL;
         uintptr_t sp = (uintptr_t)arm_thread_state64_get_sp(st) & 0xFFFFFFFFFFFFULL;
-        // 栈上扫 16KB，收集落在 VMM __TEXT 里的候选返回地址
+        uintptr_t pc = (uintptr_t)arm_thread_state64_get_pc(st) & 0xFFFFFFFFFFFFULL;
+        thread_basic_info_data_t bi;
+        mach_msg_type_number_t bc = THREAD_BASIC_INFO_COUNT;
+        int tflags = -1;
+        if (thread_info(threads[i], THREAD_BASIC_INFO, (thread_info_t)&bi, &bc) == KERN_SUCCESS)
+            tflags = bi.flags;
         uintptr_t offs[10]; int noff = 0;
-        uint64_t buf[512];
-        for (int chunk = 0; chunk < 16 && noff < 10; chunk++) {
-            vm_size_t out = 0;
-            uintptr_t cur = sp + chunk * 4096;
-            if (vm_read_overwrite(mach_task_self(), cur, 4096, (vm_address_t)buf, &out) != KERN_SUCCESS || out != 4096)
-                break;
-            for (int j = 0; j < 512 && noff < 10; j++) {
-                uintptr_t v = buf[j] & 0xFFFFFFFFFFFFULL;
-                if (v >= vmm_base + 0x100000 && v < vmm_base + 0x1B0000) {
-                    offs[noff++] = v - vmm_base;
+        uint64_t *buf = malloc(4096);
+        if (buf) {
+            for (int chunk = 0; chunk < 16 && noff < 10; chunk++) {
+                vm_size_t out = 0;
+                uintptr_t cur = sp + chunk * 4096;
+                if (cur < 0x100000 || vm_read_overwrite(mach_task_self(), cur, 4096, (vm_address_t)buf, &out) != KERN_SUCCESS || out != 4096)
+                    break;
+                for (int j = 0; j < 512 && noff < 10; j++) {
+                    uintptr_t v = buf[j] & 0xFFFFFFFFFFFFULL;
+                    if (v >= vmm_base + 0x100000 && v < vmm_base + 0x1B0000)
+                        offs[noff++] = v - vmm_base;
                 }
             }
+            free(buf);
         }
         char offstr[256]; int q = 0;
         for (int k = 0; k < noff; k++) q += snprintf(offstr + q, sizeof(offstr) - q, " %llx", (unsigned long long)offs[k]);
         char pcbuf[96];
-        vlog("ts%d t%u pc=%s vmm-stk:%s", sample, i, img_off(pc, pcbuf, 96), offstr);
+        vlog("ts%d t%u flags=%x sp=%llx pc=%s vmm:%s", sample, i, tflags,
+             (unsigned long long)sp, img_off(pc, pcbuf, 96), offstr);
         mach_port_deallocate(mach_task_self(), threads[i]);
     }
     if (threads) vm_deallocate(mach_task_self(), (vm_address_t)threads, cnt * sizeof(thread_t));
