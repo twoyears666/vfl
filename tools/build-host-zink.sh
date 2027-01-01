@@ -128,7 +128,7 @@ rm -rf out-hostzink
 meson setup out-hostzink --cross-file "$BUILD/cross-arm64e.ini" \
   --prefix "$BUILD/install" --libdir lib --buildtype release \
   -Dosmesa=true -Dgallium-drivers=zink,softpipe -Dllvm=disabled -Ddraw-use-llvm=false \
-  -Dplatforms= -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dglvnd=disabled \
+  -Dplatforms= -Dglx=disabled -Degl=enabled -Degl-native-platform=surfaceless -Dgles1=disabled -Dgles2=enabled -Dgbm=disabled -Dglvnd=disabled \
   -Dshared-glapi=enabled -Dmoltenvk-dir="$BUILD/mvk-sdk" -Dvulkan-drivers= \
   -Dxmlconfig=disabled -Dexpat=disabled -Dexpat=disabled -Dzlib=disabled -Dzstd=disabled \
   -Dvalgrind=disabled -Dshader-cache=disabled -Dbuild-tests=false \
@@ -139,7 +139,7 @@ meson compile -C out-hostzink -j "$(sysctl -n hw.ncpu)" src/gallium/targets/osme
   meson compile -C out-hostzink -j "$(sysctl -n hw.ncpu)"
 
 mkdir -p "$ROOT/artifacts-host-zink"
-find out-hostzink -name 'libOSMesa*.dylib' -exec cp {} "$ROOT/artifacts-host-zink/" \;
+find out-hostzink -name 'libOSMesa*.dylib' -o -name 'libEGL*.dylib' -o -name 'libGLESv2*.dylib' | while read -r f; do cp "$f" "$ROOT/artifacts-host-zink/"; done
 ls -lh "$ROOT/artifacts-host-zink/"
 ROOT="$ROOT" python3 - <<'PYEOF'
 import struct, glob, subprocess, os
