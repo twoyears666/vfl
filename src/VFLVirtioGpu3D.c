@@ -689,7 +689,6 @@ static uint64_t vfl_vgr_slot_xfer(int slot, void *arg, void *a3, void *a4) {
     struct vfl_virgl_box box;
     memcpy(&box, (const uint8_t *)t + 20, sizeof(box));
     uint64_t offset = *(const uint64_t *)((const uint8_t *)t + 48);
-    vfl_ensure_gl_current();
     int rc = -1;
     if (slot == 19 && p_vgr_write_iov) {
         rc = p_vgr_write_iov(handle, ctx_id, level, stride, layer_stride, &box, offset, NULL, 0);
@@ -715,7 +714,6 @@ static uint64_t vfl_vgr_slot_xfer(int slot, void *arg, void *a3, void *a4) {
 static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
     uint64_t *w = (uint64_t *)cmd;
     if (!w || !w[1] || w[2] <= w[1] || !p_vgr_submit) return 0;
-    vfl_ensure_gl_current();
     int n = (int)((w[2] - w[1]) / 16);
     if (n > 16) n = 16;
     for (int i = 0; i < n; i++) {
@@ -804,7 +802,6 @@ static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t
         return vfl_call_vz_orig_slot(8, 0x1c8b, self, res, a2, a3);
     uint32_t w = 64, h = 64;
     for (int i = 0; i < g_res_dim_n; i++) if (g_res_dim[i].id == res) { w = g_res_dim[i].w; h = g_res_dim[i].h; break; }
-    vfl_ensure_gl_current();
     int rc = 0;
     if (p_vgr_read_iov && w && h) {
         struct vfl_virgl_box box = { 0, 0, 0, w, h, 1 };
