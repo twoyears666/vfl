@@ -18,14 +18,16 @@ jobs:
       - name: Disable ANGLE debug ASSERT
         run: |
           python3 - <<'PYEOF'
-          p = 'angle/src/common/log_utils.h'
-          s = open(p).read()
-          assert '#    define ANGLE_ENABLE_ASSERTS' in s or '#define ANGLE_ENABLE_ASSERTS' in s
-          s = s.replace('#    define ANGLE_ENABLE_ASSERTS', '// VFL: ANGLE_ENABLE_ASSERTS disabled for release host runtime')
-          s = s.replace('#define ANGLE_ENABLE_ASSERTS', '// VFL: ANGLE_ENABLE_ASSERTS disabled for release host runtime')
-          assert 'define ANGLE_ENABLE_ASSERTS' not in s
-          open(p, 'w').write(s)
-          print('ANGLE_ENABLE_ASSERTS disabled')
+          for p in ('angle/src/libANGLE/Debug.h', 'angle/src/common/log_utils.h'):
+              s = open(p).read()
+              s = s.replace('#    define ANGLE_ENABLE_ASSERTS', '// VFL: ANGLE_ENABLE_ASSERTS disabled')
+              s = s.replace('#define ANGLE_ENABLE_ASSERTS', '// VFL: ANGLE_ENABLE_ASSERTS disabled')
+              open(p, 'w').write(s)
+          for p in ('angle/src/libANGLE/Debug.h', 'angle/src/common/log_utils.h'):
+              for line in open(p):
+                  code = line.split('//', 1)[0]
+                  assert 'define ANGLE_ENABLE_ASSERTS' not in code, (p, line)
+          print('Verified ANGLE_ENABLE_ASSERTS disabled in Debug.h and log_utils.h')
           PYEOF
       - name: Fetch deps
         run: |
