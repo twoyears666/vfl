@@ -56,12 +56,21 @@ xcrun --sdk iphoneos clang \
 	"$REPO_ROOT/src/VFLRenderServer.c" \
 	"$REPO_ROOT/src/VFLDisplaySurface.c" \
 	"$REPO_ROOT/src/VFLVirtioGpu3D.c" \
+	"$REPO_ROOT/src/VFLRendererImport.c" \
 	"$REPO_ROOT/src/VFLANGLEBackend.c" \
 	"$REPO_ROOT/src/VFLGLDispatch.c" \
 	"$REPO_ROOT/src/VFLVulkanBackend.c" \
 	"$REPO_ROOT/guest/vfl/rpc/vk_gen_dispatch.c" \
 	-I"$REPO_ROOT/src" \
 	-o "$TMP/LaunchServicesCompat.dylib"
+
+echo "==> 编译纯 arm64 渲染辅助进程（用于只有 arm64 切片的渲染库导入）"
+xcrun --sdk iphoneos clang \
+	-arch arm64 -miphoneos-version-min=16.0 -isysroot "$SDK" \
+	"$REPO_ROOT/src/vfl_render_helper.c" -o "$TMP/vfl-render-helper"
+"$REPO_ROOT/tools/ldid" -S"$ENT" "$TMP/vfl-render-helper"
+cp "$TMP/vfl-render-helper" "$VENDOR/Frameworks/vfl-render-helper"
+chmod 755 "$VENDOR/Frameworks/vfl-render-helper"
 
 echo "==> ldid 签名"
 "$REPO_ROOT/tools/ldid" -S"$ENT" "$TMP/LaunchServicesCompat.dylib"

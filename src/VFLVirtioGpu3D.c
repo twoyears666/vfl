@@ -28,6 +28,7 @@
 #include <unistd.h>
 
 extern void (*vfl_hook_logf)(const char *fmt, ...);
+void VFLRendererImportProbe(const char *log_path);
 
 #define VFL_VGPU_RENDERER_OFF        0x1BE0u
 #define VFL_VGPU_RENDERER_VTABLE_OFF 0x1B9358u
@@ -980,6 +981,7 @@ void VFLVirtioGpu3DBind(void) {
     /* arm64e 上函数指针带签名（高 16 位是签名），trampoline 是裸 br，必须存去签名地址 */
     *slot = (uint64_t)(uintptr_t)ptrauth_strip((void *)&vfl_vgpu3d_entry, ptrauth_key_asia);
     vlog("3D dispatcher bound");
+    VFLRendererImportProbe("/var/mobile/Media/VFL/vmmhook.log");
     { pthread_t wt; pthread_create(&wt, NULL, vfl_watchdog_thread, NULL); pthread_detach(wt); }
 }
 
