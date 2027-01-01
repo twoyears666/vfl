@@ -495,6 +495,35 @@ static void vfl_egl_destroy_context(void *cookie, void *ctx) {
     if (destroyContext && g_vfl_egl_dpy) destroyContext(g_vfl_egl_dpy, ctx);
 }
 
+static void vfl_gl_debug_cb(unsigned int source, unsigned int type, unsigned int id,
+                             unsigned int severity, int length, const char *message,
+                             const void *userParam) {
+    (void)source; (void)length; (void)userParam;
+    static int shown = 0;
+    if (shown >= 80) return;
+    __sync_add_and_fetch(&shown, 1);
+    vlog("GLDBG type=0x%x id=0x%x sev=0x%x: %s", type, id, severity, message ? message : "?");
+}
+
+static int vfl_debug_ctx_once(void *ctx) {
+    if (!ctx) return 0;
+    static void *seen[512];
+    static int nseen = 0;
+    for (int i = 0; i < nseen; i++) if (seen[i] == ctx) return 0;
+    if (nseen < 512) seen[nseen++] = ctx;
+    return 1;
+}
+
+static void vfl_enable_gl_debug_on_current(void) {
+    void (*dbgCb)(void *, void *) = (void (*)(void *, void *))vfl_angle_sym("glDebugMessageCallback");
+    void (*en)(unsigned int) = (void (*)(unsigned int))vfl_angle_sym("glEnable");
+    if (dbgCb && en) {
+        dbgCb((void *)&vfl_gl_debug_cb, NULL);
+        en(0x92E0 /*GL_DEBUG_OUTPUT*/);
+        en(0x8242 /*GL_DEBUG_OUTPUT_SYNCHRONOUS*/);
+    }
+}
+
 static int vfl_egl_make_current(void *cookie, int scanout_idx, void *ctx) {
     (void)cookie; (void)scanout_idx;
     void *dpy = g_vfl_egl_dpy;
@@ -503,9 +532,15 @@ static int vfl_egl_make_current(void *cookie, int scanout_idx, void *ctx) {
     if (!makeCurrent) makeCurrent = vfl_angle_sym("eglMakeCurrent");
     if (!makeCurrent) return -1;
     /* 优先 surfaceless（EGL_KHR_surfaceless_context 已确认支持，无 surface 跨线程冲突） */
-    if (makeCurrent(dpy, NULL, NULL, ctx)) return 0;
+    if (makeCurrent(dpy, NULL, NULL, ctx)) {
+        if (vfl_debug_ctx_once(ctx)) vfl_enable_gl_debug_on_current();
+        return 0;
+    }
     void *surf = vfl_egl_pbuffer_for_thread(dpy);
-    if (surf && makeCurrent(dpy, surf, surf, ctx)) return 0;
+    if (surf && makeCurrent(dpy, surf, surf, ctx)) {
+        if (vfl_debug_ctx_once(ctx)) vfl_enable_gl_debug_on_current();
+        return 0;
+    }
     static int mc_fail_logged = 0;
     if (mc_fail_logged < 20) {
         mc_fail_logged++;
