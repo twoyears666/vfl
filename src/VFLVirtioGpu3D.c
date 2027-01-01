@@ -373,6 +373,52 @@ static void vfl_vgr_log(int level, const char *msg, void *ud) {
 
 static void vfl_write_fence(void *cookie, uint32_t fence) { (void)cookie; (void)fence; }
 
+/* ---- 宿主侧 zink 后端（OSMesa+zink -> MoltenVK -> Metal）----
+ * 开关文件 /var/mobile/Media/VFL/run/host-zink 存在时启用：
+ * virglrenderer 的 GL 回调直接走宿主 OSMesa(zink)，guest 无需任何自定义库。
+ */
+static int g_host_zink;
+static void *g_osmesa_h;
+static void *(*p_osm_create)(int, int, int, int, void *);
+static int (*p_osm_make)(void *, void *, unsigned int, int, int);
+static void (*p_osm_destroy)(void *);
+static void *g_osm_master_ctx;
+static pthread_key_t g_osm_buf_key, g_osm_cur_key;
+static pthread_once_t g_osm_key_once = PTHREAD_ONCE_INIT;
+static void vfl_osm_init_key(void) { pthread_key_create(&g_osm_buf_key, free); pthread_key_create(&g_osm_cur_key, NULL); }
+
+static void vfl_host_zink_init(void) {
+    g_host_zink = (access("/var/mobile/Media/VFL/run/host-zink", F_OK) == 0);
+    if (!g_host_zink) return;
+    setenv("GALLIUM_DRIVER", "zink", 1);
+    g_osmesa_h = dlopen("/var/jb/var/mobile/Media/VFL/gpu/zink/libOSMesa.dylib", RTLD_NOW | RTLD_GLOBAL);
+    if (!g_osmesa_h) { vlog("host-zink: dlopen libOSMesa 失败: %s", dlerror()); g_host_zink = 0; return; }
+    p_osm_create = (void *(*)(int,int,int,int,void *))dlsym(g_osmesa_h, "OSMesaCreateContextExt");
+    p_osm_make = (int (*)(void *,void *,unsigned int,int,int))dlsym(g_osmesa_h, "OSMesaMakeCurrent");
+    p_osm_destroy = (void (*)(void *))dlsym(g_osmesa_h, "OSMesaDestroyContext");
+    pthread_once(&g_osm_key_once, vfl_osm_init_key);
+    if (!p_osm_create || !p_osm_make || !p_osm_destroy) { vlog("host-zink: 缺 OSMesa 符号"); g_host_zink = 0; return; }
+    g_osm_master_ctx = p_osm_create(0x1908 /*OSMESA_RGBA*/, 32, 8, 0, NULL);
+    vlog("host-zink enabled: master=%p", g_osm_master_ctx);
+}
+static void *vfl_osm_create_ctx(void *share) {
+    if (!p_osm_create) return NULL;
+    void *ctx = p_osm_create(0x1908, 32, 8, 0, share ? share : g_osm_master_ctx);
+    return ctx;
+}
+static int vfl_osm_make_current(void *ctx) {
+    if (!p_osm_make) return -1;
+    void *buf = pthread_getspecific(g_osm_buf_key);
+    if (!buf) { buf = calloc(1, 64 * 64 * 4); if (!buf) return -1; pthread_setspecific(g_osm_buf_key, buf); }
+    void *c = ctx ? ctx : g_osm_master_ctx;
+    int r = p_osm_make(c, buf, 0x1401 /*GL_UNSIGNED_BYTE*/, 64, 64) ? 0 : -1;
+    if (r == 0) pthread_setspecific(g_osm_cur_key, c);
+    return r;
+}
+static void vfl_osm_destroy_ctx(void *ctx) {
+    if (p_osm_destroy && ctx && ctx != g_osm_master_ctx) p_osm_destroy(ctx);
+}
+
 /* ---- 外部 EGL winsys（darwin/iOS 上 virglrenderer 的 EGL 路径需要 ENABLE_GBM，
  *      用不了；它提供 v4 回调：调用方给 EGLDisplay + GL 上下文，这里用 ANGLE。---- */
 typedef void *vfl_EGLDisplay, *vfl_EGLConfig, *vfl_EGLContext, *vfl_EGLSurface;
@@ -380,6 +426,7 @@ typedef unsigned int vfl_EGLBoolean, vfl_EGLenum, vfl_EGLint;
 
 static void *g_angle_h;
 static void *vfl_angle_sym(const char *name) {
+    if (g_host_zink && g_osmesa_h) return dlsym(g_osmesa_h, name);
     if (!g_angle_h) {
         g_angle_h = dlopen("/var/jb/var/mobile/Media/VFL/gpu/angle/libGLESv2.dylib", RTLD_NOW | RTLD_GLOBAL);
     }
@@ -391,6 +438,7 @@ static void *g_vfl_egl_cfg;
 static void *g_vfl_egl_master_ctx;   /* 所有 ANGLE 上下文共享同一个 share group */
 
 static void *vfl_egl_get_display(void *cookie) {
+    if (g_host_zink) { return NULL; }
     (void)cookie;
     if (g_vfl_egl_dpy) return g_vfl_egl_dpy;
     /* 和 App 里一样：强制 ANGLE 的 Metal 后端（默认走 Vulkan/MoltenVK 会崩）。 */
@@ -447,6 +495,7 @@ static void *vfl_egl_pbuffer_for_thread(void *dpy) {
 
 static void *g_last_created_egl_ctx;
 static void *vfl_egl_create_context(void *cookie, int scanout_idx, void *param) {
+    if (g_host_zink) { return vfl_osm_create_ctx(NULL); }
     (void)cookie; (void)scanout_idx;
     struct vfl_gl_ctx_param { int version; unsigned char shared; int major_ver, minor_ver, compat_ctx; } *pp =
         (struct vfl_gl_ctx_param *)param;
@@ -489,6 +538,7 @@ static void *vfl_egl_create_context(void *cookie, int scanout_idx, void *param) 
 }
 
 static void vfl_egl_destroy_context(void *cookie, void *ctx) {
+    if (g_host_zink) { vfl_osm_destroy_ctx(ctx); return; }
     (void)cookie;
     /* master_ctx 常驻不销毁，避免共享组内其它上下文全部失效 */
     if (!ctx || ctx == g_vfl_egl_master_ctx) return;
@@ -529,6 +579,7 @@ static void vfl_enable_gl_debug_on_current(void) {
 }
 
 static int vfl_egl_make_current(void *cookie, int scanout_idx, void *ctx) {
+    if (g_host_zink) { return vfl_osm_make_current(ctx); }
     (void)cookie; (void)scanout_idx;
     void *dpy = g_vfl_egl_dpy;
     if (!dpy) return -1;
@@ -719,11 +770,13 @@ static uint64_t vfl_vgr_slot16(uint32_t ctx, uint32_t res) {
  *              +20 box{x,y,z,w,h,d}（24B）, +48 offset(u64)。
  * 传 iovec=NULL 让 virglrenderer 使用 attach_iov 时挂在资源上的后备内存。 */
 static void *vfl_egl_get_current_ctx_id(void) {
+    if (g_host_zink) return pthread_getspecific(g_osm_cur_key);
     void *(*getCurrent)(void) = vfl_angle_sym("EGL_GetCurrentContext");
     if (!getCurrent) getCurrent = vfl_angle_sym("eglGetCurrentContext");
     return getCurrent ? getCurrent() : NULL;
 }
 static void vfl_egl_restore_ctx_id(void *prev) {
+    if (g_host_zink) { vfl_osm_make_current(prev); return; }
     if (prev) vfl_egl_make_current(NULL, 0, prev);
     else {
         void (*mc)(void *, void *, void *, void *) = vfl_angle_sym("EGL_MakeCurrent");
@@ -1212,6 +1265,7 @@ void VFLVirtioGpu3DBind(void) {
     *slot = (uint64_t)(uintptr_t)ptrauth_strip((void *)&vfl_vgpu3d_entry, ptrauth_key_asia);
     vlog("3D dispatcher bound");
     VFLRendererImportProbe("/var/mobile/Media/VFL/vmmhook.log");
+    vfl_host_zink_init();
     { pthread_t wt; pthread_create(&wt, NULL, vfl_watchdog_thread, NULL); pthread_detach(wt); }
 }
 
