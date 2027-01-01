@@ -831,26 +831,50 @@ __attribute__((naked)) void vfl_vmm_probe_asm(void) {
 
 __attribute__((used)) void vfl_vmm_probe_c(uint64_t *regs) {
     uintptr_t base = vfl_vmm_base();
+    uintptr_t orig_sp = (uintptr_t)regs + 256;
     uintptr_t lr_off = regs[24] - base;
-    if (lr_off == 0x161A60) {
-        // 0x161a5c: ldr x8, [x24]；x24 在 regs[23]，x26 在 regs[29]
-        uint64_t v = 0; vm_size_t out = 0;
-        uint64_t x24val = regs[23];
-        if (x24val > 0x100000000ULL)
-            vm_read_overwrite(mach_task_self(), (vm_address_t)x24val, 8, (vm_address_t)&v, &out);
-        regs[8] = v;
-        vlog("in 0x109 handler: x26(size)=%llu x24=%p v8=%llx",
-             (unsigned long long)regs[29], (void *)x24val, (unsigned long long)v);
-        return;
+    switch (lr_off) {
+        case 0x1614BC: {   // 0x1614b8: sub w16, w8, #256
+            uint32_t ct = (uint32_t)regs[8];
+            regs[16] = (uint32_t)(ct - 0x100);
+            if (ct == 0x104 || ct == 0x105 || (ct >= 0x300 && ct < 0x400)) return;
+            vlog("trace cmd type=0x%x", ct);
+            return;
+        }
+        case 0x161A60: {   // 0x161a5c: ldr x8, [x24]（x24=regs[23]）
+            uint64_t v = 0; vm_size_t out = 0;
+            if (regs[23] > 0x100000000ULL)
+                vm_read_overwrite(mach_task_self(), (vm_address_t)regs[23], 8, (vm_address_t)&v, &out);
+            regs[8] = v;
+            vlog("trace 109-enter x26=%llu", (unsigned long long)regs[29]);
+            return;
+        }
+        case 0x163C80: {   // 0x163c7c: ldr x8, [sp, #688]
+            uint64_t v = 0; vm_size_t out = 0;
+            vm_read_overwrite(mach_task_self(), orig_sp + 688, 8, (vm_address_t)&v, &out);
+            regs[8] = v;
+            uint64_t sz = *(uint64_t *)(orig_sp + 1416);
+            uint64_t dp = *(uint64_t *)(orig_sp + 1424);
+            vlog("trace after-slot12 sz=%llu dp=%llx ok=%u sp688=%llu",
+                 (unsigned long long)sz, (unsigned long long)dp,
+                 *(uint8_t *)(orig_sp + 1524), (unsigned long long)v);
+            return;
+        }
+        case 0x161410: {   // 0x16140c: strb wzr, [x19, #24]（x19=regs[18]）
+            if (regs[18] > 0x100000000ULL) *(uint8_t *)(uintptr_t)(regs[18] + 24) = 0;
+            vlog("trace handler-done ok=%u", *(uint8_t *)(orig_sp + 1444));
+            return;
+        }
+        case 0x1611A0: {   // 0x16119c: ldr x0, [sp, #96]
+            uint64_t v = 0; vm_size_t out = 0;
+            vm_read_overwrite(mach_task_self(), orig_sp + 96, 8, (vm_address_t)&v, &out);
+            regs[0] = v;
+            vlog("trace loop-next");
+            return;
+        }
+        default:
+            return;
     }
-    // 默认 0x1614b8 探针
-    uint32_t cmd_type = (uint32_t)regs[8];
-    regs[16] = (uint32_t)(cmd_type - 0x100);
-    if (cmd_type >= 0x300 && cmd_type < 0x400) return;
-    if (cmd_type == 0x104 || cmd_type == 0x105) return;   // 桌面刷屏的 flush/transfer 不刷日志
-    static uint64_t cnt;
-    cnt++;
-    vlog("vmm cmd #%llu type=0x%x w16=%u", (unsigned long long)cnt, cmd_type, (unsigned)regs[16]);
 }
 
 /* ---- 3D 渲染器 vtable 分发（由 VMM 里的 trampoline 跳进来） ----

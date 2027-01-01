@@ -62,18 +62,21 @@ def main():
     if data[TRAMP2_OFF:TRAMP2_OFF + 12] not in (bytes.fromhex("200020d4") * 3, TRAMP2):
         raise SystemExit("trampoline2 区域不是 brk 桩")
     data[TRAMP2_OFF:TRAMP2_OFF + 12] = TRAMP2
-    # 0x1614b8（sub w16, w8, #256）→ bl trampoline2 探针（w8 已是 cmd->type）
-    cur_b8 = data[0x1614B8:0x1614BC].hex()
-    imm_b8_enc = ((TRAMP2_OFF - 0x1614B8) >> 2) & 0x3FFFFFF
-    exp_bl = (0x94000000 | imm_b8_enc).to_bytes(4, "little").hex()
-    if cur_b8 not in ("10010451", exp_bl):
-        raise SystemExit("0x1614b8 字节不对: " + cur_b8)
-    imm_b8 = ((TRAMP2_OFF - 0x1614B8) >> 2) & 0x3FFFFFF
-    data[0x1614B8:0x1614BC] = (0x94000000 | imm_b8).to_bytes(4, "little")
-    # 0x109 处理块入口 0x161a5c（ldr x8,[x24]）→ 同一个探针 trampoline2
-    if data[0x161A5C:0x161A60] != bytes.fromhex("080340f9") and data[0x161A5C:0x161A60] != bytes.fromhex("6e90fd97"):
-        raise SystemExit("0x161a5c 字节不对: " + data[0x161A5C:0x161A60].hex())
-    data[0x161A5C:0x161A60] = bytes.fromhex("6e90fd97")
+    # 执行流追踪探针点：均改为 bl trampoline2（保留现场并恢复被覆盖指令）
+    PROBE_SITES = {
+        0x1614B8: "10010451",   # sub w16, w8, #256（w8 = cmd->type）
+        0x161A5C: "080340f9",   # 0x109 块入口：ldr x8, [x24]
+        0x163C7C: "e85b41f9",   # slot 12 返回后：ldr x8, [sp, #688]
+        0x16140C: "7f620039",   # 命令处理函数尾部：strb wzr, [x19, #24]
+        0x16119C: "e03340f9",   # 上层循环继续处：ldr x0, [sp, #96]
+    }
+    for off, hexbytes in PROBE_SITES.items():
+        imm = ((TRAMP2_OFF - off) >> 2) & 0x3FFFFFF
+        bl_hex = (0x94000000 | imm).to_bytes(4, "little").hex()
+        cur = data[off:off + 4].hex()
+        if cur not in (hexbytes, bl_hex):
+            raise SystemExit("probe 0x%x 字节不对: %s" % (off, cur))
+        data[off:off + 4] = bytes.fromhex(bl_hex)
     for off, enc in BL_SITES:
         expect = "11093fd7"
         cur = data[off:off + 4].hex()
