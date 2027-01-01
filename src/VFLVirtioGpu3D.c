@@ -818,25 +818,26 @@ __attribute__((used)) void vfl_vmm_probe_c(uint64_t *regs) {
     uintptr_t base = vfl_vmm_base();
     uintptr_t orig_sp = (uintptr_t)regs + 256;
     regs[21] = orig_sp + 1440;   /* 补回被替换的 add x21, sp, #1440 */
-    uintptr_t lr = regs[24];
-    static uint64_t calls;
-    uint64_t n = ++calls;
-    if (n <= 40 || n % 50 == 0) {
-        uint64_t hdr[4] = {0}; vm_size_t out = 0;
-        uint32_t cmd_type = 0, size_from_v = 0;
-        uint64_t p0 = 0, s0 = 0;
-        if (regs[3] > 0x100000000ULL &&
-            vm_read_overwrite(mach_task_self(), (vm_address_t)regs[3], 32, (vm_address_t)hdr, &out) == KERN_SUCCESS && out == 32) {
-            p0 = hdr[0]; s0 = hdr[1];
-            if (p0 > 0x100000000ULL)
-                vm_read_overwrite(mach_task_self(), (vm_address_t)p0, 4, (vm_address_t)&cmd_type, &out);
+    uint64_t hdr[8] = {0}; vm_size_t out = 0;
+    if (regs[3] < 0x100000000ULL) return;
+    if (vm_read_overwrite(mach_task_self(), (vm_address_t)regs[3], 64, (vm_address_t)hdr, &out) != KERN_SUCCESS || out != 64) return;
+    uint64_t s0 = hdr[1];
+    if (s0 == 56) return;   /* 跳过光标队列命令 */
+    static uint64_t noncur;
+    uint64_t n = ++noncur;
+    if (n > 400) return;
+    uint32_t cmd_type = 0;
+    // 在 64 字节里找一个像指针的项，尝试读其前 4 字节作为 type
+    for (int i = 0; i < 8; i++) {
+        if (hdr[i] > 0x100000000ULL && hdr[i] < 0x800000000000ULL) {
+            uint32_t t = 0; vm_size_t o2 = 0;
+            if (vm_read_overwrite(mach_task_self(), (vm_address_t)hdr[i], 4, (vm_address_t)&t, &out) == KERN_SUCCESS && out == 4) {
+                if (t >= 0x100 && t < 0x1000) { cmd_type = t; break; }
+            }
         }
-        (void)size_from_v;
-        vlog("probe cmd #%llu lr_off=%llx x1=%llx x3=%llx p0=%llx s0=%llu cmd_type=0x%x",
-             (unsigned long long)n, (unsigned long long)(lr - base),
-             (unsigned long long)regs[1], (unsigned long long)regs[3],
-             (unsigned long long)p0, (unsigned long long)s0, cmd_type);
     }
+    vlog("probe ctrl #%llu lr_off=%llx cmd_type=0x%x s0=%llu", (unsigned long long)n,
+         (unsigned long long)(regs[24] - base), cmd_type, (unsigned long long)s0);
 }
 
 /* ---- 3D 渲染器 vtable 分发（由 VMM 里的 trampoline 跳进来） ----
@@ -924,6 +925,19 @@ static const char *sym_short(uintptr_t addr, char *buf, size_t n) {
     return "?";
 }
 
+static const char *img_off(uintptr_t addr, char *buf, size_t n) {
+    if (!addr) { snprintf(buf, n, "-"); return buf; }
+    Dl_info di = {0};
+    if (dladdr((void *)addr, &di) && di.dli_fbase) {
+        const char *b = di.dli_fname ? strrchr(di.dli_fname, '/') : NULL;
+        b = b ? b + 1 : (di.dli_fname ? di.dli_fname : "?");
+        snprintf(buf, n, "%s+%llx", b, (unsigned long long)(addr - (uintptr_t)di.dli_fbase));
+        return buf;
+    }
+    snprintf(buf, n, "%llx", (unsigned long long)addr);
+    return buf;
+}
+
 static void vfl_dump_threads_once(int sample) {
     thread_act_array_t threads = NULL;
     mach_msg_type_number_t cnt = 0;
@@ -936,19 +950,19 @@ static void vfl_dump_threads_once(int sample) {
             uintptr_t pc = (uintptr_t)arm_thread_state64_get_pc(st) & 0xFFFFFFFFFFFFULL;
             uintptr_t lr = (uintptr_t)arm_thread_state64_get_lr(st) & 0xFFFFFFFFFFFFULL;
             uintptr_t fp = (uintptr_t)arm_thread_state64_get_fp(st) & 0xFFFFFFFFFFFFULL;
-            uintptr_t lrs[6] = { lr, 0, 0, 0, 0, 0 };
-            for (int k = 0; k < 5 && fp; k++) {
+            uintptr_t lrs[7] = { lr, 0, 0, 0, 0, 0, 0 };
+            for (int k = 0; k < 6 && fp; k++) {
                 uint64_t fb[2] = {0}; vm_size_t out = 0;
                 if (vm_read_overwrite(mach_task_self(), fp, 16, (vm_address_t)fb, &out) != KERN_SUCCESS || out != 16) break;
                 lrs[k + 1] = fb[1] & 0xFFFFFFFFFFFFULL;
                 if (fb[0] <= fp) break;
                 fp = fb[0] & 0xFFFFFFFFFFFFULL;
             }
-            char b[6][128];
-            vlog("ts%d t%u pc=%s | lr=%s | %s | %s | %s | %s", sample, i,
-                 sym_short(pc, b[0], 128), sym_short(lrs[0], b[1], 128),
-                 sym_short(lrs[1], b[2], 128), sym_short(lrs[2], b[3], 128),
-                 sym_short(lrs[3], b[4], 128), sym_short(lrs[4], b[5], 128));
+            char b[8][96];
+            vlog("ts%d t%u pc=%s lr=%s | %s | %s | %s | %s | %s", sample, i,
+                 img_off(pc, b[0], 96), img_off(lrs[0], b[1], 96),
+                 img_off(lrs[1], b[2], 96), img_off(lrs[2], b[3], 96),
+                 img_off(lrs[3], b[4], 96), img_off(lrs[4], b[5], 96), img_off(lrs[5], b[6], 96));
         }
         mach_port_deallocate(mach_task_self(), threads[i]);
     }
