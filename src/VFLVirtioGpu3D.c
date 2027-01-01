@@ -997,6 +997,9 @@ static const char *img_off(uintptr_t addr, char *buf, size_t n) {
 
 static void vfl_dump_threads_once(int sample) {
     uintptr_t vmm_base = vfl_vmm_base();
+    uintptr_t dyl_base = 0;
+    Dl_info ddi = {0};
+    if (dladdr((void *)&vfl_dump_threads_once, &ddi)) dyl_base = (uintptr_t)ddi.dli_fbase;
     thread_act_array_t threads = NULL;
     mach_msg_type_number_t cnt = 0;
     if (task_threads(mach_task_self(), &threads, &cnt) != KERN_SUCCESS) return;
@@ -1010,32 +1013,33 @@ static void vfl_dump_threads_once(int sample) {
         }
         uintptr_t sp = (uintptr_t)arm_thread_state64_get_sp(st) & 0xFFFFFFFFFFFFULL;
         uintptr_t pc = (uintptr_t)arm_thread_state64_get_pc(st) & 0xFFFFFFFFFFFFULL;
-        thread_basic_info_data_t bi;
-        mach_msg_type_number_t bc = THREAD_BASIC_INFO_COUNT;
-        int tflags = -1;
-        if (thread_info(threads[i], THREAD_BASIC_INFO, (thread_info_t)&bi, &bc) == KERN_SUCCESS)
-            tflags = bi.flags;
-        uintptr_t offs[10]; int noff = 0;
-        uint64_t *buf = malloc(4096);
-        if (buf) {
-            for (int chunk = 0; chunk < 16 && noff < 10; chunk++) {
+        pthread_t pt = pthread_from_mach_thread_np(threads[i]);
+        char tname[64] = "?";
+        if (pt) pthread_getname_np(pt, tname, sizeof(tname));
+        uintptr_t stacktop = sp;
+        if (pt) {
+            void *sa = pthread_get_stackaddr_np(pt);
+            if ((uintptr_t)sa > sp) stacktop = (uintptr_t)sa;
+        }
+        uintptr_t offs[16]; int noff = 0;
+        uint64_t *buf = malloc(8192);
+        if (buf && sp > 0x100000) {
+            for (uintptr_t cur = sp; cur < stacktop && noff < 16; cur += 8192) {
+                size_t sz = (stacktop - cur > 8192) ? 8192 : (size_t)(stacktop - cur);
                 vm_size_t out = 0;
-                uintptr_t cur = sp + chunk * 4096;
-                if (cur < 0x100000 || vm_read_overwrite(mach_task_self(), cur, 4096, (vm_address_t)buf, &out) != KERN_SUCCESS || out != 4096)
-                    break;
-                for (int j = 0; j < 512 && noff < 10; j++) {
+                if (vm_read_overwrite(mach_task_self(), cur, sz, (vm_address_t)buf, &out) != KERN_SUCCESS || out != sz) break;
+                for (size_t j = 0; j < sz / 8 && noff < 16; j++) {
                     uintptr_t v = buf[j] & 0xFFFFFFFFFFFFULL;
-                    if (v >= vmm_base + 0x100000 && v < vmm_base + 0x1B0000)
-                        offs[noff++] = v - vmm_base;
+                    if ((v >= vmm_base && v < vmm_base + 0x1B0000) || (dyl_base && v >= dyl_base && v < dyl_base + 0x200000))
+                        offs[noff++] = (v >= vmm_base && v < vmm_base + 0x1B0000) ? (v - vmm_base) : (0x1000000 + (v - dyl_base));
                 }
             }
-            free(buf);
         }
-        char offstr[256]; int q = 0;
-        for (int k = 0; k < noff; k++) q += snprintf(offstr + q, sizeof(offstr) - q, " %llx", (unsigned long long)offs[k]);
+        if (buf) free(buf);
+        char offstr[320]; int q = 0;
+        for (int k = 0; k < noff; k++) q += snprintf(offstr + q, sizeof(offstr) - q, " %s%llx", offs[k] >= 0x1000000 ? "D+" : "", (unsigned long long)(offs[k] >= 0x1000000 ? offs[k] - 0x1000000 : offs[k]));
         char pcbuf[96];
-        vlog("ts%d t%u flags=%x sp=%llx pc=%s vmm:%s", sample, i, tflags,
-             (unsigned long long)sp, img_off(pc, pcbuf, 96), offstr);
+        vlog("ts%d t%u n=%s pc=%s vmm:%s", sample, i, tname, img_off(pc, pcbuf, 96), offstr);
         mach_port_deallocate(mach_task_self(), threads[i]);
     }
     if (threads) vm_deallocate(mach_task_self(), (vm_address_t)threads, cnt * sizeof(thread_t));
