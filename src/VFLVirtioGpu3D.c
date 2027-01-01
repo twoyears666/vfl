@@ -21,6 +21,7 @@
 #include <ptrauth.h>
 #include <stdarg.h>
 #include <stdint.h>
+#include <sys/stat.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -397,6 +398,8 @@ static void *vfl_egl_get_display(void *cookie) {
     if (g_vfl_egl_dpy) return g_vfl_egl_dpy;
     /* 和 App 里一样：强制 ANGLE 的 Metal 后端（默认走 Vulkan/MoltenVK 会崩）。 */
     setenv("ANGLE_DEFAULT_PLATFORM", "metal", 1);
+    mkdir("/var/mobile/Media/VFL/shader-dump", 0755);
+    setenv("ANGLE_SHADER_DUMP_PATH", "/var/mobile/Media/VFL/shader-dump", 1);
     void *(*getPlatformDisplay)(unsigned int, void *, const int *) =
         vfl_angle_sym("EGL_GetPlatformDisplayEXT");
     unsigned int (*initialize)(void *, int *, int *) = vfl_angle_sym("EGL_Initialize");
@@ -569,9 +572,22 @@ static uint64_t vfl_vgr_slot11(uint32_t id) {
 static void vfl_ensure_gl_current(void) {
     void *(*getCurrent)(void) = vfl_angle_sym("EGL_GetCurrentContext");
     if (!getCurrent) getCurrent = vfl_angle_sym("eglGetCurrentContext");
-    if (getCurrent && getCurrent() != NULL) return;
-    void *ctx = vfl_egl_create_context(NULL, 0, NULL);
-    if (ctx) vfl_egl_make_current(NULL, 0, ctx);
+    void (*setCompilerThreads)(unsigned int) = NULL;
+    void *ctx = NULL;
+    if (!getCurrent || getCurrent() == NULL) {
+        ctx = vfl_egl_create_context(NULL, 0, NULL);
+        if (ctx) vfl_egl_make_current(NULL, 0, ctx);
+    }
+    static int s_compiler_cfg_done = 0;
+    if (!s_compiler_cfg_done && getCurrent && getCurrent() != NULL) {
+        s_compiler_cfg_done = 1;
+        /* KHR_parallel_shader_compile：限制后台编译线程为 1，避免并发编译共享符号环境竞态 */
+        setCompilerThreads = (void (*)(unsigned int))vfl_angle_sym("glMaxShaderCompilerThreadsKHR");
+        if (setCompilerThreads) {
+            setCompilerThreads(1);
+            vlog("glMaxShaderCompilerThreadsKHR(1) applied");
+        }
+    }
 }
 
 static uintptr_t g_vfl_dispatch_sp;
