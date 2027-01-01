@@ -404,6 +404,17 @@ static void vfl_host_zink_init(void) {
     setenv("GALLIUM_DRIVER", "zink", 1);
     setenv("MESA_GL_VERSION_OVERRIDE", "4.5", 1);
     setenv("MESA_GLSL_VERSION_OVERRIDE", "450", 1);
+    /* 参考 Air ZinkConfig：MoltenVK 接口链接 + shader cache + 裁剪不稳扩展 */
+    setenv("MVK_CONFIG_SHADER_INTERFACE_LINKING", "1", 1);
+    setenv("MESA_SHADER_CACHE_DIR", "/var/mobile/Media/VFL/run/.mesa_shader_cache", 1);
+    setenv("MESA_GLSL_CACHE_DIR", "/var/mobile/Media/VFL/run/.mesa_shader_cache", 1);
+    setenv("MESA_GLSL_CACHE_MAX_SIZE", "32", 1);
+    setenv("MESA_EXTENSION_OVERRIDE",
+           "+GL_ARB_shader_draw_parameters"
+           " -GL_ARB_transform_feedback -GL_ARB_transform_feedback2 -GL_ARB_transform_feedback3"
+           " -GL_NV_transform_feedback -GL_ARB_compute_shader -GL_ARB_tessellation_shader"
+           " -GL_ARB_geometry_shader4 -GL_ARB_multi_draw_indirect -GL_ARB_draw_indirect"
+           " -GL_ARB_direct_state_access -GL_EXT_texture_filter_anisotropic", 1);
     g_osmesa_h = dlopen("/var/jb/var/mobile/Media/VFL/gpu/zink/libOSMesa.dylib", RTLD_NOW | RTLD_GLOBAL);
     if (!g_osmesa_h) { vlog("host-zink: dlopen libOSMesa 失败: %s", dlerror()); g_host_zink = 0; return; }
     p_osm_create = (void *(*)(int,int,int,int,void *))dlsym(g_osmesa_h, "OSMesaCreateContextExt");

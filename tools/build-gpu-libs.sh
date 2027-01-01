@@ -247,6 +247,42 @@ if [ ! -d virglrenderer ]; then
 fi
 cd virglrenderer
 git checkout dd0652b13e589c4c124ea79123a3adcd85173f4f 2>/dev/null || true
+# 允许 v4 GL 回调在无 EGL display 的宿主上初始化（OSMesa+zink 不需要 EGL winsys），
+# 否则 virgl_renderer_init 直接 goto fail，state.vrend_initialized=false 导致 fill_caps 全 0。
+python3 - <<'PYEOF'
+p = 'src/virglrenderer.c'
+s = open(p).read()
+old = """      if (!egl_display) {
+         virgl_error("failed to get egl display\n");
+         ret = -1;
+         goto fail;
+      }
+      ret = vrend_winsys_init_external(egl_display);
+
+      if (ret) {
+         virgl_error("failed to initialize vrend winsys\n");
+         ret = -1;
+         goto fail;
+      }
+
+      state.external_winsys_initialized = true;"""
+new = """      if (egl_display) {
+         ret = vrend_winsys_init_external(egl_display);
+         if (ret) {
+            virgl_error("failed to initialize vrend winsys\n");
+            ret = -1;
+            goto fail;
+         }
+         state.external_winsys_initialized = true;
+      } else {
+         /* EGL-less host (e.g. OSMesa/zink): v4 GL callbacks handle
+          * context creation and make_current; no EGL winsys is needed. */
+         virgl_info("no EGL display supplied; using external GL callbacks without EGL winsys\n");
+      }"""
+assert s.count(old) == 1, 'virgl_renderer_init EGL anchor missing'
+open(p, 'w').write(s.replace(old, new, 1))
+print('virglrenderer EGL-less patch applied')
+PYEOF
 python3 "$ROOT/tools/patch-vrend-es3.py" src/vrend/vrend_formats.c
 rm -rf build-ios
 export PKG_CONFIG_PATH="$BUILD/out-epoxy/lib/pkgconfig"
