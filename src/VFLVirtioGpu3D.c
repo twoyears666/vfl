@@ -814,7 +814,7 @@ __attribute__((naked)) void vfl_vmm_probe_asm(void) {
         "br x30\n\t");
 }
 
-static void vfl_vmm_probe_c(uint64_t *regs) {
+__attribute__((used)) void vfl_vmm_probe_c(uint64_t *regs) {
     uintptr_t base = vfl_vmm_base();
     // x30 是 VZ 的 bl 返回地址（相对 VMM 基址的偏移区分探针位置）
     uint32_t cmd_type = *(uint32_t *)((uintptr_t)regs + 256 + 1368);
