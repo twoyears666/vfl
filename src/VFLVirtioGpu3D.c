@@ -592,9 +592,6 @@ static void vfl_ensure_gl_current(void) {
 
 static uintptr_t g_vfl_dispatch_sp;
 static uint64_t g_vfl_slot_calls;
-static uint64_t g_vfl_entry_regs[9];
-static uintptr_t g_vfl_entry_x23;
-static uintptr_t g_vfl_entry_x22;
 
 /* VZ slot 12（GET_CAPSET）用 x8 传入 sret 结果结构体（位于 VZ sp+1416）：
  *   out+0    u64  caps 字节数
@@ -709,25 +706,30 @@ static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
 
 /* ---- 资源创建（slot 6）：3D 走 virglrenderer，2D 调回原 SoftwareVirtioGpuRenderer ---- */
 /* 我们通过 virglrenderer 创建的 3D 资源 */
-static uint32_t g_vfl_3d_res[64];
-static int g_vfl_3d_res_n;
+/* virglrenderer 侧创建的 3D 资源句柄集合（8192 桶开放寻址，原子读写支持跨线程查询） */
+#define VFL_3D_RES_BUCKETS 8192
+static uint32_t g_vfl_3d_res[VFL_3D_RES_BUCKETS];
 static int vfl_is_3d_res(uint32_t h) {
-    for (int i = 0; i < g_vfl_3d_res_n; i++) if (g_vfl_3d_res[i] == h) return 1;
+    if (!h) return 0;
+    uint32_t idx = h & (VFL_3D_RES_BUCKETS - 1);
+    for (uint32_t step = 0; step < VFL_3D_RES_BUCKETS; step++, idx = (idx + 1) & (VFL_3D_RES_BUCKETS - 1)) {
+        uint32_t v = __atomic_load_n(&g_vfl_3d_res[idx], __ATOMIC_RELAXED);
+        if (v == h) return 1;
+        if (v == 0) return 0;
+    }
     return 0;
 }
 static void vfl_mark_3d_res(uint32_t h) {
-    if (g_vfl_3d_res_n < 64 && !vfl_is_3d_res(h)) g_vfl_3d_res[g_vfl_3d_res_n++] = h;
-}
-
-static uint64_t g_vfl_entry_regs[9];
-static void vfl_save_regs(uint64_t r[9]) {
-    __asm__ volatile("mov x16, %0\n\t"
-                     "stp x0, x1, [x16, #0]\n\t"
-                     "stp x2, x3, [x16, #16]\n\t"
-                     "stp x4, x5, [x16, #32]\n\t"
-                     "stp x6, x7, [x16, #48]\n\t"
-                     "str x8, [x16, #64]\n\t"
-                     :: "r"(r) : "x16", "memory");
+    if (!h) return;
+    uint32_t idx = h & (VFL_3D_RES_BUCKETS - 1);
+    for (uint32_t step = 0; step < VFL_3D_RES_BUCKETS; step++, idx = (idx + 1) & (VFL_3D_RES_BUCKETS - 1)) {
+        uint32_t v = __atomic_load_n(&g_vfl_3d_res[idx], __ATOMIC_RELAXED);
+        if (v == h) return;
+        if (v == 0) {
+            __atomic_store_n(&g_vfl_3d_res[idx], h, __ATOMIC_RELAXED);
+            return;
+        }
+    }
 }
 
 /* ---- attach_backing / unref（slot 5 / slot 9）----
@@ -825,9 +827,6 @@ __attribute__((noinline, used)) uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint64
                                     uint64_t a4, uint64_t a5) {
     g_vfl_slot_calls++;
     g_vfl_dispatch_sp = (uintptr_t)__builtin_frame_address(0) + 16;
-    vfl_save_regs(g_vfl_entry_regs);
-    __asm__ volatile("mov %0, x23" : "=r"(g_vfl_entry_x23));
-    __asm__ volatile("mov %0, x22" : "=r"(g_vfl_entry_x22));
     uint64_t a8 = g_vfl_entry_x8;
     uintptr_t base = vfl_vmm_base();
     uintptr_t off = (uintptr_t)__builtin_return_address(0) - base;
