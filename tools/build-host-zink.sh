@@ -54,6 +54,25 @@ if '#include "zink/zink_public.h"' not in s3:
     a3 = '#include "target-helpers/inline_sw_helper.h"'
     assert a3 in s3, 'osmesa_target include anchor missing'
     s3 = s3.replace(a3, '#include <stdint.h>\n#include "zink/zink_public.h"\n\n' + a3, 1)
+    # 宿主无 drirc 配置文件，xmlconfig 的两个查询符号用空实现提供默认选项
+    s3 += '''
+/* Host zink has no drirc; provide default option behavior without expat. */
+void driParseConfigFiles(void *cache, const void *info, int screenNum,
+                         const char *driverName, const char *kernelDriverName,
+                         const char *deviceName, const char *applicationName,
+                         uint32_t applicationVersion, const char *engineName,
+                         uint32_t engineVersion) {
+   (void)cache; (void)info; (void)screenNum; (void)driverName;
+   (void)kernelDriverName; (void)deviceName; (void)applicationName;
+   (void)applicationVersion; (void)engineName; (void)engineVersion;
+}
+unsigned char driQueryOptionb(const void *cache, const char *name) {
+   (void)cache; (void)name; return 0;
+}
+int driQueryOptioni(const void *cache, const char *name) {
+   (void)cache; (void)name; return 0;
+}
+'''
     open(p3, 'w').write(s3)
 
 p2 = 'src/gallium/drivers/zink/zink_screen.c'
@@ -108,7 +127,7 @@ meson setup out-hostzink --cross-file "$BUILD/cross-arm64e.ini" \
   -Dosmesa=true -Dgallium-drivers=zink,softpipe -Dllvm=disabled -Ddraw-use-llvm=false \
   -Dplatforms= -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dglvnd=disabled \
   -Dshared-glapi=enabled -Dmoltenvk-dir="$BUILD/mvk-sdk" -Dvulkan-drivers= \
-  -Dxmlconfig=enabled -Dexpat=enabled -Dexpat=disabled -Dzlib=disabled -Dzstd=disabled \
+  -Dxmlconfig=disabled -Dexpat=disabled -Dexpat=disabled -Dzlib=disabled -Dzstd=disabled \
   -Dvalgrind=disabled -Dshader-cache=disabled -Dbuild-tests=false \
   -Dgallium-va=disabled -Dgallium-vdpau=disabled -Dgallium-nine=false \
   -Dgallium-opencl=disabled -Dgallium-rusticl=false
