@@ -1,13 +1,15 @@
 /* SPDX-License-Identifier: Apache-2.0
- * 激活 VZ virtio-gpu 3D（virgl）。
+ * VFL virtio-gpu virgl 桥（guest Mesa virgl → virglrenderer → ANGLE EGL → Metal）。
  *
- * VZ 的 VMM 里 virtio-gpu 3D 命令处理是完整的，但被 renderer->supportsVirgl()
- * （vtable slot 4）门控，VZ 自带的 SoftwareVirtioGpuRenderer 返回 0。
- * 这里在 VMM 进程里找到 device 对象，把 device+0x1BE0 的 renderer 换成我们自己的
- * 对象：vtable 放可写内存，除 slot 4 返回 1 外其余槽重新签名后指向原实现。
- * 这样 VZ 会协商 VIRTIO_GPU_F_VIRGL，guest 的 Mesa virgl 就会开始发 3D 命令。
- *
- * 只在 /var/mobile/Media/VFL/run/virgl3d 存在时启用（安全开关）。
+ * 工作方式（CI 对 VMM 二进制打补丁 + 本文件在 VMM 进程内运行）：
+ *  1. tools/patch-vmm-virgl.py 把 SoftwareVirtioGpuRenderer::supportsVirgl 改为返回 1，
+ *     使 VIRTIO_GPU_F_VIRGL 与 guest 协商成功；
+ *  2. vtable slots 10..17 与 3D 专用调用点（create_3d / xfer_3d / submit_3d）改跳 0xc5c08
+ *     的 trampoline（从 __DATA 空隙 0x1C6000 读取本文件的 dispatcher 地址）；
+ *  3. dispatcher 按返回地址（slot）转给 virglrenderer API，EGL 上下文/显示连接由
+ *     ANGLE 的 libGLESv2（EGL_* 前缀符号，强制 Metal 后端）提供；
+ *  4. attach_backing(slot 5)/unref(slot 9) 仅在调用点被改为跳 dispatcher：3D 资源走
+ *     virglrenderer，2D 资源调回未打补丁的 VZ 原 vtable 方法（软件 renderer 继续负责 2D 显示）。
  */
 #include "VFLVirtioGpu3D.h"
 
@@ -338,6 +340,13 @@ static vgr_res_create_fn p_vgr_res_create;
 static vgr_res_unref_fn p_vgr_res_unref;
 typedef int (*vgr_res_attach_iov_fn)(int, struct iovec *, int);
 static vgr_res_attach_iov_fn p_vgr_res_attach_iov;
+struct vfl_virgl_box { uint32_t x, y, z, w, h, d; };
+typedef int (*vgr_xfer_read_fn)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,
+                                struct vfl_virgl_box *, uint64_t, struct iovec *, int);
+typedef int (*vgr_xfer_write_fn)(uint32_t, uint32_t, int, uint32_t, uint32_t,
+                                 struct vfl_virgl_box *, uint64_t, struct iovec *, unsigned int);
+static vgr_xfer_read_fn p_vgr_read_iov;
+static vgr_xfer_write_fn p_vgr_write_iov;
 
 static void vfl_vgr_resolve(void) {
     p_vgr_init = (vgr_init_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_init");
@@ -351,6 +360,8 @@ static void vfl_vgr_resolve(void) {
     p_vgr_res_create = (vgr_res_create_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_resource_create");
     p_vgr_res_unref = (vgr_res_unref_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_resource_unref");
     p_vgr_res_attach_iov = (vgr_res_attach_iov_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_resource_attach_iov");
+    p_vgr_read_iov = (vgr_xfer_read_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_transfer_read_iov");
+    p_vgr_write_iov = (vgr_xfer_write_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_transfer_write_iov");
 }
 
 static void vfl_vgr_log(int level, const char *msg, void *ud) {
@@ -375,9 +386,7 @@ static void *vfl_angle_sym(const char *name) {
 
 static void *g_vfl_egl_dpy;
 static void *g_vfl_egl_cfg;
-static void *g_vfl_egl_surf;
 static void *g_vfl_egl_master_ctx;   /* 所有 ANGLE 上下文共享同一个 share group */
-static int g_vfl_egl_inited;
 struct vfl_surf_entry { pthread_t thread; void *surf; };
 static struct vfl_surf_entry g_vfl_surfs[32];
 static int g_vfl_surf_count;
@@ -619,27 +628,33 @@ static uint64_t vfl_vgr_slot16(uint32_t ctx, uint32_t res) {
 }
 
 
+/* 3D 传输（slot 19 = TRANSFER_TO_HOST_3D，slot 20 = TRANSFER_FROM_HOST_3D）。
+ * VZ 结构体 T：+0 handle, +4 ctx_id, +8 level, +12 stride, +16 layer_stride,
+ *              +20 box{x,y,z,w,h,d}（24B）, +48 offset(u64)。
+ * 传 iovec=NULL 让 virglrenderer 使用 attach_iov 时挂在资源上的后备内存。 */
 static uint64_t vfl_vgr_slot_xfer(int slot, void *arg, void *a3, void *a4) {
-    static int printed;
-    if (printed < 8) {
-        printed++;
-        char h[320]; int p = 0;
-        const uint32_t *w = (const uint32_t *)arg;
-        for (int i = 0; i < 24; i++) p += snprintf(h + p, sizeof(h) - p, " %u", w[i]);
-        vlog("xfer slot=%d arg=%p:%s", slot, arg, h);
-        for (int k = 0; k < 2; k++) {
-            void *ptr = k == 0 ? a3 : a4;
-            if (!ptr || (uintptr_t)ptr < 0x100000000ULL) continue;
-            uint32_t mem[12] = {0}; vm_size_t out = 0;
-            if (vm_read_overwrite(mach_task_self(), (vm_address_t)ptr, sizeof(mem),
-                                  (vm_address_t)mem, &out) == KERN_SUCCESS && out == sizeof(mem)) {
-                char hh[160]; int q = 0;
-                for (int i = 0; i < 12; i++) q += snprintf(hh + q, sizeof(hh) - q, " %08x", mem[i]);
-                vlog("   xfer a%d=%p:%s", k + 3, ptr, hh);
-            }
-        }
+    (void)a3; (void)a4;
+    const uint32_t *t = (const uint32_t *)arg;
+    if (!t) return 0x1203u;
+    uint32_t handle = t[0], ctx_id = t[1], level = t[2], stride = t[3], layer_stride = t[4];
+    struct vfl_virgl_box box;
+    memcpy(&box, (const uint8_t *)t + 20, sizeof(box));
+    uint64_t offset = *(const uint64_t *)((const uint8_t *)t + 48);
+    vfl_ensure_gl_current();
+    int rc = -1;
+    if (slot == 19 && p_vgr_write_iov) {
+        rc = p_vgr_write_iov(handle, ctx_id, level, stride, layer_stride, &box, offset, NULL, 0);
+    } else if (slot == 20 && p_vgr_read_iov) {
+        rc = p_vgr_read_iov(handle, ctx_id, level, stride, layer_stride, &box, offset, NULL, 0);
     }
-    return 0;
+    static uint32_t logged;
+    if (logged < 12) {
+        logged++;
+        vlog("xfer_3d slot=%d h=%u ctx=%u lvl=%u stride=%u box=%ux%ux%u off=%llu rc=%d",
+             slot, handle, ctx_id, level, stride, box.w, box.h, box.d,
+             (unsigned long long)offset, rc);
+    }
+    return rc == 0 ? 0x1100u : 0x1203u;
 }
 
 static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
@@ -670,24 +685,6 @@ static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
 }
 
 /* ---- 资源创建（slot 6）：3D 走 virglrenderer，2D 调回原 SoftwareVirtioGpuRenderer ---- */
-typedef int (*vfl_orig_slot6_fn)(void *self, const uint32_t *args);
-
-static vfl_orig_slot6_fn vfl_orig_slot6(void) {
-    static vfl_orig_slot6_fn fn;
-    if (fn) return fn;
-    uintptr_t base = vfl_vmm_base();
-    uint64_t *vt = (uint64_t *)(base + 0x1B9358);
-    uint64_t raw = vt[6];
-    /* 运行时槽里是已签名的指针：低 48 位是地址，高 16 位是签名。
-     * diversity 来自二进制里的 chained fixup 条目（slot 6 = 0xE20A）。 */
-    uintptr_t addr = (uintptr_t)(raw & 0x0000FFFFFFFFFFFFULL);
-    uintptr_t modifier = (uintptr_t)&vt[6] | ((uintptr_t)0xE20A << 48);
-    vlog("orig slot6: vt=%p raw=%llx addr=%p mod=%p", (void *)vt,
-         (unsigned long long)raw, (void *)addr, (void *)modifier);
-    /* 先只打日志、不认证（认证失败会 SIGBUS），下个版本再调 */
-    return NULL;
-}
-
 /* 我们通过 virglrenderer 创建的 3D 资源 */
 static uint32_t g_vfl_3d_res[64];
 static int g_vfl_3d_res_n;
@@ -870,16 +867,6 @@ __attribute__((noinline, used)) uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint64
 
 
 /* ---- 看门狗：定位 virtio 控制队列线程是否卡死 ---- */
-static const char *sym_short(uintptr_t addr, char *buf, size_t n) {
-    if (!addr) return "-";
-    Dl_info di = {0};
-    if (dladdr((void *)addr, &di) && di.dli_sname) {
-        snprintf(buf, n, "%s", di.dli_sname);
-        return buf;
-    }
-    return "?";
-}
-
 static const char *img_off(uintptr_t addr, char *buf, size_t n) {
     if (!addr) { snprintf(buf, n, "-"); return buf; }
     Dl_info di = {0};
