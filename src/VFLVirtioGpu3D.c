@@ -445,6 +445,7 @@ static void *vfl_egl_pbuffer_for_thread(void *dpy) {
     return surf;
 }
 
+static void *g_last_created_egl_ctx;
 static void *vfl_egl_create_context(void *cookie, int scanout_idx, void *param) {
     (void)cookie; (void)scanout_idx;
     struct vfl_gl_ctx_param { int version; unsigned char shared; int major_ver, minor_ver, compat_ctx; } *pp =
@@ -477,6 +478,7 @@ static void *vfl_egl_create_context(void *cookie, int scanout_idx, void *param) 
     const int ctx_attribs[] = { 0x3098 /*EGL_CONTEXT_CLIENT_VERSION*/, 3, 0x3038 };
     void *share = g_vfl_egl_master_ctx ? g_vfl_egl_master_ctx : NULL;
     void *ctx = createContext(dpy, g_vfl_egl_cfg, share, ctx_attribs);
+    g_last_created_egl_ctx = ctx;
     if (ctx && !g_vfl_egl_master_ctx) g_vfl_egl_master_ctx = ctx;
     static int created_n = 0;
     if (created_n < 12 || (!ctx && created_n < 40)) {
@@ -668,10 +670,25 @@ static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint8_t *out) {
     return 0;
 }
 
+/* virgl ctx_id 到对应 EGLContext 的映射（transfer 时必须切到对应上下文才能读纹理） */
+static struct { uint32_t id; void *eglctx; } g_ctx_egl_map[2048];
+static int g_ctx_egl_n;
+static void vfl_bind_ctx_egl(uint32_t id, void *eglctx) {
+    for (int i = 0; i < g_ctx_egl_n; i++) if (g_ctx_egl_map[i].id == id) { g_ctx_egl_map[i].eglctx = eglctx; return; }
+    if (g_ctx_egl_n < 2048) { g_ctx_egl_map[g_ctx_egl_n].id = id; g_ctx_egl_map[g_ctx_egl_n].eglctx = eglctx; g_ctx_egl_n++; }
+}
+static void *vfl_find_ctx_egl(uint32_t id) {
+    for (int i = 0; i < g_ctx_egl_n; i++) if (g_ctx_egl_map[i].id == id) return g_ctx_egl_map[i].eglctx;
+    return NULL;
+}
+static int vfl_egl_make_current(void *cookie, int scanout_idx, void *ctx);
+static void *vfl_egl_get_current_ctx_id(void);
+static void vfl_egl_restore_ctx_id(void *prev);
 static uint32_t g_vfl_last_ctx;
 static uint64_t vfl_vgr_slot13(uint32_t ctx, const char *name, uint32_t nlen) {
+    g_last_created_egl_ctx = NULL;
     int rc = p_vgr_ctx_create ? p_vgr_ctx_create(ctx, nlen, name) : -1;
-    if (rc == 0 && ctx) g_vfl_last_ctx = ctx;
+    if (rc == 0 && ctx) { g_vfl_last_ctx = ctx; vfl_bind_ctx_egl(ctx, g_last_created_egl_ctx); }
     vlog("ctx_create id=%u nlen=%u rc=%d", ctx, nlen, rc);
     return (uint64_t)rc;
 }
@@ -699,6 +716,30 @@ static uint64_t vfl_vgr_slot16(uint32_t ctx, uint32_t res) {
  * VZ 结构体 T：+0 handle, +4 ctx_id, +8 level, +12 stride, +16 layer_stride,
  *              +20 box{x,y,z,w,h,d}（24B）, +48 offset(u64)。
  * 传 iovec=NULL 让 virglrenderer 使用 attach_iov 时挂在资源上的后备内存。 */
+static void *vfl_egl_get_current_ctx_id(void) {
+    void *(*getCurrent)(void) = vfl_angle_sym("EGL_GetCurrentContext");
+    if (!getCurrent) getCurrent = vfl_angle_sym("eglGetCurrentContext");
+    return getCurrent ? getCurrent() : NULL;
+}
+static void vfl_egl_restore_ctx_id(void *prev) {
+    if (prev) vfl_egl_make_current(NULL, 0, prev);
+    else {
+        void (*mc)(void *, void *, void *, void *) = vfl_angle_sym("EGL_MakeCurrent");
+        if (mc && g_vfl_egl_dpy) mc(g_vfl_egl_dpy, NULL, NULL, NULL);
+    }
+}
+/* 切到指定 virgl ctx 的 GL 上下文；返回保存的旧 current（供完成后恢复） */
+static void *vfl_push_ctx_gl(uint32_t virgl_ctx) {
+    void *prev = vfl_egl_get_current_ctx_id();
+    void *eglctx = virgl_ctx ? vfl_find_ctx_egl(virgl_ctx) : NULL;
+    if (!eglctx && g_vfl_last_ctx) eglctx = vfl_find_ctx_egl(g_vfl_last_ctx);
+    if (!eglctx) eglctx = g_vfl_egl_master_ctx;
+    if (eglctx && prev != eglctx) {
+        if (vfl_egl_make_current(NULL, 0, eglctx) != 0) return NULL;
+    }
+    return prev;
+}
+
 static uint64_t vfl_vgr_slot_xfer(int slot, void *arg, void *a3, void *a4) {
     (void)a3; (void)a4;
     const uint32_t *t = (const uint32_t *)arg;
@@ -707,12 +748,14 @@ static uint64_t vfl_vgr_slot_xfer(int slot, void *arg, void *a3, void *a4) {
     struct vfl_virgl_box box;
     memcpy(&box, (const uint8_t *)t + 20, sizeof(box));
     uint64_t offset = *(const uint64_t *)((const uint8_t *)t + 48);
+    void *prev_gl = vfl_push_ctx_gl(ctx_id);
     int rc = -1;
     if (slot == 19 && p_vgr_write_iov) {
         rc = p_vgr_write_iov(handle, ctx_id, level, stride, layer_stride, &box, offset, NULL, 0);
     } else if (slot == 20 && p_vgr_read_iov) {
         rc = p_vgr_read_iov(handle, ctx_id, level, stride, layer_stride, &box, offset, NULL, 0);
     }
+    vfl_egl_restore_ctx_id(prev_gl);
     static uint32_t logged, fail_logged;
     if (rc != 0 && fail_logged < 16) {
         fail_logged++;
@@ -849,8 +892,9 @@ static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t
     int rc = 0;
     if (p_vgr_read_iov && w && h) {
         struct vfl_virgl_box box = { 0, 0, 0, w, h, 1 };
-        rc = p_vgr_read_iov(res, 0, 0, 0, 0, &box, 0, NULL, 0);
-        if (rc != 0 && g_vfl_last_ctx) rc = p_vgr_read_iov(res, g_vfl_last_ctx, 0, 0, 0, &box, 0, NULL, 0);
+        void *prev_gl = vfl_push_ctx_gl(g_vfl_last_ctx);
+        rc = p_vgr_read_iov(res, g_vfl_last_ctx, 0, 0, 0, &box, 0, NULL, 0);
+        vfl_egl_restore_ctx_id(prev_gl);
     }
     static int flog = 0;
     if ((rc != 0 || flog < 6) && flog < 20) {
