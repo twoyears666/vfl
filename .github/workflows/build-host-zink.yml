@@ -1,0 +1,29 @@
+name: Build Host Zink (OSMesa+zink iOS arm64e)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/build-host-zink.sh'
+      - '.github/workflows/build-host-zink.yml'
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install meson/ninja/pkg-config
+        run: |
+          brew list meson >/dev/null 2>&1 || brew install meson
+          brew list ninja >/dev/null 2>&1 || brew install ninja
+          brew list pkg-config >/dev/null 2>&1 || brew install pkg-config
+          meson --version && ninja --version
+      - name: Build host zink libOSMesa
+        run: bash tools/build-host-zink.sh
+      - name: Upload host zink dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-zink
+          path: artifacts-host-zink/libOSMesa*.dylib
+          if-no-files-found: error
