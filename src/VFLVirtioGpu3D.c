@@ -664,7 +664,13 @@ static uint64_t vfl_vgr_slot_xfer(int slot, void *arg, void *a3, void *a4) {
     } else if (slot == 20 && p_vgr_read_iov) {
         rc = p_vgr_read_iov(handle, ctx_id, level, stride, layer_stride, &box, offset, NULL, 0);
     }
-    static uint32_t logged;
+    static uint32_t logged, fail_logged;
+    if (rc != 0 && fail_logged < 16) {
+        fail_logged++;
+        vlog("xfer_3d FAIL slot=%d h=%u ctx=%u lvl=%u stride=%u layer=%u box=(%u,%u,%u %ux%ux%u) off=%llu rc=%d",
+             slot, handle, ctx_id, level, stride, layer_stride, box.x, box.y, box.z, box.w, box.h, box.d,
+             (unsigned long long)offset, rc);
+    }
     if (logged < 12) {
         logged++;
         vlog("xfer_3d slot=%d h=%u ctx=%u lvl=%u stride=%u box=%ux%ux%u off=%llu rc=%d",
@@ -841,12 +847,18 @@ __attribute__((noinline, used)) uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint64
         case 0x1652f0: slot = 105; break;
         case 0x1629d0: slot = 109; break;
     }
-    vlog("3D slot=%d off=%llx args=%llx %llx %llx %llx %llx %llx", slot,
-         (unsigned long long)off, (unsigned long long)a0, (unsigned long long)a1,
-         (unsigned long long)a2, (unsigned long long)a3, (unsigned long long)a4,
-         (unsigned long long)a5);
-    /* dump 可能是指针的参数，看清结构体布局 */
-    {
+    int high_freq = (slot == 17 || slot == 19 || slot == 20);
+    static int hf_logged[3];
+    int hf_idx = (slot == 17) ? 0 : (slot == 19 ? 1 : 2);
+    if (!high_freq || hf_logged[hf_idx] < 5) {
+        if (high_freq) hf_logged[hf_idx]++;
+        vlog("3D slot=%d off=%llx args=%llx %llx %llx %llx %llx %llx", slot,
+             (unsigned long long)off, (unsigned long long)a0, (unsigned long long)a1,
+             (unsigned long long)a2, (unsigned long long)a3, (unsigned long long)a4,
+             (unsigned long long)a5);
+    }
+    /* dump 可能是指针的参数（跳过高频 3D submit/transfer） */
+    if (!high_freq) {
         uint64_t ptrs[3] = { a1, a2, a3 };
         for (int pi = 0; pi < 3; pi++) {
             uint64_t pv = ptrs[pi];
@@ -874,8 +886,16 @@ __attribute__((noinline, used)) uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint64
         case 15: return vfl_vgr_slot15((uint32_t)a1, (uint32_t)a2);
         case 16: return vfl_vgr_slot16((uint32_t)a1, (uint32_t)a2);
         case 17: return vfl_vgr_slot17((uint32_t)a1, (void *)(uintptr_t)a2);
-        case 19: return vfl_vgr_slot_xfer(19, (void *)(uintptr_t)a1, (void *)(uintptr_t)a3, (void *)(uintptr_t)a4);
-        case 20: return vfl_vgr_slot_xfer(20, (void *)(uintptr_t)a1, (void *)(uintptr_t)a3, (void *)(uintptr_t)a4);
+        case 19:
+        case 20: {
+            uint32_t h = 0;
+            if (a1 > 0x10000ULL) memcpy(&h, (const void *)(uintptr_t)a1, 4);
+            if (!vfl_is_3d_res(h)) {
+                /* 非 virgl 3D 资源交给 VZ 软件渲染器原槽 19/20 处理 */
+                return vfl_call_vz_orig_slot(slot, slot == 19 ? 0xfa1u : 0x4e3eu, a0, a1, 0);
+            }
+            return vfl_vgr_slot_xfer(slot, (void *)(uintptr_t)a1, (void *)(uintptr_t)a3, (void *)(uintptr_t)a4);
+        }
         case 105: return vfl_vgr_attach_backing((void *)(uintptr_t)a0, (uint32_t)a1, (void *)(uintptr_t)a2);
         case 109: return vfl_vgr_unref((void *)(uintptr_t)a0, (uint32_t)a1);
         default: return 0;
