@@ -108,7 +108,7 @@ meson setup out-hostzink --cross-file "$BUILD/cross-arm64e.ini" \
   -Dosmesa=true -Dgallium-drivers=zink,softpipe -Dllvm=disabled -Ddraw-use-llvm=false \
   -Dplatforms= -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dglvnd=disabled \
   -Dshared-glapi=enabled -Dmoltenvk-dir="$BUILD/mvk-sdk" -Dvulkan-drivers= \
-  -Dxmlconfig=disabled -Dexpat=disabled -Dzlib=disabled -Dzstd=disabled \
+  -Dxmlconfig=enabled -Dexpat=disabled -Dzlib=disabled -Dzstd=disabled \
   -Dvalgrind=disabled -Dshader-cache=disabled -Dbuild-tests=false \
   -Dgallium-va=disabled -Dgallium-vdpau=disabled -Dgallium-nine=false \
   -Dgallium-opencl=disabled -Dgallium-rusticl=false
