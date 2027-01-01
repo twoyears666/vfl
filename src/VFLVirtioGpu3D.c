@@ -740,6 +740,12 @@ static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint8_t *out) {
         out[108] = 1;
         *(uint64_t *)(out + 112) = 0;
     }
+    const char *(*glstr)(unsigned int) = (const char *(*)(unsigned int))vfl_angle_sym("glGetString");
+    if (glstr) vlog("fill_caps GL: renderer=%s version=%s", glstr(0x1F01), glstr(0x1F02));
+    if (cap_buf && ms >= 16) {
+        const uint32_t *c = cap_buf;
+        vlog("fill_caps cap0=%08x cap1=%08x cap2=%08x cap3=%08x", c[0], c[1], c[2], c[3]);
+    }
     vlog("fill_caps id=%u ver=%u size=%u out=%p (sp=%p diff=%ld)", id, ver, ms, out,
          (void *)g_vfl_dispatch_sp, (long)((intptr_t)out - (intptr_t)g_vfl_dispatch_sp));
     return 0;
