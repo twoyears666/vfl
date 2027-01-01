@@ -46,6 +46,74 @@ jobs:
           assert not any('ANGLE_ENABLE_ASSERTS' in d for d in defs), defs
           print('collect_defines verified clean of ANGLE_ENABLE_ASSERTS:', [d for d in defs if 'NDEBUG' in d])
           PYEOF
+      - name: Fix BuildGraphImpl reference invalidation in ToposortStructs.cpp
+        run: |
+          python3 - <<'PYEOF'
+          p = 'angle/src/compiler/translator/msl/ToposortStructs.cpp'
+          s = open(p).read()
+          old = """void BuildGraphImpl(SymbolEnv &symbolEnv, Graph<const TStructure *> &g, const TStructure *s)
+          {
+              if (g.find(s) != g.end())
+              {
+                  return;
+              }
+
+              Edges<const TStructure *> &es = g[s];
+
+              const TFieldList &fs = s->fields();
+              for (const TField *f : fs)
+              {
+                  if (const TStructure *z = symbolEnv.remap(f->type()->getStruct()))
+                  {
+                      es.insert(z);
+                      BuildGraphImpl(symbolEnv, g, z);
+                      Edges<const TStructure *> &ez = g[z];
+                      es.insert(ez.begin(), ez.end());
+                  }
+              }
+          }"""
+          new_fn = """void BuildGraphImpl(SymbolEnv &symbolEnv, Graph<const TStructure *> &g, const TStructure *s)
+          {
+              if (g.find(s) != g.end())
+              {
+                  return;
+              }
+
+              // VFL fix: never hold a reference into g across recursive BuildGraphImpl calls;
+              // inserting new keys rehashes flat_hash_map and invalidates such references.
+              g[s];
+
+              const TFieldList &fs = s->fields();
+              for (const TField *f : fs)
+              {
+                  if (const TStructure *z = symbolEnv.remap(f->type()->getStruct()))
+                  {
+                      g[s].insert(z);
+                      BuildGraphImpl(symbolEnv, g, z);
+                      std::vector<const TStructure *> ez;
+                      for (const auto &edge : g[z])
+                      {
+                          ez.push_back(edge);
+                      }
+                      g[s].insert(ez.begin(), ez.end());
+                  }
+              }
+          }"""
+          old_lines = [l[10:] if l.startswith('          ') else l for l in old.splitlines()]
+          new_lines = [l[10:] if l.startswith('          ') else l for l in new_fn.splitlines()]
+          old_s = '\n'.join(old_lines) + '\n'
+          new_s = '\n'.join(new_lines) + '\n'
+          assert old_s in s, 'BuildGraphImpl anchor not found'
+          s = s.replace(old_s, new_s, 1)
+          assert 'Edges<const TStructure *> &es = g[s];' not in s
+          open(p, 'w').write(s)
+          print('BuildGraphImpl reference fix applied')
+          PYEOF
+      - name: Cache ANGLE deps
+        uses: actions/cache@v4
+        with:
+          path: angle/third_party
+          key: angle-deps-ios-${{ hashFiles('angle/tools/fetch_deps.py', 'angle/.gitmodules') }}
       - name: Fetch deps
         run: |
           cd angle
