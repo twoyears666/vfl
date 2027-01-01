@@ -14,10 +14,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install meson/ninja/pkg-config
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
         run: |
-          brew list meson >/dev/null 2>&1 || brew install meson
-          brew list ninja >/dev/null 2>&1 || brew install ninja
-          brew list pkg-config >/dev/null 2>&1 || brew install pkg-config
+          python3 -m venv /tmp/pybin
+          /tmp/pybin/bin/pip install -q meson ninja
+          echo "/tmp/pybin/bin" >> "$GITHUB_PATH"
+          if ! command -v pkg-config >/dev/null 2>&1; then
+            brew install pkg-config
+          fi
           meson --version && ninja --version
       - name: Build host zink libOSMesa
         run: bash tools/build-host-zink.sh
