@@ -18,7 +18,7 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: '1'
         run: |
           python3 -m venv /tmp/pybin
-          /tmp/pybin/bin/pip install -q meson ninja
+          /tmp/pybin/bin/pip install -q meson ninja mako packaging
           echo "/tmp/pybin/bin" >> "$GITHUB_PATH"
           export PATH="/tmp/pybin/bin:$PATH"
           if ! command -v pkg-config >/dev/null 2>&1; then
