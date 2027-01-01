@@ -623,6 +623,23 @@ static void vfl_ensure_gl_current(void) {
     if (ctx) vfl_egl_make_current(NULL, 0, ctx);
 }
 
+
+/* 在 VZ 线程上调需要 GL 上下文的 vrend 接口时：临时切到 master ctx，完事恢复原上下文 */
+static void *vfl_push_gl_context(void) {
+    void *(*getCurrent)(void) = vfl_angle_sym("EGL_GetCurrentContext");
+    if (!getCurrent) getCurrent = vfl_angle_sym("eglGetCurrentContext");
+    void *prev = (getCurrent && getCurrent()) ? getCurrent() : NULL;
+    if (g_vfl_egl_master_ctx && prev != g_vfl_egl_master_ctx) {
+        vfl_egl_make_current(NULL, 0, g_vfl_egl_master_ctx);
+    } else if (!prev) {
+        vfl_ensure_gl_current();
+    }
+    return prev;
+}
+static void vfl_pop_gl_context(void *prev) {
+    if (prev) vfl_egl_make_current(NULL, 0, prev);
+}
+
 static uintptr_t g_vfl_dispatch_sp;
 static uint64_t g_vfl_slot_calls;
 
@@ -637,8 +654,9 @@ static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint8_t *out) {
     uint32_t mv = 0, ms = 0;
     if (p_vgr_get_cap) p_vgr_get_cap(id, &mv, &ms);
     if (!cap_buf && ms) cap_buf = calloc(1, ms + 64);
-    vfl_ensure_gl_current();
+    void *prev_ctx = vfl_push_gl_context();
     if (cap_buf && p_vgr_fill_caps) p_vgr_fill_caps(id, ver, cap_buf);
+    vfl_pop_gl_context(prev_ctx);
     if (out) {
         *(uint64_t *)(out + 0) = ms;
         *(uint64_t *)(out + 8) = (uint64_t)(uintptr_t)cap_buf;
@@ -857,12 +875,10 @@ static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
     /* VZ 的 struct：handle, target, format, bind, width, height, depth, array_size,
      * last_level, nr_samples, flags（= virgl_renderer_resource_create_args） */
     (void)self;
-    char hex[160]; int p = 0;
-    for (int i = 0; i < 18; i++) p += snprintf(hex + p, sizeof(hex) - p, " %u", a[i]);
-    vlog("res_create3d raw:%s", hex);
-    vfl_ensure_gl_current();
     uint32_t args[11] = { a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10] };
+    void *prev_ctx = vfl_push_gl_context();
     int rc = p_vgr_res_create ? p_vgr_res_create(args, NULL, 0) : -1;
+    vfl_pop_gl_context(prev_ctx);
     vlog("res_create3d h=%u target=%u fmt=%u bind=%u %ux%ux%u arr=%u lvl=%u ns=%u flags=%u rc=%d",
          args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7], args[8], args[9],
          args[10], rc);
