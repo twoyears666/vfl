@@ -141,9 +141,9 @@ meson compile -C out-hostzink -j "$(sysctl -n hw.ncpu)" src/gallium/targets/osme
 mkdir -p "$ROOT/artifacts-host-zink"
 find out-hostzink -name 'libOSMesa*.dylib' -exec cp {} "$ROOT/artifacts-host-zink/" \;
 ls -lh "$ROOT/artifacts-host-zink/"
-python3 - <<'PYEOF'
-import struct, glob, subprocess
-files = [f for f in glob.glob('artifacts-host-zink/libOSMesa*.dylib')]
+ROOT="$ROOT" python3 - <<'PYEOF'
+import struct, glob, subprocess, os
+files = [f for f in glob.glob(os.environ['ROOT'] + '/artifacts-host-zink/libOSMesa*.dylib')]
 assert files, 'libOSMesa dylib not produced'
 for f in files:
     d = open(f, 'rb').read(16)
