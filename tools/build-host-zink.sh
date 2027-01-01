@@ -47,13 +47,13 @@ if "'-framework', 'IOSurface'" not in s:
     s = s.replace(old, new, 1)
 open(p, 'w').write(s)
 
-# 上游 inline_sw_helper.h 漏了 zink_create_screen 的声明头
-p3 = 'src/gallium/auxiliary/target-helpers/inline_sw_helper.h'
+# 在 osmesa_target.c 顶部直接引入 zink_create_screen 声明（不修改 inline_sw_helper.h 的保护域）
+p3 = 'src/gallium/targets/osmesa/osmesa_target.c'
 s3 = open(p3).read()
 if '#include "zink/zink_public.h"' not in s3:
-    a3 = '#if defined(GALLIUM_ZINK)'
-    assert a3 in s3, 'inline_sw_helper GALLIUM_ZINK anchor missing'
-    s3 = s3.replace(a3, '#include "zink/zink_public.h"\n' + a3, 1)
+    a3 = '#include "target-helpers/inline_sw_helper.h"'
+    assert a3 in s3, 'osmesa_target include anchor missing'
+    s3 = s3.replace(a3, '#include "zink/zink_public.h"\n\n' + a3, 1)
     open(p3, 'w').write(s3)
 
 p2 = 'src/gallium/drivers/zink/zink_screen.c'
