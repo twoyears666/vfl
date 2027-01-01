@@ -22,7 +22,7 @@ jobs:
           echo "/tmp/pybin/bin" >> "$GITHUB_PATH"
           export PATH="/tmp/pybin/bin:$PATH"
           if ! command -v pkg-config >/dev/null 2>&1; then
-            brew install pkg-config
+            brew install pkg-config expat
           fi
           meson --version && ninja --version
       - name: Build host zink libOSMesa
