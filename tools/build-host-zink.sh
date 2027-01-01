@@ -47,6 +47,15 @@ if "'-framework', 'IOSurface'" not in s:
     s = s.replace(old, new, 1)
 open(p, 'w').write(s)
 
+# 上游 inline_sw_helper.h 漏了 zink_create_screen 的声明头
+p3 = 'src/gallium/auxiliary/target-helpers/inline_sw_helper.h'
+s3 = open(p3).read()
+if '#include "zink/zink_public.h"' not in s3:
+    a3 = '#ifdef GALLIUM_ZINK\n'
+    assert a3 in s3, 'inline_sw_helper GALLIUM_ZINK anchor missing'
+    s3 = s3.replace(a3, a3 + '#include "zink/zink_public.h"\n', 1)
+    open(p3, 'w').write(s3)
+
 p2 = 'src/gallium/drivers/zink/zink_screen.c'
 s2 = open(p2).read()
 old_vk = '#define VK_LIBNAME "libvulkan.1.dylib"'
