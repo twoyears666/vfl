@@ -775,6 +775,60 @@ static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
     return (uint64_t)(int64_t)rc;
 }
 
+/* ---- 通用全寄存器保留探针（用 VZ 原 SP 的 C 调用让出返回地址） ----
+ * 用在 VZ 的 blraa 调用点上：原 blraa 被改成 bl trampoline → br 进这里，
+ * 原始 VZ 返回地址保存在 x30。我们保存所有寄存器、记录日志、恢复后 br x30 回 VZ。
+ */
+__attribute__((naked)) void vfl_vmm_probe_asm(void) {
+    __asm__ volatile(
+        "sub sp, sp, #256\n\t"
+        "stp x0, x1, [sp, #0]\n\t"
+        "stp x2, x3, [sp, #16]\n\t"
+        "stp x4, x5, [sp, #32]\n\t"
+        "stp x6, x7, [sp, #48]\n\t"
+        "stp x8, x9, [sp, #64]\n\t"
+        "stp x10, x11, [sp, #80]\n\t"
+        "stp x12, x13, [sp, #96]\n\t"
+        "stp x14, x15, [sp, #112]\n\t"
+        "stp x16, x17, [sp, #128]\n\t"
+        "stp x19, x20, [sp, #144]\n\t"
+        "stp x21, x22, [sp, #160]\n\t"
+        "stp x23, x24, [sp, #176]\n\t"
+        "str x30, [sp, #192]\n\t"
+        "mov x0, sp\n\t"
+        "bl _vfl_vmm_probe_c\n\t"
+        "ldp x0, x1, [sp, #0]\n\t"
+        "ldp x2, x3, [sp, #16]\n\t"
+        "ldp x4, x5, [sp, #32]\n\t"
+        "ldp x6, x7, [sp, #48]\n\t"
+        "ldp x8, x9, [sp, #64]\n\t"
+        "ldp x10, x11, [sp, #80]\n\t"
+        "ldp x12, x13, [sp, #96]\n\t"
+        "ldp x14, x15, [sp, #112]\n\t"
+        "ldp x16, x17, [sp, #128]\n\t"
+        "ldp x19, x20, [sp, #144]\n\t"
+        "ldp x21, x22, [sp, #160]\n\t"
+        "ldp x23, x24, [sp, #176]\n\t"
+        "ldr x30, [sp, #192]\n\t"
+        "add sp, sp, #256\n\t"
+        "br x30\n\t");
+}
+
+static void vfl_vmm_probe_c(uint64_t *regs) {
+    uintptr_t base = vfl_vmm_base();
+    // x30 是 VZ 的 bl 返回地址（相对 VMM 基址的偏移区分探针位置）
+    uint32_t cmd_type = *(uint32_t *)((uintptr_t)regs + 256 + 1368);
+    uintptr_t x16 = regs[16];
+    static uint32_t last_type;
+    if (cmd_type != last_type || (cmd_type == 0x109) || (cmd_type == 0x101)) {
+        last_type = cmd_type;
+        vlog("probe ctrl: cmd_type=0x%x lr_off=%llx x16=%llx x17=%llx sp1544=%u sp1548=%u",
+             cmd_type, (unsigned long long)(regs[24] - base), (unsigned long long)x16, (unsigned long long)regs[17],
+             *(uint32_t *)((uintptr_t)regs + 256 + 1544),
+             *(uint32_t *)((uintptr_t)regs + 256 + 1548));
+    }
+}
+
 /* ---- 3D 渲染器 vtable 分发（由 VMM 里的 trampoline 跳进来） ----
  * 调用点的返回地址（VMM 相对基址的偏移）用于区分是哪个 slot：
  *   10: 0x160c28  11: 0x163f78  12: 0x163c7c
@@ -944,6 +998,8 @@ void VFLVirtioGpu3DBind(void) {
          (void *)&vfl_vgpu3d_dispatch);
     /* arm64e 上函数指针带签名（高 16 位是签名），trampoline 是裸 br，必须存去签名地址 */
     *slot = (uint64_t)(uintptr_t)ptrauth_strip((void *)&vfl_vgpu3d_dispatch, ptrauth_key_asia);
+    volatile uint64_t *slot2 = (volatile uint64_t *)(base + 0x1C6008);
+    *slot2 = (uint64_t)(uintptr_t)ptrauth_strip((void *)&vfl_vmm_probe_asm, ptrauth_key_asia);
     vlog("3D dispatcher bound");
     { pthread_t wt; pthread_create(&wt, NULL, vfl_watchdog_thread, NULL); pthread_detach(wt); }
 }

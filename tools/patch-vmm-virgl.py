@@ -56,6 +56,15 @@ def main():
         data[off:off + 8] = ((v & 0xFFFFFFFF00000000) | (TRAMP_OFF & 0xFFFFFFFF)).to_bytes(8, "little")
     # 3D 命令处理里的 blraa 直接改成 bl trampoline（只影响 3D 路径；
     # 2D 的 slot 6/19/20 仍走 VZ 自带的软件 renderer）。
+    # 探针 trampoline @0xc5c14: adrp x16, #0x101000; ldr x16, [x16, #8]; br x16
+    TRAMP2_OFF = 0xC5C14
+    TRAMP2 = bytes.fromhex("100800b0100640f900021fd6")
+    if data[TRAMP2_OFF:TRAMP2_OFF + 12] not in (bytes.fromhex("200020d4") * 3, TRAMP2):
+        raise SystemExit("trampoline2 区域不是 brk 桩")
+    data[TRAMP2_OFF:TRAMP2_OFF + 12] = TRAMP2
+    # 控制命令分发 NOP @0x1614d4 → bl trampoline2（日志记录每条控制命令 type）
+    imm2 = ((TRAMP2_OFF - 0x1614D4) >> 2) & 0x3FFFFFF
+    data[0x1614D4:0x1614D8] = (0x94000000 | imm2).to_bytes(4, "little")
     for off, enc in BL_SITES:
         expect = "11093fd7"
         cur = data[off:off + 4].hex()
