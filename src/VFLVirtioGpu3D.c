@@ -37,16 +37,17 @@ static uint64_t g_object[2] __attribute__((aligned(16)));
 static int g_done = 0;
 
 static void vlog(const char *fmt, ...) {
-    char buf[512];
+    char body[440], line[512];
     va_list ap;
     va_start(ap, fmt);
-    int n = vsnprintf(buf, sizeof(buf) - 2, fmt, ap);
+    vsnprintf(body, sizeof(body), fmt, ap);
     va_end(ap);
-    if (n < 0) return;
-    buf[n++] = '\n';
+    int n = snprintf(line, sizeof(line), "[VFL vgpu3d] %s\n", body);
+    if (n <= 0) return;
+    if (n > (int)sizeof(line)) n = (int)sizeof(line);
     int fd = open("/var/mobile/Media/VFL/vmmhook.log", O_WRONLY | O_CREAT | O_APPEND, 0666);
     if (fd >= 0) {
-        ssize_t w = write(fd, buf, (size_t)n);
+        ssize_t w = write(fd, line, (size_t)n);
         (void)w;
         close(fd);
     }
@@ -569,24 +570,27 @@ static uint64_t g_vfl_entry_regs[9];
 static uintptr_t g_vfl_entry_x23;
 static uintptr_t g_vfl_entry_x22;
 
-/* VZ slot 12（GET_CAPSET）用 x8（sret 指针 = sp_VZ + 1416）传出一个结果结构体：
- *   out+0    u64  caps 字节数（VZ 用 64 位 ldr 读，并用 size+24 校验响应缓冲区）
- *   out+8    u64  caps 数据指针（VZ 会 free 它；CI 里 NOP 掉 free 故不释放也安全）
- *   out+108  u8   ok 标志（= sp+1524，非 0 时 VZ 填 VIRTIO_GPU_RESP_OK_CAPSET=0x1103）
+/* VZ slot 12（GET_CAPSET）用 x8 传入 sret 结果结构体（位于 VZ sp+1416）：
+ *   out+0    u64  caps 字节数
+ *   out+8    u64  caps 数据指针
+ *   out+108  u8   成功标志（非 0 → VZ 填 VIRTIO_GPU_RESP_OK_CAPSET=0x1103）
+ *   out+112  u64  附加字段（置 0）
  */
 static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint8_t *out) {
+    static void *cap_buf;
     uint32_t mv = 0, ms = 0;
     if (p_vgr_get_cap) p_vgr_get_cap(id, &mv, &ms);
-    void *buf = ms ? calloc(1, ms) : NULL;
+    if (!cap_buf && ms) cap_buf = calloc(1, ms + 64);
     vfl_ensure_gl_current();
-    if (buf && p_vgr_fill_caps) p_vgr_fill_caps(id, ver, buf);
+    if (cap_buf && p_vgr_fill_caps) p_vgr_fill_caps(id, ver, cap_buf);
     if (out) {
         *(uint64_t *)(out + 0) = ms;
-        *(uint64_t *)(out + 8) = (uint64_t)(uintptr_t)buf;
+        *(uint64_t *)(out + 8) = (uint64_t)(uintptr_t)cap_buf;
         out[108] = 1;
         *(uint64_t *)(out + 112) = 0;
     }
-    vlog("fill_caps id=%u ver=%u size=%u buf=%p out=%p", id, ver, ms, buf, out);
+    vlog("fill_caps id=%u ver=%u size=%u out=%p (sp=%p diff=%ld)", id, ver, ms, out,
+         (void *)g_vfl_dispatch_sp, (long)((intptr_t)out - (intptr_t)g_vfl_dispatch_sp));
     return 0;
 }
 
@@ -783,114 +787,28 @@ static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
     return (uint64_t)(int64_t)rc;
 }
 
-/* ---- 通用全寄存器保留探针（用 VZ 原 SP 的 C 调用让出返回地址） ----
- * 用在 VZ 的 blraa 调用点上：原 blraa 被改成 bl trampoline → br 进这里，
- * 原始 VZ 返回地址保存在 x30。我们保存所有寄存器、记录日志、恢复后 br x30 回 VZ。
- */
-__attribute__((naked)) void vfl_vmm_probe_asm(void) {
-    __asm__ volatile(
-        "sub sp, sp, #256\n\t"
-        "stp x0, x1, [sp, #0]\n\t"
-        "stp x2, x3, [sp, #16]\n\t"
-        "stp x4, x5, [sp, #32]\n\t"
-        "stp x6, x7, [sp, #48]\n\t"
-        "stp x8, x9, [sp, #64]\n\t"
-        "stp x10, x11, [sp, #80]\n\t"
-        "stp x12, x13, [sp, #96]\n\t"
-        "stp x14, x15, [sp, #112]\n\t"
-        "stp x16, x17, [sp, #128]\n\t"
-        "stp x19, x20, [sp, #144]\n\t"
-        "stp x21, x22, [sp, #160]\n\t"
-        "stp x23, x24, [sp, #176]\n\t"
-        "str x30, [sp, #192]\n\t"
-        "stp x25, x26, [sp, #224]\n\t"
-        "mrs x14, nzcv\n\t"
-        "str x14, [sp, #208]\n\t"
-        "mov x0, sp\n\t"
-        "bl _vfl_vmm_probe_c\n\t"
-        "ldp x0, x1, [sp, #0]\n\t"
-        "ldp x2, x3, [sp, #16]\n\t"
-        "ldp x4, x5, [sp, #32]\n\t"
-        "ldp x6, x7, [sp, #48]\n\t"
-        "ldp x8, x9, [sp, #64]\n\t"
-        "ldp x10, x11, [sp, #80]\n\t"
-        "ldp x12, x13, [sp, #96]\n\t"
-        "ldp x14, x15, [sp, #112]\n\t"
-        "ldp x16, x17, [sp, #128]\n\t"
-        "ldp x19, x20, [sp, #144]\n\t"
-        "ldp x21, x22, [sp, #160]\n\t"
-        "ldp x23, x24, [sp, #176]\n\t"
-        "ldp x25, x26, [sp, #224]\n\t"
-        "ldp x25, x26, [sp, #224]\n\t"
-        "ldr x14, [sp, #208]\n\t"
-        "msr nzcv, x14\n\t"
-        "ldr x30, [sp, #192]\n\t"
-        "add sp, sp, #256\n\t"
-        "br x30\n\t");
-}
-
-__attribute__((used)) void vfl_vmm_probe_c(uint64_t *regs) {
-    uintptr_t base = vfl_vmm_base();
-    uintptr_t orig_sp = (uintptr_t)regs + 256;
-    uintptr_t lr_off = regs[24] - base;
-    switch (lr_off) {
-        case 0x1614BC: {   // 0x1614b8: sub w16, w8, #256
-            uint32_t ct = (uint32_t)regs[8];
-            regs[16] = (uint32_t)(ct - 0x100);
-            if (ct == 0x104 || ct == 0x105 || (ct >= 0x300 && ct < 0x400)) return;
-            vlog("trace cmd type=0x%x", ct);
-            return;
-        }
-        case 0x161A60: {   // 0x161a5c: ldr x8, [x24]（x24=regs[23]）
-            uint64_t v = 0; vm_size_t out = 0;
-            if (regs[23] > 0x100000000ULL)
-                vm_read_overwrite(mach_task_self(), (vm_address_t)regs[23], 8, (vm_address_t)&v, &out);
-            regs[8] = v;
-            vlog("trace 109-enter x26=%llu", (unsigned long long)regs[29]);
-            return;
-        }
-        case 0x163C80: {   // 0x163c7c: ldr x8, [sp, #688]
-            uint64_t v = 0; vm_size_t out = 0;
-            vm_read_overwrite(mach_task_self(), orig_sp + 688, 8, (vm_address_t)&v, &out);
-            regs[8] = v;
-            uint64_t sz = *(uint64_t *)(orig_sp + 1416);
-            uint64_t dp = *(uint64_t *)(orig_sp + 1424);
-            vlog("trace after-slot12 sz=%llu dp=%llx ok=%u sp688=%llu",
-                 (unsigned long long)sz, (unsigned long long)dp,
-                 *(uint8_t *)(orig_sp + 1524), (unsigned long long)v);
-            return;
-        }
-        case 0x161410: {   // 0x16140c: strb wzr, [x19, #24]（x19=regs[18]）
-            if (regs[18] > 0x100000000ULL) *(uint8_t *)(uintptr_t)(regs[18] + 24) = 0;
-            vlog("trace handler-done ok=%u", *(uint8_t *)(orig_sp + 1444));
-            return;
-        }
-        case 0x1611A0: {   // 0x16119c: ldr x0, [sp, #96]
-            uint64_t v = 0; vm_size_t out = 0;
-            vm_read_overwrite(mach_task_self(), orig_sp + 96, 8, (vm_address_t)&v, &out);
-            regs[0] = v;
-            vlog("trace loop-next");
-            return;
-        }
-        default:
-            return;
-    }
-}
-
 /* ---- 3D 渲染器 vtable 分发（由 VMM 里的 trampoline 跳进来） ----
  * 调用点的返回地址（VMM 相对基址的偏移）用于区分是哪个 slot：
  *   10: 0x160c28  11: 0x163f78  12: 0x163c7c
  *   13: 0x163bd4  14: 0x164004  15: 0x163d6c
  */
-__attribute__((noinline)) static uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3,
+__attribute__((used)) uintptr_t g_vfl_entry_x8;
+/* 裸汇编入口：必须在任何 C 序言之前捕获 sret 的 x8，再尾跳 C dispatcher（b 不改 LR，原样 retab 回 VZ） */
+__attribute__((naked)) static void vfl_vgpu3d_entry(void) {
+    __asm__ volatile(
+        "adrp x16, _g_vfl_entry_x8@PAGE\n\t"
+        "str x8, [x16, _g_vfl_entry_x8@PAGEOFF]\n\t"
+        "b _vfl_vgpu3d_dispatch\n\t");
+}
+
+__attribute__((noinline, used)) uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3,
                                     uint64_t a4, uint64_t a5) {
     g_vfl_slot_calls++;
     g_vfl_dispatch_sp = (uintptr_t)__builtin_frame_address(0) + 16;
     vfl_save_regs(g_vfl_entry_regs);
     __asm__ volatile("mov %0, x23" : "=r"(g_vfl_entry_x23));
     __asm__ volatile("mov %0, x22" : "=r"(g_vfl_entry_x22));
-    uint64_t a8;
-    __asm__ volatile("mov %0, x8" : "=r"(a8));
+    uint64_t a8 = g_vfl_entry_x8;
     uintptr_t base = vfl_vmm_base();
     uintptr_t off = (uintptr_t)__builtin_return_address(0) - base;
     int slot = -1;
@@ -1062,7 +980,7 @@ static void *vfl_watchdog_thread(void *unused) {
         if (threads) vm_deallocate(mach_task_self(), (vm_address_t)threads, cnt * sizeof(thread_t));
         char line[1024]; int q = 0;
         for (int i = 0; i < n; i++) q += snprintf(line + q, sizeof(line) - q, " %s", pcs[i]);
-        vlog("watchdog calls=%llu vmm-pcs:%s", (unsigned long long)g_vfl_slot_calls, line);
+        (void)line; (void)q;
     }
     return NULL;
 }
@@ -1071,11 +989,9 @@ void VFLVirtioGpu3DBind(void) {
     uintptr_t base = vfl_vmm_base();
     volatile uint64_t *slot = (volatile uint64_t *)(base + 0x1C6000);
     vlog("3D bind: base=%p slot=%p fn=%p", (void *)base, (void *)slot,
-         (void *)&vfl_vgpu3d_dispatch);
+         (void *)&vfl_vgpu3d_entry);
     /* arm64e 上函数指针带签名（高 16 位是签名），trampoline 是裸 br，必须存去签名地址 */
-    *slot = (uint64_t)(uintptr_t)ptrauth_strip((void *)&vfl_vgpu3d_dispatch, ptrauth_key_asia);
-    volatile uint64_t *slot2 = (volatile uint64_t *)(base + 0x1C6008);
-    *slot2 = (uint64_t)(uintptr_t)ptrauth_strip((void *)&vfl_vmm_probe_asm, ptrauth_key_asia);
+    *slot = (uint64_t)(uintptr_t)ptrauth_strip((void *)&vfl_vgpu3d_entry, ptrauth_key_asia);
     vlog("3D dispatcher bound");
     { pthread_t wt; pthread_create(&wt, NULL, vfl_watchdog_thread, NULL); pthread_detach(wt); }
 }

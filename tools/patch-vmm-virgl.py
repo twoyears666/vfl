@@ -56,27 +56,6 @@ def main():
         data[off:off + 8] = ((v & 0xFFFFFFFF00000000) | (TRAMP_OFF & 0xFFFFFFFF)).to_bytes(8, "little")
     # 3D 命令处理里的 blraa 直接改成 bl trampoline（只影响 3D 路径；
     # 2D 的 slot 6/19/20 仍走 VZ 自带的软件 renderer）。
-    # 探针 trampoline @0xc5c14: adrp x16, #0x101000; ldr x16, [x16, #8]; br x16
-    TRAMP2_OFF = 0xC5C14
-    TRAMP2 = bytes.fromhex("100800b0100640f900021fd6")
-    if data[TRAMP2_OFF:TRAMP2_OFF + 12] not in (bytes.fromhex("200020d4") * 3, TRAMP2):
-        raise SystemExit("trampoline2 区域不是 brk 桩")
-    data[TRAMP2_OFF:TRAMP2_OFF + 12] = TRAMP2
-    # 执行流追踪探针点：均改为 bl trampoline2（保留现场并恢复被覆盖指令）
-    PROBE_SITES = {
-        0x1614B8: "10010451",   # sub w16, w8, #256（w8 = cmd->type）
-        0x161A5C: "080340f9",   # 0x109 块入口：ldr x8, [x24]
-        0x163C7C: "e85b41f9",   # slot 12 返回后：ldr x8, [sp, #688]
-        0x16140C: "7f620039",   # 命令处理函数尾部：strb wzr, [x19, #24]
-        0x16119C: "e03340f9",   # 上层循环继续处：ldr x0, [sp, #96]
-    }
-    for off, hexbytes in PROBE_SITES.items():
-        imm = ((TRAMP2_OFF - off) >> 2) & 0x3FFFFFF
-        bl_hex = (0x94000000 | imm).to_bytes(4, "little").hex()
-        cur = data[off:off + 4].hex()
-        if cur not in (hexbytes, bl_hex):
-            raise SystemExit("probe 0x%x 字节不对: %s" % (off, cur))
-        data[off:off + 4] = bytes.fromhex(bl_hex)
     for off, enc in BL_SITES:
         expect = "11093fd7"
         cur = data[off:off + 4].hex()
