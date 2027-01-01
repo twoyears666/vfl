@@ -844,16 +844,27 @@ static int vfl_is_3d_res(uint32_t h) {
     return 0;
 }
 
+#define VFL_3D_TOMBSTONE 0xffffffffu
 static void vfl_mark_3d_res(uint32_t h) {
+    if (!h || h == VFL_3D_TOMBSTONE) return;
+    uint32_t idx = h & (VFL_3D_RES_BUCKETS - 1), first_tomb = VFL_3D_RES_BUCKETS;
+    for (uint32_t step = 0; step < VFL_3D_RES_BUCKETS; step++, idx = (idx + 1) & (VFL_3D_RES_BUCKETS - 1)) {
+        uint32_t v = __atomic_load_n(&g_vfl_3d_res[idx], __ATOMIC_RELAXED);
+        if (v == h) return;
+        if (v == VFL_3D_TOMBSTONE && first_tomb == VFL_3D_RES_BUCKETS) first_tomb = idx;
+        if (v == 0) {
+            __atomic_store_n(&g_vfl_3d_res[first_tomb != VFL_3D_RES_BUCKETS ? first_tomb : idx], h, __ATOMIC_RELAXED);
+            return;
+        }
+    }
+}
+static void vfl_del_3d_res(uint32_t h) {
     if (!h) return;
     uint32_t idx = h & (VFL_3D_RES_BUCKETS - 1);
     for (uint32_t step = 0; step < VFL_3D_RES_BUCKETS; step++, idx = (idx + 1) & (VFL_3D_RES_BUCKETS - 1)) {
         uint32_t v = __atomic_load_n(&g_vfl_3d_res[idx], __ATOMIC_RELAXED);
-        if (v == h) return;
-        if (v == 0) {
-            __atomic_store_n(&g_vfl_3d_res[idx], h, __ATOMIC_RELAXED);
-            return;
-        }
+        if (v == h) { __atomic_store_n(&g_vfl_3d_res[idx], VFL_3D_TOMBSTONE, __ATOMIC_RELAXED); return; }
+        if (v == 0) return;
     }
 }
 
@@ -945,6 +956,7 @@ static uint64_t vfl_vgr_unref(void *self, uint32_t res) {
     if (!vfl_is_3d_res(res)) {
         return vfl_call_vz_orig_slot(9, 0xC362, (uint64_t)(uintptr_t)self, res, 0, 0, 0);
     }
+    vfl_del_3d_res(res);
     if (p_vgr_res_unref) {
         p_vgr_res_unref((int)res);
         vlog("unref 3D res=%u", res);
