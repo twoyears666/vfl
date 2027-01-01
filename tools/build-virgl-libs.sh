@@ -53,9 +53,12 @@ static void *vfl_osm_proc(const char *name) {
 }
 #endif
 """
+a0 = "static void *\ndo_dlsym(void **handle, const char *name, bool exit_on_fail)"
+assert s.count(a0) == 1, 'do_dlsym anchor missing'
+s = s.replace(a0, helper + "\n" + a0, 1)
 a1 = "epoxy_gl_dlsym(const char *name)\n{\n"
 assert s.count(a1) == 1, 'epoxy_gl_dlsym anchor missing'
-s = s.replace(a1, helper + "\n" + a1.replace("{\n", "{\n#ifdef __APPLE__\n    void *vfl_p = vfl_osm_proc(name);\n    if (vfl_p) return vfl_p;\n    if (getenv(\"VFL_HOST_ZINK\")) return NULL;\n#endif\n"), 1)
+s = s.replace(a1, a1.replace("{\n", "{\n#ifdef __APPLE__\n    void *vfl_p = vfl_osm_proc(name);\n    if (vfl_p) return vfl_p;\n    if (getenv(\"VFL_HOST_ZINK\")) return NULL;\n#endif\n"), 1)
 a2 = "epoxy_gles2_dlsym(const char *name)\n{\n"
 assert s.count(a2) == 1, 'epoxy_gles2_dlsym anchor missing'
 s = s.replace(a2, a2.replace("{\n", "{\n#ifdef __APPLE__\n    void *vfl_p = vfl_osm_proc(name);\n    if (vfl_p) return vfl_p;\n    if (getenv(\"VFL_HOST_ZINK\")) return NULL;\n#endif\n"), 1)
