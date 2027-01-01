@@ -390,7 +390,15 @@ static void vfl_osm_init_key(void) { pthread_key_create(&g_osm_buf_key, free); p
 
 static void *vfl_osm_create_ctx(void *share);
 static void vfl_host_zink_init(void) {
+    /* epoxy 的 OPENGL_LIB 指向此符号链接；必须在首次 GL 调用前切到对应后端 */
+    const char *link = "/var/mobile/Media/VFL/run/current-gl.dylib";
+    const char *target = "/var/jb/var/mobile/Media/VFL/gpu/angle/libGLESv2.dylib";
     g_host_zink = (access("/var/mobile/Media/VFL/run/host-zink", F_OK) == 0);
+    if (g_host_zink)
+        target = "/var/jb/var/mobile/Media/VFL/gpu/zink/libOSMesa.dylib";
+    unlink(link);
+    if (symlink(target, link) != 0)
+        vlog("host-zink: symlink %s 失败: %s", link, strerror(errno));
     if (!g_host_zink) return;
     setenv("GALLIUM_DRIVER", "zink", 1);
     setenv("MESA_GL_VERSION_OVERRIDE", "4.5", 1);
