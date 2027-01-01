@@ -40,9 +40,9 @@ python3 - <<'PYEOF'
 p = 'src/gallium/targets/osmesa/meson.build'
 s = open(p).read()
 if 'driver_zink' not in s:
-    anchor = '    driver_swrast, idep_mesautil,'
+    anchor = 'driver_swrast, idep_mesautil,'
     assert anchor in s, 'osmesa deps anchor missing'
-    s = s.replace(anchor, '    driver_swrast, driver_zink, idep_mesautil,', 1)
+    s = s.replace(anchor, 'driver_swrast, driver_zink, idep_mesautil,', 1)
 # darwin/Metal 下 zink 是 Objective-C 编译，链接时需要系统框架
 if "'-framework', 'IOSurface'" not in s:
     old = "  link_args : [ld_args_gc_sections, osmesa_link_args],"
