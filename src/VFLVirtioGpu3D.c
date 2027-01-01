@@ -816,16 +816,26 @@ __attribute__((naked)) void vfl_vmm_probe_asm(void) {
 
 __attribute__((used)) void vfl_vmm_probe_c(uint64_t *regs) {
     uintptr_t base = vfl_vmm_base();
-    // x30 是 VZ 的 bl 返回地址（相对 VMM 基址的偏移区分探针位置）
-    uint32_t cmd_type = *(uint32_t *)((uintptr_t)regs + 256 + 1368);
-    uintptr_t x16 = regs[16];
-    static uint32_t last_type;
-    if (cmd_type != last_type || (cmd_type == 0x109) || (cmd_type == 0x101)) {
-        last_type = cmd_type;
-        vlog("probe ctrl: cmd_type=0x%x lr_off=%llx x16=%llx x17=%llx sp1544=%u sp1548=%u",
-             cmd_type, (unsigned long long)(regs[24] - base), (unsigned long long)x16, (unsigned long long)regs[17],
-             *(uint32_t *)((uintptr_t)regs + 256 + 1544),
-             *(uint32_t *)((uintptr_t)regs + 256 + 1548));
+    uintptr_t orig_sp = (uintptr_t)regs + 256;
+    regs[21] = orig_sp + 1440;   /* 补回被替换的 add x21, sp, #1440 */
+    uintptr_t lr = regs[24];
+    static uint64_t calls;
+    uint64_t n = ++calls;
+    if (n <= 40 || n % 50 == 0) {
+        uint64_t hdr[4] = {0}; vm_size_t out = 0;
+        uint32_t cmd_type = 0, size_from_v = 0;
+        uint64_t p0 = 0, s0 = 0;
+        if (regs[3] > 0x100000000ULL &&
+            vm_read_overwrite(mach_task_self(), (vm_address_t)regs[3], 32, (vm_address_t)hdr, &out) == KERN_SUCCESS && out == 32) {
+            p0 = hdr[0]; s0 = hdr[1];
+            if (p0 > 0x100000000ULL)
+                vm_read_overwrite(mach_task_self(), (vm_address_t)p0, 4, (vm_address_t)&cmd_type, &out);
+        }
+        (void)size_from_v;
+        vlog("probe cmd #%llu lr_off=%llx x1=%llx x3=%llx p0=%llx s0=%llu cmd_type=0x%x",
+             (unsigned long long)n, (unsigned long long)(lr - base),
+             (unsigned long long)regs[1], (unsigned long long)regs[3],
+             (unsigned long long)p0, (unsigned long long)s0, cmd_type);
     }
 }
 

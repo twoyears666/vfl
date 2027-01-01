@@ -62,9 +62,10 @@ def main():
     if data[TRAMP2_OFF:TRAMP2_OFF + 12] not in (bytes.fromhex("200020d4") * 3, TRAMP2):
         raise SystemExit("trampoline2 区域不是 brk 桩")
     data[TRAMP2_OFF:TRAMP2_OFF + 12] = TRAMP2
-    # 控制命令分发 NOP @0x1614d4 → bl trampoline2（日志记录每条控制命令 type）
-    imm2 = ((TRAMP2_OFF - 0x1614D4) >> 2) & 0x3FFFFFF
-    data[0x1614D4:0x1614D8] = (0x94000000 | imm2).to_bytes(4, "little")
+    # 单命令处理函数入口内部 0x16139c（add x21,sp,#1440）→ bl trampoline2 探针
+    if data[0x16139C:0x1613A0] != bytes.fromhex("f5831691") and data[0x16139C:0x1613A0] != bytes.fromhex("1e92fd97"):
+        raise SystemExit("0x16139c 字节不对")
+    data[0x16139C:0x1613A0] = bytes.fromhex("1e92fd97")
     for off, enc in BL_SITES:
         expect = "11093fd7"
         cur = data[off:off + 4].hex()
