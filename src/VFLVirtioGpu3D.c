@@ -786,6 +786,34 @@ static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
     return 0;
 }
 
+/* virglrenderer 侧创建的 3D 资源句柄集合（8192 桶开放寻址，原子读写支持跨线程查询） */
+#define VFL_3D_RES_BUCKETS 8192
+static uint32_t g_vfl_3d_res[VFL_3D_RES_BUCKETS];
+
+static int vfl_is_3d_res(uint32_t h) {
+    if (!h) return 0;
+    uint32_t idx = h & (VFL_3D_RES_BUCKETS - 1);
+    for (uint32_t step = 0; step < VFL_3D_RES_BUCKETS; step++, idx = (idx + 1) & (VFL_3D_RES_BUCKETS - 1)) {
+        uint32_t v = __atomic_load_n(&g_vfl_3d_res[idx], __ATOMIC_RELAXED);
+        if (v == h) return 1;
+        if (v == 0) return 0;
+    }
+    return 0;
+}
+
+static void vfl_mark_3d_res(uint32_t h) {
+    if (!h) return;
+    uint32_t idx = h & (VFL_3D_RES_BUCKETS - 1);
+    for (uint32_t step = 0; step < VFL_3D_RES_BUCKETS; step++, idx = (idx + 1) & (VFL_3D_RES_BUCKETS - 1)) {
+        uint32_t v = __atomic_load_n(&g_vfl_3d_res[idx], __ATOMIC_RELAXED);
+        if (v == h) return;
+        if (v == 0) {
+            __atomic_store_n(&g_vfl_3d_res[idx], h, __ATOMIC_RELAXED);
+            return;
+        }
+    }
+}
+
 static uint64_t vfl_call_vz_orig_slot(uint32_t idx, uint32_t div16, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4) {
     uintptr_t base = vfl_vmm_base();
     uint64_t *vt = (uint64_t *)(base + 0x1B9358);
