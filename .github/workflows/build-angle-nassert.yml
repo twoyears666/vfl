@@ -51,7 +51,7 @@ jobs:
           python3 - <<'PYEOF'
           p = 'angle/src/compiler/translator/msl/ToposortStructs.cpp'
           s = open(p).read()
-          old = """void BuildGraphImpl(SymbolEnv &symbolEnv, Graph<const TStructure *> &g, const TStructure *s)
+          old = '''void BuildGraphImpl(SymbolEnv &symbolEnv, Graph<const TStructure *> &g, const TStructure *s)
           {
               if (g.find(s) != g.end())
               {
@@ -71,8 +71,9 @@ jobs:
                       es.insert(ez.begin(), ez.end());
                   }
               }
-          }"""
-          new_fn = """void BuildGraphImpl(SymbolEnv &symbolEnv, Graph<const TStructure *> &g, const TStructure *s)
+          }
+          '''.lstrip('\n')
+          new_fn = '''void BuildGraphImpl(SymbolEnv &symbolEnv, Graph<const TStructure *> &g, const TStructure *s)
           {
               if (g.find(s) != g.end())
               {
@@ -98,11 +99,10 @@ jobs:
                       g[s].insert(ez.begin(), ez.end());
                   }
               }
-          }"""
-          old_lines = [l[10:] if l.startswith('          ') else l for l in old.splitlines()]
-          new_lines = [l[10:] if l.startswith('          ') else l for l in new_fn.splitlines()]
-          old_s = '\n'.join(old_lines) + '\n'
-          new_s = '\n'.join(new_lines) + '\n'
+          }
+          '''.lstrip('\n')
+          old_s = old + '\n'
+          new_s = new_fn + '\n'
           assert old_s in s, 'BuildGraphImpl anchor not found'
           s = s.replace(old_s, new_s, 1)
           assert 'Edges<const TStructure *> &es = g[s];' not in s
