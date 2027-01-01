@@ -731,63 +731,60 @@ static uint64_t vfl_vgr_slot_xfer(int slot, void *arg, void *a3, void *a4) {
 
 static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
     uint64_t *w = (uint64_t *)cmd;
-    if (!w || !w[1] || w[2] <= w[1] || !p_vgr_submit) return 0;
-    int n = (int)((w[2] - w[1]) / 16);
-    if (n > 16) n = 16;
-    for (int i = 0; i < n; i++) {
-        uint64_t ent[2] = {0};
-        vm_size_t out = 0;
-        if (vm_read_overwrite(mach_task_self(), (vm_address_t)(w[1] + i * 16), 16,
-                              (vm_address_t)ent, &out) != KERN_SUCCESS || out != 16) break;
-        uint64_t addr = ent[0];
-        uint32_t len = (uint32_t)ent[1];
-        if (addr < 0x100000000ULL || addr > 0x800000000000ULL || len < 4 || len > 1 << 24) continue;
-        uint32_t *buf = malloc(len);
-        if (!buf) continue;
-        if (vm_read_overwrite(mach_task_self(), (vm_address_t)addr, len,
-                              (vm_address_t)buf, &out) == KERN_SUCCESS && out == len) {
-            p_vgr_submit(buf, ctx, len / 4);
-            if (i == 0 && n <= 2)
-                vlog("submit ctx=%u ndw=%u hdr=%08x", ctx, len / 4, buf[0]);
-        }
-        free(buf);
-    }
-    return 0;
-}
+    if (!w || !p_vgr_submit) return 0;
+    uint64_t begin = w[1], end = w[2];
+    if (begin < 0x100000000ULL || end <= begin || end > 0x800000000000ULL) return 0;
+    uint64_t span = end - begin;
+    if (span % 16 != 0 || span > 16 * 1024 * 1024) return 0;
+    size_t n = (size_t)(span / 16);
+    if (n == 0 || n > 65536) return 0;
 
-/* ---- 资源创建（slot 6）：3D 走 virglrenderer，2D 调回原 SoftwareVirtioGpuRenderer ---- */
-/* 我们通过 virglrenderer 创建的 3D 资源 */
-/* virglrenderer 侧创建的 3D 资源句柄集合（8192 桶开放寻址，原子读写支持跨线程查询） */
-#define VFL_3D_RES_BUCKETS 8192
-static uint32_t g_vfl_3d_res[VFL_3D_RES_BUCKETS];
-static int vfl_is_3d_res(uint32_t h) {
-    if (!h) return 0;
-    uint32_t idx = h & (VFL_3D_RES_BUCKETS - 1);
-    for (uint32_t step = 0; step < VFL_3D_RES_BUCKETS; step++, idx = (idx + 1) & (VFL_3D_RES_BUCKETS - 1)) {
-        uint32_t v = __atomic_load_n(&g_vfl_3d_res[idx], __ATOMIC_RELAXED);
-        if (v == h) return 1;
-        if (v == 0) return 0;
+    /* virtio SUBMIT_3D 的多个 iovec 段是同一个连续命令流的切片，必须拼接后一次 submit */
+    size_t total = 0;
+    uint64_t *ents = malloc(span);
+    if (!ents) return 0;
+    vm_size_t out = 0;
+    if (vm_read_overwrite(mach_task_self(), (vm_address_t)begin, span,
+                          (vm_address_t)ents, &out) != KERN_SUCCESS || out != span) {
+        free(ents);
+        return 0;
     }
-    return 0;
-}
-static void vfl_mark_3d_res(uint32_t h) {
-    if (!h) return;
-    uint32_t idx = h & (VFL_3D_RES_BUCKETS - 1);
-    for (uint32_t step = 0; step < VFL_3D_RES_BUCKETS; step++, idx = (idx + 1) & (VFL_3D_RES_BUCKETS - 1)) {
-        uint32_t v = __atomic_load_n(&g_vfl_3d_res[idx], __ATOMIC_RELAXED);
-        if (v == h) return;
-        if (v == 0) {
-            __atomic_store_n(&g_vfl_3d_res[idx], h, __ATOMIC_RELAXED);
-            return;
+    for (size_t i = 0; i < n; i++) {
+        uint64_t addr = ents[2 * i];
+        uint64_t len = ents[2 * i + 1];
+        if (addr >= 0x100000000ULL && addr < 0x800000000000ULL && len > 0 && len < (64ULL << 20) && total < (64ULL << 20)) {
+            total += (size_t)len;
+        } else {
+            ents[2 * i] = 0;
+            ents[2 * i + 1] = 0;
         }
     }
+    uint8_t *all = total ? malloc(total) : NULL;
+    if (!all) { free(ents); return 0; }
+    size_t off = 0;
+    for (size_t i = 0; i < n; i++) {
+        uint64_t addr = ents[2 * i], len = ents[2 * i + 1];
+        if (!addr || !len) continue;
+        if (vm_read_overwrite(mach_task_self(), (vm_address_t)addr, (vm_size_t)len,
+                              (vm_address_t)(all + off), &out) != KERN_SUCCESS || out != (vm_size_t)len) {
+            free(all);
+            free(ents);
+            return 0;
+        }
+        off += (size_t)len;
+    }
+    free(ents);
+    static int submit_log_n = 0;
+    if (submit_log_n < 10) {
+        submit_log_n++;
+        uint32_t hdr0 = 0;
+        if (off >= 4) memcpy(&hdr0, all, 4);
+        vlog("submit ctx=%u segs=%zu bytes=%zu ndw=%zu hdr=%08x", ctx, n, off, off / 4, hdr0);
+    }
+    if (off >= 4) p_vgr_submit(all, (int)ctx, (int)(off / 4));
+    free(all);
+    return 0;
 }
-
-/* ---- attach_backing / unref（slot 5 / slot 9）----
- * 精确调用点（由反汇编的 supportsVirgl 分支追踪确认）：
- *   attach_backing: slot 5 @ 0x1652ec（ret 0x1652f0），w1=res_id，x2=&{iovec* begin, end, cap}
- *   unref:          slot 9 @ 0x1629cc（ret 0x1629d0），w1=res_id
- * 非 3D 资源直接调回 VZ 原 vtable 方法（blraa + 原 diversity），返回值原样交还。 */
 
 static uint64_t vfl_call_vz_orig_slot(uint32_t idx, uint32_t div16, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4) {
     uintptr_t base = vfl_vmm_base();
