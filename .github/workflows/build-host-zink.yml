@@ -20,6 +20,7 @@ jobs:
           python3 -m venv /tmp/pybin
           /tmp/pybin/bin/pip install -q meson ninja
           echo "/tmp/pybin/bin" >> "$GITHUB_PATH"
+          export PATH="/tmp/pybin/bin:$PATH"
           if ! command -v pkg-config >/dev/null 2>&1; then
             brew install pkg-config
           fi
