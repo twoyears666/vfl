@@ -1506,13 +1506,13 @@ __attribute__((naked)) static void vfl_vgpu3d_entry(void) {
     __asm__ volatile(
         "adrp x16, _g_vfl_entry_x8@PAGE\n\t"
         "str x8, [x16, _g_vfl_entry_x8@PAGEOFF]\n\t"
-        "autibsp\n\t"
         "adrp x17, _g_vfl_vmm_base_addr@PAGE\n\t"
         "ldr x17, [x17, _g_vfl_vmm_base_addr@PAGEOFF]\n\t"
         "movz x9, #0x2928\n\t"
         "movk x9, #0x16, lsl #16\n\t"
         "add x17, x17, x9\n\t"
-        "cmp x30, x17\n\t"
+        "ubfx x9, x30, #0, #48\n\t"
+        "cmp x9, x17\n\t"
         "b.eq 1f\n\t"
         "b _vfl_vgpu3d_dispatch\n\t"
         "1: b _vfl_2d_create_stub\n\t");
