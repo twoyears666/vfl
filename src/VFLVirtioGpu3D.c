@@ -13,6 +13,7 @@
  */
 #include "VFLVirtioGpu3D.h"
 #include "VFLDisplaySurface.h"
+#include "VFLGpuTrace.h" // [VFL_GPU_TRACE]
 
 #include <dlfcn.h>
 #include <errno.h>
@@ -1067,8 +1068,15 @@ static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
         if (off >= 4) memcpy(&hdr0, all, 4);
         vlog("submit ctx=%u segs=%zu bytes=%zu ndw=%zu hdr=%08x", ctx, n, off, off / 4, hdr0);
     }
+    VFLGpuTraceSubmit(ctx, all, off); // [VFL_GPU_TRACE]
     void *prev_gl = vfl_push_ctx_gl(ctx);
     if (off >= 4) p_vgr_submit(all, (int)ctx, (int)(off / 4));
+    if (VFLT_ALLOW(0x6000u | (ctx & 0xffu), 200, 2000)) { // [VFL_GPU_TRACE]
+        typedef unsigned int (*glerr_fn)(void);
+        glerr_fn perr = (glerr_fn)vfl_angle_sym("glGetError");
+        unsigned int ge = perr ? perr() : 0;
+        if (ge) VFLT("SUBMIT_GL_ERROR ctx=%u glErr=0x%x bytes=%zu", ctx, ge, off);
+    }
     vfl_egl_restore_ctx_id(prev_gl);
     free(all);
     /* 不依赖 guest FLUSH 的扫描输出发布（节流 ~30fps） */
@@ -1248,8 +1256,15 @@ static int vfl_iov_copy_out(uint32_t res, uint8_t *dst, size_t need) {
     return 0;
 }
 static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t a3) {
-    if (!vfl_is_3d_res(res))
-        return vfl_call_vz_orig_slot(8, 0x1c8b, self, res, a2, a3, 0);
+    if (!vfl_is_3d_res(res)) {
+        uint64_t vz_rc = vfl_call_vz_orig_slot(8, 0x1c8b, self, res, a2, a3, 0);
+        if (VFLT_ALLOW(0x4000u | (res & 0xffu), 200, 1000)) { // [VFL_GPU_TRACE]
+            VFLT("FLUSH_2D res=%u mirror=%d a2=%llu a3=%llu VZ rc=0x%llx",
+                 res, (int)vfl_is_2d_mirror(res), (unsigned long long)a2,
+                 (unsigned long long)a3, (unsigned long long)vz_rc);
+        }
+        return vz_rc;
+    }
     uint32_t w = 64, h = 64;
     for (int i = 0; i < g_res_dim_n; i++) if (g_res_dim[i].id == res) { w = g_res_dim[i].w; h = g_res_dim[i].h; break; }
     uint32_t rctx = vfl_res_ctx_get(res);
@@ -1264,6 +1279,10 @@ static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t
             rc = p_vgr_read_iov(res, 0, 0, 0, 0, &box, 0, NULL, 0);
         }
         vfl_egl_restore_ctx_id(prev_gl);
+        if (VFLT_ALLOW(0x3000u | (res & 0xffu), 200, 1000)) { // [VFL_GPU_TRACE]
+            VFLT("FLUSH_3D res=%u %ux%u rctx=%u scanoutRes=%u read_iov rc=%d",
+                 res, w, h, rctx, g_scanout_3d_res, rc);
+        }
     }
     static int flog = 0;
     if ((rc != 0 || flog < 6) && flog < 20) {
@@ -1329,6 +1348,10 @@ static void vfl_publish_scanout_direct(void) {
         if (fmt == 67 /*R8G8B8A8_UNORM*/) VFLDisplayPublish(px, w, h);
         else VFLDisplayPublishBGRA(px, w, h);
     }
+    if (VFLT_ALLOW(0x5000u | (res & 0xffu), 300, 1000)) { // [VFL_GPU_TRACE]
+        VFLT("READBACK_DIRECT res=%u fmt=%u rctx=%u rc=%d", res, fmt, rctx, rc);
+        if (rc == 0) VFLGpuTracePixels("direct", res, px, w, h, fmt != 67);
+    }
     free(px);
 }
 
@@ -1340,9 +1363,17 @@ static uint64_t vfl_vgr_set_scanout(uint64_t self, uint64_t scanout_id, uint64_t
             so_log++;
             vlog("set_scanout 3D res=%llu scanout=%llu -> keep VZ 2D scanout, return OK", (unsigned long long)res_id, (unsigned long long)scanout_id);
         }
+        VFLT("SET_SCANOUT 3D res=%llu scanout=%llu a3=%llu a4=%llu -> 0x1100 (VZ未切)", // [VFL_GPU_TRACE]
+             (unsigned long long)res_id, (unsigned long long)scanout_id,
+             (unsigned long long)a3, (unsigned long long)a4);
         return 0x1100u;
     }
-    return vfl_call_vz_orig_slot(18, 0x7303u, self, scanout_id, res_id, a3, a4);
+    uint64_t vz_rc = vfl_call_vz_orig_slot(18, 0x7303u, self, scanout_id, res_id, a3, a4);
+    VFLT("SET_SCANOUT 2D res=%llu scanout=%llu mirror=%d a3=%llu a4=%llu -> VZ rc=0x%llx", // [VFL_GPU_TRACE]
+         (unsigned long long)res_id, (unsigned long long)scanout_id,
+         (int)vfl_is_2d_mirror((uint32_t)res_id),
+         (unsigned long long)a3, (unsigned long long)a4, (unsigned long long)vz_rc);
+    return vz_rc;
 }
 
 static uint64_t vfl_vgr_attach_backing(void *self, uint32_t res, void *vec_ptr) {
@@ -1446,6 +1477,8 @@ __attribute__((used)) static void vfl_mirror_2d_after(uint64_t self, const uint3
         void *p = vfl_push_gl_context();
         int rc = p_vgr_res_create(args, NULL, 0);
         vfl_pop_gl_context(p);
+        VFLT("2D_CREATE h=%u fmt=%u %ux%u virgl_rc=%d vz_rc=0x%llx", // [VFL_GPU_TRACE]
+             args[0], args[2], args[4], args[5], rc, (unsigned long long)vz_rc);
         if (rc == 0) {
             vfl_mark_2d_mirror(args[0]);
             vfl_note_dim(args[0], args[4], args[5], args[2]);
