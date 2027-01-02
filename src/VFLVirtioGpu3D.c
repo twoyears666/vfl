@@ -1002,7 +1002,10 @@ static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
     if (off >= 4) p_vgr_submit(all, (int)ctx, (int)(off / 4));
     free(all);
     vfl_publish_scanout_direct();   /* 节流在函数内部 */
-    return 0;
+    /* 必须回 OK_NODATA：guest 内核只有在响应类型为 0x1100 时才用响应里的
+     * fence_id 完成 dma_fence（virtio_gpu_fence_event_process）。回 0 会让
+     * 所有 3D 提交的 fence 永远不完成 → kwin/合成器卡在 virtio_gpu_wait_ioctl。 */
+    return 0x1100u;
 }
 
 /* virglrenderer 侧创建的 3D 资源句柄集合（8192 桶开放寻址，原子读写支持跨线程查询） */
