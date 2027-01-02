@@ -1513,8 +1513,9 @@ __attribute__((naked)) static void vfl_vgpu3d_entry(void) {
         "movk x9, #0x16, lsl #16\n\t"
         "add x17, x17, x9\n\t"
         "cmp x30, x17\n\t"
-        "b.eq _vfl_2d_create_stub\n\t"
-        "b _vfl_vgpu3d_dispatch\n\t");
+        "b.eq 1f\n\t"
+        "b _vfl_vgpu3d_dispatch\n\t"
+        "1: b _vfl_2d_create_stub\n\t");
 }
 
 __attribute__((noinline, used)) uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3,
