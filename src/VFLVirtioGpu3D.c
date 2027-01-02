@@ -450,7 +450,10 @@ static int vfl_osm_make_current(void *ctx) {
     return r;
 }
 static void vfl_osm_destroy_ctx(void *ctx) {
-    if (p_osm_destroy && ctx && ctx != g_osm_master_ctx) p_osm_destroy(ctx);
+    if (!p_osm_destroy || !ctx || ctx == g_osm_master_ctx) return;
+    /* 本线程若当前上下文正是它，先切回 master，避免 Mesa TLS dispatch 悬空 */
+    if (pthread_getspecific(g_osm_cur_key) == ctx) vfl_osm_make_current(NULL);
+    p_osm_destroy(ctx);
 }
 
 /* ---- 外部 EGL winsys（darwin/iOS 上 virglrenderer 的 EGL 路径需要 ENABLE_GBM，
@@ -529,7 +532,11 @@ static void *vfl_egl_pbuffer_for_thread(void *dpy) {
 
 static void *g_last_created_egl_ctx;
 static void *vfl_egl_create_context(void *cookie, int scanout_idx, void *param) {
-    if (g_host_zink) { return vfl_osm_create_ctx(NULL); }
+    if (g_host_zink) {
+        void *ctx = vfl_osm_create_ctx(NULL);
+        g_last_created_egl_ctx = ctx;
+        return ctx;
+    }
     (void)cookie; (void)scanout_idx;
     struct vfl_gl_ctx_param { int version; unsigned char shared; int major_ver, minor_ver, compat_ctx; } *pp =
         (struct vfl_gl_ctx_param *)param;
@@ -698,11 +705,17 @@ static pthread_once_t g_hctx_key_once = PTHREAD_ONCE_INIT;
 static pthread_key_t g_hctx_key;
 static void vfl_init_hctx_key(void) { pthread_key_create(&g_hctx_key, NULL); }
 
-/* 给直接调 GL 的钩子（fill_caps 等）准备当前上下文：每线程只建一次并复用，不重复泄漏 */
-static void vfl_ensure_gl_current(void) {
+/* 当前线程的 GL 上下文（ANGLE 走 EGL，host-zink 走自己的 TLS） */
+static void *vfl_gl_current_ctx(void) {
+    if (g_host_zink) return pthread_getspecific(g_osm_cur_key);
     void *(*getCurrent)(void) = vfl_angle_sym("EGL_GetCurrentContext");
     if (!getCurrent) getCurrent = vfl_angle_sym("eglGetCurrentContext");
-    if (getCurrent && getCurrent() != NULL) return;
+    return getCurrent ? getCurrent() : NULL;
+}
+
+/* 给直接调 GL 的钩子（fill_caps 等）准备当前上下文：每线程只建一次并复用，不重复泄漏 */
+static void vfl_ensure_gl_current(void) {
+    if (vfl_gl_current_ctx() != NULL) return;
     pthread_once(&g_hctx_key_once, vfl_init_hctx_key);
     void *ctx = (void *)pthread_getspecific(g_hctx_key);
     if (!ctx) {
@@ -715,11 +728,10 @@ static void vfl_ensure_gl_current(void) {
 
 /* 在 VZ 线程上调需要 GL 上下文的 vrend 接口时：临时切到 master ctx，完事恢复原上下文 */
 static void *vfl_push_gl_context(void) {
-    void *(*getCurrent)(void) = vfl_angle_sym("EGL_GetCurrentContext");
-    if (!getCurrent) getCurrent = vfl_angle_sym("eglGetCurrentContext");
-    void *prev = (getCurrent && getCurrent()) ? getCurrent() : NULL;
-    if (g_vfl_egl_master_ctx && prev != g_vfl_egl_master_ctx) {
-        vfl_egl_make_current(NULL, 0, g_vfl_egl_master_ctx);
+    void *prev = vfl_gl_current_ctx();
+    void *master = g_host_zink ? g_osm_master_ctx : g_vfl_egl_master_ctx;
+    if (master && prev != master) {
+        vfl_egl_make_current(NULL, 0, master);
     } else if (!prev) {
         vfl_ensure_gl_current();
     }
@@ -828,7 +840,7 @@ static void *vfl_push_ctx_gl(uint32_t virgl_ctx) {
     void *prev = vfl_egl_get_current_ctx_id();
     void *eglctx = virgl_ctx ? vfl_find_ctx_egl(virgl_ctx) : NULL;
     if (!eglctx && g_vfl_last_ctx) eglctx = vfl_find_ctx_egl(g_vfl_last_ctx);
-    if (!eglctx) eglctx = g_vfl_egl_master_ctx;
+    if (!eglctx) eglctx = g_host_zink ? g_osm_master_ctx : g_vfl_egl_master_ctx;
     if (eglctx && prev != eglctx) {
         if (vfl_egl_make_current(NULL, 0, eglctx) != 0) return NULL;
     }
