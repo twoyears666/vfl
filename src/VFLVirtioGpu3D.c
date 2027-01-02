@@ -806,7 +806,7 @@ static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint8_t *out) {
     uint32_t mv = 0, ms = 0;
     if (p_vgr_get_cap) p_vgr_get_cap(id, &mv, &ms);
     if (!cap_buf && ms) cap_buf = calloc(1, ms + 64);
-    /* 上下文完全交给 vrend 自己管理：外部 make_current 会与 vrend_state.current_ctx 缓存错位 */
+    vfl_sync_gl_ctx0();   /* fill_caps 不自己切上下文，工作线程上 Mesa current 可能为 NULL */
     if (cap_buf && p_vgr_fill_caps) p_vgr_fill_caps(id, ver, cap_buf);
     if (out) {
         *(uint64_t *)(out + 0) = ms;
@@ -1185,8 +1185,9 @@ static int vfl_read_gpu_tex_rgba(uint32_t res, uint8_t *out_px, uint32_t max_byt
 
     typedef void *(*osm_proc_fn)(const char *);
     osm_proc_fn osmp = (osm_proc_fn)dlsym(g_osmesa_h, "OSMesaGetProcAddress");
+    vfl_sync_gl_ctx0();
     void *(*getCur)(void) = (void *(*)(void))dlsym(g_osmesa_h, "OSMesaGetCurrentContext");
-    if (!osmp || !getCur || !getCur()) return -105;   /* 不在当前上下文强行切换，避免扰乱 vrend */
+    if (!osmp || !getCur || !getCur()) return -105;
 
     void (*getInt)(unsigned int, int *) = (void *)osmp("glGetIntegerv");
     void (*bindTex)(unsigned int, unsigned int) = (void *)osmp("glBindTexture");
@@ -1233,6 +1234,15 @@ static void vfl_trace_sample_candidates(void) { // [VFL_GPU_TRACE]
         if (fp) { fwrite(tmp, 1, (size_t)rw * rh * 4, fp); fclose(fp); }
     }
     free(tmp);
+}
+
+/* 通过 virglrenderer 官方接口把上下文同步到 ctx0：它先清 vrend_state.current_ctx 缓存再真实切换，
+ * 既保证当前线程有有效 GL 上下文，又不会让 vrend 的上下文缓存与 Mesa TLS 错位。 */
+static void vfl_sync_gl_ctx0(void) {
+    typedef void (*force_fn)(void);
+    static force_fn force0;
+    if (!force0) force0 = (force_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_force_ctx_0");
+    if (force0) force0();
 }
 
 static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t a3) {
