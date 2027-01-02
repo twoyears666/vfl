@@ -427,6 +427,24 @@ static void vfl_host_zink_init(void) {
     g_osm_master_ctx = vfl_osm_create_ctx(NULL);
     vlog("host-zink enabled: master=%p", g_osm_master_ctx);
 }
+/* 已创建 OSMesa 上下文登记：销毁后 TLS 里可能残留旧指针，make_current 前校验 */
+#define VFL_OSM_MAX_CTX 64
+static void *g_osm_ctxs[VFL_OSM_MAX_CTX];
+static int g_osm_ctx_n;
+static void vfl_osm_ctx_add(void *c) {
+    for (int i = 0; i < g_osm_ctx_n; i++) if (g_osm_ctxs[i] == c) return;
+    if (g_osm_ctx_n < VFL_OSM_MAX_CTX) g_osm_ctxs[g_osm_ctx_n++] = c;
+}
+static void vfl_osm_ctx_del(void *c) {
+    for (int i = 0; i < g_osm_ctx_n; i++)
+        if (g_osm_ctxs[i] == c) { g_osm_ctxs[i] = g_osm_ctxs[g_osm_ctx_n - 1]; g_osm_ctx_n--; return; }
+}
+static int vfl_osm_ctx_live(void *c) {
+    if (c == g_osm_master_ctx) return 1;
+    for (int i = 0; i < g_osm_ctx_n; i++) if (g_osm_ctxs[i] == c) return 1;
+    return 0;
+}
+
 static void *vfl_osm_create_ctx(void *share) {
     if (!p_osm_create_attr) return NULL;
     const int a[] = {
@@ -438,13 +456,17 @@ static void *vfl_osm_create_ctx(void *share) {
         0x37 /*OSMESA_CONTEXT_MINOR_VERSION*/, 5,
         0
     };
-    return p_osm_create_attr(a, share ? share : g_osm_master_ctx);
+    void *ctx = p_osm_create_attr(a, share ? share : g_osm_master_ctx);
+    if (ctx && ctx != g_osm_master_ctx) vfl_osm_ctx_add(ctx);
+    return ctx;
 }
 static int vfl_osm_make_current(void *ctx) {
     if (!p_osm_make) return -1;
     void *buf = pthread_getspecific(g_osm_buf_key);
     if (!buf) { buf = calloc(1, 64 * 64 * 4); if (!buf) return -1; pthread_setspecific(g_osm_buf_key, buf); }
     void *c = ctx ? ctx : g_osm_master_ctx;
+    if (c && !vfl_osm_ctx_live(c)) c = g_osm_master_ctx;   /* 已销毁的上下文回退 master */
+    if (!c) return -1;
     int r = p_osm_make(c, buf, 0x1401 /*GL_UNSIGNED_BYTE*/, 64, 64) ? 0 : -1;
     if (r == 0) pthread_setspecific(g_osm_cur_key, c);
     return r;
@@ -453,6 +475,7 @@ static void vfl_osm_destroy_ctx(void *ctx) {
     if (!p_osm_destroy || !ctx || ctx == g_osm_master_ctx) return;
     /* 本线程若当前上下文正是它，先切回 master，避免 Mesa TLS dispatch 悬空 */
     if (pthread_getspecific(g_osm_cur_key) == ctx) vfl_osm_make_current(NULL);
+    vfl_osm_ctx_del(ctx);
     p_osm_destroy(ctx);
 }
 
@@ -825,7 +848,9 @@ static uint64_t vfl_vgr_slot13(uint32_t ctx, const char *name, uint32_t nlen) {
 }
 
 static uint64_t vfl_vgr_slot14(uint32_t ctx) {
+    void *prev_gl = vfl_push_gl_context();
     if (p_vgr_ctx_destroy) p_vgr_ctx_destroy(ctx);
+    vfl_pop_gl_context(prev_gl);
     vfl_unbind_ctx_egl(ctx);
     if (g_vfl_last_ctx == ctx) g_vfl_last_ctx = 0;
     vlog("ctx_destroy id=%u", ctx);
@@ -1107,7 +1132,9 @@ static uint64_t vfl_vgr_unref(void *self, uint32_t res) {
     }
     vfl_del_3d_res(res);
     if (p_vgr_res_unref) {
+        void *prev_gl = vfl_push_gl_context();
         p_vgr_res_unref((int)res);
+        vfl_pop_gl_context(prev_gl);
         vlog("unref 3D res=%u", res);
         return 0x1100u;
     }
