@@ -1151,23 +1151,6 @@ static void vfl_iov_set(uint32_t res, const struct iovec *iov, int cnt) {
     g_iov_n++;
 }
 /* 从 guest 内存（iov 副本）按序拼出 need 字节 */
-static int vfl_iov_copy_out(uint32_t res, uint8_t *dst, size_t need) {
-    for (int i = 0; i < g_iov_n; i++) {
-        if (g_iov_map[i].res != res) continue;
-        size_t off = 0;
-        for (int j = 0; j < g_iov_map[i].cnt && off < need; j++) {
-            size_t len = g_iov_map[i].iov[j].iov_len;
-            if (len > need - off) len = need - off;
-            vm_size_t out = 0;
-            if (vm_read_overwrite(mach_task_self(), (vm_address_t)g_iov_map[i].iov[j].iov_base,
-                                  (vm_size_t)len, (vm_address_t)(dst + off), &out) != KERN_SUCCESS ||
-                out != (vm_size_t)len) return 0;
-            off += len;
-        }
-        return off == need;
-    }
-    return 0;
-}
 /* [VFL_GPU_TRACE] 从 virgl 资源的底层 GL 纹理直接读像素（FBO + glReadPixels）。
  * 输出为 RGBA8888 自下而上（GL 原生顺序）。不依赖 read_iov（那个对挂 guest RAM 的资源只拷 guest 内存）。 */
 static int vfl_read_gpu_tex_rgba(uint32_t res, uint8_t *out_px, uint32_t max_bytes, int *out_y0_top) { // [VFL_GPU_TRACE]
@@ -1268,43 +1251,14 @@ static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t
         flog++;
         vlog("flush_3d res=%u %ux%u rc=%d", res, w, h, rc);
     }
-    /* 当前 scanout 资源：从读回后的 guest 内存取像素，发布给 App 直显（virgl 3D 画面） */
-    static uint64_t last_pub_ms;
-    uint64_t now_ms = 0;
-    struct timespec ts_now;
-    if (clock_gettime(CLOCK_MONOTONIC, &ts_now) == 0)
-        now_ms = (uint64_t)ts_now.tv_sec * 1000u + (uint64_t)ts_now.tv_nsec / 1000000u;
-    if (res == g_scanout_3d_res && w && h && (uint64_t)w * h * 4 <= (64ULL << 20) &&
-        now_ms - last_pub_ms >= 33) {
-        last_pub_ms = now_ms;
-        uint32_t fmt = 0;
-        for (int i = 0; i < g_res_dim_n; i++) if (g_res_dim[i].id == res) { fmt = g_res_dim[i].fmt; break; }
-        uint8_t *px = malloc((size_t)w * h * 4);
-        if (px) {
-            int have = vfl_iov_copy_out(res, px, (size_t)w * h * 4);
-            if (!have && p_vgr_read_iov) {
-                /* iov 副本缺失时回退：直接 read_iov 到自己的缓冲 */
-                struct vfl_virgl_box b2 = { 0, 0, 0, w, h, 1 };
-                struct iovec iv = { px, (size_t)w * h * 4 };
-                int rc2 = p_vgr_read_iov(res, rctx, 0, 0, 0, &b2, 0, &iv, 1);
-                if (rc2 != 0) rc2 = p_vgr_read_iov(res, 0, 0, 0, 0, &b2, 0, &iv, 1);
-                have = (rc2 == 0);
-            }
-            if (have) {
-                if (fmt == 67 /*R8G8B8A8_UNORM*/) VFLDisplayPublish(px, w, h);
-                else VFLDisplayPublishBGRA(px, w, h);
-            }
-            free(px);
-        }
-    }
     vfl_publish_scanout_direct();
     /* FLUSH 总是回 OK_NODATA，避免 VZ/内核反复报 0x1203 触发 modesetting 锁死 */
     return 0x1100u;
 }
 
-/* 读回当前 scanout 3D 资源并发布给 App。不依赖 guest 的 RESOURCE_FLUSH：
- * guest 内核只在原子提交带 damage 时才发 FLUSH，很多情况下（glamor 静态屏/无 damage）
- * 画面明明变了却永远不 flush。这里直接 read_iov 到自己的缓冲再发布。 */
+/* 从当前扫描资源的底层 GPU 纹理直接读像素并发布（供 App 直显）。
+ * 不用 read_iov：read_iov 对挂 guest 内存的资源只拷 guest RAM 而非 GPU 纹理。
+ * 不依赖 guest FLUSH，submit/flush 时均按 ~30fps 节流触发。 */
 static void vfl_publish_scanout_direct(void) {
     uint32_t res = g_scanout_3d_res;
     if (!res) return;
