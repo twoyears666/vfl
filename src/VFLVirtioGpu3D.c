@@ -29,6 +29,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <time.h>
 
 extern void (*vfl_hook_logf)(const char *fmt, ...);
 void VFLRendererImportProbe(const char *log_path);
@@ -1194,7 +1195,14 @@ static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t
         vlog("flush_3d res=%u %ux%u rc=%d", res, w, h, rc);
     }
     /* 当前 scanout 资源：从读回后的 guest 内存取像素，发布给 App 直显（virgl 3D 画面） */
-    if (res == g_scanout_3d_res && w && h && (uint64_t)w * h * 4 <= (64ULL << 20)) {
+    static uint64_t last_pub_ms;
+    uint64_t now_ms = 0;
+    struct timespec ts_now;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts_now) == 0)
+        now_ms = (uint64_t)ts_now.tv_sec * 1000u + (uint64_t)ts_now.tv_nsec / 1000000u;
+    if (res == g_scanout_3d_res && w && h && (uint64_t)w * h * 4 <= (64ULL << 20) &&
+        now_ms - last_pub_ms >= 33) {
+        last_pub_ms = now_ms;
         uint32_t fmt = 0;
         for (int i = 0; i < g_res_dim_n; i++) if (g_res_dim[i].id == res) { fmt = g_res_dim[i].fmt; break; }
         uint8_t *px = malloc((size_t)w * h * 4);

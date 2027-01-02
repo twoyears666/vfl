@@ -237,8 +237,9 @@
 
 - (void)refreshStats:(NSTimer *)timer {
 	NSUInteger fps = VFLGuestFrameRate();
-	NSString *gpu = (self.surfaceView != nil && self.surfaceView.hasReceivedFrame)
-		? @"host 渲染器(zink→MoltenVK)" : @"virtio-gpu 2D(软渲染)";
+	BOOL hostFrames = (self.surfaceView != nil && self.surfaceView.hasReceivedFrame) ||
+		(self.frameView != nil && self.frameView.hasReceivedFrame);
+	NSString *gpu = hostFrames ? @"host 渲染器(zink→MoltenVK)" : @"virtio-gpu 2D(软渲染)";
 	self.hudLabel.text = [VFLHostStats statusLineWithGPU:gpu fps:fps];
 }
 
@@ -466,32 +467,32 @@
 	]];
 
 	self.displayView = display;
-	// virgl 3D 画面走 host 渲染器直显（IOSurface → Metal）：收到帧后覆盖 VZ 2D 画面。
-	if (self.surfaceView == nil) {
-		VFLSurfaceView *sv = [[VFLSurfaceView alloc] initWithFrame:CGRectZero];
-		sv.translatesAutoresizingMaskIntoConstraints = NO;
-		sv.running = YES;
-		sv.hidden = YES;
-		[self.view insertSubview:sv aboveSubview:display];
+	// virgl 3D 画面经 host 渲染器写入 frame.rgba（跨进程文件通道）：收到帧后覆盖 VZ 2D 画面。
+	if (self.frameView == nil) {
+		VFLFrameImageView *fv = [[VFLFrameImageView alloc] initWithFrame:CGRectZero];
+		fv.translatesAutoresizingMaskIntoConstraints = NO;
+		fv.running = YES;
+		fv.hidden = YES;
+		[self.view insertSubview:fv aboveSubview:display];
 		[NSLayoutConstraint activateConstraints:@[
-			[sv.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
-			[sv.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-			[sv.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
-			[sv.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+			[fv.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+			[fv.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+			[fv.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+			[fv.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
 		]];
-		self.surfaceView = sv;
+		self.frameView = fv;
 		__weak typeof(self) weakSelf = self;
-		sv.onFirstFrame = ^{
+		fv.onFirstFrame = ^{
 			VFLFullScreenViewController *strongSelf = weakSelf;
 			if (strongSelf == nil) return;
-			strongSelf.surfaceView.hidden = NO;
+			strongSelf.frameView.hidden = NO;
 			strongSelf.displayView.hidden = YES;
 			if (strongSelf.controlBar != nil) [strongSelf.view bringSubviewToFront:strongSelf.controlBar];
 			if (strongSelf.hudContainer != nil) [strongSelf.view bringSubviewToFront:strongSelf.hudContainer];
 			if (strongSelf.keyInputView != nil) [strongSelf.view bringSubviewToFront:strongSelf.keyInputView];
-			NSLog(@"[VFL] host 渲染帧到达，已切到 Metal 直显");
+			NSLog(@"[VFL] host 渲染帧到达，已切到文件帧显示");
 		};
-		NSLog(@"[VFL] 已挂载 host 渲染器直显层（等待首帧）");
+		NSLog(@"[VFL] 已挂载 host 渲染器帧层（等待首帧）");
 	}
 	// 独立输入层绑定这份 HID + 比例；显示比例跟画面视图一致。
 	self.inputOverlay.hidInput = [[VFLHostService shared] hidInputForVMNamed:self.vmName];
@@ -562,7 +563,8 @@
 	}
 	// 直接写 ivar：这里就是 setter 本身，走 self. 会递归。
 	_displayActive = active;
-	BOOL surfaceShown = (self.surfaceView != nil && self.surfaceView.hasReceivedFrame);
+	BOOL surfaceShown = (self.surfaceView != nil && self.surfaceView.hasReceivedFrame) ||
+		(self.frameView != nil && self.frameView.hasReceivedFrame);
 	self.displayView.hidden = !active || surfaceShown;
 	self.terminalView.hidden = active;
 	self.inputOverlay.inputEnabled = active;

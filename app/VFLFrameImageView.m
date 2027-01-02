@@ -7,6 +7,7 @@ static NSString * const VFLFramePath = @"/var/mobile/Media/VFL/run/frame.rgba";
 	UIImageView *_imageView;
 	uint32_t _lastSeq;
 	dispatch_source_t _timer;
+	BOOL _hasReceivedFrame;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -66,8 +67,11 @@ static NSString * const VFLFramePath = @"/var/mobile/Media/VFL/run/frame.rgba";
 	if (provider) CGDataProviderRelease(provider);
 	if (space) CGColorSpaceRelease(space);
 	if (img) {
+		BOOL first = !_hasReceivedFrame;
+		_hasReceivedFrame = YES;
 		dispatch_async(dispatch_get_main_queue(), ^{
-			_imageView.image = img;
+			self->_imageView.image = img;
+			if (first && self.onFirstFrame != nil) self.onFirstFrame();
 		});
 	}
 }
