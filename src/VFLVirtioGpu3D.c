@@ -891,10 +891,23 @@ static int vfl_egl_make_current(void *cookie, int scanout_idx, void *ctx);
 static void *vfl_egl_get_current_ctx_id(void);
 static void vfl_egl_restore_ctx_id(void *prev);
 static uint32_t g_vfl_last_ctx;
+#define VFL_3D_RES_BUCKETS 8192
+static uint32_t g_virgl_ctx_ids[64];
+static int g_virgl_ctx_n;
+static int vfl_is_2d_mirror(uint32_t h);
 static uint64_t vfl_vgr_slot13(uint32_t ctx, const char *name, uint32_t nlen) {
     g_last_created_egl_ctx = NULL;
     int rc = p_vgr_ctx_create ? p_vgr_ctx_create(ctx, nlen, name) : -1;
-    if (rc == 0 && ctx) { g_vfl_last_ctx = ctx; vfl_bind_ctx_egl(ctx, g_last_created_egl_ctx); }
+    if (rc == 0 && ctx) {
+        g_vfl_last_ctx = ctx;
+        vfl_bind_ctx_egl(ctx, g_last_created_egl_ctx);
+        if (g_virgl_ctx_n < 64) g_virgl_ctx_ids[g_virgl_ctx_n++] = ctx;
+        /* 新建的 virgl context 必须 attach 已镜像的 2D 资源，否则 glamor 引用时报 Illegal resource */
+        if (p_vgr_ctx_attach) {
+            for (int i = 1; i < 4096; i++)
+                if (vfl_is_2d_mirror((uint32_t)i)) p_vgr_ctx_attach((int)ctx, i);
+        }
+    }
     vlog("ctx_create id=%u nlen=%u rc=%d", ctx, nlen, rc);
     return (uint64_t)rc;
 }
@@ -904,6 +917,8 @@ static uint64_t vfl_vgr_slot14(uint32_t ctx) {
     if (p_vgr_ctx_destroy) p_vgr_ctx_destroy(ctx);
     vfl_pop_gl_context(prev_gl);
     vfl_unbind_ctx_egl(ctx);
+    for (int i = 0; i < g_virgl_ctx_n; i++)
+        if (g_virgl_ctx_ids[i] == ctx) { g_virgl_ctx_ids[i] = g_virgl_ctx_ids[--g_virgl_ctx_n]; break; }
     if (g_vfl_last_ctx == ctx) g_vfl_last_ctx = 0;
     vlog("ctx_destroy id=%u", ctx);
     return 0;
@@ -1070,9 +1085,26 @@ static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
 }
 
 /* virglrenderer 侧创建的 3D 资源句柄集合（8192 桶开放寻址，原子读写支持跨线程查询） */
-#define VFL_3D_RES_BUCKETS 8192
 static uint32_t g_vfl_3d_res[VFL_3D_RES_BUCKETS];
-
+/* 2D 资源镜像：guest 内核 fbdev 的 dumb buffer（资源 2 等）由 VZ 2D 路径创建，
+ * 但 guest Xorg/glamor 会用 virgl CREATE_OBJECT 引用它。不镜像进 virglrenderer
+ * 就会出现 "Illegal resource 2" → glamor 整条 submit 失败 → 屏幕冻结。 */
+static uint32_t g_vfl_2d_mirror[VFL_3D_RES_BUCKETS];
+static int vfl_is_2d_mirror(uint32_t h) {
+    if (!h) return 0;
+    uint32_t bucket = (h * 2654435761u) & (VFL_3D_RES_BUCKETS - 1);
+    return __atomic_load_n(&g_vfl_2d_mirror[bucket], __ATOMIC_ACQUIRE) == h;
+}
+static void vfl_mark_2d_mirror(uint32_t h) {
+    if (!h) return;
+    uint32_t bucket = (h * 2654435761u) & (VFL_3D_RES_BUCKETS - 1);
+    __atomic_store_n(&g_vfl_2d_mirror[bucket], h, __ATOMIC_RELEASE);
+}
+static void vfl_del_2d_mirror(uint32_t h) {
+    if (!h) return;
+    uint32_t bucket = (h * 2654435761u) & (VFL_3D_RES_BUCKETS - 1);
+    __atomic_store_n(&g_vfl_2d_mirror[bucket], 0, __ATOMIC_RELEASE);
+}
 static int vfl_is_3d_res(uint32_t h) {
     if (!h) return 0;
     uint32_t idx = h & (VFL_3D_RES_BUCKETS - 1);
@@ -1315,7 +1347,27 @@ static uint64_t vfl_vgr_set_scanout(uint64_t self, uint64_t scanout_id, uint64_t
 
 static uint64_t vfl_vgr_attach_backing(void *self, uint32_t res, void *vec_ptr) {
     if (!vfl_is_3d_res(res)) {
-        return vfl_call_vz_orig_slot(5, 0x8796, (uint64_t)(uintptr_t)self, res, (uint64_t)(uintptr_t)vec_ptr, 0, 0);
+        uint64_t rc = vfl_call_vz_orig_slot(5, 0x8796, (uint64_t)(uintptr_t)self, res, (uint64_t)(uintptr_t)vec_ptr, 0, 0);
+        if (!vfl_is_2d_mirror(res)) return rc;
+        /* 镜像资源：virglrenderer 也需要这份 iov 才能把 2D 缓冲当 GL 纹理用 */
+        struct iovec *begin = vec_ptr ? *(struct iovec **)vec_ptr : NULL;
+        struct iovec *end = (vec_ptr && (uintptr_t)vec_ptr < 0x800000000000ULL) ?
+                            *(struct iovec **)((uint8_t *)vec_ptr + 8) : NULL;
+        int cnt = (begin && end && end > begin) ? (int)((uintptr_t)end - (uintptr_t)begin) / (int)sizeof(struct iovec) : 0;
+        if (p_vgr_res_attach_iov && begin && cnt > 0) {
+            struct iovec *copy = calloc((size_t)cnt, sizeof(struct iovec));
+            if (copy) {
+                memcpy(copy, begin, (size_t)cnt * sizeof(struct iovec));
+                typedef void (*detach_fn)(int, struct iovec **, int *);
+                detach_fn det = (detach_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_resource_detach_iov");
+                if (det) det((int)res, NULL, NULL);
+                if (p_vgr_res_attach_iov((int)res, copy, cnt) == 0) {
+                    vfl_iov_set(res, copy, cnt);
+                    vlog("2D mirror attach_iov res=%u n=%d", res, cnt);
+                } else free(copy);
+            }
+        }
+        return rc;
     }
     struct iovec *begin = vec_ptr ? *(struct iovec **)vec_ptr : NULL;
     struct iovec *end = (vec_ptr && (uintptr_t)vec_ptr < 0x800000000000ULL) ?
@@ -1340,7 +1392,18 @@ static uint64_t vfl_vgr_attach_backing(void *self, uint32_t res, void *vec_ptr) 
 
 static uint64_t vfl_vgr_unref(void *self, uint32_t res) {
     if (!vfl_is_3d_res(res)) {
-        return vfl_call_vz_orig_slot(9, 0xC362, (uint64_t)(uintptr_t)self, res, 0, 0, 0);
+        uint64_t rc = vfl_call_vz_orig_slot(9, 0xC362, (uint64_t)(uintptr_t)self, res, 0, 0, 0);
+        if (vfl_is_2d_mirror(res)) {
+            vfl_del_2d_mirror(res);
+            vfl_iov_clear(res);
+            if (p_vgr_res_unref) {
+                void *p = vfl_push_gl_context();
+                p_vgr_res_unref((int)res);
+                vfl_pop_gl_context(p);
+            }
+            vlog("2D mirror unref res=%u", res);
+        }
+        return rc;
     }
     vfl_del_3d_res(res);
     vfl_iov_clear(res);
@@ -1368,6 +1431,36 @@ static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
          args[10], rc);
     if (rc == 0) { vfl_mark_3d_res(args[0]); vfl_note_dim(args[0], args[4], args[5], args[2]); }
     return (uint64_t)(int64_t)rc;
+}
+
+/* VZ 的 2D RESOURCE_CREATE_2D（调用点 0x162924，返回地址 0x162928）：
+ * 参数结构与 virgl_renderer_resource_create_args 相同（handle, target, format, bind,
+ * width, height, depth, array_size, last_level, nr_samples, flags）。
+ * 先让 VZ 原 slot 6 建自己的 2D 资源（VZ 2D 扫描输出仍需要），再镜像进 virglrenderer，
+ * 并把资源 attach 到所有已存在的 virgl context，供 guest glamor 引用。 */
+static uint64_t vfl_vgr_slot_2d_create(void *self, const uint32_t *a) {
+    uint32_t args[11];
+    if (a) memcpy(args, a, sizeof(args));
+    uint64_t vz_rc = vfl_call_vz_orig_slot(6, 0xE212u, (uint64_t)(uintptr_t)self,
+                                           (uint64_t)(uintptr_t)a, 0, 0, 0);
+    if (p_vgr_res_create && a && args[0]) {
+        void *p = vfl_push_gl_context();
+        int rc = p_vgr_res_create(args, NULL, 0);
+        vfl_pop_gl_context(p);
+        if (rc == 0) {
+            vfl_mark_2d_mirror(args[0]);
+            vfl_note_dim(args[0], args[4], args[5], args[2]);
+            if (p_vgr_ctx_attach) {
+                for (int i = 0; i < g_virgl_ctx_n; i++)
+                    p_vgr_ctx_attach((int)g_virgl_ctx_ids[i], (int)args[0]);
+            }
+            vlog("2D mirror res_create h=%u fmt=%u %ux%u virgl=0 vzrc=%llu",
+                 args[0], args[2], args[4], args[5], (unsigned long long)vz_rc);
+        } else {
+            vlog("2D mirror res_create h=%u FAILED rc=%d", args[0], rc);
+        }
+    }
+    return vz_rc;
 }
 
 /* ---- 3D 渲染器 vtable 分发（由 VMM 里的 trampoline 跳进来） ----
@@ -1408,6 +1501,7 @@ __attribute__((noinline, used)) uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint64
         case 0x1629d0: slot = 109; break;
         case 0x162b6c: slot = 8; break;
         case 0x162a84: slot = 108; break;
+        case 0x162928: slot = 106; break;
     }
     int high_freq = (slot == 17 || slot == 19 || slot == 20);
     static int hf_logged[3];
@@ -1462,6 +1556,7 @@ __attribute__((noinline, used)) uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint64
         case 109: return vfl_vgr_unref((void *)(uintptr_t)a0, (uint32_t)a1);
         case 8: return vfl_vgr_flush(a0, (uint32_t)a1, a2, a3);
         case 108: return vfl_vgr_set_scanout(a0, a1, a2, a3, a4);
+        case 106: return vfl_vgr_slot_2d_create((void *)(uintptr_t)a0, (const uint32_t *)(uintptr_t)a1);
         default: return 0;
     }
 }

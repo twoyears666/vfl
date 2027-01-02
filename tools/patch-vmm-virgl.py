@@ -36,6 +36,7 @@ BL_SITES = [
     (0x163ECC, 0x97FD874F),   # RESOURCE_CREATE_3D → slot 6（建 virglrenderer 资源）
     (0x162B68, 0x97FD8C28),   # RESOURCE_FLUSH → slot 8（3D 资源 readback 后回 OK，非 3D 转 VZ 原槽）
     (0x162A80, 0x97FD8C62),   # SET_SCANOUT → 3D 资源不切 VZ 2D 显示源但回 0x1100（防 Xorg modeset 锁死）
+    (0x162924, 0x94FD8CB9),   # RESOURCE_CREATE_2D → slot 106（把 2D 资源镜像进 virglrenderer）
 ]
 
 
