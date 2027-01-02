@@ -12,6 +12,8 @@
 @interface VFLFrameImageView () {
     UIImageView *_imageView;
     int _fd;
+    dev_t _dev;
+    ino_t _ino;
     uint8_t *_map;
     size_t _mapSize;
     uint32_t _lastSeq;
@@ -55,6 +57,7 @@
     _mapSize = 0;
     _w = _h = 0;
     _lastSeq = 0;
+    _dev = 0; _ino = 0;
 }
 
 - (BOOL)ensureMapping {
@@ -66,7 +69,10 @@
     if (_map != NULL) {
         uint32_t mw = __atomic_load_n(&hdr->w, __ATOMIC_ACQUIRE);
         uint32_t mh = __atomic_load_n(&hdr->h, __ATOMIC_ACQUIRE);
-        if (hdr->magic == VFL_DISPLAY_MAGIC && (size_t)st.st_size == _mapSize &&
+        /* 发布端重启 VM 时会 unlink 重建文件：inode 变了必须重映射，
+         * 否则一直读旧 inode 的陈旧画面（表现为白屏/卡住不更新）。 */
+        if (st.st_dev == _dev && st.st_ino == _ino &&
+            hdr->magic == VFL_DISPLAY_MAGIC && (size_t)st.st_size == _mapSize &&
             mw == _w && mh == _h) return YES;
         [self unmapFrame];
     }
@@ -76,6 +82,7 @@
     void *p = mmap(NULL, want, PROT_READ, MAP_SHARED, fd, 0);
     if (p == MAP_FAILED) { close(fd); return NO; }
     _fd = fd; _map = (uint8_t *)p; _mapSize = want;
+    _dev = st.st_dev; _ino = st.st_ino;
     const struct VFLDisplayHeader *h = (const struct VFLDisplayHeader *)p;
     if (h->magic != VFL_DISPLAY_MAGIC || h->w == 0 || h->h == 0 ||
         want < sizeof(struct VFLDisplayHeader) + (size_t)h->w * h->h * 4 * VFL_DISPLAY_SLOTS) {
@@ -136,6 +143,9 @@
             _fps = (NSUInteger)(_fpsCount / (now - _fpsWindowStart) + 0.5);
             _fpsCount = 0;
             _fpsWindowStart = now;
+        }
+        if (first) {
+            NSLog(@"[VFL frame] 首帧到达 %ux%u seq=%u", _w, _h, seq);
         }
         dispatch_async(dispatch_get_main_queue(), ^{
             self->_imageView.image = img;
