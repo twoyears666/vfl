@@ -410,34 +410,26 @@
 	VFLMachineSession *session = [[VFLHostService shared] sessionNamed:self.vmName];
 	id machine = session.virtualMachine;
 	if (machine == nil) {
-		// 客户端模式：优先显示 host 渲染器发布的 IOSurface（Metal 直显）。
-		// 收不到帧时才退回 guest 抓帧（调试兜底）。
-		VFLSurfaceView *sv = [[VFLSurfaceView alloc] initWithFrame:CGRectZero];
-		sv.translatesAutoresizingMaskIntoConstraints = NO;
-		sv.running = YES;
-		[self.view insertSubview:sv aboveSubview:self.terminalView];
+		// 客户端模式：直接读 host 渲染器发布的 frame.rgba（跨进程文件通道）。
+		// iOS 上 IOSurface ID 是每进程命名空间，VFLSurfaceView 跨进程查不到。
+		VFLFrameImageView *fv = [[VFLFrameImageView alloc] initWithFrame:CGRectZero];
+		fv.translatesAutoresizingMaskIntoConstraints = NO;
+		fv.running = YES;
+		[self.view insertSubview:fv aboveSubview:self.terminalView];
 		[NSLayoutConstraint activateConstraints:@[
-			[sv.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
-			[sv.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-			[sv.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
-			[sv.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+			[fv.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+			[fv.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+			[fv.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+			[fv.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
 		]];
-		self.surfaceView = sv;
+		self.frameView = fv;
 		self.terminalView.hidden = YES;
 		self.inputOverlay.hidInput = [[VFLHostService shared] hidInputForVMNamed:self.vmName];
 		self.inputOverlay.inputEnabled = YES;
 		if (self.controlBar != nil) [self.view bringSubviewToFront:self.controlBar];
 		if (self.hudContainer != nil) [self.view bringSubviewToFront:self.hudContainer];
 		if (self.keyInputView != nil) [self.view bringSubviewToFront:self.keyInputView];
-		__weak typeof(self) weakSelf = self;
-		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
-					   dispatch_get_main_queue(), ^{
-			VFLFullScreenViewController *strongSelf = weakSelf;
-			if (strongSelf == nil || strongSelf.surfaceView.hasReceivedFrame) return;
-			NSLog(@"[VFL] host 渲染器暂无帧，退回 guest 抓帧（X11 调试兜底）");
-			[strongSelf mountGuestFrameFallback];
-		});
-		NSLog(@"[VFL] 已挂载 host 渲染器直显视图（IOSurface → Metal）");
+		NSLog(@"[VFL] 已挂载 host 渲染器帧视图（frame.rgba → 图像）");
 		return;
 	}
 	// 优先复用 start 之前就建好的那份（帧更新处理器要在 start 前安装）。
