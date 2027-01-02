@@ -427,22 +427,58 @@ static void vfl_host_zink_init(void) {
     g_osm_master_ctx = vfl_osm_create_ctx(NULL);
     vlog("host-zink enabled: master=%p", g_osm_master_ctx);
 }
-/* 已创建 OSMesa 上下文登记：销毁后 TLS 里可能残留旧指针，make_current 前校验 */
+/* OSMesa 上下文登记：销毁后其它线程的 Mesa TLS 可能仍以它为当前上下文，
+ * 因此销毁延迟到没有线程以它为当前上下文时才真正执行（避免 _mesa_make_current 访问已释放上下文）。 */
 #define VFL_OSM_MAX_CTX 64
-static void *g_osm_ctxs[VFL_OSM_MAX_CTX];
+static struct { void *ctx; int cur_refs; int zombie; } g_osm_ctxs[VFL_OSM_MAX_CTX];
 static int g_osm_ctx_n;
-static void vfl_osm_ctx_add(void *c) {
-    for (int i = 0; i < g_osm_ctx_n; i++) if (g_osm_ctxs[i] == c) return;
-    if (g_osm_ctx_n < VFL_OSM_MAX_CTX) g_osm_ctxs[g_osm_ctx_n++] = c;
+static pthread_mutex_t g_osm_mu = PTHREAD_MUTEX_INITIALIZER;
+static int vfl_osm_ctx_find_locked(void *c) {
+    for (int i = 0; i < g_osm_ctx_n; i++) if (g_osm_ctxs[i].ctx == c) return i;
+    return -1;
 }
-static void vfl_osm_ctx_del(void *c) {
-    for (int i = 0; i < g_osm_ctx_n; i++)
-        if (g_osm_ctxs[i] == c) { g_osm_ctxs[i] = g_osm_ctxs[g_osm_ctx_n - 1]; g_osm_ctx_n--; return; }
+static void vfl_osm_ctx_add(void *c) {
+    pthread_mutex_lock(&g_osm_mu);
+    if (c && vfl_osm_ctx_find_locked(c) < 0 && g_osm_ctx_n < VFL_OSM_MAX_CTX) {
+        g_osm_ctxs[g_osm_ctx_n].ctx = c;
+        g_osm_ctxs[g_osm_ctx_n].cur_refs = 0;
+        g_osm_ctxs[g_osm_ctx_n].zombie = 0;
+        g_osm_ctx_n++;
+    }
+    pthread_mutex_unlock(&g_osm_mu);
 }
 static int vfl_osm_ctx_live(void *c) {
-    if (c == g_osm_master_ctx) return 1;
-    for (int i = 0; i < g_osm_ctx_n; i++) if (g_osm_ctxs[i] == c) return 1;
-    return 0;
+    pthread_mutex_lock(&g_osm_mu);
+    int i = vfl_osm_ctx_find_locked(c);
+    int live = i >= 0 && !g_osm_ctxs[i].zombie;
+    pthread_mutex_unlock(&g_osm_mu);
+    return live;
+}
+static void vfl_osm_ctx_ref(void *c) {
+    pthread_mutex_lock(&g_osm_mu);
+    int i = vfl_osm_ctx_find_locked(c);
+    if (i >= 0) g_osm_ctxs[i].cur_refs++;
+    pthread_mutex_unlock(&g_osm_mu);
+}
+/* 返回需要真正销毁的上下文（无则 NULL），由调用者在锁外 OSMesaDestroyContext */
+static void *vfl_osm_ctx_unref_locked_destroy(void *c) {
+    pthread_mutex_lock(&g_osm_mu);
+    int i = vfl_osm_ctx_find_locked(c);
+    void *dead = NULL;
+    if (i >= 0) {
+        if (g_osm_ctxs[i].cur_refs > 0) g_osm_ctxs[i].cur_refs--;
+        if (g_osm_ctxs[i].cur_refs <= 0 && g_osm_ctxs[i].zombie) {
+            dead = g_osm_ctxs[i].ctx;
+            g_osm_ctxs[i] = g_osm_ctxs[g_osm_ctx_n - 1];
+            g_osm_ctx_n--;
+        }
+    }
+    pthread_mutex_unlock(&g_osm_mu);
+    return dead;
+}
+static void vfl_osm_ctx_unref(void *c) {
+    void *dead = vfl_osm_ctx_unref_locked_destroy(c);
+    if (dead && p_osm_destroy) p_osm_destroy(dead);
 }
 
 static void *vfl_osm_create_ctx(void *share) {
@@ -465,18 +501,33 @@ static int vfl_osm_make_current(void *ctx) {
     void *buf = pthread_getspecific(g_osm_buf_key);
     if (!buf) { buf = calloc(1, 64 * 64 * 4); if (!buf) return -1; pthread_setspecific(g_osm_buf_key, buf); }
     void *c = ctx ? ctx : g_osm_master_ctx;
-    if (c && !vfl_osm_ctx_live(c)) c = g_osm_master_ctx;   /* 已销毁的上下文回退 master */
+    if (c && !vfl_osm_ctx_live(c)) c = g_osm_master_ctx;   /* 已销毁/待销毁的上下文回退 master */
     if (!c) return -1;
+    void *prev = pthread_getspecific(g_osm_cur_key);
     int r = p_osm_make(c, buf, 0x1401 /*GL_UNSIGNED_BYTE*/, 64, 64) ? 0 : -1;
-    if (r == 0) pthread_setspecific(g_osm_cur_key, c);
+    if (r == 0 && prev != c) {
+        vfl_osm_ctx_ref(c);
+        pthread_setspecific(g_osm_cur_key, c);
+        if (prev) vfl_osm_ctx_unref(prev);   /* 切走旧上下文，若其待销毁则此刻释放 */
+    }
     return r;
 }
 static void vfl_osm_destroy_ctx(void *ctx) {
     if (!p_osm_destroy || !ctx || ctx == g_osm_master_ctx) return;
-    /* 本线程若当前上下文正是它，先切回 master，避免 Mesa TLS dispatch 悬空 */
+    pthread_mutex_lock(&g_osm_mu);
+    int i = vfl_osm_ctx_find_locked(ctx);
+    if (i < 0) { pthread_mutex_unlock(&g_osm_mu); return; }
+    g_osm_ctxs[i].zombie = 1;
+    void *dead = NULL;
+    if (g_osm_ctxs[i].cur_refs <= 0) {
+        dead = g_osm_ctxs[i].ctx;
+        g_osm_ctxs[i] = g_osm_ctxs[g_osm_ctx_n - 1];
+        g_osm_ctx_n--;
+    }
+    pthread_mutex_unlock(&g_osm_mu);
+    if (dead) { p_osm_destroy(dead); return; }
+    /* 仍有线程以它为当前上下文：本线程若正是，切走以尽快释放 */
     if (pthread_getspecific(g_osm_cur_key) == ctx) vfl_osm_make_current(NULL);
-    vfl_osm_ctx_del(ctx);
-    p_osm_destroy(ctx);
 }
 
 /* ---- 外部 EGL winsys（darwin/iOS 上 virglrenderer 的 EGL 路径需要 ENABLE_GBM，
