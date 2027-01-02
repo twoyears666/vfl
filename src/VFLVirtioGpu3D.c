@@ -801,6 +801,15 @@ static uint64_t g_vfl_slot_calls;
  *   out+108  u8   成功标志（非 0 → VZ 填 VIRTIO_GPU_RESP_OK_CAPSET=0x1103）
  *   out+112  u64  附加字段（置 0）
  */
+/* 通过 virglrenderer 官方接口把上下文同步到 ctx0：它先清 vrend_state.current_ctx 缓存再真实切换，
+ * 既保证当前线程有有效 GL 上下文，又不会让 vrend 的上下文缓存与 Mesa TLS 错位。 */
+static void vfl_sync_gl_ctx0(void) {
+    typedef void (*force_fn)(void);
+    static force_fn force0;
+    if (!force0) force0 = (force_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_force_ctx_0");
+    if (force0) force0();
+}
+
 static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint8_t *out) {
     static void *cap_buf;
     uint32_t mv = 0, ms = 0;
@@ -1234,15 +1243,6 @@ static void vfl_trace_sample_candidates(void) { // [VFL_GPU_TRACE]
         if (fp) { fwrite(tmp, 1, (size_t)rw * rh * 4, fp); fclose(fp); }
     }
     free(tmp);
-}
-
-/* 通过 virglrenderer 官方接口把上下文同步到 ctx0：它先清 vrend_state.current_ctx 缓存再真实切换，
- * 既保证当前线程有有效 GL 上下文，又不会让 vrend 的上下文缓存与 Mesa TLS 错位。 */
-static void vfl_sync_gl_ctx0(void) {
-    typedef void (*force_fn)(void);
-    static force_fn force0;
-    if (!force0) force0 = (force_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_force_ctx_0");
-    if (force0) force0();
 }
 
 static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t a3) {
