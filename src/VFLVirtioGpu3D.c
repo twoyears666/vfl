@@ -1255,44 +1255,82 @@ static int vfl_iov_copy_out(uint32_t res, uint8_t *dst, size_t need) {
     }
     return 0;
 }
+/* [VFL_GPU_TRACE] 从 virgl 资源的底层 GL 纹理直接读像素（FBO + glReadPixels）。
+ * 输出为 RGBA8888 自下而上（GL 原生顺序）。不依赖 read_iov（那个对挂 guest RAM 的资源只拷 guest 内存）。 */
+static int vfl_read_gpu_tex_rgba(uint32_t res, uint8_t *out_px, uint32_t max_bytes) { // [VFL_GPU_TRACE]
+    if (!g_host_zink || !g_osm_master_ctx || !g_osmesa_h || !out_px) return -100;
+    typedef int (*getinfo_fn)(int, void *);
+    static getinfo_fn get_info;
+    if (!get_info) get_info = (getinfo_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_resource_get_info");
+    if (!get_info) return -101;
+    uint32_t info[10] = {0};
+    if (get_info((int)res, info) != 0) return -102;
+    uint32_t tw = info[2], th = info[3], tex_id = info[6];
+    if (!tex_id || !tw || !th || tw > 8192 || th > 8192) return -103;
+    size_t need = (size_t)tw * th * 4;
+    if (need > max_bytes) return -104;
+
+    typedef void *(*osm_proc_fn)(const char *);
+    osm_proc_fn osmp = (osm_proc_fn)dlsym(g_osmesa_h, "OSMesaGetProcAddress");
+    if (!osmp) return -105;
+    void *(*genFBO)(int, unsigned int *) = (void *)osmp("glGenFramebuffers");
+    void (*bindFBO)(unsigned int, unsigned int) = (void *)osmp("glBindFramebuffer");
+    void (*fbTex2D)(unsigned int, unsigned int, unsigned int, unsigned int, int) = (void *)osmp("glFramebufferTexture2D");
+    unsigned int (*checkFB)(unsigned int) = (void *)osmp("glCheckFramebufferStatus");
+    void (*readPix)(int, int, int, int, unsigned int, unsigned int, void *) = (void *)osmp("glReadPixels");
+    void (*delFBO)(int, const unsigned int *) = (void *)osmp("glDeleteFramebuffers");
+    unsigned int (*getErr)(void) = (void *)osmp("glGetError");
+    if (!genFBO || !bindFBO || !fbTex2D || !checkFB || !readPix) return -106;
+
+    void *prev = vfl_egl_get_current_ctx_id();
+    vfl_osm_make_current(g_osm_master_ctx);
+    unsigned int fbo = 0;
+    genFBO(1, &fbo);
+    bindFBO(0x8D40 /*GL_FRAMEBUFFER*/, fbo);
+    fbTex2D(0x8D40, 0x8CE0 /*GL_COLOR_ATTACHMENT0*/, 0x0DE1 /*GL_TEXTURE_2D*/, tex_id, 0);
+    unsigned int st = checkFB(0x8D40);
+    int rc = -107;
+    if (st == 0x8CD5 /*GL_FRAMEBUFFER_COMPLETE*/) {
+        if (getErr) getErr();   /* 清旧错误 */
+        readPix(0, 0, (int)tw, (int)th, 0x1908 /*GL_RGBA*/, 0x1401 /*GL_UNSIGNED_BYTE*/, out_px);
+        unsigned int ge = getErr ? getErr() : 0;
+        rc = ge ? -200 : 0;
+    }
+    bindFBO(0x8D40, 0);
+    if (delFBO) delFBO(1, &fbo);
+    vfl_egl_restore_ctx_id(prev);
+    if (rc != 0) { VFLT("GPU_TEX_READ res=%u tex_id=%u %ux%u rc=%d fbst=0x%x", res, tex_id, tw, th, rc, st); return rc; }
+    return (int)tw | ((int)th << 16);
+}
+
 static void vfl_trace_sample_candidates(void) { // [VFL_GPU_TRACE]
-    if (!p_vgr_read_iov) return;
+    if (!g_host_zink || !g_osm_master_ctx) return;
     if (!VFLT_ALLOW(0x5fffu, 40, 2500)) return;
-    uint32_t rctx = g_vfl_last_ctx;
-        /* 采样所有大 3D 资源 + 2D 镜像资源 2，找桌面图像实际所在资源 */
-        int found = 0;
-        uint32_t cand[8] = {0}, cw[8] = {0}, ch[8] = {0};
-        for (int i = 0; i < g_res_dim_n && found < 8; i++) {
-            if (g_res_dim[i].w >= 1280 && g_res_dim[i].h >= 960) {
-                bool dup = false;
-                for (int k = 0; k < found; k++) if (cand[k] == g_res_dim[i].id) dup = true;
-                if (!dup) { cand[found] = g_res_dim[i].id; cw[found] = g_res_dim[i].w; ch[found] = g_res_dim[i].h; found++; }
-            }
+    static uint32_t cand[16], cw[16], ch[16], nc;
+    nc = 0;
+    for (int i = 0; i < g_res_dim_n && nc < 12; i++) {
+        if (g_res_dim[i].w >= 1000 && g_res_dim[i].h >= 700) {
+            bool dup = false;
+            for (uint32_t k = 0; k < nc; k++) if (cand[k] == g_res_dim[i].id) dup = true;
+            if (!dup) { cand[nc] = g_res_dim[i].id; cw[nc] = g_res_dim[i].w; ch[nc] = g_res_dim[i].h; nc++; }
         }
-        /* 确保 2D 资源 2 也在候选里 */
-        uint32_t r2w = 0, r2h = 0;
-        for (int i = 0; i < g_res_dim_n; i++) if (g_res_dim[i].id == 2) { r2w = g_res_dim[i].w; r2h = g_res_dim[i].h; }
-        for (int k = -1; k < found; k++) {
-            uint32_t rr, ww, hh;
-            if (k < 0) { if (!r2w || !r2h) continue; rr = 2; ww = r2w; hh = r2h; }
-            else { rr = cand[k]; ww = cw[k]; hh = ch[k]; }
-            uint32_t rctx2 = vfl_res_ctx_get(rr);
-            if (!rctx2) rctx2 = vfl_is_2d_mirror(rr) ? (g_virgl_ctx_n ? g_virgl_ctx_ids[0] : 2) : rctx;
-            if (!rctx2) continue;
-            size_t nb = (size_t)ww * hh * 4;
-            if (nb > (32u << 20)) continue;
-            uint8_t *tmp = malloc(nb);
-            if (!tmp) continue;
-            struct vfl_virgl_box bx = { 0, 0, 0, ww, hh, 1 };
-            struct iovec iv2 = { tmp, nb };
-            void *pv = vfl_push_ctx_gl(rctx2);
-            int rrc = p_vgr_read_iov(rr, rctx2, 0, 0, 0, &bx, 0, &iv2, 1);
-            vfl_egl_restore_ctx_id(pv);
-            VFLT("SAMPLE_RES res=%u %ux%u rctx=%u mirror2d=%d rc=%d",
-                 rr, ww, hh, rctx2, (int)vfl_is_2d_mirror(rr), rrc);
-            if (rrc == 0) VFLGpuTracePixels("cand", rr, tmp, ww, hh, 1);
-            free(tmp);
-        }
+    }
+    size_t maxb = (48u << 20);
+    uint8_t *tmp = malloc(maxb);
+    if (!tmp) return;
+    for (uint32_t k = 0; k < nc; k++) {
+        uint32_t rr = cand[k];
+        int r = vfl_read_gpu_tex_rgba(rr, tmp, maxb);
+        if (r < 0) continue;
+        uint32_t rw = (uint32_t)r & 0xffffu, rh = ((uint32_t)r >> 16) & 0xffffu;
+        VFLGpuTracePixels("gputex", rr, tmp, rw, rh, 0);
+        /* 额外存一份裸 RGBA 供离线核对（非扫描资源，不干扰显示） */
+        char path[128];
+        snprintf(path, sizeof(path), "/var/mobile/Media/VFL/run/gputex-%u.rgba", rr);
+        FILE *fp = fopen(path, "wb");
+        if (fp) { fwrite(tmp, 1, (size_t)rw * rh * 4, fp); fclose(fp); }
+    }
+    free(tmp);
 }
 
 static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t a3) {
@@ -1370,29 +1408,22 @@ static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t
  * 画面明明变了却永远不 flush。这里直接 read_iov 到自己的缓冲再发布。 */
 static void vfl_publish_scanout_direct(void) {
     uint32_t res = g_scanout_3d_res;
-    if (!res || !p_vgr_read_iov) return;
+    if (!res) return;
     uint32_t w = 0, h = 0, fmt = 0;
     for (int i = 0; i < g_res_dim_n; i++)
         if (g_res_dim[i].id == res) { w = g_res_dim[i].w; h = g_res_dim[i].h; fmt = g_res_dim[i].fmt; break; }
+    (void)fmt;
     if (!w || !h || (uint64_t)w * h * 4 > (64ULL << 20)) return;
-    uint32_t rctx = vfl_res_ctx_get(res);
-    if (!rctx) rctx = g_vfl_last_ctx;
     uint8_t *px = malloc((size_t)w * h * 4);
     if (!px) return;
-    struct vfl_virgl_box box = { 0, 0, 0, w, h, 1 };
-    struct iovec iv = { px, (size_t)w * h * 4 };
-    void *prev = vfl_push_ctx_gl(rctx);
-    int rc = p_vgr_read_iov(res, rctx, 0, 0, 0, &box, 0, &iv, 1);
-    if (rc != 0) rc = p_vgr_read_iov(res, 0, 0, 0, 0, &box, 0, &iv, 1);
-    vfl_egl_restore_ctx_id(prev);
-    if (rc == 0) {
-        if (fmt == 67 /*R8G8B8A8_UNORM*/) VFLDisplayPublish(px, w, h);
-        else VFLDisplayPublishBGRA(px, w, h);
-    }
-    vfl_trace_sample_candidates();
-    if (VFLT_ALLOW(0x5000u | (res & 0xffu), 300, 1000)) { // [VFL_GPU_TRACE]
-        VFLT("READBACK_DIRECT res=%u fmt=%u rctx=%u rc=%d", res, fmt, rctx, rc);
-        if (rc == 0) VFLGpuTracePixels("direct", res, px, w, h, fmt != 67);
+    /* 直接从 GPU 纹理读（RGBA 自下而上），不走 read_iov（read_iov 对挂 guest RAM 的资源只拷 guest 内存） */
+    int r = vfl_read_gpu_tex_rgba(res, px, (uint32_t)(w * h * 4));
+    if (r >= 0) {
+        uint32_t tw = (uint32_t)r & 0xffffu, th = ((uint32_t)r >> 16) & 0xffffu;
+        VFLDisplayPublish(px, tw, th);
+        if (VFLT_ALLOW(0x5000u | (res & 0xffu), 200, 1000)) { // [VFL_GPU_TRACE]
+            VFLGpuTracePixels("publish_gpu_tex", res, px, tw, th, 0);
+        }
     }
     free(px);
 }
