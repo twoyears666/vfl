@@ -7,8 +7,6 @@
 #import "VFLVirtualization.h"
 #import "VFLDpiSetupViewController.h"
 #import "VFLCustomButtonsViewController.h"
-#import "VFLRendererManager.h"
-#import "VFLRendererImportViewController.h"
 
 @interface VFLSettingsViewController ()
 
@@ -18,6 +16,10 @@
 @end
 
 @implementation VFLSettingsViewController
+
+- (instancetype)init {
+	return [self initWithStyle:UITableViewStyleInsetGrouped];
+}
 
 - (void)viewDidLoad {
 	[super viewDidLoad];
@@ -85,12 +87,6 @@
 			@[ @"控制条透明度", [self controlBarOpacityName] ],
 			@[ @"自定义虚拟按钮", @"添加/删除按键" ],
 		],
-		@[
-			@[ @"GL 后端", [self glBackendName] ],
-			@[ @"Vulkan 后端", @"MoltenVK (Metal)" ],
-			@[ @"渲染器", [self rendererName] ],
-			@[ @"导入渲染器", @"选择 dylib 并声明 API 管线" ],
-		],
 	];
 }
 
@@ -101,7 +97,6 @@
 		case 2: return @"路径";
 		case 3: return @"显示";
 		case 4: return @"控制条";
-		case 5: return @"GPU 加速";
 		default: return @"";
 	}
 }
@@ -119,65 +114,6 @@
 	}
 	double value = [NSUserDefaults.standardUserDefaults doubleForKey:@"VFLControlBarOpacity"];
 	return [NSString stringWithFormat:@"%.0f%%", value * 100.0];
-}
-
-- (NSString *)glBackendName {
-	NSString *value = [NSUserDefaults.standardUserDefaults stringForKey:@"VFLGLBackend"];
-	if ([value isEqualToString:@"zink"]) return @"Mesa Zink (桌面 GL)";
-	return @"ANGLE (GLES)";
-}
-
-- (NSString *)rendererName {
-	NSString *active = [VFLRendererManager sharedManager].activeRendererName;
-	if (active.length > 0) return active;
-	NSUInteger count = [VFLRendererManager sharedManager].renderers.count;
-	return count > 0 ? [NSString stringWithFormat:@"内置 ANGLE（已导入 %lu 个）", (unsigned long)count]
-					 : @"内置 ANGLE";
-}
-
-- (void)chooseRenderer {
-	VFLRendererManager *manager = [VFLRendererManager sharedManager];
-	NSMutableArray<NSString *> *names = [NSMutableArray arrayWithObject:@"内置 ANGLE"];
-	NSMutableArray<NSString *> *values = [NSMutableArray arrayWithObject:@""];
-	for (NSDictionary<NSString *, NSString *> *r in manager.renderers) {
-		NSString *name = r[@"name"] ?: r[@"path"].lastPathComponent;
-		[names addObject:[NSString stringWithFormat:@"%@（%@ → %@ → Metal）", name,
-			r[@"source_api"] ?: @"?", r[@"converter"] ?: @"?"]];
-		[values addObject:name];
-	}
-	UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"渲染器"
-		message:@"导入的渲染器 dylib 在 host（iPad）上执行，不随 VFL 分发。"
-		preferredStyle:UIAlertControllerStyleActionSheet];
-	for (NSUInteger i = 0; i < names.count; i++) {
-		[sheet addAction:[UIAlertAction actionWithTitle:names[i] style:UIAlertActionStyleDefault
-			handler:^(UIAlertAction *action) {
-				[VFLRendererManager sharedManager].activeRendererName = values[i];
-				[self.tableView reloadData];
-			}]];
-	}
-	[sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-	sheet.popoverPresentationController.sourceView = self.view;
-	sheet.popoverPresentationController.sourceRect = self.view.bounds;
-	[self presentViewController:sheet animated:YES completion:nil];
-}
-
-- (void)chooseGLBackend {
-	NSArray<NSString *> *values = @[ @"angle", @"zink" ];
-	NSArray<NSString *> *names = @[ @"ANGLE (GLES)", @"Mesa Zink (桌面 GL)" ];
-	UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"GL 后端"
-		message:@"ANGLE 只支持 GLES；桌面 GL 用 Mesa Zink（guest 侧）。host 侧桌面 GL 实现通过「导入渲染器」添加。"
-		preferredStyle:UIAlertControllerStyleActionSheet];
-	for (NSUInteger i = 0; i < values.count; i++) {
-		[sheet addAction:[UIAlertAction actionWithTitle:names[i] style:UIAlertActionStyleDefault
-			handler:^(UIAlertAction *action) {
-				[NSUserDefaults.standardUserDefaults setObject:values[i] forKey:@"VFLGLBackend"];
-				[self.tableView reloadData];
-			}]];
-	}
-	[sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-	sheet.popoverPresentationController.sourceView = self.view;
-	sheet.popoverPresentationController.sourceRect = self.view.bounds;
-	[self presentViewController:sheet animated:YES completion:nil];
 }
 
 - (void)chooseControlBarCorner {
@@ -218,7 +154,7 @@
 #pragma mark - UITableViewDataSource
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
-	return 6;
+	return 5;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
@@ -246,8 +182,7 @@
 	if ([row[0] isEqualToString:@"仓库"] || [row[0] isEqualToString:@"显示 DPI (X11)"]
 		|| [row[0] isEqualToString:@"控制条位置"] || [row[0] isEqualToString:@"控制条透明度"]
 		|| [row[0] isEqualToString:@"自定义虚拟按钮"]
-		|| [row[0] isEqualToString:@"GL 后端"] || [row[0] isEqualToString:@"渲染器"]
-		|| [row[0] isEqualToString:@"导入渲染器"]) {
+) {
 		cell.selectionStyle = UITableViewCellSelectionStyleDefault;
 		cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
 	} else {
@@ -282,19 +217,6 @@
 	}
 	if ([row[0] isEqualToString:@"自定义虚拟按钮"]) {
 		VFLCustomButtonsViewController *controller = [[VFLCustomButtonsViewController alloc] init];
-		[self.navigationController pushViewController:controller animated:YES];
-		return;
-	}
-	if ([row[0] isEqualToString:@"GL 后端"]) {
-		[self chooseGLBackend];
-		return;
-	}
-	if ([row[0] isEqualToString:@"渲染器"]) {
-		[self chooseRenderer];
-		return;
-	}
-	if ([row[0] isEqualToString:@"导入渲染器"]) {
-		VFLRendererImportViewController *controller = [[VFLRendererImportViewController alloc] init];
 		[self.navigationController pushViewController:controller animated:YES];
 		return;
 	}

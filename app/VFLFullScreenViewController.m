@@ -423,7 +423,8 @@
 	self.terminalView.hidden = YES;
 	self.inputOverlay.hidInput = [[VFLHostService shared] hidInputForVMNamed:self.vmName];
 	self.inputOverlay.aspectRatio = @"4:3";   /* guest 扫描输出 1600x1200 */
-	self.inputOverlay.showsOwnCursor = YES;   /* 自绘鼠标箭头，guest 光标在 VZ 下不可见 */
+	/* 不启用自绘箭头：使用 iPadOS 原生指针（触控板/鼠标），避免假光标叠加 */
+	self.inputOverlay.showsOwnCursor = NO;
 	self.inputOverlay.inputEnabled = YES;
 	[self.view bringSubviewToFront:self.inputOverlay];
 	if (self.controlBar != nil) [self.view bringSubviewToFront:self.controlBar];
@@ -566,101 +567,18 @@
 - (UIMenu *)buildControlMenu {
 	__weak typeof(self) weakSelf = self;
 
-	UIAction *back = [UIAction actionWithTitle:@"回到虚拟机详情"
+	UIAction *back = [UIAction actionWithTitle:@"返回详情"
 										image:[UIImage systemImageNamed:@"chevron.left"]
 								   identifier:nil
 									  handler:^(__kindof UIAction *action) {
 		[weakSelf exitConsole];
 	}];
-
-	NSMutableArray<UIAction *> *displayActions = [NSMutableArray array];
-	for (NSUInteger index = 0; index < self.displayCount; index++) {
-		NSUInteger display = index + 1;
-		UIAction *action = [UIAction actionWithTitle:[NSString stringWithFormat:@"显示 %lu", (unsigned long)display]
-											  image:nil
-										 identifier:nil
-											handler:^(__kindof UIAction *selected) {
-			weakSelf.currentDisplay = display;
-			weakSelf.displayPinnedByUser = YES;
-			[weakSelf setDisplayActive:YES];
-			[weakSelf updateHUD:nil];
-			[weakSelf rebuildControlMenu];
-		}];
-		action.state = self.currentDisplay == display ? UIMenuElementStateOn : UIMenuElementStateOff;
-		[displayActions addObject:action];
-	}
-
-	NSMutableArray<UIMenu *> *heavyMenus = [NSMutableArray array];
-	[heavyMenus addObject:[UIMenu menuWithTitle:@"切换显示设备" children:displayActions]];
-
-	UIAction *addDisplay = nil;
-	if (self.displayCount < 4) {
-		addDisplay = [UIAction actionWithTitle:@"添加显示设备"
-										image:[UIImage systemImageNamed:@"plus"]
-								   identifier:nil
-									  handler:^(__kindof UIAction *action) {
-			[weakSelf addDisplayDevice];
-		}];
-	}
-
-	UIAction *ctrlC = [UIAction actionWithTitle:@"发送 Ctrl-C"
-										 image:nil
-									identifier:nil
-									   handler:^(__kindof UIAction *action) {
-		[weakSelf.client sendConsoleInput:[NSData dataWithBytes:(const uint8_t[]){ 0x03 } length:1]];
-	}];
-
 	UIAction *keyboard = [UIAction actionWithTitle:@"软件键盘"
 											image:[UIImage systemImageNamed:@"keyboard"]
 									   identifier:nil
 										  handler:^(__kindof UIAction *action) {
 		[weakSelf toggleSoftwareKeyboard];
 	}];
-
-	UIAction *dpi = [UIAction actionWithTitle:@"显示 DPI (X11)"
-									   image:[UIImage systemImageNamed:@"textformat.size"]
-								  identifier:nil
-									 handler:^(__kindof UIAction *action) {
-		VFLDpiSetupViewController *setup = [[VFLDpiSetupViewController alloc] init];
-		UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:setup];
-		// iPad 上 present 默认 formSheet（不全屏）：显式全屏。
-		nav.modalPresentationStyle = UIModalPresentationFullScreen;
-		[weakSelf presentViewController:nav animated:YES completion:nil];
-	}];
-
-	NSMutableArray<UIAction *> *cornerActions = [NSMutableArray array];
-	NSArray<NSString *> *cornerTitles = @[ @"左上", @"右上", @"左下", @"右下" ];
-	for (NSUInteger index = 0; index < cornerTitles.count; index++) {
-		VFLControlBarCorner corner = (VFLControlBarCorner)index;
-		UIAction *action = [UIAction actionWithTitle:cornerTitles[index]
-											  image:nil
-										 identifier:nil
-											handler:^(__kindof UIAction *selected) {
-			weakSelf.controlBar.corner = corner;
-			[NSUserDefaults.standardUserDefaults setInteger:corner forKey:@"VFLControlBarCorner"];
-			[weakSelf rebuildControlMenu];
-		}];
-		action.state = weakSelf.controlBar.corner == corner ? UIMenuElementStateOn : UIMenuElementStateOff;
-		[cornerActions addObject:action];
-	}
-
-	NSArray<NSNumber *> *opacities = @[ @1.0, @0.7, @0.4 ];
-	NSMutableArray<UIAction *> *opacityActions = [NSMutableArray array];
-	for (NSNumber *value in opacities) {
-		UIAction *action = [UIAction actionWithTitle:
-			[NSString stringWithFormat:@"%.0f%%", value.doubleValue * 100.0]
-											  image:nil
-										 identifier:nil
-											handler:^(__kindof UIAction *selected) {
-			weakSelf.controlBar.barOpacity = value.doubleValue;
-			[NSUserDefaults.standardUserDefaults setDouble:value.doubleValue forKey:@"VFLControlBarOpacity"];
-			[weakSelf rebuildControlMenu];
-		}];
-		action.state = fabs(weakSelf.controlBar.barOpacity - value.doubleValue) < 0.01
-			? UIMenuElementStateOn : UIMenuElementStateOff;
-		[opacityActions addObject:action];
-	}
-
 	UIAction *shutdown = [UIAction actionWithTitle:@"关机"
 											image:[UIImage systemImageNamed:@"power"]
 									   identifier:nil
@@ -668,7 +586,6 @@
 		[weakSelf sendCommand:@"shutdown"];
 	}];
 	shutdown.attributes = UIMenuElementAttributesDestructive;
-
 	UIAction *kill = [UIAction actionWithTitle:@"强制关机"
 										image:[UIImage systemImageNamed:@"bolt.slash"]
 								   identifier:nil
@@ -677,54 +594,7 @@
 	}];
 	kill.attributes = UIMenuElementAttributesDestructive;
 
-	NSMutableArray<UIMenuElement *> *children = [NSMutableArray array];
-	[children addObject:back];
-	// 按用户要求移除"切换串口/画面"菜单项：画面默认钉住，串口输出不再抢视图。
-	UIAction *esc = [UIAction actionWithTitle:@"发送 Esc"
-										image:[UIImage systemImageNamed:@"escape"]
-								   identifier:nil
-									  handler:^(__kindof UIAction *action) {
-		[weakSelf.client sendConsoleInput:[NSData dataWithBytes:(const uint8_t[]){ 0x1b } length:1]];
-		// HID Esc（图形界面也需要）
-		VFLHIDInput *hid = [[VFLHostService shared] hidInputForVMNamed:weakSelf.vmName];
-		[hid sendKeyUsage:0x29 pressed:YES];
-		[hid sendKeyUsage:0x29 pressed:NO];
-	}];
-	[children addObject:esc];
-	[children addObject:ctrlC];
-	[children addObject:keyboard];
-	[children addObject:dpi];
-	[children addObjectsFromArray:heavyMenus];
-	if (addDisplay != nil) {
-		[children addObject:addDisplay];
-	}
-	[children addObject:[UIMenu menuWithTitle:@"控制条位置" children:cornerActions]];
-	[children addObject:[UIMenu menuWithTitle:@"控制条透明度" children:opacityActions]];
-	[children addObject:shutdown];
-	[children addObject:kill];
-	return [UIMenu menuWithTitle:@"" children:children];
-}
-
-- (void)addDisplayDevice {
-	VFLVMStore *store = [[VFLVMStore alloc] init];
-	VFLVMDefinition *definition = [store definitionNamed:self.vmName];
-	if (definition == nil) {
-		return;
-	}
-	NSUInteger next = definition.displayCount + 1;
-	if (next > 4) {
-		return;
-	}
-	definition.displayCount = next;
-	NSError *error = nil;
-	if (![store saveDefinition:definition error:&error]) {
-		[self updateHUD:error.localizedDescription ?: @"保存显示设备失败"];
-		return;
-	}
-	self.displayCount = next;
-	self.currentDisplay = next;
-	[self updateHUD:@"已添加显示设备，重启虚拟机后生效"];
-	[self rebuildControlMenu];
+	return [UIMenu menuWithTitle:@"" children:@[ back, keyboard, shutdown, kill ]];
 }
 
 - (void)sendCommand:(NSString *)command {

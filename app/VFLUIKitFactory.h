@@ -17,6 +17,18 @@ NS_ASSUME_NONNULL_BEGIN
 /// 左标题右控件的一行。
 + (UIView *)rowWithTitle:(NSString *)title control:(UIView *)control;
 
+/// 带 SF Symbol 图标的行（图标在左，标题居中，控件在右）。
++ (UIView *)rowWithSymbol:(NSString *)symbol title:(NSString *)title control:(UIView *)control;
+
+/// 状态胶囊标签（圆点 + 文字），用于运行状态等。
++ (UILabel *)pillLabelWithText:(NSString *)text color:(UIColor *)color;
+
+/// 主操作大按钮（填充色，圆角 14，高 50）。
++ (UIButton *)prominentButtonWithTitle:(NSString *)title color:(UIColor *)color;
+
+/// 次级操作按钮（灰色描边）。
++ (UIButton *)secondaryButtonWithTitle:(NSString *)title;
+
 /// 滑块；target / action 由调用方传入，保留各自的事件处理入口。
 + (UISlider *)sliderWithMin:(float)min max:(float)max value:(float)value target:(id)target action:(SEL)action;
 

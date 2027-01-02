@@ -11,6 +11,76 @@
 
 static NSString *const VFLSidebarCellIdentifier = @"VFLSidebarCellIdentifier";
 
+/// 侧栏单元格：图标 + 名称 + 资源摘要 + 状态胶囊。
+@interface VFLSidebarCell : UITableViewCell
+@property (nonatomic, strong) UIImageView *iconView;
+@property (nonatomic, strong) UILabel *nameLabel;
+@property (nonatomic, strong) UILabel *detailLabel;
+@property (nonatomic, strong) UILabel *statePill;
+@end
+
+@implementation VFLSidebarCell
+
+- (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier {
+	self = [super initWithStyle:style reuseIdentifier:reuseIdentifier];
+	if (self) {
+		self.selectionStyle = UITableViewCellSelectionStyleDefault;
+		_iconView = [[UIImageView alloc] init];
+		_iconView.translatesAutoresizingMaskIntoConstraints = NO;
+		_iconView.contentMode = UIViewContentModeScaleAspectFit;
+		_iconView.backgroundColor = UIColor.tertiarySystemFillColor;
+		_iconView.layer.cornerRadius = 10.0;
+		_iconView.layer.cornerCurve = kCACornerCurveContinuous;
+		_iconView.clipsToBounds = YES;
+
+		_nameLabel = [[UILabel alloc] init];
+		_nameLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+		_nameLabel.textColor = UIColor.labelColor;
+		_nameLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+
+		_detailLabel = [[UILabel alloc] init];
+		_detailLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+		_detailLabel.textColor = UIColor.secondaryLabelColor;
+		_detailLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+
+		_statePill = [[UILabel alloc] init];
+		_statePill.translatesAutoresizingMaskIntoConstraints = NO;
+		_statePill.font = [UIFont systemFontOfSize:11.0 weight:UIFontWeightSemibold];
+		_statePill.textAlignment = NSTextAlignmentCenter;
+		_statePill.layer.cornerRadius = 10.0;
+		_statePill.layer.cornerCurve = kCACornerCurveContinuous;
+		_statePill.clipsToBounds = YES;
+
+		UIStackView *textStack = [[UIStackView alloc] initWithArrangedSubviews:@[ _nameLabel, _detailLabel ]];
+		textStack.axis = UILayoutConstraintAxisVertical;
+		textStack.spacing = 2.0;
+		textStack.translatesAutoresizingMaskIntoConstraints = NO;
+
+		UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[ _iconView, textStack, _statePill ]];
+		row.axis = UILayoutConstraintAxisHorizontal;
+		row.alignment = UIStackViewAlignmentCenter;
+		row.spacing = 12.0;
+		row.translatesAutoresizingMaskIntoConstraints = NO;
+		[self.contentView addSubview:row];
+
+		[NSLayoutConstraint activateConstraints:@[
+			[row.leadingAnchor constraintEqualToAnchor:self.contentView.leadingAnchor constant:16.0],
+			[row.trailingAnchor constraintEqualToAnchor:self.contentView.trailingAnchor constant:-16.0],
+			[row.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:10.0],
+			[row.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor constant:-10.0],
+			[_iconView.widthAnchor constraintEqualToConstant:40.0],
+			[_iconView.heightAnchor constraintEqualToConstant:40.0],
+			[_statePill.widthAnchor constraintGreaterThanOrEqualToConstant:56.0],
+			[_statePill.heightAnchor constraintEqualToConstant:20.0],
+		]];
+		[textStack setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+		[_statePill setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+	}
+	return self;
+}
+
+@end
+
 @interface VFLSidebarViewController ()
 
 @property (nonatomic, strong) NSArray<VFLVMDefinition *> *machines;
@@ -40,6 +110,7 @@ static NSString *const VFLSidebarCellIdentifier = @"VFLSidebarCellIdentifier";
 	self.states = @{};
 
 	self.tableView.rowHeight = 64.0;
+	self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
 	self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
 
 	UIRefreshControl *refreshControl = [[UIRefreshControl alloc] init];
@@ -219,26 +290,26 @@ static NSString *const VFLSidebarCellIdentifier = @"VFLSidebarCellIdentifier";
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-	UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:VFLSidebarCellIdentifier];
+	VFLSidebarCell *cell = [tableView dequeueReusableCellWithIdentifier:VFLSidebarCellIdentifier];
 	if (cell == nil) {
-		cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle
-									  reuseIdentifier:VFLSidebarCellIdentifier];
+		cell = [[VFLSidebarCell alloc] initWithStyle:UITableViewCellStyleDefault
+									   reuseIdentifier:VFLSidebarCellIdentifier];
 	}
 
 	VFLVMDefinition *machine = self.machines[(NSUInteger)indexPath.row];
 	NSString *state = [self stateForMachine:machine];
-	cell.textLabel.text = machine.name;
-	cell.textLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
-	cell.detailTextLabel.text = [NSString stringWithFormat:@"%@ · %llu MB · %lu vCPU · %lu 显示",
-								 [self stateText:state],
-								 machine.memoryMB,
-								 (unsigned long)machine.cpuCount,
-								 (unsigned long)machine.displayCount];
-	cell.detailTextLabel.textColor = [state isEqualToString:@"running"]
-		? UIColor.systemGreenColor : UIColor.secondaryLabelColor;
-	cell.imageView.image = [VFLDistroIcon thumbnailForIdentifier:machine.distroIdentifier size:28.0];
-	cell.imageView.contentMode = UIViewContentModeScaleAspectFit;
-	cell.accessoryType = UITableViewCellAccessoryNone;
+	cell.nameLabel.text = machine.name;
+	cell.detailLabel.text = [NSString stringWithFormat:@"%llu MB 内存 · %lu vCPU",
+							 machine.memoryMB, (unsigned long)machine.cpuCount];
+	cell.iconView.image = [VFLDistroIcon thumbnailForIdentifier:machine.distroIdentifier size:28.0];
+
+	UIColor *color = [state isEqualToString:@"running"] ? UIColor.systemGreenColor
+		: [state isEqualToString:@"starting"] ? UIColor.systemOrangeColor
+		: [state isEqualToString:@"error"] ? UIColor.systemRedColor
+		: UIColor.secondaryLabelColor;
+	cell.statePill.text = [self stateText:state];
+	cell.statePill.textColor = color;
+	cell.statePill.backgroundColor = [color colorWithAlphaComponent:0.14];
 	return cell;
 }
 

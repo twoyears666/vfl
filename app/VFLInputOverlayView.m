@@ -329,10 +329,7 @@ shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other 
 
 - (UIPointerStyle *)pointerInteraction:(UIPointerInteraction *)interaction
 					  styleForRegion:(UIPointerRegion *)region {
-	// 用 Linux guest 自己的光标：隐藏 iPad 系统指针，避免双重光标。
-	if (@available(iOS 14.0, *)) {
-		return [UIPointerStyle hiddenPointerStyle];
-	}
+	// 用 iPadOS 原生指针（不隐藏系统指针、不自绘假光标）。
 	return nil;
 }
 

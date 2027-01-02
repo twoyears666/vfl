@@ -232,7 +232,7 @@
 	// 基本信息
 	[self.stackView addArrangedSubview:[VFLUIKitFactory cardWithTitle:@"基本信息" rows:@[
 		[VFLUIKitFactory rowWithTitle:@"名称" control:[VFLUIKitFactory valueLabelWithText:definition.name]],
-		[VFLUIKitFactory rowWithTitle:@"状态" control:[VFLUIKitFactory valueLabelWithText:[self stateText]]],
+		[VFLUIKitFactory rowWithTitle:@"状态" control:[self statePill]],
 	]]];
 
 	// 系统
@@ -335,26 +335,6 @@
 		shareNote,
 	]]];
 
-	// 显示
-	UIButton *displayButton = [UIButton buttonWithType:UIButtonTypeSystem];
-	[displayButton setTitle:[NSString stringWithFormat:@"%lu 台", (unsigned long)definition.displayCount]
-				   forState:UIControlStateNormal];
-	displayButton.titleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
-	displayButton.showsMenuAsPrimaryAction = YES;
-	displayButton.menu = [self displayMenu];
-
-	UILabel *displayNote = [[UILabel alloc] init];
-	displayNote.text = @"这里配置客户机的显示设备数量（下次启动生效）。"
-					   @"画面分辨率由启动时的窗口尺寸决定，可在「显示 DPI」里调 UI 缩放。";
-	displayNote.numberOfLines = 0;
-	displayNote.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
-	displayNote.textColor = UIColor.secondaryLabelColor;
-
-	[self.stackView addArrangedSubview:[VFLUIKitFactory cardWithTitle:@"显示" rows:@[
-		[VFLUIKitFactory rowWithTitle:@"显示设备" control:displayButton],
-		displayNote,
-	]]];
-
 	// 网络
 	UISwitch *network = [[UISwitch alloc] init];
 	network.on = definition.networkEnabled;
@@ -369,15 +349,9 @@
 
 	// 启停
 	BOOL active = [self isMachineActive];
-	self.primaryButton = [UIButton buttonWithType:UIButtonTypeSystem];
-	self.primaryButton.translatesAutoresizingMaskIntoConstraints = NO;
-	[self.primaryButton setTitle:(active ? @"停止虚拟机" : @"启动虚拟机") forState:UIControlStateNormal];
-	self.primaryButton.titleLabel.font = [UIFont systemFontOfSize:17.0 weight:UIFontWeightSemibold];
-	[self.primaryButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-	self.primaryButton.backgroundColor = active ? UIColor.systemRedColor : self.view.tintColor;
-	self.primaryButton.layer.cornerRadius = 12.0;
+	self.primaryButton = [VFLUIKitFactory prominentButtonWithTitle:(active ? @"停止虚拟机" : @"启动虚拟机")
+															 color:(active ? UIColor.systemRedColor : self.view.tintColor)];
 	[self.primaryButton addTarget:self action:@selector(startTapped) forControlEvents:UIControlEventTouchUpInside];
-	[self.primaryButton.heightAnchor constraintEqualToConstant:50.0].active = YES;
 	[self.stackView addArrangedSubview:self.primaryButton];
 
 	if (active) {
@@ -386,13 +360,11 @@
 		row.spacing = 12.0;
 		row.distribution = UIStackViewDistributionFillEqually;
 
-		UIButton *killButton = [UIButton buttonWithType:UIButtonTypeSystem];
-		[killButton setTitle:@"强制关机" forState:UIControlStateNormal];
+		UIButton *killButton = [VFLUIKitFactory secondaryButtonWithTitle:@"强制关机"];
 		[killButton setTitleColor:UIColor.systemRedColor forState:UIControlStateNormal];
 		[killButton addTarget:self action:@selector(killTapped) forControlEvents:UIControlEventTouchUpInside];
 
-		UIButton *consoleButton = [UIButton buttonWithType:UIButtonTypeSystem];
-		[consoleButton setTitle:@"进入控制台" forState:UIControlStateNormal];
+		UIButton *consoleButton = [VFLUIKitFactory secondaryButtonWithTitle:@"进入控制台"];
 		[consoleButton addTarget:self action:@selector(enterConsoleTapped) forControlEvents:UIControlEventTouchUpInside];
 
 		[row addArrangedSubview:killButton];
@@ -407,6 +379,14 @@
 	self.statusLabel.text = self.statusMessage.length > 0 ? self.statusMessage : [self stateText];
 	self.statusLabel.hidden = self.statusMessage.length == 0;  // 平时隐藏，减少视觉噪音
 	[self.stackView addArrangedSubview:self.statusLabel];
+}
+
+- (UILabel *)statePill {
+	UIColor *color = [self.state isEqualToString:@"running"] ? UIColor.systemGreenColor
+		: [self.state isEqualToString:@"starting"] ? UIColor.systemOrangeColor
+		: [self.state isEqualToString:@"error"] ? UIColor.systemRedColor
+		: UIColor.secondaryLabelColor;
+	return [VFLUIKitFactory pillLabelWithText:[self stateText] color:color];
 }
 
 #pragma mark - 控件构造
@@ -463,46 +443,23 @@
 	return [NSString stringWithFormat:@"%.0f GB", MAX(1.0, round(gigabytes))];
 }
 
-- (UIMenu *)displayMenu {
-	__weak typeof(self) weakSelf = self;
-	NSMutableArray<UIAction *> *actions = [NSMutableArray array];
-	for (NSUInteger count = 1; count <= 4; count++) {
-		UIAction *action = [UIAction actionWithTitle:[NSString stringWithFormat:@"%lu 台", (unsigned long)count]
-											  image:nil
-										 identifier:nil
-											handler:^(__kindof UIAction *selected) {
-			weakSelf.definition.displayCount = count;
-			[weakSelf saveDefinition];
-			[weakSelf rebuildContent];
-		}];
-		action.state = weakSelf.definition.displayCount == count ? UIMenuElementStateOn : UIMenuElementStateOff;
-		[actions addObject:action];
-	}
-	return [UIMenu menuWithTitle:@"显示设备" children:actions];
-}
-
 - (UIView *)runningEntryCard {
-	UILabel *status = [[UILabel alloc] init];
-	status.text = self.statusMessage.length > 0 ? self.statusMessage : [self stateText];
-	status.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
-	status.textColor = UIColor.secondaryLabelColor;
-	status.numberOfLines = 0;
-	[status setContentCompressionResistancePriority:UILayoutPriorityDefaultLow
-											forAxis:UILayoutConstraintAxisHorizontal];
-
-	UIButton *enterButton = [UIButton buttonWithType:UIButtonTypeSystem];
-	[enterButton setTitle:@"进入控制台" forState:UIControlStateNormal];
-	enterButton.titleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+	UIButton *enterButton = [VFLUIKitFactory secondaryButtonWithTitle:@"进入控制台"];
 	[enterButton addTarget:self action:@selector(enterConsoleTapped) forControlEvents:UIControlEventTouchUpInside];
-	[enterButton setContentHuggingPriority:UILayoutPriorityRequired
-								   forAxis:UILayoutConstraintAxisHorizontal];
 
-	UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[ status, enterButton ]];
+	UILabel *message = [[UILabel alloc] init];
+	message.text = self.statusMessage.length > 0 ? self.statusMessage : @"图形界面已就绪，可直接操作。";
+	message.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+	message.textColor = UIColor.secondaryLabelColor;
+	message.numberOfLines = 0;
+
+	UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[ [self statePill], message ]];
 	row.axis = UILayoutConstraintAxisHorizontal;
 	row.alignment = UIStackViewAlignmentCenter;
 	row.spacing = 12.0;
+	[row setCustomSpacing:12.0 afterView:row.arrangedSubviews.firstObject];
 
-	return [VFLUIKitFactory cardWithTitle:@"虚拟机运行中" rows:@[ row ]];
+	return [VFLUIKitFactory cardWithTitle:@"运行状态" rows:@[ row, enterButton ]];
 }
 
 #pragma mark - 设置变更

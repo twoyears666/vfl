@@ -1169,7 +1169,9 @@ static int vfl_read_gpu_tex_rgba(uint32_t res, uint8_t *out_px, uint32_t max_byt
 
     typedef void *(*osm_proc_fn)(const char *);
     osm_proc_fn osmp = (osm_proc_fn)dlsym(g_osmesa_h, "OSMesaGetProcAddress");
-    vfl_sync_gl_ctx0();
+    /* 绝不能在这里调 virgl_renderer_force_ctx_0：本函数由 submit/flush 中途触发，
+     * 强制切回 ctx0 会破坏 vrend 当前正在执行的 Xorg 上下文，导致绘制全失败变品红。
+     * vrend 自己已经把当前上下文切好了，这里只要求它非空即可。 */
     void *(*getCur)(void) = (void *(*)(void))dlsym(g_osmesa_h, "OSMesaGetCurrentContext");
     if (!osmp || !getCur || !getCur()) return -105;
 
