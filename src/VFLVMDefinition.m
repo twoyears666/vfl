@@ -112,21 +112,6 @@ NSString *VFLSharedFolderFallbackPath(void) {
 	return [VFLDataDirectory() stringByAppendingPathComponent:@"share"];
 }
 
-NSString *VFLGuestPayloadDirectory(void) {
-	// rootless 越狱下 deb 把 guest 载荷装进 /var/jb/var/mobile/Media/VFL/guest，
-	// 而运行时数据（vfl.sock / disks / vms）在 /var/mobile/Media/VFL。
-	NSArray *candidates = @[
-		@"/var/jb/var/mobile/Media/VFL/guest",
-		[VFLDataDirectory() stringByAppendingPathComponent:@"guest"],
-	];
-	for (NSString *path in candidates) {
-		if ([NSFileManager.defaultManager fileExistsAtPath:[path stringByAppendingPathComponent:@"bin/install.sh"]]) {
-			return path;
-		}
-	}
-	return candidates.firstObject;
-}
-
 @implementation VFLVMDefinition
 
 - (instancetype)init {

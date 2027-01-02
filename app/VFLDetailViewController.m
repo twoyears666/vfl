@@ -332,7 +332,6 @@
 	[self.stackView addArrangedSubview:[VFLUIKitFactory cardWithTitle:@"共享文件夹" rows:@[
 		[VFLUIKitFactory rowWithTitle:@"目录" control:shareButton],
 		clearShareButton,
-		[self gpuDriverButton],
 		shareNote,
 	]]];
 
@@ -508,15 +507,6 @@
 
 #pragma mark - 设置变更
 
-- (UIButton *)gpuDriverButton {
-	UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
-	[button setTitle:@"安装 GPU 驱动（下次启动生效）" forState:UIControlStateNormal];
-	button.titleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
-	[button addTarget:self action:@selector(installGpuDriverTapped)
-		 forControlEvents:UIControlEventTouchUpInside];
-	return button;
-}
-
 #pragma mark - 共享文件夹（virtiofs）
 
 - (void)chooseSharedFolderTapped {
@@ -535,122 +525,6 @@
 	self.definition.sharedFolderName = nil;
 	[self saveDefinition];
 	[self rebuildContent];  // 刷新卡片显示
-}
-
-/// 把设置里选的 GL 后端写进共享目录，guest 的 install.sh 会装到 /opt/vfl/etc/gpu.conf。
-- (void)writeGPUConfigToSharedFolder {
-	if (self.definition.sharedFolderPath.length == 0 &&
-		self.definition.sharedFolderBookmark.length == 0) return;
-	NSURL *url = self.definition.sharedFolderPath.length > 0
-		? [NSURL fileURLWithPath:self.definition.sharedFolderPath isDirectory:YES]
-		: [NSURL URLByResolvingBookmarkData:self.definition.sharedFolderBookmark options:0
-						   relativeToURL:nil bookmarkDataIsStale:NULL error:NULL];
-	NSString *backend = [NSUserDefaults.standardUserDefaults stringForKey:@"VFLGLBackend"] ?: @"angle";
-	NSString *conf = [NSString stringWithFormat:@"GL_BACKEND=%@\n", backend];
-	NSMutableArray *targets = [NSMutableArray array];
-	if (url != nil) [targets addObject:url];
-	[targets addObject:[NSURL fileURLWithPath:VFLSharedFolderFallbackPath() isDirectory:YES]];
-	for (NSURL *target in targets) {
-		NSURL *fileURL = [target URLByAppendingPathComponent:@"vfl-gpu.conf"];
-		[conf writeToURL:fileURL atomically:YES encoding:NSUTF8StringEncoding error:NULL];
-	}
-}
-
-/// 把 deb 自带的 guest 驱动载荷（bin/rpc/share）同步到用户选的共享目录。
-/// 用户用文件选择器选的目录可以是任意文件夹（如 ipadbook），里面原本没有
-/// bin/install.sh；不同步的话 guest 的 `sh /mnt/vfl/bin/install.sh` 必然失败。
-/// 只覆盖同名文件，绝不删除用户的其他文件。
-- (BOOL)stageGuestDriverToFolder:(NSURL *)folderURL error:(NSError **)error {
-	NSString *source = VFLGuestPayloadDirectory();
-	NSFileManager *fm = NSFileManager.defaultManager;
-	// 同时写到 daemon 可访问的回退目录（独立 daemon 打不开 AppGroup 目录）
-	NSString *fallback = VFLSharedFolderFallbackPath();
-	NSArray *targets = folderURL.path ? @[ folderURL.path, fallback ] : @[ fallback ];
-	for (NSString *target in targets) {
-	for (NSString *sub in @[ @"bin", @"rpc", @"share" ]) {
-		NSString *srcDir = [source stringByAppendingPathComponent:sub];
-		if (![fm fileExistsAtPath:srcDir]) {
-			continue;
-		}
-		NSString *dstDir = [target stringByAppendingPathComponent:sub];
-		if (![fm createDirectoryAtPath:dstDir withIntermediateDirectories:YES
-						   attributes:nil error:error]) {
-			return NO;
-		}
-		NSDirectoryEnumerator *enumerator = [fm enumeratorAtPath:srcDir];
-		NSString *relative = nil;
-		while ((relative = [enumerator nextObject]) != nil) {
-			NSString *srcFile = [srcDir stringByAppendingPathComponent:relative];
-			NSString *dstFile = [dstDir stringByAppendingPathComponent:relative];
-			BOOL isDir = NO;
-			if ([fm fileExistsAtPath:srcFile isDirectory:&isDir] && isDir) {
-				if (![fm createDirectoryAtPath:dstFile withIntermediateDirectories:YES
-								   attributes:nil error:error]) {
-					return NO;
-				}
-				continue;
-			}
-			if ([fm fileExistsAtPath:dstFile] &&
-				![fm removeItemAtPath:dstFile error:error]) {
-				return NO;
-			}
-			if (![fm copyItemAtPath:srcFile toPath:dstFile error:error]) {
-				return NO;
-			}
-		}
-	}
-	}
-	return YES;
-}
-
-- (void)installGpuDriverTapped {
-	if (self.definition.sharedFolderPath.length == 0 &&
-		self.definition.sharedFolderBookmark.length == 0) {
-		[VFLUIKitFactory presentAlertOn:self title:@"未选择共享文件夹"
-								 detail:@"请先用文件选择器选一个目录，再安装驱动。"];
-		return;
-	}
-	NSURL *folderURL = self.definition.sharedFolderPath.length > 0
-		? [NSURL fileURLWithPath:self.definition.sharedFolderPath isDirectory:YES]
-		: [NSURL URLByResolvingBookmarkData:self.definition.sharedFolderBookmark
-									 options:0 relativeToURL:nil
-								 bookmarkDataIsStale:NULL error:NULL];
-	if (folderURL == nil) {
-		[VFLUIKitFactory presentAlertOn:self title:@"共享目录不可用"
-								 detail:@"无法解析已选文件夹，请重新选择。"];
-		return;
-	}
-	NSError *stageError = nil;
-	if (![self stageGuestDriverToFolder:folderURL error:&stageError]) {
-		[VFLUIKitFactory presentAlertOn:self title:@"驱动文件准备失败"
-								 detail:stageError.localizedDescription ?: @"无法写入共享目录"];
-		return;
-	}
-	[self writeGPUConfigToSharedFolder];
-	// 兼容两种状态：guest 停在 login → 先自动登录；已登录 → 前面的登录串被 shell 忽略。
-	// 整条链都要 root：挂载 virtiofs、写 /etc/systemd/system、systemctl enable。
-	// 之前只在 mount 前加 sudo，mkdir 和 install.sh 以 test 身份跑会直接失败。
-	NSString *script = @"\ntest\ntest1234\n"
-					   @"echo test1234 | sudo -S sh -c '"
-					   @"mkdir -p /mnt/vfl; "
-					   @"mountpoint -q /mnt/vfl || mount -t virtiofs guest /mnt/vfl; "
-					   @"sh /mnt/vfl/bin/install.sh --register'\n";
-	NSData *data = [script dataUsingEncoding:NSUTF8StringEncoding];
-	NSError *error = nil;
-	VFLClient *client = [VFLClient connectWithError:&error];
-	if (client == nil) {
-		[VFLUIKitFactory presentAlertOn:self title:@"连接守护进程失败"
-								 detail:error.localizedDescription ?: @"vfl daemon 未运行"];
-		return;
-	}
-	[client sendRequest:@{
-		VFLKeyCmd: VFLCommandInput,
-		VFLKeyVM: self.definition.name ?: @"",
-		VFLKeyData: [data base64EncodedStringWithOptions:0],
-	} error:&error];
-	[client close];
-	[VFLUIKitFactory presentAlertOn:self title:@"已发送安装命令"
-								 detail:@"已注册开机自启服务；下次启动会自动挂载共享目录并安装驱动。"];
 }
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller
