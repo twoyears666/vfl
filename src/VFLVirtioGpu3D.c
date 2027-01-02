@@ -1129,7 +1129,7 @@ static void vfl_note_dim(uint32_t id, uint32_t w, uint32_t h, uint32_t fmt) {
 }
 
 /* 3D 资源 attach_backing 的 iov 副本：flush 读回后从 guest 内存取像素发布直显 */
-#define VFL_IOV_MAX 256
+#define VFL_IOV_MAX 4096
 static struct { uint32_t res; struct iovec *iov; int cnt; } g_iov_map[VFL_IOV_MAX];
 static int g_iov_n;
 static void vfl_iov_clear(uint32_t res) {
@@ -1199,7 +1199,18 @@ static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t
         for (int i = 0; i < g_res_dim_n; i++) if (g_res_dim[i].id == res) { fmt = g_res_dim[i].fmt; break; }
         uint8_t *px = malloc((size_t)w * h * 4);
         if (px) {
-            if (vfl_iov_copy_out(res, px, (size_t)w * h * 4)) {
+            int have = vfl_iov_copy_out(res, px, (size_t)w * h * 4);
+            if (!have && p_vgr_read_iov) {
+                /* iov 副本缺失时回退：直接 read_iov 到自己的缓冲 */
+                struct vfl_virgl_box b2 = { 0, 0, 0, w, h, 1 };
+                struct iovec iv = { px, (size_t)w * h * 4 };
+                void *p2 = vfl_push_ctx_gl(g_vfl_last_ctx);
+                int rc2 = p_vgr_read_iov(res, g_vfl_last_ctx, 0, 0, 0, &b2, 0, &iv, 1);
+                if (rc2 != 0) rc2 = p_vgr_read_iov(res, 0, 0, 0, 0, &b2, 0, &iv, 1);
+                vfl_egl_restore_ctx_id(p2);
+                have = (rc2 == 0);
+            }
+            if (have) {
                 if (fmt == 67 /*R8G8B8A8_UNORM*/) VFLDisplayPublish(px, w, h);
                 else VFLDisplayPublishBGRA(px, w, h);
             }
