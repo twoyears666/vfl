@@ -578,11 +578,20 @@ static void *vfl_egl_create_context(void *cookie, int scanout_idx, void *param) 
     return ctx;
 }
 
+static void vfl_unbind_egl_ptr(void *eglctx);
+static void vfl_unbind_ctx_egl(uint32_t id);
+
 static void vfl_egl_destroy_context(void *cookie, void *ctx) {
-    if (g_host_zink) { vfl_osm_destroy_ctx(ctx); return; }
+    if (g_host_zink) {
+        if (!ctx || ctx == g_osm_master_ctx) return;
+        vfl_unbind_egl_ptr(ctx);
+        vfl_osm_destroy_ctx(ctx);
+        return;
+    }
     (void)cookie;
     /* master_ctx 常驻不销毁，避免共享组内其它上下文全部失效 */
     if (!ctx || ctx == g_vfl_egl_master_ctx) return;
+    vfl_unbind_egl_ptr(ctx);
     void (*destroyContext)(void *, void *) = vfl_angle_sym("EGL_DestroyContext");
     if (!destroyContext) destroyContext = vfl_angle_sym("eglDestroyContext");
     if (destroyContext && g_vfl_egl_dpy) destroyContext(g_vfl_egl_dpy, ctx);
@@ -786,6 +795,23 @@ static void *vfl_find_ctx_egl(uint32_t id) {
     for (int i = 0; i < g_ctx_egl_n; i++) if (g_ctx_egl_map[i].id == id) return g_ctx_egl_map[i].eglctx;
     return NULL;
 }
+static void vfl_unbind_ctx_egl(uint32_t id) {
+    for (int i = 0; i < g_ctx_egl_n; i++) {
+        if (g_ctx_egl_map[i].id == id) {
+            g_ctx_egl_map[i] = g_ctx_egl_map[g_ctx_egl_n - 1];
+            g_ctx_egl_n--;
+            return;
+        }
+    }
+}
+static void vfl_unbind_egl_ptr(void *eglctx) {
+    for (int i = 0; i < g_ctx_egl_n; ) {
+        if (g_ctx_egl_map[i].eglctx == eglctx) {
+            g_ctx_egl_map[i] = g_ctx_egl_map[g_ctx_egl_n - 1];
+            g_ctx_egl_n--;
+        } else i++;
+    }
+}
 static int vfl_egl_make_current(void *cookie, int scanout_idx, void *ctx);
 static void *vfl_egl_get_current_ctx_id(void);
 static void vfl_egl_restore_ctx_id(void *prev);
@@ -800,6 +826,8 @@ static uint64_t vfl_vgr_slot13(uint32_t ctx, const char *name, uint32_t nlen) {
 
 static uint64_t vfl_vgr_slot14(uint32_t ctx) {
     if (p_vgr_ctx_destroy) p_vgr_ctx_destroy(ctx);
+    vfl_unbind_ctx_egl(ctx);
+    if (g_vfl_last_ctx == ctx) g_vfl_last_ctx = 0;
     vlog("ctx_destroy id=%u", ctx);
     return 0;
 }
