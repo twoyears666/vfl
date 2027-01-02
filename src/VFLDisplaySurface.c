@@ -38,20 +38,21 @@ static void vfl_write_frame_file(const void *pixels, uint32_t w, uint32_t h, int
     hdr[0] = (uint8_t)w; hdr[1] = (uint8_t)(w >> 8); hdr[2] = (uint8_t)(w >> 16); hdr[3] = (uint8_t)(w >> 24);
     hdr[4] = (uint8_t)h; hdr[5] = (uint8_t)(h >> 8); hdr[6] = (uint8_t)(h >> 16); hdr[7] = (uint8_t)(h >> 24);
     hdr[8] = (uint8_t)seq; hdr[9] = (uint8_t)(seq >> 8); hdr[10] = (uint8_t)(seq >> 16); hdr[11] = (uint8_t)(seq >> 24);
-    fwrite(hdr, 1, sizeof(hdr), f);
-    uint8_t *row = malloc((size_t)w * 4);
-    if (row != NULL) {
+    uint8_t *out = malloc((size_t)w * h * 4);
+    if (out != NULL) {
         for (uint32_t y = 0; y < h; y++) {
             const uint8_t *srow = (const uint8_t *)pixels + (size_t)(bottom_up ? (h - 1 - y) : y) * w * 4;
+            uint8_t *drow = out + (size_t)y * w * 4;
             for (uint32_t x = 0; x < w; x++) {
-                row[x * 4 + 0] = srow[x * 4 + (swap_rb ? 2 : 0)];
-                row[x * 4 + 1] = srow[x * 4 + 1];
-                row[x * 4 + 2] = srow[x * 4 + (swap_rb ? 0 : 2)];
-                row[x * 4 + 3] = srow[x * 4 + 3];
+                drow[x * 4 + 0] = srow[x * 4 + (swap_rb ? 2 : 0)];
+                drow[x * 4 + 1] = srow[x * 4 + 1];
+                drow[x * 4 + 2] = srow[x * 4 + (swap_rb ? 0 : 2)];
+                drow[x * 4 + 3] = srow[x * 4 + 3];
             }
-            fwrite(row, 1, (size_t)w * 4, f);
         }
-        free(row);
+        fwrite(hdr, 1, sizeof(hdr), f);
+        fwrite(out, 1, (size_t)w * h * 4, f);
+        free(out);
     }
     fclose(f);
     rename(tmp, VFL_FRAME_PATH);

@@ -1325,8 +1325,14 @@ static void vfl_publish_scanout_direct(void) {
     int r = vfl_read_gpu_tex_rgba(res, px, (uint32_t)(w * h * 4), &y0_top);
     if (r >= 0) {
         uint32_t tw = (uint32_t)r & 0xffffu, th = ((uint32_t)r >> 16) & 0xffffu;
-        /* glGetTexImage 返回纹理内存行序：y_0_top 时第 0 行就是顶部，不能再翻 */
-        VFLDisplayPublishRGBA(px, tw, th, !y0_top);
+        /* 实测 glGetTexImage 行 0 已是画面顶部（y_0_top 标志为 0 也如此），不翻行 */
+        /* 纯品红（0xFF00FF）是早期未渲染扫描源的清色，直接跳过不发布，避免闪紫屏 */
+        int all_magenta = 1;
+        for (uint32_t k = 0; k < tw * th; k += 97u) {
+            const uint8_t *q = px + (size_t)k * 4;
+            if (!(q[0] == 255 && q[1] == 0 && q[2] == 255)) { all_magenta = 0; break; }
+        }
+        if (!all_magenta) VFLDisplayPublishRGBA(px, tw, th, 0);
         if (VFLT_ALLOW(0x5000u | (res & 0xffu), 200, 1000)) { // [VFL_GPU_TRACE]
             VFLT("PUB_RES res=%u tw=%u th=%u y0_top=%d bottom_up=%d", res, tw, th, y0_top, !y0_top);
             VFLGpuTracePixels("publish_gpu_tex", res, px, tw, th, 0);
