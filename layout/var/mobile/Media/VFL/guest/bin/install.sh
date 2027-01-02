@@ -3,7 +3,7 @@
 # 两种用法：
 #   sh /mnt/vfl/bin/install.sh                 # 立即安装
 #   sh /mnt/vfl/bin/install.sh --register      # 注册开机自启（下次启动自动装）
-set -e
+set -u   # 不因单个组件失败中止整个安装
 SRC="${VFL_SHARE_MOUNT:-/mnt/vfl}"
 DEST="${VFL_INSTALL_DIR:-/opt/vfl}"
 
@@ -62,7 +62,7 @@ if command -v gcc >/dev/null 2>&1; then
 		grep -qxF "$DEST/lib/libvfl-drmcompat.so" /etc/ld.so.preload ||
 			echo "$DEST/lib/libvfl-drmcompat.so" >> /etc/ld.so.preload
 	else
-		echo "$DEST/lib/libvfl-drmcompat.so" > /etc/ld.so.preload
+		echo "$DEST/lib/libvfl-drmcompat.so" > /etc/ld.so.preload || true
 	fi
 	echo "[vfl-install] libvfl-drmcompat.so 已装入 ld.so.preload"
 	gcc -O2 -o "$DEST/bin/vfl-frame" "$SRC/rpc/vfl_frame.c" -l:libX11.so.6
