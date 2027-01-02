@@ -237,7 +237,9 @@
 
 - (void)refreshStats:(NSTimer *)timer {
 	NSUInteger fps = VFLGuestFrameRate();
-	self.hudLabel.text = [VFLHostStats statusLineWithGPU:@"virtio-gpu 2D(软渲染)" fps:fps];
+	NSString *gpu = (self.surfaceView != nil && self.surfaceView.hasReceivedFrame)
+		? @"host 渲染器(zink→MoltenVK)" : @"virtio-gpu 2D(软渲染)";
+	self.hudLabel.text = [VFLHostStats statusLineWithGPU:gpu fps:fps];
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
@@ -464,6 +466,33 @@
 	]];
 
 	self.displayView = display;
+	// virgl 3D 画面走 host 渲染器直显（IOSurface → Metal）：收到帧后覆盖 VZ 2D 画面。
+	if (self.surfaceView == nil) {
+		VFLSurfaceView *sv = [[VFLSurfaceView alloc] initWithFrame:CGRectZero];
+		sv.translatesAutoresizingMaskIntoConstraints = NO;
+		sv.running = YES;
+		sv.hidden = YES;
+		[self.view insertSubview:sv aboveSubview:display];
+		[NSLayoutConstraint activateConstraints:@[
+			[sv.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+			[sv.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+			[sv.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+			[sv.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+		]];
+		self.surfaceView = sv;
+		__weak typeof(self) weakSelf = self;
+		sv.onFirstFrame = ^{
+			VFLFullScreenViewController *strongSelf = weakSelf;
+			if (strongSelf == nil) return;
+			strongSelf.surfaceView.hidden = NO;
+			strongSelf.displayView.hidden = YES;
+			if (strongSelf.controlBar != nil) [strongSelf.view bringSubviewToFront:strongSelf.controlBar];
+			if (strongSelf.hudContainer != nil) [strongSelf.view bringSubviewToFront:strongSelf.hudContainer];
+			if (strongSelf.keyInputView != nil) [strongSelf.view bringSubviewToFront:strongSelf.keyInputView];
+			NSLog(@"[VFL] host 渲染帧到达，已切到 Metal 直显");
+		};
+		NSLog(@"[VFL] 已挂载 host 渲染器直显层（等待首帧）");
+	}
 	// 独立输入层绑定这份 HID + 比例；显示比例跟画面视图一致。
 	self.inputOverlay.hidInput = [[VFLHostService shared] hidInputForVMNamed:self.vmName];
 	self.inputOverlay.aspectRatio = display.aspectRatio;
@@ -533,7 +562,8 @@
 	}
 	// 直接写 ivar：这里就是 setter 本身，走 self. 会递归。
 	_displayActive = active;
-	self.displayView.hidden = !active;
+	BOOL surfaceShown = (self.surfaceView != nil && self.surfaceView.hasReceivedFrame);
+	self.displayView.hidden = !active || surfaceShown;
 	self.terminalView.hidden = active;
 	self.inputOverlay.inputEnabled = active;
 	// 控件层（返回/菜单/HUD）保持在输入层之上，否则会被透明输入层吃掉点击。

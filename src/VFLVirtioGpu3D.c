@@ -12,6 +12,7 @@
  *     virglrenderer，2D 资源调回未打补丁的 VZ 原 vtable 方法（软件 renderer 继续负责 2D 显示）。
  */
 #include "VFLVirtioGpu3D.h"
+#include "VFLDisplaySurface.h"
 
 #include <dlfcn.h>
 #include <errno.h>
@@ -1111,12 +1112,65 @@ static uint64_t vfl_call_vz_orig_slot(uint32_t idx, uint32_t div16, uint64_t a0,
     return x0;
 }
 
-/* 记录 3D 资源宽高供 FLUSH 全幅 readback 使用 */
-static struct { uint32_t id, w, h; } g_res_dim[4096];
+/* 记录 3D 资源宽高/格式供 FLUSH 全幅 readback 与直显使用 */
+static struct { uint32_t id, w, h, fmt; } g_res_dim[4096];
 static int g_res_dim_n;
-static void vfl_note_dim(uint32_t id, uint32_t w, uint32_t h) {
-    for (int i = 0; i < g_res_dim_n; i++) if (g_res_dim[i].id == id) { g_res_dim[i].w = w; g_res_dim[i].h = h; return; }
-    if (g_res_dim_n < 4096) g_res_dim[g_res_dim_n].id = id, g_res_dim[g_res_dim_n].w = w, g_res_dim[g_res_dim_n++].h = h;
+static uint32_t g_scanout_3d_res;
+static void vfl_note_dim(uint32_t id, uint32_t w, uint32_t h, uint32_t fmt) {
+    for (int i = 0; i < g_res_dim_n; i++)
+        if (g_res_dim[i].id == id) { g_res_dim[i].w = w; g_res_dim[i].h = h; g_res_dim[i].fmt = fmt; return; }
+    if (g_res_dim_n < 4096) {
+        g_res_dim[g_res_dim_n].id = id;
+        g_res_dim[g_res_dim_n].w = w;
+        g_res_dim[g_res_dim_n].h = h;
+        g_res_dim[g_res_dim_n].fmt = fmt;
+        g_res_dim_n++;
+    }
+}
+
+/* 3D 资源 attach_backing 的 iov 副本：flush 读回后从 guest 内存取像素发布直显 */
+#define VFL_IOV_MAX 256
+static struct { uint32_t res; struct iovec *iov; int cnt; } g_iov_map[VFL_IOV_MAX];
+static int g_iov_n;
+static void vfl_iov_clear(uint32_t res) {
+    for (int i = 0; i < g_iov_n; i++) {
+        if (g_iov_map[i].res == res) {
+            free(g_iov_map[i].iov);
+            g_iov_map[i] = g_iov_map[g_iov_n - 1];
+            g_iov_n--;
+            return;
+        }
+    }
+}
+static void vfl_iov_set(uint32_t res, const struct iovec *iov, int cnt) {
+    vfl_iov_clear(res);
+    if (cnt <= 0 || !iov) return;
+    if (g_iov_n >= VFL_IOV_MAX) { vfl_iov_clear(g_iov_map[0].res); }
+    struct iovec *copy = calloc((size_t)cnt, sizeof(struct iovec));
+    if (!copy) return;
+    memcpy(copy, iov, (size_t)cnt * sizeof(struct iovec));
+    g_iov_map[g_iov_n].res = res;
+    g_iov_map[g_iov_n].iov = copy;
+    g_iov_map[g_iov_n].cnt = cnt;
+    g_iov_n++;
+}
+/* 从 guest 内存（iov 副本）按序拼出 need 字节 */
+static int vfl_iov_copy_out(uint32_t res, uint8_t *dst, size_t need) {
+    for (int i = 0; i < g_iov_n; i++) {
+        if (g_iov_map[i].res != res) continue;
+        size_t off = 0;
+        for (int j = 0; j < g_iov_map[i].cnt && off < need; j++) {
+            size_t len = g_iov_map[i].iov[j].iov_len;
+            if (len > need - off) len = need - off;
+            vm_size_t out = 0;
+            if (vm_read_overwrite(mach_task_self(), (vm_address_t)g_iov_map[i].iov[j].iov_base,
+                                  (vm_size_t)len, (vm_address_t)(dst + off), &out) != KERN_SUCCESS ||
+                out != (vm_size_t)len) return 0;
+            off += len;
+        }
+        return off == need;
+    }
+    return 0;
 }
 static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t a3) {
     if (!vfl_is_3d_res(res))
@@ -1139,6 +1193,19 @@ static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t
         flog++;
         vlog("flush_3d res=%u %ux%u rc=%d", res, w, h, rc);
     }
+    /* 当前 scanout 资源：从读回后的 guest 内存取像素，发布给 App 直显（virgl 3D 画面） */
+    if (res == g_scanout_3d_res && w && h && (uint64_t)w * h * 4 <= (64ULL << 20)) {
+        uint32_t fmt = 0;
+        for (int i = 0; i < g_res_dim_n; i++) if (g_res_dim[i].id == res) { fmt = g_res_dim[i].fmt; break; }
+        uint8_t *px = malloc((size_t)w * h * 4);
+        if (px) {
+            if (vfl_iov_copy_out(res, px, (size_t)w * h * 4)) {
+                if (fmt == 67 /*R8G8B8A8_UNORM*/) VFLDisplayPublish(px, w, h);
+                else VFLDisplayPublishBGRA(px, w, h);
+            }
+            free(px);
+        }
+    }
     /* FLUSH 总是回 OK_NODATA，避免 VZ/内核反复报 0x1203 触发 modesetting 锁死 */
     return 0x1100u;
 }
@@ -1146,6 +1213,7 @@ static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t
 static uint64_t vfl_vgr_set_scanout(uint64_t self, uint64_t scanout_id, uint64_t res_id, uint64_t a3, uint64_t a4) {
     static int so_log = 0;
     if (vfl_is_3d_res((uint32_t)res_id)) {
+        g_scanout_3d_res = (uint32_t)res_id;
         if (so_log < 6) {
             so_log++;
             vlog("set_scanout 3D res=%llu scanout=%llu -> keep VZ 2D scanout, return OK", (unsigned long long)res_id, (unsigned long long)scanout_id);
@@ -1176,6 +1244,7 @@ static uint64_t vfl_vgr_attach_backing(void *self, uint32_t res, void *vec_ptr) 
     vlog("   virgl attach_iov res=%u n=%d rc=%d first=[%p,%zu]",
          res, cnt, rc, copy[0].iov_base, copy[0].iov_len);
     if (rc != 0) { free(copy); return 0x1203u; }
+    vfl_iov_set(res, copy, cnt);   /* 自己留一份副本：flush 时从 guest 内存取像素 */
     return 0x1100u;   /* VIRTIO_GPU_RESP_OK_NODATA */
 }
 
@@ -1184,6 +1253,8 @@ static uint64_t vfl_vgr_unref(void *self, uint32_t res) {
         return vfl_call_vz_orig_slot(9, 0xC362, (uint64_t)(uintptr_t)self, res, 0, 0, 0);
     }
     vfl_del_3d_res(res);
+    vfl_iov_clear(res);
+    if (res == g_scanout_3d_res) g_scanout_3d_res = 0;
     if (p_vgr_res_unref) {
         void *prev_gl = vfl_push_gl_context();
         p_vgr_res_unref((int)res);
@@ -1205,7 +1276,7 @@ static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
     vlog("res_create3d h=%u target=%u fmt=%u bind=%u %ux%ux%u arr=%u lvl=%u ns=%u flags=%u rc=%d",
          args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7], args[8], args[9],
          args[10], rc);
-    if (rc == 0) { vfl_mark_3d_res(args[0]); vfl_note_dim(args[0], args[4], args[5]); }
+    if (rc == 0) { vfl_mark_3d_res(args[0]); vfl_note_dim(args[0], args[4], args[5], args[2]); }
     return (uint64_t)(int64_t)rc;
 }
 

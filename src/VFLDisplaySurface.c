@@ -35,7 +35,7 @@ static CFNumberRef vfl_num(int value) {
     return CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &value);
 }
 
-void VFLDisplayPublish(const void *pixels, uint32_t w, uint32_t h) {
+static void vfl_display_publish_impl(const void *pixels, uint32_t w, uint32_t h, int swap_rb) {
     if (pixels == NULL || w == 0 || h == 0 || w > 8192 || h > 8192) return;
     pthread_mutex_lock(&g_lock);
     if (g_surface == NULL || g_w != w || g_h != h) {
@@ -65,9 +65,9 @@ void VFLDisplayPublish(const void *pixels, uint32_t w, uint32_t h) {
             const uint8_t *srow = src + (size_t)(h - 1 - y) * w * 4;  /* GL 自下而上 */
             uint8_t *drow = dst + (size_t)y * stride;
             for (uint32_t x = 0; x < w; x++) {
-                drow[x * 4 + 0] = srow[x * 4 + 2];
+                drow[x * 4 + 0] = srow[x * 4 + (swap_rb ? 2 : 0)];
                 drow[x * 4 + 1] = srow[x * 4 + 1];
-                drow[x * 4 + 2] = srow[x * 4 + 0];
+                drow[x * 4 + 2] = srow[x * 4 + (swap_rb ? 0 : 2)];
                 drow[x * 4 + 3] = srow[x * 4 + 3];
             }
         }
@@ -84,4 +84,12 @@ void VFLDisplayPublish(const void *pixels, uint32_t w, uint32_t h) {
         }
     }
     pthread_mutex_unlock(&g_lock);
+}
+
+void VFLDisplayPublish(const void *pixels, uint32_t w, uint32_t h) {
+    vfl_display_publish_impl(pixels, w, h, 1);   /* RGBA8888 → BGRA */
+}
+
+void VFLDisplayPublishBGRA(const void *pixels, uint32_t w, uint32_t h) {
+    vfl_display_publish_impl(pixels, w, h, 0);   /* 已是 BGRA（virgl B8G8R8A8/X8 扫描源） */
 }
