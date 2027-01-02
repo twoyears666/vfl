@@ -1438,11 +1438,10 @@ static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
  * width, height, depth, array_size, last_level, nr_samples, flags）。
  * 先让 VZ 原 slot 6 建自己的 2D 资源（VZ 2D 扫描输出仍需要），再镜像进 virglrenderer，
  * 并把资源 attach 到所有已存在的 virgl context，供 guest glamor 引用。 */
-static uint64_t vfl_vgr_slot_2d_create(void *self, const uint32_t *a) {
+__attribute__((used)) static void vfl_mirror_2d_after(uint64_t self, const uint32_t *a, uint64_t vz_rc) {
+    (void)self;
     uint32_t args[11];
     if (a) memcpy(args, a, sizeof(args));
-    uint64_t vz_rc = vfl_call_vz_orig_slot(6, 0xE212u, (uint64_t)(uintptr_t)self,
-                                           (uint64_t)(uintptr_t)a, 0, 0, 0);
     if (p_vgr_res_create && a && args[0]) {
         void *p = vfl_push_gl_context();
         int rc = p_vgr_res_create(args, NULL, 0);
@@ -1460,7 +1459,39 @@ static uint64_t vfl_vgr_slot_2d_create(void *self, const uint32_t *a) {
             vlog("2D mirror res_create h=%u FAILED rc=%d", args[0], rc);
         }
     }
-    return vz_rc;
+}
+
+/* 2D RESOURCE_CREATE_2D 专用裸汇编桩：VZ 原 slot 6 是 pacibsp 函数，
+ * 从普通 C 函数（SP 多样性不同）调用会 PAC 失败。这里保持 VZ 的原始 SP
+ * 和签名上下文，先 blraa 调 VZ 原 slot 6，再调用 C 镜像函数。 */
+__attribute__((naked, used)) static uint64_t vfl_2d_create_stub(uint64_t renderer, uint64_t args) {
+    __asm__ volatile(
+        "pacibsp\n\t"
+        "mov x20, x19\n\t"
+        "mov x21, x30\n\t"
+        "mov x22, x0\n\t"
+        "mov x23, x1\n\t"
+        "adrp x17, _g_vfl_vmm_base_addr@PAGE\n\t"
+        "ldr x17, [x17, _g_vfl_vmm_base_addr@PAGEOFF]\n\t"
+        "movz x9, #0x9358\n\t"
+        "movk x9, #0x1b, lsl #16\n\t"
+        "add x17, x17, x9\n\t"
+        "add x9, x17, #0x30\n\t"
+        "ldr x8, [x9]\n\t"
+        "mov x0, x22\n\t"
+        "mov x1, x23\n\t"
+        "mov x17, x9\n\t"
+        "movk x17, #57866, lsl #48\n\t"
+        "blraa x8, x17\n\t"
+        "mov x24, x0\n\t"
+        "mov x0, x22\n\t"
+        "mov x1, x23\n\t"
+        "mov x2, x24\n\t"
+        "bl _vfl_mirror_2d_after\n\t"
+        "mov x0, x24\n\t"
+        "mov x19, x20\n\t"
+        "mov x30, x21\n\t"
+        "retab\n\t");
 }
 
 /* ---- 3D 渲染器 vtable 分发（由 VMM 里的 trampoline 跳进来） ----
@@ -1469,11 +1500,20 @@ static uint64_t vfl_vgr_slot_2d_create(void *self, const uint32_t *a) {
  *   13: 0x163bd4  14: 0x164004  15: 0x163d6c
  */
 __attribute__((used)) uintptr_t g_vfl_entry_x8;
+__attribute__((used)) uintptr_t g_vfl_vmm_base_addr;
 /* 裸汇编入口：必须在任何 C 序言之前捕获 sret 的 x8，再尾跳 C dispatcher（b 不改 LR，原样 retab 回 VZ） */
 __attribute__((naked)) static void vfl_vgpu3d_entry(void) {
     __asm__ volatile(
         "adrp x16, _g_vfl_entry_x8@PAGE\n\t"
         "str x8, [x16, _g_vfl_entry_x8@PAGEOFF]\n\t"
+        "autibsp\n\t"
+        "adrp x17, _g_vfl_vmm_base_addr@PAGE\n\t"
+        "ldr x17, [x17, _g_vfl_vmm_base_addr@PAGEOFF]\n\t"
+        "movz x9, #0x2928\n\t"
+        "movk x9, #0x16, lsl #16\n\t"
+        "add x17, x17, x9\n\t"
+        "cmp x30, x17\n\t"
+        "b.eq _vfl_2d_create_stub\n\t"
         "b _vfl_vgpu3d_dispatch\n\t");
 }
 
@@ -1501,7 +1541,6 @@ __attribute__((noinline, used)) uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint64
         case 0x1629d0: slot = 109; break;
         case 0x162b6c: slot = 8; break;
         case 0x162a84: slot = 108; break;
-        case 0x162928: slot = 106; break;
     }
     int high_freq = (slot == 17 || slot == 19 || slot == 20);
     static int hf_logged[3];
@@ -1556,7 +1595,6 @@ __attribute__((noinline, used)) uint64_t vfl_vgpu3d_dispatch(uint64_t a0, uint64
         case 109: return vfl_vgr_unref((void *)(uintptr_t)a0, (uint32_t)a1);
         case 8: return vfl_vgr_flush(a0, (uint32_t)a1, a2, a3);
         case 108: return vfl_vgr_set_scanout(a0, a1, a2, a3, a4);
-        case 106: return vfl_vgr_slot_2d_create((void *)(uintptr_t)a0, (const uint32_t *)(uintptr_t)a1);
         default: return 0;
     }
 }
@@ -1674,6 +1712,7 @@ static void *vfl_watchdog_thread(void *unused) {
 
 void VFLVirtioGpu3DBind(void) {
     uintptr_t base = vfl_vmm_base();
+    g_vfl_vmm_base_addr = base;
     volatile uint64_t *slot = (volatile uint64_t *)(base + 0x1C6000);
     vlog("3D bind: base=%p slot=%p fn=%p", (void *)base, (void *)slot,
          (void *)&vfl_vgpu3d_entry);
