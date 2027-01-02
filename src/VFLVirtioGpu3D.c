@@ -786,45 +786,11 @@ static uint64_t vfl_vgr_slot11(uint32_t id) {
 }
 
 /* vrend 的 fill_caps 直接调 GL，需要当前线程有 GL 上下文 */
-static pthread_once_t g_hctx_key_once = PTHREAD_ONCE_INIT;
-static pthread_key_t g_hctx_key;
-static void vfl_init_hctx_key(void) { pthread_key_create(&g_hctx_key, NULL); }
 
 /* 当前线程的 GL 上下文（ANGLE 走 EGL，host-zink 走自己的 TLS） */
-static void *vfl_gl_current_ctx(void) {
-    if (g_host_zink) return pthread_getspecific(g_osm_cur_key);
-    void *(*getCurrent)(void) = vfl_angle_sym("EGL_GetCurrentContext");
-    if (!getCurrent) getCurrent = vfl_angle_sym("eglGetCurrentContext");
-    return getCurrent ? getCurrent() : NULL;
-}
 
 /* 给直接调 GL 的钩子（fill_caps 等）准备当前上下文：每线程只建一次并复用，不重复泄漏 */
-static void vfl_ensure_gl_current(void) {
-    if (vfl_gl_current_ctx() != NULL) return;
-    pthread_once(&g_hctx_key_once, vfl_init_hctx_key);
-    void *ctx = (void *)pthread_getspecific(g_hctx_key);
-    if (!ctx) {
-        ctx = vfl_egl_create_context(NULL, 0, NULL);
-        if (ctx) pthread_setspecific(g_hctx_key, ctx);
-    }
-    if (ctx) vfl_egl_make_current(NULL, 0, ctx);
-}
 
-
-/* 在 VZ 线程上调需要 GL 上下文的 vrend 接口时：临时切到 master ctx，完事恢复原上下文 */
-static void *vfl_push_gl_context(void) {
-    void *prev = vfl_gl_current_ctx();
-    void *master = g_host_zink ? g_osm_master_ctx : g_vfl_egl_master_ctx;
-    if (master && prev != master) {
-        vfl_egl_make_current(NULL, 0, master);
-    } else if (!prev) {
-        vfl_ensure_gl_current();
-    }
-    return prev;
-}
-static void vfl_pop_gl_context(void *prev) {
-    if (prev) vfl_egl_make_current(NULL, 0, prev);
-}
 
 static uintptr_t g_vfl_dispatch_sp;
 static uint64_t g_vfl_slot_calls;
@@ -840,9 +806,8 @@ static uint64_t vfl_vgr_slot12(uint32_t id, uint32_t ver, uint8_t *out) {
     uint32_t mv = 0, ms = 0;
     if (p_vgr_get_cap) p_vgr_get_cap(id, &mv, &ms);
     if (!cap_buf && ms) cap_buf = calloc(1, ms + 64);
-    void *prev_ctx = vfl_push_gl_context();
+    /* 上下文完全交给 vrend 自己管理：外部 make_current 会与 vrend_state.current_ctx 缓存错位 */
     if (cap_buf && p_vgr_fill_caps) p_vgr_fill_caps(id, ver, cap_buf);
-    vfl_pop_gl_context(prev_ctx);
     if (out) {
         *(uint64_t *)(out + 0) = ms;
         *(uint64_t *)(out + 8) = (uint64_t)(uintptr_t)cap_buf;
@@ -867,10 +832,6 @@ static void vfl_bind_ctx_egl(uint32_t id, void *eglctx) {
     for (int i = 0; i < g_ctx_egl_n; i++) if (g_ctx_egl_map[i].id == id) { g_ctx_egl_map[i].eglctx = eglctx; return; }
     if (g_ctx_egl_n < 2048) { g_ctx_egl_map[g_ctx_egl_n].id = id; g_ctx_egl_map[g_ctx_egl_n].eglctx = eglctx; g_ctx_egl_n++; }
 }
-static void *vfl_find_ctx_egl(uint32_t id) {
-    for (int i = 0; i < g_ctx_egl_n; i++) if (g_ctx_egl_map[i].id == id) return g_ctx_egl_map[i].eglctx;
-    return NULL;
-}
 static void vfl_unbind_ctx_egl(uint32_t id) {
     for (int i = 0; i < g_ctx_egl_n; i++) {
         if (g_ctx_egl_map[i].id == id) {
@@ -889,8 +850,6 @@ static void vfl_unbind_egl_ptr(void *eglctx) {
     }
 }
 static int vfl_egl_make_current(void *cookie, int scanout_idx, void *ctx);
-static void *vfl_egl_get_current_ctx_id(void);
-static void vfl_egl_restore_ctx_id(void *prev);
 static uint32_t g_vfl_last_ctx;
 #define VFL_3D_RES_BUCKETS 8192
 static uint32_t g_virgl_ctx_ids[64];
@@ -914,9 +873,7 @@ static uint64_t vfl_vgr_slot13(uint32_t ctx, const char *name, uint32_t nlen) {
 }
 
 static uint64_t vfl_vgr_slot14(uint32_t ctx) {
-    void *prev_gl = vfl_push_gl_context();
     if (p_vgr_ctx_destroy) p_vgr_ctx_destroy(ctx);
-    vfl_pop_gl_context(prev_gl);
     vfl_unbind_ctx_egl(ctx);
     for (int i = 0; i < g_virgl_ctx_n; i++)
         if (g_virgl_ctx_ids[i] == ctx) { g_virgl_ctx_ids[i] = g_virgl_ctx_ids[--g_virgl_ctx_n]; break; }
@@ -946,32 +903,6 @@ static uint64_t vfl_vgr_slot16(uint32_t ctx, uint32_t res) {
  * VZ 结构体 T：+0 handle, +4 ctx_id, +8 level, +12 stride, +16 layer_stride,
  *              +20 box{x,y,z,w,h,d}（24B）, +48 offset(u64)。
  * 传 iovec=NULL 让 virglrenderer 使用 attach_iov 时挂在资源上的后备内存。 */
-static void *vfl_egl_get_current_ctx_id(void) {
-    if (g_host_zink) return pthread_getspecific(g_osm_cur_key);
-    void *(*getCurrent)(void) = vfl_angle_sym("EGL_GetCurrentContext");
-    if (!getCurrent) getCurrent = vfl_angle_sym("eglGetCurrentContext");
-    return getCurrent ? getCurrent() : NULL;
-}
-static void vfl_egl_restore_ctx_id(void *prev) {
-    if (g_host_zink) { vfl_osm_make_current(prev); return; }
-    if (prev) vfl_egl_make_current(NULL, 0, prev);
-    else {
-        void (*mc)(void *, void *, void *, void *) = vfl_angle_sym("EGL_MakeCurrent");
-        if (mc && g_vfl_egl_dpy) mc(g_vfl_egl_dpy, NULL, NULL, NULL);
-    }
-}
-/* 切到指定 virgl ctx 的 GL 上下文；返回保存的旧 current（供完成后恢复） */
-static void *vfl_push_ctx_gl(uint32_t virgl_ctx) {
-    void *prev = vfl_egl_get_current_ctx_id();
-    void *eglctx = virgl_ctx ? vfl_find_ctx_egl(virgl_ctx) : NULL;
-    if (!eglctx && g_vfl_last_ctx) eglctx = vfl_find_ctx_egl(g_vfl_last_ctx);
-    if (!eglctx) eglctx = g_host_zink ? g_osm_master_ctx : g_vfl_egl_master_ctx;
-    if (eglctx && prev != eglctx) {
-        if (vfl_egl_make_current(NULL, 0, eglctx) != 0) return NULL;
-    }
-    return prev;
-}
-
 static uint64_t vfl_vgr_slot_xfer(int slot, void *arg, void *a3, void *a4) {
     (void)a3; (void)a4;
     const uint32_t *t = (const uint32_t *)arg;
@@ -980,23 +911,12 @@ static uint64_t vfl_vgr_slot_xfer(int slot, void *arg, void *a3, void *a4) {
     struct vfl_virgl_box box;
     memcpy(&box, (const uint8_t *)t + 20, sizeof(box));
     uint64_t offset = *(const uint64_t *)((const uint8_t *)t + 48);
-    void *prev_gl = vfl_push_ctx_gl(ctx_id);
     int rc = -1;
     if (slot == 19 && p_vgr_write_iov) {
         rc = p_vgr_write_iov(handle, ctx_id, level, stride, layer_stride, &box, offset, NULL, 0);
     } else if (slot == 20 && p_vgr_read_iov) {
         rc = p_vgr_read_iov(handle, ctx_id, level, stride, layer_stride, &box, offset, NULL, 0);
     }
-    if (rc != 0) {
-        /* 资源未 attach 到 ctx_id 时回退 transfer_pipe（ctx_id=0，使用 vrend ctx0） */
-        if (g_vfl_egl_master_ctx) vfl_egl_make_current(NULL, 0, g_vfl_egl_master_ctx);
-        if (slot == 19 && p_vgr_write_iov) {
-            rc = p_vgr_write_iov(handle, 0, level, stride, layer_stride, &box, offset, NULL, 0);
-        } else if (slot == 20 && p_vgr_read_iov) {
-            rc = p_vgr_read_iov(handle, 0, level, stride, layer_stride, &box, offset, NULL, 0);
-        }
-    }
-    vfl_egl_restore_ctx_id(prev_gl);
     static uint32_t logged, fail_logged;
     if (rc != 0 && fail_logged < 16) {
         fail_logged++;
@@ -1069,15 +989,8 @@ static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
         vlog("submit ctx=%u segs=%zu bytes=%zu ndw=%zu hdr=%08x", ctx, n, off, off / 4, hdr0);
     }
     VFLGpuTraceSubmit(ctx, all, off); // [VFL_GPU_TRACE]
-    void *prev_gl = vfl_push_ctx_gl(ctx);
+    /* 不包 vfl_push_ctx_gl/restore：vrend_hw_switch_context 有缓存，外部切上下文会导致上下文错位 */
     if (off >= 4) p_vgr_submit(all, (int)ctx, (int)(off / 4));
-    if (VFLT_ALLOW(0x6000u | (ctx & 0xffu), 200, 2000)) { // [VFL_GPU_TRACE]
-        typedef unsigned int (*glerr_fn)(void);
-        glerr_fn perr = (glerr_fn)vfl_angle_sym("glGetError");
-        unsigned int ge = perr ? perr() : 0;
-        if (ge) VFLT("SUBMIT_GL_ERROR ctx=%u glErr=0x%x bytes=%zu", ctx, ge, off);
-    }
-    vfl_egl_restore_ctx_id(prev_gl);
     free(all);
     /* 不依赖 guest FLUSH 的扫描输出发布（节流 ~30fps） */
     static uint64_t last_sub_pub_ms;
@@ -1258,7 +1171,7 @@ static int vfl_iov_copy_out(uint32_t res, uint8_t *dst, size_t need) {
 /* [VFL_GPU_TRACE] 从 virgl 资源的底层 GL 纹理直接读像素（FBO + glReadPixels）。
  * 输出为 RGBA8888 自下而上（GL 原生顺序）。不依赖 read_iov（那个对挂 guest RAM 的资源只拷 guest 内存）。 */
 static int vfl_read_gpu_tex_rgba(uint32_t res, uint8_t *out_px, uint32_t max_bytes) { // [VFL_GPU_TRACE]
-    if (!g_host_zink || !g_osm_master_ctx || !g_osmesa_h || !out_px) return -100;
+    if (!g_host_zink || !g_osmesa_h || !out_px) return -100;
     typedef int (*getinfo_fn)(int, void *);
     static getinfo_fn get_info;
     if (!get_info) get_info = (getinfo_fn)dlsym(RTLD_DEFAULT, "virgl_renderer_resource_get_info");
@@ -1272,34 +1185,23 @@ static int vfl_read_gpu_tex_rgba(uint32_t res, uint8_t *out_px, uint32_t max_byt
 
     typedef void *(*osm_proc_fn)(const char *);
     osm_proc_fn osmp = (osm_proc_fn)dlsym(g_osmesa_h, "OSMesaGetProcAddress");
-    if (!osmp) return -105;
-    void *(*genFBO)(int, unsigned int *) = (void *)osmp("glGenFramebuffers");
-    void (*bindFBO)(unsigned int, unsigned int) = (void *)osmp("glBindFramebuffer");
-    void (*fbTex2D)(unsigned int, unsigned int, unsigned int, unsigned int, int) = (void *)osmp("glFramebufferTexture2D");
-    unsigned int (*checkFB)(unsigned int) = (void *)osmp("glCheckFramebufferStatus");
-    void (*readPix)(int, int, int, int, unsigned int, unsigned int, void *) = (void *)osmp("glReadPixels");
-    void (*delFBO)(int, const unsigned int *) = (void *)osmp("glDeleteFramebuffers");
-    unsigned int (*getErr)(void) = (void *)osmp("glGetError");
-    if (!genFBO || !bindFBO || !fbTex2D || !checkFB || !readPix) return -106;
+    void *(*getCur)(void) = (void *(*)(void))dlsym(g_osmesa_h, "OSMesaGetCurrentContext");
+    if (!osmp || !getCur || !getCur()) return -105;   /* 不在当前上下文强行切换，避免扰乱 vrend */
 
-    void *prev = vfl_egl_get_current_ctx_id();
-    vfl_osm_make_current(g_osm_master_ctx);
-    unsigned int fbo = 0;
-    genFBO(1, &fbo);
-    bindFBO(0x8D40 /*GL_FRAMEBUFFER*/, fbo);
-    fbTex2D(0x8D40, 0x8CE0 /*GL_COLOR_ATTACHMENT0*/, 0x0DE1 /*GL_TEXTURE_2D*/, tex_id, 0);
-    unsigned int st = checkFB(0x8D40);
-    int rc = -107;
-    if (st == 0x8CD5 /*GL_FRAMEBUFFER_COMPLETE*/) {
-        if (getErr) getErr();   /* 清旧错误 */
-        readPix(0, 0, (int)tw, (int)th, 0x1908 /*GL_RGBA*/, 0x1401 /*GL_UNSIGNED_BYTE*/, out_px);
-        unsigned int ge = getErr ? getErr() : 0;
-        rc = ge ? -200 : 0;
-    }
-    bindFBO(0x8D40, 0);
-    if (delFBO) delFBO(1, &fbo);
-    vfl_egl_restore_ctx_id(prev);
-    if (rc != 0) { VFLT("GPU_TEX_READ res=%u tex_id=%u %ux%u rc=%d fbst=0x%x", res, tex_id, tw, th, rc, st); return rc; }
+    void (*getInt)(unsigned int, int *) = (void *)osmp("glGetIntegerv");
+    void (*bindTex)(unsigned int, unsigned int) = (void *)osmp("glBindTexture");
+    void (*getTexImage)(unsigned int, int, unsigned int, unsigned int, void *) = (void *)osmp("glGetTexImage");
+    unsigned int (*getErr)(void) = (void *)osmp("glGetError");
+    if (!getInt || !bindTex || !getTexImage) return -106;
+
+    int prev_tex = 0;
+    getInt(0x8069 /*GL_TEXTURE_BINDING_2D*/, &prev_tex);
+    if (getErr) getErr();
+    bindTex(0x0DE1 /*GL_TEXTURE_2D*/, tex_id);
+    getTexImage(0x0DE1 /*GL_TEXTURE_2D*/, 0, 0x1908 /*GL_RGBA*/, 0x1401 /*GL_UNSIGNED_BYTE*/, out_px);
+    unsigned int ge = getErr ? getErr() : 0;
+    bindTex(0x0DE1, (unsigned int)prev_tex);
+    if (ge) { VFLT("GPU_TEX_READ res=%u tex_id=%u %ux%u glErr=0x%x", res, tex_id, tw, th, ge); return -200; }
     return (int)tw | ((int)th << 16);
 }
 
@@ -1351,13 +1253,8 @@ static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t
     int rc = 0;
     if (p_vgr_read_iov && w && h) {
         struct vfl_virgl_box box = { 0, 0, 0, w, h, 1 };
-        void *prev_gl = vfl_push_ctx_gl(rctx);
         rc = p_vgr_read_iov(res, rctx, 0, 0, 0, &box, 0, NULL, 0);
-        if (rc != 0) {
-            if (g_vfl_egl_master_ctx) vfl_egl_make_current(NULL, 0, g_vfl_egl_master_ctx);
-            rc = p_vgr_read_iov(res, 0, 0, 0, 0, &box, 0, NULL, 0);
-        }
-        vfl_egl_restore_ctx_id(prev_gl);
+        if (rc != 0) rc = p_vgr_read_iov(res, 0, 0, 0, 0, &box, 0, NULL, 0);
         if (VFLT_ALLOW(0x3000u | (res & 0xffu), 200, 1000)) { // [VFL_GPU_TRACE]
             VFLT("FLUSH_3D res=%u %ux%u rctx=%u scanoutRes=%u read_iov rc=%d",
                  res, w, h, rctx, g_scanout_3d_res, rc);
@@ -1386,10 +1283,8 @@ static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t
                 /* iov 副本缺失时回退：直接 read_iov 到自己的缓冲 */
                 struct vfl_virgl_box b2 = { 0, 0, 0, w, h, 1 };
                 struct iovec iv = { px, (size_t)w * h * 4 };
-                void *p2 = vfl_push_ctx_gl(rctx);
                 int rc2 = p_vgr_read_iov(res, rctx, 0, 0, 0, &b2, 0, &iv, 1);
                 if (rc2 != 0) rc2 = p_vgr_read_iov(res, 0, 0, 0, 0, &b2, 0, &iv, 1);
-                vfl_egl_restore_ctx_id(p2);
                 have = (rc2 == 0);
             }
             if (have) {
@@ -1500,11 +1395,7 @@ static uint64_t vfl_vgr_unref(void *self, uint32_t res) {
         if (vfl_is_2d_mirror(res)) {
             vfl_del_2d_mirror(res);
             vfl_iov_clear(res);
-            if (p_vgr_res_unref) {
-                void *p = vfl_push_gl_context();
-                p_vgr_res_unref((int)res);
-                vfl_pop_gl_context(p);
-            }
+            if (p_vgr_res_unref) p_vgr_res_unref((int)res);
             vlog("2D mirror unref res=%u", res);
         }
         return rc;
@@ -1513,9 +1404,7 @@ static uint64_t vfl_vgr_unref(void *self, uint32_t res) {
     vfl_iov_clear(res);
     if (res == g_scanout_3d_res) g_scanout_3d_res = 0;
     if (p_vgr_res_unref) {
-        void *prev_gl = vfl_push_gl_context();
         p_vgr_res_unref((int)res);
-        vfl_pop_gl_context(prev_gl);
         vlog("unref 3D res=%u", res);
         return 0x1100u;
     }
@@ -1527,9 +1416,7 @@ static uint64_t vfl_vgr_slot6(void *self, const uint32_t *a) {
      * last_level, nr_samples, flags（= virgl_renderer_resource_create_args） */
     (void)self;
     uint32_t args[11] = { a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10] };
-    void *prev_ctx = vfl_push_gl_context();
     int rc = p_vgr_res_create ? p_vgr_res_create(args, NULL, 0) : -1;
-    vfl_pop_gl_context(prev_ctx);
     vlog("res_create3d h=%u target=%u fmt=%u bind=%u %ux%ux%u arr=%u lvl=%u ns=%u flags=%u rc=%d",
          args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7], args[8], args[9],
          args[10], rc);
@@ -1547,9 +1434,7 @@ __attribute__((used)) static void vfl_mirror_2d_after(uint64_t self, const uint3
     uint32_t args[11];
     if (a) memcpy(args, a, sizeof(args));
     if (p_vgr_res_create && a && args[0]) {
-        void *p = vfl_push_gl_context();
         int rc = p_vgr_res_create(args, NULL, 0);
-        vfl_pop_gl_context(p);
         VFLT("2D_CREATE h=%u fmt=%u %ux%u virgl_rc=%d vz_rc=0x%llx", // [VFL_GPU_TRACE]
              args[0], args[2], args[4], args[5], rc, (unsigned long long)vz_rc);
         if (rc == 0) {
