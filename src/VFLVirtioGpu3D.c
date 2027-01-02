@@ -1164,6 +1164,8 @@ static int vfl_read_gpu_tex_rgba(uint32_t res, uint8_t *out_px, uint32_t max_byt
     uint32_t tw = info[2], th = info[3], tex_id = info[6];
     if (out_y0_top) *out_y0_top = (info[5] & 1) ? 1 : 0;
     if (!tex_id || !tw || !th || tw > 8192 || th > 8192) return -103;
+    if (VFLT_ALLOW(0x6100u | (res & 0xffu), 120, 2000)) // [VFL_GPU_TRACE]
+        VFLT("TEXID res=%u tex_id=%u %ux%u fmt=%u flags=0x%x", res, tex_id, tw, th, info[1], info[5]);
     size_t need = (size_t)tw * th * 4;
     if (need > max_bytes) return -104;
 
