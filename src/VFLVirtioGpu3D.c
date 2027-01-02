@@ -1255,6 +1255,46 @@ static int vfl_iov_copy_out(uint32_t res, uint8_t *dst, size_t need) {
     }
     return 0;
 }
+static void vfl_trace_sample_candidates(void) { // [VFL_GPU_TRACE]
+    if (!p_vgr_read_iov) return;
+    if (!VFLT_ALLOW(0x5fffu, 40, 2500)) return;
+    uint32_t rctx = g_vfl_last_ctx;
+        /* 采样所有大 3D 资源 + 2D 镜像资源 2，找桌面图像实际所在资源 */
+        int found = 0;
+        uint32_t cand[8] = {0}, cw[8] = {0}, ch[8] = {0};
+        for (int i = 0; i < g_res_dim_n && found < 8; i++) {
+            if (g_res_dim[i].w >= 1280 && g_res_dim[i].h >= 960) {
+                bool dup = false;
+                for (int k = 0; k < found; k++) if (cand[k] == g_res_dim[i].id) dup = true;
+                if (!dup) { cand[found] = g_res_dim[i].id; cw[found] = g_res_dim[i].w; ch[found] = g_res_dim[i].h; found++; }
+            }
+        }
+        /* 确保 2D 资源 2 也在候选里 */
+        uint32_t r2w = 0, r2h = 0;
+        for (int i = 0; i < g_res_dim_n; i++) if (g_res_dim[i].id == 2) { r2w = g_res_dim[i].w; r2h = g_res_dim[i].h; }
+        for (int k = -1; k < found; k++) {
+            uint32_t rr, ww, hh;
+            if (k < 0) { if (!r2w || !r2h) continue; rr = 2; ww = r2w; hh = r2h; }
+            else { rr = cand[k]; ww = cw[k]; hh = ch[k]; }
+            uint32_t rctx2 = vfl_res_ctx_get(rr);
+            if (!rctx2) rctx2 = vfl_is_2d_mirror(rr) ? (g_virgl_ctx_n ? g_virgl_ctx_ids[0] : 2) : rctx;
+            if (!rctx2) continue;
+            size_t nb = (size_t)ww * hh * 4;
+            if (nb > (32u << 20)) continue;
+            uint8_t *tmp = malloc(nb);
+            if (!tmp) continue;
+            struct vfl_virgl_box bx = { 0, 0, 0, ww, hh, 1 };
+            struct iovec iv2 = { tmp, nb };
+            void *pv = vfl_push_ctx_gl(rctx2);
+            int rrc = p_vgr_read_iov(rr, rctx2, 0, 0, 0, &bx, 0, &iv2, 1);
+            vfl_egl_restore_ctx_id(pv);
+            VFLT("SAMPLE_RES res=%u %ux%u rctx=%u mirror2d=%d rc=%d",
+                 rr, ww, hh, rctx2, (int)vfl_is_2d_mirror(rr), rrc);
+            if (rrc == 0) VFLGpuTracePixels("cand", rr, tmp, ww, hh, 1);
+            free(tmp);
+        }
+}
+
 static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t a3) {
     if (!vfl_is_3d_res(res)) {
         uint64_t vz_rc = vfl_call_vz_orig_slot(8, 0x1c8b, self, res, a2, a3, 0);
@@ -1263,6 +1303,7 @@ static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t
                  res, (int)vfl_is_2d_mirror(res), (unsigned long long)a2,
                  (unsigned long long)a3, (unsigned long long)vz_rc);
         }
+        vfl_trace_sample_candidates(); // [VFL_GPU_TRACE]
         return vz_rc;
     }
     uint32_t w = 64, h = 64;
@@ -1348,6 +1389,7 @@ static void vfl_publish_scanout_direct(void) {
         if (fmt == 67 /*R8G8B8A8_UNORM*/) VFLDisplayPublish(px, w, h);
         else VFLDisplayPublishBGRA(px, w, h);
     }
+    vfl_trace_sample_candidates();
     if (VFLT_ALLOW(0x5000u | (res & 0xffu), 300, 1000)) { // [VFL_GPU_TRACE]
         VFLT("READBACK_DIRECT res=%u fmt=%u rctx=%u rc=%d", res, fmt, rctx, rc);
         if (rc == 0) VFLGpuTracePixels("direct", res, px, w, h, fmt != 67);

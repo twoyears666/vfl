@@ -168,16 +168,18 @@ static const char *vflt_cmd_name(uint32_t cmd) {
         case 10: return "SET_SAMP_VIEW";
         case 11: return "SET_IB";
         case 12: return "SET_CONST";
-        case 17: return "BLIT";
-        case 18: return "COPY_REGION";
-        case 41: return "TEX_BARRIER";
-        case 44: return "TRANSFER3D";
-        case 45: return "END_TRANSFERS";
-        case 46: return "COPY_TRANS3D";
-        case 48: return "CLEAR_TEXTURE";
-        case 49: return "PIPE_RES_CREATE";
-        case 54: return "LINK_SHADER";
-        case 105: return "SET_FBO_NO_ATTACH";
+        case 16: return "BLIT";
+        case 17: return "COPY_REGION";
+        case 27: return "SET_UNIFORM";
+        case 28: return "SET_SUB_CTX";
+        case 29: return "CREATE_SUB_CTX";
+        case 38: return "SET_FBO_NOATT";
+        case 43: return "TRANSFER3D";
+        case 44: return "END_TRANSFERS";
+        case 45: return "COPY_TRANS3D";
+        case 47: return "CLEAR_TEX";
+        case 48: return "PIPE_RES_CREATE";
+        case 52: return "LINK_SHADER";
         default: return NULL;
     }
 }
