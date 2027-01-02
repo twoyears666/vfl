@@ -998,6 +998,8 @@ static uint64_t vfl_vgr_slot_xfer(int slot, void *arg, void *a3, void *a4) {
     return 0x1100u;
 }
 
+static void vfl_publish_scanout_direct(void);
+
 static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
     uint64_t *w = (uint64_t *)cmd;
     if (!w || !p_vgr_submit) return 0;
@@ -1054,6 +1056,16 @@ static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
     if (off >= 4) p_vgr_submit(all, (int)ctx, (int)(off / 4));
     vfl_egl_restore_ctx_id(prev_gl);
     free(all);
+    /* 不依赖 guest FLUSH 的扫描输出发布（节流 ~30fps） */
+    static uint64_t last_sub_pub_ms;
+    struct timespec ts_sub;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts_sub) == 0) {
+        uint64_t now = (uint64_t)ts_sub.tv_sec * 1000u + (uint64_t)ts_sub.tv_nsec / 1000000u;
+        if (now - last_sub_pub_ms >= 33) {
+            last_sub_pub_ms = now;
+            vfl_publish_scanout_direct();
+        }
+    }
     return 0;
 }
 
@@ -1259,6 +1271,33 @@ static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t
     }
     /* FLUSH 总是回 OK_NODATA，避免 VZ/内核反复报 0x1203 触发 modesetting 锁死 */
     return 0x1100u;
+}
+
+/* 读回当前 scanout 3D 资源并发布给 App。不依赖 guest 的 RESOURCE_FLUSH：
+ * guest 内核只在原子提交带 damage 时才发 FLUSH，很多情况下（glamor 静态屏/无 damage）
+ * 画面明明变了却永远不 flush。这里直接 read_iov 到自己的缓冲再发布。 */
+static void vfl_publish_scanout_direct(void) {
+    uint32_t res = g_scanout_3d_res;
+    if (!res || !p_vgr_read_iov) return;
+    uint32_t w = 0, h = 0, fmt = 0;
+    for (int i = 0; i < g_res_dim_n; i++)
+        if (g_res_dim[i].id == res) { w = g_res_dim[i].w; h = g_res_dim[i].h; fmt = g_res_dim[i].fmt; break; }
+    if (!w || !h || (uint64_t)w * h * 4 > (64ULL << 20)) return;
+    uint32_t rctx = vfl_res_ctx_get(res);
+    if (!rctx) rctx = g_vfl_last_ctx;
+    uint8_t *px = malloc((size_t)w * h * 4);
+    if (!px) return;
+    struct vfl_virgl_box box = { 0, 0, 0, w, h, 1 };
+    struct iovec iv = { px, (size_t)w * h * 4 };
+    void *prev = vfl_push_ctx_gl(rctx);
+    int rc = p_vgr_read_iov(res, rctx, 0, 0, 0, &box, 0, &iv, 1);
+    if (rc != 0) rc = p_vgr_read_iov(res, 0, 0, 0, 0, &box, 0, &iv, 1);
+    vfl_egl_restore_ctx_id(prev);
+    if (rc == 0) {
+        if (fmt == 67 /*R8G8B8A8_UNORM*/) VFLDisplayPublish(px, w, h);
+        else VFLDisplayPublishBGRA(px, w, h);
+    }
+    free(px);
 }
 
 static uint64_t vfl_vgr_set_scanout(uint64_t self, uint64_t scanout_id, uint64_t res_id, uint64_t a3, uint64_t a4) {
