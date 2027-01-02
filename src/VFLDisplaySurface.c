@@ -30,7 +30,7 @@ extern const CFStringRef kIOSurfacePixelFormat;
 
 /* 跨进程文件帧通道：12 字节头 [w u32][h u32][seq u32] + BGRA 像素（自上而下）。
  * App 的 VFLFrameImageView 读它显示（IOSurface 的 ID 在 iOS 上是每进程命名空间，跨进程查不到）。 */
-static void vfl_write_frame_file(const void *pixels, uint32_t w, uint32_t h, int swap_rb, uint32_t seq) {
+static void vfl_write_frame_file(const void *pixels, uint32_t w, uint32_t h, int swap_rb, int bottom_up, uint32_t seq) {
     const char *tmp = VFL_FRAME_PATH ".tmp";
     FILE *f = fopen(tmp, "wb");
     if (f == NULL) return;
@@ -42,7 +42,7 @@ static void vfl_write_frame_file(const void *pixels, uint32_t w, uint32_t h, int
     uint8_t *row = malloc((size_t)w * 4);
     if (row != NULL) {
         for (uint32_t y = 0; y < h; y++) {
-            const uint8_t *srow = (const uint8_t *)pixels + (size_t)(h - 1 - y) * w * 4;
+            const uint8_t *srow = (const uint8_t *)pixels + (size_t)(bottom_up ? (h - 1 - y) : y) * w * 4;
             for (uint32_t x = 0; x < w; x++) {
                 row[x * 4 + 0] = srow[x * 4 + (swap_rb ? 2 : 0)];
                 row[x * 4 + 1] = srow[x * 4 + 1];
@@ -65,7 +65,7 @@ static CFNumberRef vfl_num(int value) {
     return CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &value);
 }
 
-static void vfl_display_publish_impl(const void *pixels, uint32_t w, uint32_t h, int swap_rb) {
+static void vfl_display_publish_impl(const void *pixels, uint32_t w, uint32_t h, int swap_rb, int bottom_up) {
     if (pixels == NULL || w == 0 || h == 0 || w > 8192 || h > 8192) return;
     pthread_mutex_lock(&g_lock);
     if (g_surface == NULL || g_w != w || g_h != h) {
@@ -92,7 +92,7 @@ static void vfl_display_publish_impl(const void *pixels, uint32_t w, uint32_t h,
         size_t stride = IOSurfaceGetBytesPerRow(g_surface);
         const uint8_t *src = (const uint8_t *)pixels;
         for (uint32_t y = 0; y < h; y++) {
-            const uint8_t *srow = src + (size_t)(h - 1 - y) * w * 4;  /* GL 自下而上 */
+            const uint8_t *srow = src + (size_t)(bottom_up ? (h - 1 - y) : y) * w * 4;
             uint8_t *drow = dst + (size_t)y * stride;
             for (uint32_t x = 0; x < w; x++) {
                 drow[x * 4 + 0] = srow[x * 4 + (swap_rb ? 2 : 0)];
@@ -103,7 +103,7 @@ static void vfl_display_publish_impl(const void *pixels, uint32_t w, uint32_t h,
         }
         IOSurfaceUnlock(g_surface, 0, NULL);
         g_seq++;
-        vfl_write_frame_file(pixels, w, h, swap_rb, g_seq);
+        vfl_write_frame_file(pixels, w, h, swap_rb, bottom_up, g_seq);
         char tmp[512];
         snprintf(tmp, sizeof(tmp), "%s.tmp", VFL_DISPLAY_JSON);
         FILE *f = fopen(tmp, "w");
@@ -118,9 +118,13 @@ static void vfl_display_publish_impl(const void *pixels, uint32_t w, uint32_t h,
 }
 
 void VFLDisplayPublish(const void *pixels, uint32_t w, uint32_t h) {
-    vfl_display_publish_impl(pixels, w, h, 1);   /* RGBA8888 → BGRA */
+    vfl_display_publish_impl(pixels, w, h, 1, 1);   /* RGBA8888 自下而上 → BGRA 自上而下 */
 }
 
 void VFLDisplayPublishBGRA(const void *pixels, uint32_t w, uint32_t h) {
-    vfl_display_publish_impl(pixels, w, h, 0);   /* 已是 BGRA（virgl B8G8R8A8/X8 扫描源） */
+    vfl_display_publish_impl(pixels, w, h, 0, 1);   /* 已是 BGRA，自下而上 */
+}
+
+void VFLDisplayPublishRGBA(const void *pixels, uint32_t w, uint32_t h, int bottom_up) {
+    vfl_display_publish_impl(pixels, w, h, 1, bottom_up);
 }

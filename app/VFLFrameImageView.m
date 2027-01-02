@@ -8,6 +8,9 @@ static NSString * const VFLFramePath = @"/var/mobile/Media/VFL/run/frame.rgba";
 	uint32_t _lastSeq;
 	dispatch_source_t _timer;
 	BOOL _hasReceivedFrame;
+	NSTimeInterval _fpsWindowStart;
+	NSUInteger _fpsCount;
+	NSUInteger _fps;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -53,7 +56,8 @@ static NSString * const VFLFramePath = @"/var/mobile/Media/VFL/run/frame.rgba";
 	uint32_t w = p[0] | (p[1] << 8) | (p[2] << 16) | (p[3] << 24);
 	uint32_t h = p[4] | (p[5] << 8) | (p[6] << 16) | (p[7] << 24);
 	uint32_t seq = p[8] | (p[9] << 8) | (p[10] << 16) | (p[11] << 24);
-	if (w == 0 || h == 0 || w > 4096 || h > 4096 || seq == _lastSeq) return;
+	// 新实例第一帧即使 seq 没变（画面静止）也要显示当前帧，避免重新进入黑屏/空白
+	if (w == 0 || h == 0 || w > 4096 || h > 4096 || (_hasReceivedFrame && seq == _lastSeq)) return;
 	if (data.length < 12 + (size_t)w * h * 4) return;
 	_lastSeq = seq;
 
@@ -69,11 +73,27 @@ static NSString * const VFLFramePath = @"/var/mobile/Media/VFL/run/frame.rgba";
 	if (img) {
 		BOOL first = !_hasReceivedFrame;
 		_hasReceivedFrame = YES;
+		NSTimeInterval now = NSDate.timeIntervalSinceReferenceDate;
+		if (_fpsWindowStart == 0) _fpsWindowStart = now;
+		_fpsCount += 1;
+		if (now - _fpsWindowStart >= 1.0) {
+			self->_fps = (NSUInteger)(_fpsCount / (now - _fpsWindowStart) + 0.5);
+			_fpsCount = 0;
+			_fpsWindowStart = now;
+		}
 		dispatch_async(dispatch_get_main_queue(), ^{
 			self->_imageView.image = img;
 			if (first && self.onFirstFrame != nil) self.onFirstFrame();
 		});
 	}
+}
+
+- (NSUInteger)fps {
+	return _fps;
+}
+
+- (UIImage *)snapshotImage {
+	return _imageView.image;
 }
 
 - (void)dealloc {

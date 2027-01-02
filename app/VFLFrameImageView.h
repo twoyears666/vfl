@@ -9,4 +9,6 @@
 @property (nonatomic, readonly) BOOL hasReceivedFrame;
 /// 第一次收到帧时回调（主线程）。
 @property (nonatomic, copy, nullable) void (^onFirstFrame)(void);
+- (nullable UIImage *)snapshotImage;
+@property (nonatomic, readonly) NSUInteger fps;
 @end

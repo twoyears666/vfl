@@ -8,10 +8,8 @@
 
 #import "VFLClient.h"
 #import "VFLControlBar.h"
-#import "VFLDisplayView.h"
 #import "VFLHostService.h"
 #import "VFLFrameImageView.h"
-#import "VFLSurfaceView.h"
 #import "VFLInputOverlayView.h"
 #import "VFLDpiSetupViewController.h"
 #import "VFLHIDInput.h"
@@ -38,10 +36,8 @@
 @property (nonatomic, strong) UIView *hudContainer;
 
 /// App 内托管时才有画面；daemon 模式下为 nil，界面保持串口控制台。
-@property (nonatomic, strong, nullable) VFLDisplayView *displayView;
 @property (nonatomic, strong, nullable) VFLFrameImageView *frameView;
 /// host 渲染器直显（IOSurface → Metal）；优先于 guest 抓帧。
-@property (nonatomic, strong, nullable) VFLSurfaceView *surfaceView;
 /// 独立透明输入层（铺满最上层），负责触控板/触屏 → 客户机 HID。
 @property (nonatomic, strong, nullable) VFLInputOverlayView *inputOverlay;
 @property (nonatomic, assign) BOOL displayActive;
@@ -117,8 +113,7 @@
 	self.hudLabel.font = [UIFont monospacedSystemFontOfSize:11.0 weight:UIFontWeightMedium];
 	self.hudLabel.textColor = UIColor.whiteColor;
 	self.hudLabel.textAlignment = NSTextAlignmentCenter;
-	NSUInteger fps = VFLGuestFrameRate();
-	self.hudLabel.text = [VFLHostStats statusLineWithGPU:@"virtio-gpu 2D(软渲染)" fps:fps];
+	self.hudLabel.text = [VFLHostStats statusLineWithGPU:@"GPU 渲染器(等待首帧)" fps:0];
 	[self.hudContainer addSubview:self.hudLabel];
 
 	self.inputOverlay = [[VFLInputOverlayView alloc] initWithFrame:CGRectZero];
@@ -236,10 +231,9 @@
 }
 
 - (void)refreshStats:(NSTimer *)timer {
-	NSUInteger fps = VFLGuestFrameRate();
-	BOOL hostFrames = (self.surfaceView != nil && self.surfaceView.hasReceivedFrame) ||
-		(self.frameView != nil && self.frameView.hasReceivedFrame);
-	NSString *gpu = hostFrames ? @"host 渲染器(zink→MoltenVK)" : @"virtio-gpu 2D(软渲染)";
+	NSUInteger fps = self.frameView ? self.frameView.fps : 0;
+	NSString *gpu = (self.frameView != nil && self.frameView.hasReceivedFrame)
+		? @"host 渲染器(zink→MoltenVK)" : @"GPU 渲染器(等待首帧)";
 	self.hudLabel.text = [VFLHostStats statusLineWithGPU:gpu fps:fps];
 }
 
@@ -404,140 +398,43 @@
 
 /// App 内托管时才有 VZVirtualMachine；拿到 framebuffer 只挂载画面，默认仍显示终端。
 - (void)prepareDisplayIfPossible {
-	if (self.displayView != nil || self.frameView != nil || self.surfaceView != nil) {
-		return;
-	}
-	VFLMachineSession *session = [[VFLHostService shared] sessionNamed:self.vmName];
-	id machine = session.virtualMachine;
-	if (machine == nil) {
-		// 客户端模式：直接读 host 渲染器发布的 frame.rgba（跨进程文件通道）。
-		// iOS 上 IOSurface ID 是每进程命名空间，VFLSurfaceView 跨进程查不到。
-		VFLFrameImageView *fv = [[VFLFrameImageView alloc] initWithFrame:CGRectZero];
-		fv.translatesAutoresizingMaskIntoConstraints = NO;
-		fv.running = YES;
-		[self.view insertSubview:fv aboveSubview:self.terminalView];
-		[NSLayoutConstraint activateConstraints:@[
-			[fv.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
-			[fv.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-			[fv.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
-			[fv.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
-		]];
-		self.frameView = fv;
+	if (self.frameView != nil) {
+		_displayActive = YES;
+		self.frameView.hidden = NO;
 		self.terminalView.hidden = YES;
-		self.inputOverlay.hidInput = [[VFLHostService shared] hidInputForVMNamed:self.vmName];
-		self.inputOverlay.inputEnabled = YES;
+		[self.view bringSubviewToFront:self.inputOverlay];
 		if (self.controlBar != nil) [self.view bringSubviewToFront:self.controlBar];
 		if (self.hudContainer != nil) [self.view bringSubviewToFront:self.hudContainer];
-		if (self.keyInputView != nil) [self.view bringSubviewToFront:self.keyInputView];
-		NSLog(@"[VFL] 已挂载 host 渲染器帧视图（frame.rgba → 图像）");
 		return;
 	}
-	// 优先复用 start 之前就建好的那份（帧更新处理器要在 start 前安装）。
-	VFLDisplayView *display = (VFLDisplayView *)[[VFLHostService shared] displayViewForVMNamed:self.vmName];
-	if (display != nil) {
-		[display removeFromSuperview];
-	} else {
-		@try {
-			display = [[VFLDisplayView alloc] initWithMachine:machine];
-		} @catch (NSException *exception) {
-			// 私有 _VZFramebufferView 在部分系统上会抛异常，退回串口控制台。
-			NSLog(@"[VFL] 创建画面失败，继续用串口：%@", exception);
-			return;
-		}
-	}
-	if (!display.available) {
-		return;
-	}
-	display.translatesAutoresizingMaskIntoConstraints = NO;
-	[self.view insertSubview:display aboveSubview:self.terminalView];
-
+	// 统一使用 host 渲染器 GPU 纹理发布的 frame.rgba（不再挂 VZ 2D 软渲染层）。
+	VFLFrameImageView *fv = [[VFLFrameImageView alloc] initWithFrame:CGRectZero];
+	fv.translatesAutoresizingMaskIntoConstraints = NO;
+	[self.view insertSubview:fv aboveSubview:self.terminalView];
 	[NSLayoutConstraint activateConstraints:@[
-		[display.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
-		[display.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-		[display.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
-		[display.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+		[fv.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+		[fv.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+		[fv.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+		[fv.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
 	]];
-
-	self.displayView = display;
-	// virgl 3D 画面经 host 渲染器写入 frame.rgba（跨进程文件通道）：收到帧后覆盖 VZ 2D 画面。
-	if (self.frameView == nil) {
-		VFLFrameImageView *fv = [[VFLFrameImageView alloc] initWithFrame:CGRectZero];
-		fv.translatesAutoresizingMaskIntoConstraints = NO;
-		fv.running = YES;
-		fv.hidden = YES;
-		[self.view insertSubview:fv aboveSubview:display];
-		[NSLayoutConstraint activateConstraints:@[
-			[fv.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
-			[fv.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-			[fv.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
-			[fv.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
-		]];
-		self.frameView = fv;
-		__weak typeof(self) weakSelf = self;
-		fv.onFirstFrame = ^{
-			VFLFullScreenViewController *strongSelf = weakSelf;
-			if (strongSelf == nil) return;
-			strongSelf.frameView.hidden = NO;
-			strongSelf.displayView.hidden = YES;
-			if (strongSelf.controlBar != nil) [strongSelf.view bringSubviewToFront:strongSelf.controlBar];
-			if (strongSelf.hudContainer != nil) [strongSelf.view bringSubviewToFront:strongSelf.hudContainer];
-			if (strongSelf.keyInputView != nil) [strongSelf.view bringSubviewToFront:strongSelf.keyInputView];
-			NSLog(@"[VFL] host 渲染帧到达，已切到文件帧显示");
-		};
-		NSLog(@"[VFL] 已挂载 host 渲染器帧层（等待首帧）");
-	}
-	// 独立输入层绑定这份 HID + 比例；显示比例跟画面视图一致。
+	fv.running = YES;
+	self.frameView = fv;
+	self.displayCount = MAX(self.displayCount, 1);
+	self.terminalView.hidden = YES;
 	self.inputOverlay.hidInput = [[VFLHostService shared] hidInputForVMNamed:self.vmName];
-	self.inputOverlay.aspectRatio = display.aspectRatio;
-	self.displayCount = MAX(self.displayCount, display.displayCount);
-	NSLog(@"[VFL] 画面视图已挂载，framebuffer 数：%lu", (unsigned long)display.displayCount);
-	// 默认钉住画面：系统装好后用户主要看画面（SDDM/桌面），
-	// 串口日志不该把视图抢回终端（否则看起来像黑屏）。图形安装器更是必须钉住。
+	self.inputOverlay.inputEnabled = YES;
+	[self.view bringSubviewToFront:self.inputOverlay];
+	if (self.controlBar != nil) [self.view bringSubviewToFront:self.controlBar];
+	if (self.hudContainer != nil) [self.view bringSubviewToFront:self.hudContainer];
+	if (self.keyInputView != nil) [self.view bringSubviewToFront:self.keyInputView];
+	_displayActive = YES;
 	self.displayPinnedByUser = YES;
-	[self setDisplayActive:YES];
+	NSLog(@"[VFL] 已挂载 GPU 渲染帧视图（frame.rgba）");
 	[self rebuildControlMenu];
 }
 
-- (void)mountGuestFrameFallback {
-	if (self.frameView != nil) return;
-	// host 直显视图保留在最上层：先隐藏，等它真的收到帧再接管显示。
-	__weak typeof(self) weakSelf = self;
-	if (self.surfaceView != nil) {
-		self.surfaceView.hidden = YES;
-		self.surfaceView.onFirstFrame = ^{
-			VFLFullScreenViewController *strongSelf = weakSelf;
-			if (strongSelf == nil) return;
-			strongSelf.surfaceView.hidden = NO;
-			strongSelf.frameView.running = NO;
-			[strongSelf.frameView removeFromSuperview];
-			strongSelf.frameView = nil;
-			NSLog(@"[VFL] host 渲染帧到达，已切到 Metal 直显");
-		};
-	}
-		VFLFrameImageView *fv = [[VFLFrameImageView alloc] initWithFrame:CGRectZero];
-		fv.translatesAutoresizingMaskIntoConstraints = NO;
-		fv.running = YES;
-		[self.view insertSubview:fv aboveSubview:self.terminalView];
-		[NSLayoutConstraint activateConstraints:@[
-			[fv.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
-			[fv.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-			[fv.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
-			[fv.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
-		]];
-		self.frameView = fv;
-		self.terminalView.hidden = YES;
-		self.inputOverlay.hidInput = [[VFLHostService shared] hidInputForVMNamed:self.vmName];
-		self.inputOverlay.inputEnabled = YES;
-		if (self.controlBar != nil) [self.view bringSubviewToFront:self.controlBar];
-		if (self.hudContainer != nil) [self.view bringSubviewToFront:self.hudContainer];
-		if (self.keyInputView != nil) [self.view bringSubviewToFront:self.keyInputView];
-		NSLog(@"[VFL] 已挂载 vsock 桌面帧视图（framebuffer 数：%lu）", (unsigned long)self.displayCount);
-}
-
-
-/// 客户机可能还在启动，framebuffer 晚一点才发布；延长到约 30 秒的重试窗口。
 - (void)scheduleDisplayPreparation {
-	if (self.displayView != nil || self.displayAttempts >= 30) {
+	if (self.frameView != nil || self.displayAttempts >= 30) {
 		return;
 	}
 	self.displayAttempts += 1;
@@ -550,43 +447,32 @@
 }
 
 - (void)setDisplayActive:(BOOL)active {
-	if (self.displayView == nil) {
+	_displayActive = active;
+	if (self.frameView == nil) {
+		self.terminalView.hidden = NO;
 		return;
 	}
-	// 直接写 ivar：这里就是 setter 本身，走 self. 会递归。
-	_displayActive = active;
-	BOOL surfaceShown = (self.surfaceView != nil && self.surfaceView.hasReceivedFrame) ||
-		(self.frameView != nil && self.frameView.hasReceivedFrame);
-	self.displayView.hidden = !active || surfaceShown;
+	self.frameView.running = active;
+	self.frameView.hidden = !active;
 	self.terminalView.hidden = active;
 	self.inputOverlay.inputEnabled = active;
-	// 控件层（返回/菜单/HUD）保持在输入层之上，否则会被透明输入层吃掉点击。
+	if (active) [self.view bringSubviewToFront:self.frameView];
+	[self.view bringSubviewToFront:self.inputOverlay];
 	if (self.controlBar != nil) [self.view bringSubviewToFront:self.controlBar];
 	if (self.hudContainer != nil) [self.view bringSubviewToFront:self.hudContainer];
-	// keyInputView 必须在 overlay 之上，否则全屏 overlay 吃掉键盘按钮的触摸和按键事件。
 	if (self.keyInputView != nil) {
 		[self.view bringSubviewToFront:self.keyInputView];
-		// overlay 铺满后可能让 keyInputView 失去第一响应者，重新聚焦保证键盘输入。
 		if (active) [self.keyInputView focus];
 	}
-	NSLog(@"[VFL] 视图切换：%@（用户固定=%@） overlay=%@", active ? @"画面" : @"串口终端",
-		  self.displayPinnedByUser ? @"是" : @"否", active ? @"开" : @"关");
 	[self rebuildControlMenu];
 }
 
 - (void)tearDownDisplay {
-	[self.displayView cancelAllTouches];
-	[self.displayView removeFromSuperview];
 	[self.frameView removeFromSuperview];
 	self.frameView.running = NO;
 	self.frameView = nil;
-	self.surfaceView.running = NO;
-	[self.surfaceView removeFromSuperview];
-	self.surfaceView = nil;
-	// setter 在 displayView 为 nil 时会提前返回，先直接改 ivar 再清视图，状态才不会残留 YES。
 	_displayActive = NO;
 	self.displayPinnedByUser = NO;
-	self.displayView = nil;
 	self.displayAttempts = 0;
 	self.terminalView.hidden = NO;
 }
@@ -607,7 +493,7 @@
 
 /// 保存关机前最后一帧到 thumbs/<vmname>.png（详情页启动框显示）。
 - (void)saveLastFrameSnapshot {
-	UIImage *snapshot = [self.displayView snapshotImage];
+	UIImage *snapshot = [self.frameView snapshotImage];
 	if (snapshot == nil) {
 		return;
 	}
@@ -693,7 +579,6 @@
 										 identifier:nil
 											handler:^(__kindof UIAction *selected) {
 			weakSelf.currentDisplay = display;
-			weakSelf.displayView.displayIndex = display - 1;
 			weakSelf.displayPinnedByUser = YES;
 			[weakSelf setDisplayActive:YES];
 			[weakSelf updateHUD:nil];

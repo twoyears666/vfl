@@ -1001,16 +1001,7 @@ static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
     /* 不包 vfl_push_ctx_gl/restore：vrend_hw_switch_context 有缓存，外部切上下文会导致上下文错位 */
     if (off >= 4) p_vgr_submit(all, (int)ctx, (int)(off / 4));
     free(all);
-    /* 不依赖 guest FLUSH 的扫描输出发布（节流 ~30fps） */
-    static uint64_t last_sub_pub_ms;
-    struct timespec ts_sub;
-    if (clock_gettime(CLOCK_MONOTONIC, &ts_sub) == 0) {
-        uint64_t now = (uint64_t)ts_sub.tv_sec * 1000u + (uint64_t)ts_sub.tv_nsec / 1000000u;
-        if (now - last_sub_pub_ms >= 33) {
-            last_sub_pub_ms = now;
-            vfl_publish_scanout_direct();
-        }
-    }
+    vfl_publish_scanout_direct();   /* 节流在函数内部 */
     return 0;
 }
 
@@ -1179,7 +1170,7 @@ static int vfl_iov_copy_out(uint32_t res, uint8_t *dst, size_t need) {
 }
 /* [VFL_GPU_TRACE] 从 virgl 资源的底层 GL 纹理直接读像素（FBO + glReadPixels）。
  * 输出为 RGBA8888 自下而上（GL 原生顺序）。不依赖 read_iov（那个对挂 guest RAM 的资源只拷 guest 内存）。 */
-static int vfl_read_gpu_tex_rgba(uint32_t res, uint8_t *out_px, uint32_t max_bytes) { // [VFL_GPU_TRACE]
+static int vfl_read_gpu_tex_rgba(uint32_t res, uint8_t *out_px, uint32_t max_bytes, int *out_y0_top) { // [VFL_GPU_TRACE]
     if (!g_host_zink || !g_osmesa_h || !out_px) return -100;
     typedef int (*getinfo_fn)(int, void *);
     static getinfo_fn get_info;
@@ -1188,6 +1179,7 @@ static int vfl_read_gpu_tex_rgba(uint32_t res, uint8_t *out_px, uint32_t max_byt
     uint32_t info[10] = {0};
     if (get_info((int)res, info) != 0) return -102;
     uint32_t tw = info[2], th = info[3], tex_id = info[6];
+    if (out_y0_top) *out_y0_top = (info[5] & 1) ? 1 : 0;
     if (!tex_id || !tw || !th || tw > 8192 || th > 8192) return -103;
     size_t need = (size_t)tw * th * 4;
     if (need > max_bytes) return -104;
@@ -1232,7 +1224,7 @@ static void vfl_trace_sample_candidates(void) { // [VFL_GPU_TRACE]
     if (!tmp) return;
     for (uint32_t k = 0; k < nc; k++) {
         uint32_t rr = cand[k];
-        int r = vfl_read_gpu_tex_rgba(rr, tmp, maxb);
+        int r = vfl_read_gpu_tex_rgba(rr, tmp, maxb, NULL);
         if (r < 0) continue;
         uint32_t rw = (uint32_t)r & 0xffffu, rh = ((uint32_t)r >> 16) & 0xffffu;
         VFLGpuTracePixels("gputex", rr, tmp, rw, rh, 0);
@@ -1245,6 +1237,7 @@ static void vfl_trace_sample_candidates(void) { // [VFL_GPU_TRACE]
     free(tmp);
 }
 
+static void vfl_publish_scanout_direct(void);
 static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t a3) {
     if (!vfl_is_3d_res(res)) {
         uint64_t vz_rc = vfl_call_vz_orig_slot(8, 0x1c8b, self, res, a2, a3, 0);
@@ -1304,6 +1297,7 @@ static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t
             free(px);
         }
     }
+    vfl_publish_scanout_direct();
     /* FLUSH 总是回 OK_NODATA，避免 VZ/内核反复报 0x1203 触发 modesetting 锁死 */
     return 0x1100u;
 }
@@ -1314,19 +1308,27 @@ static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t
 static void vfl_publish_scanout_direct(void) {
     uint32_t res = g_scanout_3d_res;
     if (!res) return;
-    uint32_t w = 0, h = 0, fmt = 0;
+    static uint64_t last_pub_ms;
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return;
+    uint64_t now = (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
+    if (now - last_pub_ms < 33) return;
+    last_pub_ms = now;
+
+    uint32_t w = 0, h = 0;
     for (int i = 0; i < g_res_dim_n; i++)
-        if (g_res_dim[i].id == res) { w = g_res_dim[i].w; h = g_res_dim[i].h; fmt = g_res_dim[i].fmt; break; }
-    (void)fmt;
+        if (g_res_dim[i].id == res) { w = g_res_dim[i].w; h = g_res_dim[i].h; break; }
     if (!w || !h || (uint64_t)w * h * 4 > (64ULL << 20)) return;
     uint8_t *px = malloc((size_t)w * h * 4);
     if (!px) return;
-    /* 直接从 GPU 纹理读（RGBA 自下而上），不走 read_iov（read_iov 对挂 guest RAM 的资源只拷 guest 内存） */
-    int r = vfl_read_gpu_tex_rgba(res, px, (uint32_t)(w * h * 4));
+    int y0_top = 0;
+    int r = vfl_read_gpu_tex_rgba(res, px, (uint32_t)(w * h * 4), &y0_top);
     if (r >= 0) {
         uint32_t tw = (uint32_t)r & 0xffffu, th = ((uint32_t)r >> 16) & 0xffffu;
-        VFLDisplayPublish(px, tw, th);
+        /* glGetTexImage 返回纹理内存行序：y_0_top 时第 0 行就是顶部，不能再翻 */
+        VFLDisplayPublishRGBA(px, tw, th, !y0_top);
         if (VFLT_ALLOW(0x5000u | (res & 0xffu), 200, 1000)) { // [VFL_GPU_TRACE]
+            VFLT("PUB_RES res=%u tw=%u th=%u y0_top=%d bottom_up=%d", res, tw, th, y0_top, !y0_top);
             VFLGpuTracePixels("publish_gpu_tex", res, px, tw, th, 0);
         }
     }

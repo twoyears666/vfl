@@ -11,5 +11,7 @@
 void VFLDisplayPublish(const void *pixels, uint32_t w, uint32_t h);
 /// 同上，但输入已是 BGRA8888（virgl B8G8R8A8/X8 资源格式，不再交换 R/B）。
 void VFLDisplayPublishBGRA(const void *pixels, uint32_t w, uint32_t h);
+/// RGBA8888 输入；bottom_up 非 0 表示输入行序自下而上（GL 惯例），否则视为已自上而下。
+void VFLDisplayPublishRGBA(const void *pixels, uint32_t w, uint32_t h, int bottom_up);
 
 #endif
