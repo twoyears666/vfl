@@ -31,6 +31,7 @@
 }
 
 - (void)start {
+	if (self.hidInputs == nil) self.hidInputs = [NSMutableDictionary dictionary];
 	if (self.hosting) {
 		return;
 	}
@@ -110,7 +111,14 @@
 	if (name.length == 0) {
 		return nil;
 	}
-	return self.hidInputs[name];
+	VFLHIDInput *hid = self.hidInputs[name];
+	if (hid == nil && !self.hosting) {
+		// 客户端模式：VMM 在独立 daemon 进程里，本地拿不到 VZVirtualMachine，
+		// 改用 vfl.sock 把 HID 事件转发给 daemon。
+		hid = [[VFLHIDInput alloc] initWithVMName:name];
+		self.hidInputs[name] = hid;
+	}
+	return hid;
 }
 
 - (VFLMachineSession *)sessionNamed:(NSString *)name {

@@ -21,6 +21,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) BOOL available;
 
 - (instancetype)initWithMachine:(id)machine NS_DESIGNATED_INITIALIZER;
+/// 远程模式：App 以客户端方式连接独立 daemon 时，通过 vfl.sock 转发 HID 事件。
+- (instancetype)initWithVMName:(NSString *)vmName NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
 /// 发送一个按键。usage 是 UIKeyboardHIDUsage（USB HID usage）。

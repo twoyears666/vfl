@@ -2,6 +2,7 @@
 // Copyright 2026 twoyears666
 
 #import "VFLHIDInput.h"
+#import "VFLClient.h"
 
 #import <CoreGraphics/CoreGraphics.h>
 #import <objc/message.h>
@@ -74,10 +75,46 @@ BOOL VFLHIDSupported(void) {
 		&& NSClassFromString(@"_VZKeyEvent") != Nil;
 }
 
+/// HID 事件二进制协议（App → daemon），小端：
+///   byte0 = 1 (key)      : u16 usage, u8 pressed
+///   byte0 = 2 (pointer)  : f64 x, f64 y, u8 pressed
+///   byte0 = 3 (scroll)   : f64 dx, f64 dy, f64 adx, f64 ady, u32 phase
+static NSMutableData *VFLHIDPackKey(uint16_t usage, BOOL pressed) {
+	NSMutableData *d = [NSMutableData dataWithCapacity:4];
+	uint8_t k = 1; uint16_t u = usage; uint8_t p = pressed ? 1 : 0;
+	[d appendBytes:&k length:1];
+	[d appendBytes:&u length:2];
+	[d appendBytes:&p length:1];
+	return d;
+}
+static NSMutableData *VFLHIDPackPointer(double x, double y, BOOL pressed) {
+	NSMutableData *d = [NSMutableData dataWithCapacity:18];
+	uint8_t k = 2; uint8_t p = pressed ? 1 : 0;
+	[d appendBytes:&k length:1];
+	[d appendBytes:&x length:8];
+	[d appendBytes:&y length:8];
+	[d appendBytes:&p length:1];
+	return d;
+}
+static NSMutableData *VFLHIDPackScroll(double dx, double dy, double adx, double ady, NSUInteger phase) {
+	NSMutableData *d = [NSMutableData dataWithCapacity:34];
+	uint8_t k = 3; uint32_t ph = (uint32_t)phase;
+	[d appendBytes:&k length:1];
+	[d appendBytes:&dx length:8];
+	[d appendBytes:&dy length:8];
+	[d appendBytes:&adx length:8];
+	[d appendBytes:&ady length:8];
+	[d appendBytes:&ph length:4];
+	return d;
+}
+
 @implementation VFLHIDInput {
 	id _machine;
 	id _keyboard;
 	id _pointingDevice;
+	BOOL _remote;
+	NSString *_vmName;
+	VFLClient *_remoteClient;
 }
 
 - (instancetype)initWithMachine:(id)machine {
@@ -95,7 +132,23 @@ BOOL VFLHIDSupported(void) {
 	return self;
 }
 
+- (instancetype)initWithVMName:(NSString *)vmName {
+	self = [super init];
+	if (self) {
+		_remote = YES;
+		_vmName = [vmName copy];
+		_remoteClient = [VFLClient connectWithError:NULL];
+		_available = _remoteClient != nil;
+		NSLog(@"[VFL HID] 远程模式 vm=%@ client=%@", vmName, _remoteClient ? @"已连" : @"未连");
+	}
+	return self;
+}
+
 - (void)sendKeyUsage:(uint16_t)usage pressed:(BOOL)pressed {
+	if (_remote) {
+		[_remoteClient sendHIDEvent:VFLHIDPackKey(usage, pressed) vm:_vmName];
+		return;
+	}
 	if (_keyboard == nil) {
 		return;
 	}
@@ -129,6 +182,10 @@ BOOL VFLHIDSupported(void) {
 			  (unsigned long long)count, x, y, pressed ? 1 : 0,
 			  _pointingDevice != nil ? @"有" : @"无");
 	}
+	if (_remote) {
+		[_remoteClient sendHIDEvent:VFLHIDPackPointer(x, y, pressed) vm:_vmName];
+		return;
+	}
 	if (_pointingDevice == nil) {
 		return;
 	}
@@ -152,6 +209,10 @@ BOOL VFLHIDSupported(void) {
 
 - (void)sendScrollDeltaX:(double)dx deltaY:(double)dy
 			acceleratedX:(double)adx acceleratedY:(double)ady phase:(NSUInteger)phase {
+	if (_remote) {
+		[_remoteClient sendHIDEvent:VFLHIDPackScroll(dx, dy, adx, ady, phase) vm:_vmName];
+		return;
+	}
 	if (_pointingDevice == nil) {
 		return;
 	}

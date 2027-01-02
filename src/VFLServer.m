@@ -412,7 +412,7 @@
 	}
 	if ([command isEqualToString:VFLCommandStart] || [command isEqualToString:VFLCommandControl]
 		|| [command isEqualToString:VFLCommandShutdown] || [command isEqualToString:VFLCommandKill]
-		|| [command isEqualToString:VFLCommandInput]) {
+		|| [command isEqualToString:VFLCommandInput] || [command isEqualToString:VFLCommandHID]) {
 		[self handleVMCommand:request connection:connection];
 		return;
 	}
@@ -480,6 +480,20 @@
 		// 否则 EFI 固件失败也会把 firstBoot 清掉，GUI 会误以为该删安装 ISO。
 		[self trackFirstBootForSession:session];
 		[connection sendJSON:@{ VFLKeyOk: @YES, VFLKeyState: VFLMachineStateText(session.state) }];
+		return;
+	}
+
+	if ([command isEqualToString:VFLCommandHID]) {
+		NSString *encoded = request[VFLKeyData];
+		NSData *data = [encoded isKindOfClass:NSString.class]
+			? [[NSData alloc] initWithBase64EncodedString:encoded options:0] : nil;
+		/* 客户端 fire-and-forget（不读响应），这里不回包，避免未读响应堆积；
+		 * HID 事件高频（指针移动每秒几十次），全部在主线程排队送进 VZ。 */
+		if (data.length > 0) {
+			dispatch_async(dispatch_get_main_queue(), ^{
+				[session handleHIDEvent:data];
+			});
+		}
 		return;
 	}
 

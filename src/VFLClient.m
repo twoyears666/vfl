@@ -227,6 +227,12 @@ static NSTimeInterval const kVFLWriteTimeoutSeconds = 5.0;
 	[self sendJSON:@{ @"event": VFLEventStdin, VFLKeyData: [data base64EncodedStringWithOptions:0] }];
 }
 
+- (void)sendHIDEvent:(NSData *)payload vm:(NSString *)vm {
+	if (payload.length == 0 || vm.length == 0) return;
+	[self sendJSON:@{ VFLKeyCmd: VFLCommandHID, VFLKeyVM: vm,
+					  VFLKeyData: [payload base64EncodedStringWithOptions:0] }];
+}
+
 - (void)detach {
 	if (self.streaming) {
 		self.streaming = NO;

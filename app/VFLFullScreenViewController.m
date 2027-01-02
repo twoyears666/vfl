@@ -422,6 +422,8 @@
 	self.displayCount = MAX(self.displayCount, 1);
 	self.terminalView.hidden = YES;
 	self.inputOverlay.hidInput = [[VFLHostService shared] hidInputForVMNamed:self.vmName];
+	self.inputOverlay.aspectRatio = @"4:3";   /* guest 扫描输出 1600x1200 */
+	self.inputOverlay.showsOwnCursor = YES;   /* 自绘鼠标箭头，guest 光标在 VZ 下不可见 */
 	self.inputOverlay.inputEnabled = YES;
 	[self.view bringSubviewToFront:self.inputOverlay];
 	if (self.controlBar != nil) [self.view bringSubviewToFront:self.controlBar];

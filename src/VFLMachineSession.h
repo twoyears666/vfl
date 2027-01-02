@@ -52,6 +52,8 @@ FOUNDATION_EXPORT NSString *const VFLMachineSessionDidCreateMachineNotification;
 
 /// 往客户机串口写数据（CLI 的 control 与 GUI 的按键都走这里）。
 - (void)sendConsoleInput:(NSData *)data;
+/// 转发客户端 App 发来的 HID 事件二进制包（见 VFLHIDInput.m 协议）。
+- (void)handleHIDEvent:(NSData *)payload;
 /// 启动以来累计的控制台输出（最多保留 256 KB），重新 attach 时用来还原上下文。
 - (NSData *)consoleSnapshot;
 

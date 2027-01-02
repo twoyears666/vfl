@@ -2,6 +2,7 @@
 // Copyright 2026 twoyears666
 
 #import "VFLMachineSession.h"
+#import "VFLHIDInput.h"
 #import "VFLVsockBridge.h"
 
 #import "VFLError.h"
@@ -43,6 +44,7 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 
 @implementation VFLMachineSession {
 	VZVirtualMachine *_machine;
+	VFLHIDInput *_hidInput;
 	VFLVsockBridge *_vsockBridge;
 	NSFileHandle *_consoleReader;
 	int _consoleWriteFD;
@@ -402,6 +404,7 @@ NSString *VFLMachineStateText(VFLMachineState state) {
 	// 再建一台 VZVirtualMachine，旧 VMM/串口资源全泄漏。
 	[_lock lock];
 	_machine = nil;
+	_hidInput = nil;
 	[_lock unlock];
 	[self setState:VFLMachineStateError message:message];
 	if (error != NULL) {
@@ -595,6 +598,7 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 				return;
 			}
 			strongSelf->_machine = machine;
+			strongSelf->_hidInput = [[VFLHIDInput alloc] initWithMachine:machine];
 			// 画面视图要在 start 之前建好并 setFramebuffer:，否则收不到帧。
 			[[NSNotificationCenter defaultCenter]
 				postNotificationName:VFLMachineSessionDidCreateMachineNotification
@@ -712,6 +716,38 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 	});
 	dispatch_resume(source);
 	_consoleSource = source;
+}
+
+- (void)handleHIDEvent:(NSData *)payload {
+	if (_hidInput == nil || payload.length < 1) return;
+	const uint8_t *b = payload.bytes;
+	NSUInteger n = payload.length;
+	switch (b[0]) {
+		case 1: {   /* key: u16 usage + u8 pressed */
+			if (n < 4) return;
+			uint16_t usage = b[1] | (b[2] << 8);
+			[_hidInput sendKeyUsage:usage pressed:(b[3] != 0)];
+			break;
+		}
+		case 2: {   /* pointer: f64 x + f64 y + u8 pressed */
+			if (n < 18) return;
+			double x = 0, y = 0;
+			memcpy(&x, b + 1, 8); memcpy(&y, b + 9, 8);
+			[_hidInput sendPointerAtX:x y:y pressed:(b[17] != 0)];
+			break;
+		}
+		case 3: {   /* scroll: 4*f64 + u32 phase */
+			if (n < 34) return;
+			double dx = 0, dy = 0, adx = 0, ady = 0;
+			uint32_t phase = 0;
+			memcpy(&dx, b + 1, 8); memcpy(&dy, b + 9, 8);
+			memcpy(&adx, b + 17, 8); memcpy(&ady, b + 25, 8);
+			memcpy(&phase, b + 33, 4);
+			[_hidInput sendScrollDeltaX:dx deltaY:dy acceleratedX:adx acceleratedY:ady phase:phase];
+			break;
+		}
+		default: break;
+	}
 }
 
 #pragma mark - 停止

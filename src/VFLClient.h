@@ -29,6 +29,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)enterControlModeWithVM:(NSString *)name error:(NSError **)error;
 
 - (void)sendConsoleInput:(NSData *)data;
+/// 异步发送 HID 事件二进制包（不等待响应，避免拖慢指针移动）。
+- (void)sendHIDEvent:(NSData *)payload vm:(NSString *)vm;
 - (void)detach;
 - (void)close;
 
