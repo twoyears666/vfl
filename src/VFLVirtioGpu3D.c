@@ -994,7 +994,9 @@ static uint64_t vfl_vgr_slot17(uint32_t ctx, void *cmd) {
         if (off >= 4) memcpy(&hdr0, all, 4);
         vlog("submit ctx=%u segs=%zu bytes=%zu ndw=%zu hdr=%08x", ctx, n, off, off / 4, hdr0);
     }
+    void *prev_gl = vfl_push_ctx_gl(ctx);
     if (off >= 4) p_vgr_submit(all, (int)ctx, (int)(off / 4));
+    vfl_egl_restore_ctx_id(prev_gl);
     free(all);
     return 0;
 }
