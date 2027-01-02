@@ -412,12 +412,11 @@ static void vfl_host_zink_init(void) {
     setenv("MESA_SHADER_CACHE_DIR", "/var/mobile/Media/VFL/run/.mesa_shader_cache", 1);
     setenv("MESA_GLSL_CACHE_DIR", "/var/mobile/Media/VFL/run/.mesa_shader_cache", 1);
     setenv("MESA_GLSL_CACHE_MAX_SIZE", "32", 1);
-    setenv("MESA_EXTENSION_OVERRIDE",
-           "+GL_ARB_shader_draw_parameters"
-           " -GL_ARB_transform_feedback -GL_ARB_transform_feedback2 -GL_ARB_transform_feedback3"
-           " -GL_NV_transform_feedback -GL_ARB_compute_shader -GL_ARB_tessellation_shader"
-           " -GL_ARB_geometry_shader4 -GL_ARB_multi_draw_indirect -GL_ARB_draw_indirect"
-           " -GL_ARB_direct_state_access -GL_EXT_texture_filter_anisotropic", 1);
+    /* 注意：不能在这里禁用 GL 4.5 的 core 扩展（transform_feedback/compute/tessellation/
+     * draw_indirect/multi_draw_indirect/DSA 等）。virglrenderer 的 init_features() 是按 GL
+     * 版本判定 feature 的，禁掉扩展只会让 vrend 以为可用、Mesa 校验又拒绝（GL_INVALID_ENUM），
+     * 例如每次 draw 都 glBindBuffer(GL_DRAW_INDIRECT_BUFFER) 报错。要么全给、要么让版本降级。 */
+    setenv("MESA_EXTENSION_OVERRIDE", "+GL_ARB_shader_draw_parameters", 1);
     g_osmesa_h = dlopen("/var/jb/var/mobile/Media/VFL/gpu/zink/libOSMesa.dylib", RTLD_NOW | RTLD_GLOBAL);
     if (!g_osmesa_h) { vlog("host-zink: dlopen libOSMesa 失败: %s", dlerror()); g_host_zink = 0; return; }
     p_osm_create = (void *(*)(int,int,int,int,void *))dlsym(g_osmesa_h, "OSMesaCreateContextExt");
