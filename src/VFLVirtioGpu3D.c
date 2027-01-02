@@ -909,14 +909,18 @@ static uint64_t vfl_vgr_slot14(uint32_t ctx) {
     return 0;
 }
 
+static void vfl_res_ctx_set(uint32_t res, uint32_t ctx);
+static void vfl_res_ctx_clear(uint32_t res, uint32_t ctx);
 static uint64_t vfl_vgr_slot15(uint32_t ctx, uint32_t res) {
     if (p_vgr_ctx_attach) p_vgr_ctx_attach((int)ctx, (int)res);
+    vfl_res_ctx_set(res, ctx);
     vlog("ctx_attach ctx=%u res=%u", ctx, res);
     return 0;
 }
 
 static uint64_t vfl_vgr_slot16(uint32_t ctx, uint32_t res) {
     if (p_vgr_ctx_detach) p_vgr_ctx_detach((int)ctx, (int)res);
+    vfl_res_ctx_clear(res, ctx);
     vlog("ctx_detach ctx=%u res=%u", ctx, res);
     return 0;
 }
@@ -1116,6 +1120,33 @@ static uint64_t vfl_call_vz_orig_slot(uint32_t idx, uint32_t div16, uint64_t a0,
 static struct { uint32_t id, w, h, fmt; } g_res_dim[4096];
 static int g_res_dim_n;
 static uint32_t g_scanout_3d_res;
+/* 资源 → 最近 attach 它的 virgl context。vrend 的 transfer_read 只认 attach 过该资源的
+ * context，用错 context 会报 "Illegal resource"，读回失败（画面就停在旧内容）。 */
+#define VFL_RES_CTX_MAX 4096
+static struct { uint32_t res, ctx; } g_res_ctx[VFL_RES_CTX_MAX];
+static int g_res_ctx_n;
+static void vfl_res_ctx_set(uint32_t res, uint32_t ctx) {
+    for (int i = 0; i < g_res_ctx_n; i++)
+        if (g_res_ctx[i].res == res) { g_res_ctx[i].ctx = ctx; return; }
+    if (g_res_ctx_n < VFL_RES_CTX_MAX) {
+        g_res_ctx[g_res_ctx_n].res = res;
+        g_res_ctx[g_res_ctx_n].ctx = ctx;
+        g_res_ctx_n++;
+    }
+}
+static void vfl_res_ctx_clear(uint32_t res, uint32_t ctx) {
+    for (int i = 0; i < g_res_ctx_n; i++)
+        if (g_res_ctx[i].res == res && (ctx == 0 || g_res_ctx[i].ctx == ctx)) {
+            g_res_ctx[i] = g_res_ctx[g_res_ctx_n - 1];
+            g_res_ctx_n--;
+            return;
+        }
+}
+static uint32_t vfl_res_ctx_get(uint32_t res) {
+    for (int i = 0; i < g_res_ctx_n; i++)
+        if (g_res_ctx[i].res == res) return g_res_ctx[i].ctx;
+    return 0;
+}
 static void vfl_note_dim(uint32_t id, uint32_t w, uint32_t h, uint32_t fmt) {
     for (int i = 0; i < g_res_dim_n; i++)
         if (g_res_dim[i].id == id) { g_res_dim[i].w = w; g_res_dim[i].h = h; g_res_dim[i].fmt = fmt; return; }
@@ -1177,11 +1208,13 @@ static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t
         return vfl_call_vz_orig_slot(8, 0x1c8b, self, res, a2, a3, 0);
     uint32_t w = 64, h = 64;
     for (int i = 0; i < g_res_dim_n; i++) if (g_res_dim[i].id == res) { w = g_res_dim[i].w; h = g_res_dim[i].h; break; }
+    uint32_t rctx = vfl_res_ctx_get(res);
+    if (!rctx) rctx = g_vfl_last_ctx;
     int rc = 0;
     if (p_vgr_read_iov && w && h) {
         struct vfl_virgl_box box = { 0, 0, 0, w, h, 1 };
-        void *prev_gl = vfl_push_ctx_gl(g_vfl_last_ctx);
-        rc = p_vgr_read_iov(res, g_vfl_last_ctx, 0, 0, 0, &box, 0, NULL, 0);
+        void *prev_gl = vfl_push_ctx_gl(rctx);
+        rc = p_vgr_read_iov(res, rctx, 0, 0, 0, &box, 0, NULL, 0);
         if (rc != 0) {
             if (g_vfl_egl_master_ctx) vfl_egl_make_current(NULL, 0, g_vfl_egl_master_ctx);
             rc = p_vgr_read_iov(res, 0, 0, 0, 0, &box, 0, NULL, 0);
@@ -1211,8 +1244,8 @@ static uint64_t vfl_vgr_flush(uint64_t self, uint32_t res, uint64_t a2, uint64_t
                 /* iov 副本缺失时回退：直接 read_iov 到自己的缓冲 */
                 struct vfl_virgl_box b2 = { 0, 0, 0, w, h, 1 };
                 struct iovec iv = { px, (size_t)w * h * 4 };
-                void *p2 = vfl_push_ctx_gl(g_vfl_last_ctx);
-                int rc2 = p_vgr_read_iov(res, g_vfl_last_ctx, 0, 0, 0, &b2, 0, &iv, 1);
+                void *p2 = vfl_push_ctx_gl(rctx);
+                int rc2 = p_vgr_read_iov(res, rctx, 0, 0, 0, &b2, 0, &iv, 1);
                 if (rc2 != 0) rc2 = p_vgr_read_iov(res, 0, 0, 0, 0, &b2, 0, &iv, 1);
                 vfl_egl_restore_ctx_id(p2);
                 have = (rc2 == 0);
