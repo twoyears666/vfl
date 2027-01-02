@@ -731,7 +731,17 @@ static NSString *VFLLogTail(NSString *path, NSUInteger limit) {
 		if (![strongSelf->_machine requestStopWithError:&error]) {
 			[strongSelf setState:VFLMachineStateRunning
 						 message:error.localizedDescription ?: @"关机请求失败"];
+			return;
 		}
+		// 客户机不响应优雅关机请求时，超时后强制停止，避免一直卡在“关机中”。
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)),
+					   dispatch_get_main_queue(), ^{
+			typeof(self) insideSelf = weakSelf;
+			if (insideSelf == nil) return;
+			if (insideSelf.state == VFLMachineStateStopping) {
+				[insideSelf forceStop];
+			}
+		});
 	});
 }
 

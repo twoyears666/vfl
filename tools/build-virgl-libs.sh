@@ -144,6 +144,32 @@ assert s.count(old) == 1, 'virgl_renderer_init EGL anchor missing'
 open(p, 'w').write(s.replace(old, new, 1))
 print('virglrenderer EGL-less patch applied')
 PYEOF
+python3 - <<'PYEOF'
+# 诊断：GL 报错时打印当前正在解码的 virgl 命令号，便于定位是哪个命令触发 GL_INVALID_ENUM 等。
+p = 'src/vrend/vrend_decode.c'
+s = open(p).read()
+old = "      ret = decode_table[cmd](gdctx->grctx, buf, len);"
+new = "      vrend_vfl_cur_cmd = (int)cmd;\n      ret = decode_table[cmd](gdctx->grctx, buf, len);"
+assert s.count(old) == 1, 'vrend_decode cmd anchor missing'
+s = s.replace(old, new, 1)
+inc = '#include "vrend_debug.h"'
+assert s.count(inc) == 1
+s = s.replace(inc, inc + "\nextern int vrend_vfl_cur_cmd;", 1)
+open(p, 'w').write(s)
+
+p = 'src/vrend/vrend_renderer.c'
+s = open(p).read()
+old = "bool vrend_check_no_error(struct vrend_context *ctx)"
+new = "int vrend_vfl_cur_cmd = -1;\n\nbool vrend_check_no_error(struct vrend_context *ctx)"
+assert s.count(old) == 1, 'vrend_check_no_error anchor missing'
+s = s.replace(old, new, 1)
+old = 'virgl_warn("GL error reported (%d) for context %d\\n", err, ctx->ctx_id);'
+new = 'virgl_warn("GL error reported (%d) for context %d cmd=%d\\n", err, ctx->ctx_id, vrend_vfl_cur_cmd);'
+assert s.count(old) == 1, 'GL error warn anchor missing'
+s = s.replace(old, new, 1)
+open(p, 'w').write(s)
+print('virglrenderer GL-error command diagnostic patch applied')
+PYEOF
 python3 "$ROOT/tools/patch-vrend-es3.py" src/vrend/vrend_formats.c
 rm -rf build-ios
 export PKG_CONFIG_PATH="$BUILD/out-epoxy/lib/pkgconfig"
