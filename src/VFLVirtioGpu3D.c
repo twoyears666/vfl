@@ -1169,9 +1169,10 @@ static int vfl_read_gpu_tex_rgba(uint32_t res, uint8_t *out_px, uint32_t max_byt
 
     typedef void *(*osm_proc_fn)(const char *);
     osm_proc_fn osmp = (osm_proc_fn)dlsym(g_osmesa_h, "OSMesaGetProcAddress");
-    /* 绝不能在这里调 virgl_renderer_force_ctx_0：本函数由 submit/flush 中途触发，
-     * 强制切回 ctx0 会破坏 vrend 当前正在执行的 Xorg 上下文，导致绘制全失败变品红。
-     * vrend 自己已经把当前上下文切好了，这里只要求它非空即可。 */
+    /* 切到 vrend 的 ctx0 再读：在绘制上下文里该纹理常被当前绑定的 FBO 引用，
+     * glGetTexImage 会报 GL_INVALID_OPERATION（1282）读回垃圾/清色。
+     * force_ctx_0 是 virglrenderer 官方接口，会同步清掉 vrend 的上下文缓存，不会错位。 */
+    vfl_sync_gl_ctx0();
     void *(*getCur)(void) = (void *(*)(void))dlsym(g_osmesa_h, "OSMesaGetCurrentContext");
     if (!osmp || !getCur || !getCur()) return -105;
 
@@ -1278,7 +1279,10 @@ static void vfl_publish_scanout_direct(void) {
     uint8_t *px = malloc((size_t)w * h * 4);
     if (!px) return;
     int y0_top = 0;
+    struct timespec t_a, t_b, t_c;
+    clock_gettime(CLOCK_MONOTONIC, &t_a);
     int r = vfl_read_gpu_tex_rgba(res, px, (uint32_t)(w * h * 4), &y0_top);
+    clock_gettime(CLOCK_MONOTONIC, &t_b);
     if (r >= 0) {
         uint32_t tw = (uint32_t)r & 0xffffu, th = ((uint32_t)r >> 16) & 0xffffu;
         /* 实测 glGetTexImage 行 0 已是画面顶部（y_0_top 标志为 0 也如此），不翻行 */
@@ -1289,6 +1293,18 @@ static void vfl_publish_scanout_direct(void) {
             if (!(q[0] == 255 && q[1] == 0 && q[2] == 255)) { all_magenta = 0; break; }
         }
         if (!all_magenta) VFLDisplayPublishRGBA(px, tw, th, 0);
+        clock_gettime(CLOCK_MONOTONIC, &t_c);
+        { // [VFL_GPU_TRACE] 发布耗时统计：读回 ms / 发布 ms
+            static uint64_t acc_read_ns, acc_pub_ns;
+            static uint32_t stat_n;
+            acc_read_ns += (uint64_t)(t_b.tv_sec - t_a.tv_sec) * 1000000000ull + (uint64_t)(t_b.tv_nsec - t_a.tv_nsec);
+            acc_pub_ns += (uint64_t)(t_c.tv_sec - t_b.tv_sec) * 1000000000ull + (uint64_t)(t_c.tv_nsec - t_b.tv_nsec);
+            if (++stat_n >= 20) {
+                VFLT("PUB_TIME read=%.1fms pub=%.1fms frames=%u",
+                     (double)acc_read_ns / 1e6 / stat_n, (double)acc_pub_ns / 1e6 / stat_n, stat_n);
+                acc_read_ns = acc_pub_ns = 0; stat_n = 0;
+            }
+        }
         if (VFLT_ALLOW(0x5000u | (res & 0xffu), 200, 1000)) { // [VFL_GPU_TRACE]
             VFLT("PUB_RES res=%u tw=%u th=%u y0_top=%d bottom_up=%d", res, tw, th, y0_top, !y0_top);
             VFLGpuTracePixels("publish_gpu_tex", res, px, tw, th, 0);
